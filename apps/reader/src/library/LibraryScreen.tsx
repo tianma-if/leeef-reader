@@ -513,25 +513,30 @@ export function LibraryScreen({ onOpen }: Props) {
                 {group.books.map((book) => {
                   const isSelected = selected.has(book.id)
                   return (
-                    <li key={book.id} className="group relative">
-                      <button
-                        type="button"
-                        className="w-full text-left"
-                        onClick={() => {
-                          if (selecting) toggleSelected(book.id)
-                          else onOpen(book)
-                        }}
-                        onContextMenu={(event) => {
-                          event.preventDefault()
-                          setEditing(book)
-                        }}
-                      >
-                        <div className="relative mb-2 overflow-hidden rounded-md shadow-xs transition-transform duration-200 group-hover:-translate-y-1 group-hover:shadow-md">
-                          <div className="aspect-[3/4]">
+                    <li
+                      key={book.id}
+                      className="group relative"
+                      title={`${book.title}${book.author ? ` — ${book.author}` : ''}`}
+                    >
+                      <div className="relative mb-1.5 overflow-hidden rounded-md shadow-xs ring-1 ring-inset ring-black/8 dark:ring-white/10 transition-transform duration-200 group-hover:-translate-y-1 group-hover:shadow-md">
+                        <button
+                          type="button"
+                          className="block w-full text-left"
+                          aria-label={`打开《${book.title}》${book.author ? `，作者 ${book.author}` : ''}`}
+                          onClick={() => {
+                            if (selecting) toggleSelected(book.id)
+                            else onOpen(book)
+                          }}
+                          onContextMenu={(event) => {
+                            event.preventDefault()
+                            setEditing(book)
+                          }}
+                        >
+                          <div className="aspect-[2/3]">
                             <CoverImage book={book} />
                           </div>
                           {book.progress > 0.001 ? (
-                            <span className="absolute inset-x-0 bottom-0 h-1 bg-black/30">
+                            <span className="absolute inset-x-0 bottom-0 z-20 h-1 bg-black/25">
                               <span
                                 className="block h-full bg-highlight-gold"
                                 style={{ width: `${Math.round(book.progress * 100)}%` }}
@@ -540,46 +545,46 @@ export function LibraryScreen({ onOpen }: Props) {
                           ) : null}
                           {selecting ? (
                             <span
-                              className={`absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full shadow-sm ${
+                              className={`absolute top-1.5 right-1.5 z-20 grid size-5 place-items-center rounded-full shadow-sm ${
                                 isSelected ? 'bg-primary text-primary-foreground' : 'bg-black/40 text-white'
                               }`}
                             >
                               {isSelected ? <Check className="size-3" /> : null}
                             </span>
                           ) : null}
-                        </div>
-
-                        {/* Title: 2 lines clamping */}
-                        <strong className="block text-xs font-medium line-clamp-2 leading-snug min-h-[2rem]">
-                          {book.title}
-                        </strong>
-
-                        {/* Author & Progress */}
-                        <div className="mt-1 flex flex-col text-[11px] text-muted-foreground">
-                          <span className="truncate">{book.author || '未知作者'}</span>
-                          <span className="font-medium text-foreground/70">
-                            {book.progress > 0.001 ? `已读 ${Math.round(book.progress * 100)}%` : '未读'}
-                          </span>
-                        </div>
-                      </button>
-
-                      {/* Card more actions button */}
-                      {!selecting ? (
-                        <button
-                          type="button"
-                          className={`absolute top-1 right-1 rounded-md bg-black/45 p-1 text-white transition-opacity hover:bg-black/65 ${
-                            desktop ? 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100' : 'opacity-85'
-                          }`}
-                          aria-label={`管理《${book.title}》`}
-                          title="管理书籍"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            setEditing(book)
-                          }}
-                        >
-                          <MoreVertical className="size-3.5" />
                         </button>
-                      ) : null}
+
+                        {/* Card more actions button (moves together with cover on hover) */}
+                        {!selecting ? (
+                          <button
+                            type="button"
+                            className={`absolute top-1.5 right-1.5 z-20 rounded-md bg-black/45 p-1 text-white backdrop-blur-xs transition-opacity hover:bg-black/65 ${
+                              desktop ? 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100' : 'opacity-85'
+                            }`}
+                            aria-label={`管理《${book.title}》`}
+                            title="管理书籍"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setEditing(book)
+                            }}
+                          >
+                            <MoreVertical className="size-3.5" />
+                          </button>
+                        ) : null}
+                      </div>
+
+                      {/* Minimal reading progress below cover */}
+                      <div className="px-0.5 text-[11px] leading-tight">
+                        <span
+                          className={
+                            book.progress > 0.001
+                              ? 'font-medium text-foreground/75'
+                              : 'text-muted-foreground/80'
+                          }
+                        >
+                          {book.progress > 0.001 ? `已读 ${Math.round(book.progress * 100)}%` : '未读'}
+                        </span>
+                      </div>
                     </li>
                   )
                 })}
@@ -608,8 +613,8 @@ export function LibraryScreen({ onOpen }: Props) {
                             {isSelected ? <Check className="size-3" /> : null}
                           </span>
                         ) : null}
-                        <div className="w-10 h-14 shrink-0 rounded overflow-hidden shadow-xs">
-                          <CoverImage book={book} />
+                        <div className="w-10 h-14 shrink-0 rounded overflow-hidden shadow-xs ring-1 ring-inset ring-black/8 dark:ring-white/10">
+                          <CoverImage book={book} compact />
                         </div>
                         <div className="min-w-0 flex-1">
                           <strong className="block text-sm truncate font-medium">{book.title}</strong>
