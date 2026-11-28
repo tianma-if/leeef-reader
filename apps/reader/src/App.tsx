@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button'
 import { LibraryScreen } from './library/LibraryScreen'
 import { NotesScreen } from './notes/NotesScreen'
 import { ReaderView } from './reader/ReaderView'
-import { SettingsScreen } from './settings/SettingsScreen'
+import { SettingsScreen, type SettingsSection } from './settings/SettingsScreen'
 import { StatsScreen } from './stats/StatsScreen'
 import { UpdateCoordinator } from './update/UpdateCoordinator'
 import './App.css'
@@ -36,6 +36,7 @@ const tabs: { id: Tab; label: string; icon: typeof BookOpen }[] = [
 
 function App() {
   const [tab, setTab] = useState<Tab>('library')
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>('reading')
   const [open, setOpen] = useState<Book | null>(null)
   const [openLocator, setOpenLocator] = useState<string | undefined>()
   const [preview, setPreview] = useState<ReadingDestination | null>(null)
@@ -177,7 +178,10 @@ function App() {
                       ? 'relative h-auto flex-1 flex-col gap-1 rounded-none bg-sidebar-accent py-2.5 text-sidebar-primary font-medium hover:bg-sidebar-accent hover:text-sidebar-primary md:flex-none md:rounded-lg md:py-3'
                       : 'relative h-auto flex-1 flex-col gap-1 rounded-none py-2.5 text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground md:flex-none md:rounded-lg md:py-3'
                   }
-                  onClick={() => setTab(item.id)}
+                  onClick={() => {
+                    if (item.id === 'settings') setSettingsSection('reading')
+                    setTab(item.id)
+                  }}
                 >
                   {active ? (
                     <span
@@ -224,10 +228,15 @@ function App() {
             ) : null}
             {tab === 'ai' ? (
               <Suspense fallback={<p className="text-muted-foreground px-4 pt-8">加载 AI…</p>}>
-                <AiScreen onNavigateToSettings={() => setTab('settings')} />
+                <AiScreen
+                  onNavigateToSettings={() => {
+                    setSettingsSection('integrations')
+                    setTab('settings')
+                  }}
+                />
               </Suspense>
             ) : null}
-            {tab === 'settings' ? <SettingsScreen /> : null}
+            {tab === 'settings' ? <SettingsScreen initialSection={settingsSection} /> : null}
           </div>
         </div>
       )}

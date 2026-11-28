@@ -1,31 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import {
-  Bot,
+  Check,
   Cloud,
-  Eye,
-  EyeOff,
+  HardDrive,
   Info,
+  Monitor,
   MonitorSmartphone,
-  NotebookPen,
+  Moon,
   Palette,
+  RefreshCw,
+  RotateCcw,
   Save,
-  Share2,
-  Volume2,
+  Sparkles,
+  Sun,
+  Undo2,
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
 import { api, isMobile, type EdgeEverNotebook, type Settings, type SettingsSyncStatus } from '../api'
+import { hasAiCredentials } from '../ai/provider'
 import { prepareEdgeEverExcerptChapters } from '../reader/excerptChapters'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -35,70 +32,183 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Slider } from '@/components/ui/slider'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { cn } from '@/lib/utils'
 import { FontPicker } from '../reader/FontPicker'
-import { THEMES } from '../reader/bookStyles'
+import {
+  DEFAULT_FONT_FAMILY,
+  DEFAULT_FONT_SIZE,
+  DEFAULT_LINE_HEIGHT,
+  THEMES,
+  type ThemeName,
+} from '../reader/bookStyles'
+import { resolveFont } from '../reader/fonts'
 import { LibraryBackup } from './LibraryBackup'
+import { LibraryHistory } from './LibraryHistory'
 import { McpSettings } from './McpSettings'
 import { SyncCenter } from './SyncCenter'
-import { SettingChoices, SettingSwitch } from './SettingControls'
+import {
+  PasswordInput,
+  SettingGroup,
+  SettingRow,
+  SettingSegmented,
+  SettingSliderRow,
+  SettingSwitchRow,
+} from './SettingControls'
 import { EdgeEverStatusCard } from './EdgeEverStatusCard'
 import { DevicePairing } from './DevicePairing'
 import { AboutCard } from './AboutCard'
 
-function PasswordInput({
+export type SettingsSection = 'reading' | 'sync' | 'backup' | 'integrations' | 'about'
+
+const SECTIONS: {
+  id: SettingsSection
+  label: string
+  title: string
+  description: string
+  icon: typeof Palette
+}[] = [
+  {
+    id: 'reading',
+    label: '阅读与外观',
+    title: '阅读与外观',
+    description: '调整应用主题、默认阅读排版与语音朗读偏好，修改即刻生效。',
+    icon: Palette,
+  },
+  {
+    id: 'sync',
+    label: '多端同步',
+    title: '多端同步',
+    description: '配置云端存储后端、同步策略与可信设备配对。',
+    icon: Cloud,
+  },
+  {
+    id: 'backup',
+    label: '数据与备份',
+    title: '数据与备份',
+    description: '离线导出加密书库快照，或从历史版本中恢复误删内容。',
+    icon: HardDrive,
+  },
+  {
+    id: 'integrations',
+    label: 'AI 与集成',
+    title: 'AI 与集成',
+    description: '配置 AI 阅读助手模型、EdgeEver 书摘同步与本机 MCP 服务。',
+    icon: Sparkles,
+  },
+  {
+    id: 'about',
+    label: '关于',
+    title: '关于 Leeef Reader',
+    description: '查看应用版本、检查更新以及复制运行环境诊断信息。',
+    icon: Info,
+  },
+]
+
+const INSTANT_KEYS: readonly (keyof Settings)[] = [
+  'theme',
+  'fontFamily',
+  'fontSize',
+  'lineHeight',
+  'flow',
+  'columns',
+  'chinese',
+  'ttsRate',
+]
+
+function ReadingPreview({
   value,
-  onChange,
-  placeholder,
-  ...props
+  onReset,
 }: {
-  value: string
-  onChange: (event: React.ChangeEvent<HTMLInputElement>) => void
-  placeholder?: string
-  [key: string]: unknown
+  value: Settings
+  onReset: () => void
 }) {
-  const [show, setShow] = useState(false)
+  const themeKey = (value.theme ?? 'paper') as ThemeName
+  const palette = THEMES[themeKey]
+  const font = resolveFont(value.fontFamily)
+  const fontSize = value.fontSize ?? DEFAULT_FONT_SIZE
+  const lineHeight = value.lineHeight ?? DEFAULT_LINE_HEIGHT
+  const isTraditional = value.chinese === 'traditional'
+  const customized =
+    (value.theme ?? 'paper') !== 'paper' ||
+    (value.fontFamily ?? DEFAULT_FONT_FAMILY) !== DEFAULT_FONT_FAMILY ||
+    fontSize !== DEFAULT_FONT_SIZE ||
+    Math.abs(lineHeight - DEFAULT_LINE_HEIGHT) > 1e-6
+
+  const sampleText = isTraditional
+    ? '讀書之法，在循序而漸進，熟讀而精思。字求其訓，句索其旨，未得乎前，則不敢求其後。'
+    : '读书之法，在循序而渐进，熟读而精思。字求其训，句索其旨，未得乎前，则不敢求其后。'
+
   return (
-    <div className="relative flex items-center">
-      <Input
-        type={show ? 'text' : 'password'}
-        value={value}
-        onChange={onChange}
-        placeholder={placeholder}
-        className="pr-9"
-        {...props}
-      />
-      <button
-        type="button"
-        className="absolute right-2.5 cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground"
-        onClick={() => setShow((v) => !v)}
-        aria-label={show ? '隐藏内容' : '查看明文'}
-        title={show ? '隐藏内容' : '查看明文'}
+    <div
+      className="overflow-hidden rounded-xl border border-border/80 shadow-2xs transition-colors"
+      style={{ backgroundColor: palette.bg, color: palette.fg }}
+    >
+      <div
+        className="flex items-center justify-between gap-2 border-b px-4 py-2 text-[11px]"
+        style={{ borderColor: `color-mix(in srgb, ${palette.fg} 12%, transparent)` }}
       >
-        {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-      </button>
+        <span className="truncate opacity-65">
+          阅读预览 · {palette.name} · {font.label} · {fontSize}px / {lineHeight.toFixed(2)}
+        </span>
+        {customized && (
+          <button
+            type="button"
+            onClick={onReset}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[11px] opacity-70 transition-opacity hover:opacity-100"
+          >
+            <RotateCcw className="size-3" />
+            恢复默认
+          </button>
+        )}
+      </div>
+      <div className="px-5 py-4">
+        <p
+          className="transition-[font-size,line-height] duration-150"
+          style={{
+            fontFamily: font.family ? `"${font.family}", ${font.stack}` : font.stack,
+            fontSize: `${fontSize}px`,
+            lineHeight,
+          }}
+        >
+          {sampleText}
+        </p>
+      </div>
     </div>
   )
 }
 
-export function SettingsScreen() {
+export function SettingsScreen({
+  initialSection = 'reading',
+}: {
+  initialSection?: SettingsSection
+} = {}) {
   const desktop = !isMobile()
   const { theme: appTheme, setTheme: setAppTheme } = useTheme()
+  const [section, setSection] = useState<SettingsSection>(initialSection)
   const [value, setValue] = useState<Settings>({})
   const [dirty, setDirty] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [syncStatus, setSyncStatus] = useState<SettingsSyncStatus | null>(null)
   const [edgeEverBusy, setEdgeEverBusy] = useState(false)
   const [edgeEverNotebooks, setEdgeEverNotebooks] = useState<EdgeEverNotebook[]>([])
   const autoSaveTimer = useRef<number | undefined>(undefined)
+  const persistedRef = useRef<Settings>({})
 
   useEffect(() => {
-    void api.getSettings().then((settings) => {
-      setValue(settings)
-      if (desktop && settings.edgeEverEnabled) {
-        void api.edgeEverNotebooks().then(setEdgeEverNotebooks).catch(() => undefined)
-      }
-    })
+    setSection(initialSection)
+  }, [initialSection])
+
+  useEffect(() => {
+    void api
+      .getSettings()
+      .then((settings) => {
+        persistedRef.current = settings
+        setValue(settings)
+        if (desktop && settings.edgeEverEnabled) {
+          void api.edgeEverNotebooks().then(setEdgeEverNotebooks).catch(() => undefined)
+        }
+      })
+      .catch(() => undefined)
     let disposed = false
     let statusEvents = 0
     let unlistenStatus: UnlistenFn | undefined
@@ -106,19 +216,31 @@ export function SettingsScreen() {
     void listen<SettingsSyncStatus>('settings-sync-status', (event) => {
       statusEvents++
       if (!disposed) setSyncStatus(event.payload)
-    }).then((stop) => {
-      if (disposed) { stop(); return }
-      unlistenStatus = stop
-      const observed = statusEvents
-      void api.settingsSyncStatus().then((status) => {
-        if (!disposed && observed === statusEvents) setSyncStatus(status)
-      }).catch((cause) => toast.error(`无法读取同步状态：${String(cause)}`))
-    }).catch((cause) => toast.error(`无法订阅同步状态：${String(cause)}`))
-    void listen('settings-synced', () => {
-      void api.getSettings().then((settings) => {
-        setValue(settings)
-        setDirty(false)
+    })
+      .then((stop) => {
+        if (disposed) {
+          stop()
+          return
+        }
+        unlistenStatus = stop
+        const observed = statusEvents
+        void api
+          .settingsSyncStatus()
+          .then((status) => {
+            if (!disposed && observed === statusEvents) setSyncStatus(status)
+          })
+          .catch((cause) => toast.error(`无法读取同步状态：${String(cause)}`))
       })
+      .catch((cause) => toast.error(`无法订阅同步状态：${String(cause)}`))
+    void listen('settings-synced', () => {
+      void api
+        .getSettings()
+        .then((settings) => {
+          persistedRef.current = settings
+          setValue(settings)
+          setDirty(false)
+        })
+        .catch(() => undefined)
     }).then((stop) => {
       if (disposed) stop()
       else unlistenSettings = stop
@@ -136,526 +258,761 @@ export function SettingsScreen() {
     setValue((current) => ({ ...current, ...next }))
   }
 
-  /** 阅读外观与朗读类偏好自动防抖保存，无需手动点击保存 */
+  /** 阅读外观与朗读类偏好自动防抖保存，仅更新已持久化的瞬时偏好字段，避免误保存草稿凭据 */
   const patchInstant = (next: Partial<Settings>) => {
-    setValue((current) => {
-      const merged = { ...current, ...next }
-      window.clearTimeout(autoSaveTimer.current)
-      autoSaveTimer.current = window.setTimeout(() => {
-        void api.saveSettings(merged).catch((cause) => toast.error(String(cause)))
-      }, 350)
-      return merged
-    })
+    persistedRef.current = { ...persistedRef.current, ...next }
+    setValue((current) => ({ ...current, ...next }))
+    window.clearTimeout(autoSaveTimer.current)
+    const snapshot = persistedRef.current
+    autoSaveTimer.current = window.setTimeout(() => {
+      void api.saveSettings(snapshot).catch((cause) => toast.error(String(cause)))
+    }, 350)
   }
-
-  const pairedDevices = syncStatus?.pairedDevices ?? []
 
   const handleSave = () => {
     window.clearTimeout(autoSaveTimer.current)
-    void api.saveSettings(value).then(async () => {
-      setDirty(false)
-      const status = await api.settingsSyncStatus()
-      setSyncStatus(status)
-      toast.success(status.autoSync && status.paired ? '设置已保存，正在同步' : '设置已保存')
-    }).catch((cause) => toast.error(String(cause)))
+    setSaving(true)
+    const nextValue = value
+    void api
+      .saveSettings(nextValue)
+      .then(async () => {
+        persistedRef.current = nextValue
+        setDirty(false)
+        const status = await api.settingsSyncStatus()
+        setSyncStatus(status)
+        toast.success(status.autoSync && status.paired ? '设置已保存，正在同步' : '设置已保存')
+      })
+      .catch((cause) => toast.error(String(cause)))
+      .finally(() => setSaving(false))
   }
 
+  const handleDiscard = () => {
+    setValue((current) => {
+      const restored: Settings = { ...persistedRef.current }
+      for (const key of INSTANT_KEYS) {
+        if (key in current) {
+          ;(restored as Record<string, unknown>)[key] = current[key]
+        }
+      }
+      return restored
+    })
+    setDirty(false)
+  }
+
+  const pairedDevices = syncStatus?.pairedDevices ?? []
+  const currentMeta = SECTIONS.find((item) => item.id === section) ?? SECTIONS[0]
+  const aiConfigured = hasAiCredentials(value)
+  const edgeEverConfigured = Boolean(
+    value.edgeEverEnabled && value.edgeEverEndpoint?.trim() && value.edgeEverToken?.trim(),
+  )
+
+  const syncDot = syncStatus?.lastError
+    ? 'bg-destructive'
+    : syncStatus?.running
+      ? 'bg-primary animate-pulse'
+      : syncStatus?.paired && syncStatus.configured
+        ? 'bg-primary'
+        : null
+
   return (
-    <main className="mx-auto max-w-4xl space-y-5 px-4 pt-4 pb-16">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-        <div>
-          <h1 className="font-heading text-2xl">设置</h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            阅读外观即时生效，云端存储与服务配置修改后点击保存
-          </p>
+    <div className="flex h-full min-h-0 flex-col md:flex-row">
+      {/* Desktop Left Settings Navigation */}
+      <aside
+        aria-label="设置分类"
+        className="hidden w-56 shrink-0 flex-col border-r border-border/70 bg-muted/20 px-3 py-5 md:flex"
+      >
+        <div className="px-2.5 pb-4">
+          <h1 className="font-heading text-lg font-semibold tracking-tight text-foreground">设置</h1>
         </div>
-        <div className="flex items-center gap-2">
-          {dirty ? (
-            <Badge variant="secondary" className="text-xs">有未保存更改</Badge>
-          ) : null}
-          <Button onClick={handleSave} variant={dirty ? 'default' : 'outline'}>
-            <Save className="size-3.5" />
-            保存配置
-          </Button>
+        <nav className="space-y-0.5">
+          {SECTIONS.map((item) => {
+            const Icon = item.icon
+            const active = section === item.id
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                onClick={() => setSection(item.id)}
+                className={cn(
+                  'flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors',
+                  active
+                    ? 'bg-accent font-medium text-foreground shadow-2xs'
+                    : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
+                )}
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <Icon
+                    className={cn(
+                      'size-4 shrink-0',
+                      active ? 'text-primary' : 'text-muted-foreground',
+                    )}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {item.id === 'sync' && syncDot && (
+                  <span className={cn('size-2 shrink-0 rounded-full', syncDot)} aria-hidden="true" />
+                )}
+              </button>
+            )
+          })}
+        </nav>
+      </aside>
+
+      {/* Mobile Top Settings Navigation */}
+      <header className="shrink-0 border-b border-border/70 bg-background/95 backdrop-blur-md md:hidden">
+        <div className="px-4 pt-3.5 pb-2">
+          <h1 className="font-heading text-xl font-semibold tracking-tight">设置</h1>
         </div>
+        <nav aria-label="设置分类" className="flex gap-1 overflow-x-auto px-3 pb-2.5">
+          {SECTIONS.map((item) => {
+            const Icon = item.icon
+            const active = section === item.id
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                onClick={() => setSection(item.id)}
+                className={cn(
+                  'inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
+                  active
+                    ? 'bg-primary text-primary-foreground shadow-2xs'
+                    : 'bg-muted/60 text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <Icon className="size-3.5" />
+                <span>{item.label}</span>
+                {item.id === 'sync' && syncDot && !active && (
+                  <span className={cn('size-1.5 rounded-full', syncDot)} aria-hidden="true" />
+                )}
+              </button>
+            )
+          })}
+        </nav>
       </header>
 
-      <Tabs defaultValue="appearance" className="space-y-4">
-        <TabsList className="grid h-auto w-full grid-cols-4">
-          <TabsTrigger value="appearance" className="gap-1.5 py-2 text-xs sm:text-sm">
-            <Palette className="size-3.5" />
-            阅读外观
-          </TabsTrigger>
-          <TabsTrigger value="sync" className="gap-1.5 py-2 text-xs sm:text-sm">
-            <Cloud className="size-3.5" />
-            同步备份
-          </TabsTrigger>
-          <TabsTrigger value="ai" className="gap-1.5 py-2 text-xs sm:text-sm">
-            <Bot className="size-3.5" />
-            AI 与扩展
-          </TabsTrigger>
-          <TabsTrigger value="about" className="gap-1.5 py-2 text-xs sm:text-sm">
-            <Info className="size-3.5" />
-            关于
-          </TabsTrigger>
-        </TabsList>
+      {/* Right Content Pane */}
+      <main className="relative min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-2xl space-y-6 px-4 py-5 pb-28 md:px-8 md:py-7 md:pb-28">
+          <div className="border-b border-border/60 pb-4">
+            <h2 className="font-heading text-xl font-semibold tracking-tight text-foreground">
+              {currentMeta.title}
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              {currentMeta.description}
+            </p>
+          </div>
 
-        <TabsContent value="appearance" className="space-y-5">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Palette className="size-4 text-primary" />
-                界面与阅读外观
-              </CardTitle>
-              <CardDescription>配置应用程序界面模式与默认阅读版式（修改自动保存）</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <SettingChoices
-                label="应用外观"
-                value={appTheme ?? 'system'}
-                onChange={setAppTheme}
-                options={[
-                  { value: 'system', label: '跟随系统' },
-                  { value: 'light', label: '浅色' },
-                  { value: 'dark', label: '深色' },
-                ]}
-              />
-              <SettingChoices
-                label="阅读底色"
-                value={value.theme ?? 'paper'}
-                onChange={(theme) => patchInstant({ theme })}
-                options={[
-                  { value: 'paper', label: '纸张', swatch: THEMES.paper },
-                  { value: 'sepia', label: '护眼', swatch: THEMES.sepia },
-                  { value: 'night', label: '夜间', swatch: THEMES.night },
-                ] as const}
+          {section === 'reading' && (
+            <div className="space-y-6">
+              <ReadingPreview
+                value={value}
+                onReset={() =>
+                  patchInstant({
+                    theme: 'paper',
+                    fontFamily: DEFAULT_FONT_FAMILY,
+                    fontSize: DEFAULT_FONT_SIZE,
+                    lineHeight: DEFAULT_LINE_HEIGHT,
+                  })
+                }
               />
 
-              <div className="grid gap-2">
-                <Label>阅读字体</Label>
-                <FontPicker
-                  value={value.fontFamily}
-                  onChange={(fontFamily) => patchInstant({ fontFamily })}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="grid gap-2">
-                  <div className="flex justify-between text-xs">
-                    <Label>字号</Label>
-                    <span className="font-mono text-muted-foreground">{value.fontSize ?? 18} px</span>
-                  </div>
-                  <Slider
-                    thumbLabel="字号"
-                    min={14}
-                    max={28}
-                    value={[value.fontSize ?? 18]}
-                    onValueChange={([fontSize]) => patchInstant({ fontSize })}
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <div className="flex justify-between text-xs">
-                    <Label>行距</Label>
-                    <span className="font-mono text-muted-foreground">{(value.lineHeight ?? 1.65).toFixed(2)}</span>
-                  </div>
-                  <Slider
-                    thumbLabel="行距"
-                    min={1.3}
-                    max={2.2}
-                    step={0.05}
-                    value={[value.lineHeight ?? 1.65]}
-                    onValueChange={([lineHeight]) => patchInstant({ lineHeight })}
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <SettingChoices
-                  label="排版模式"
-                  value={value.flow ?? 'paginated'}
-                  onChange={(flow) => patchInstant({ flow })}
-                  options={[
-                    { value: 'paginated', label: '左右分页' },
-                    { value: 'scrolled', label: '上下滚动' },
-                  ] as const}
-                />
-                {desktop ? (
-                  <SettingChoices
-                    label="显示分栏"
-                    value={value.columns ?? 1}
-                    onChange={(columns) => patchInstant({ columns })}
+              <SettingGroup title="应用界面">
+                <SettingRow
+                  title="外观模式"
+                  description="控制主界面配色，不影响阅读底色。"
+                >
+                  <SettingSegmented
+                    ariaLabel="应用外观"
+                    value={appTheme ?? 'system'}
+                    onChange={setAppTheme}
                     options={[
-                      { value: 1, label: '单栏' },
-                      { value: 2, label: '双栏' },
+                      { value: 'system', label: '自动', icon: <Monitor className="size-3.5" /> },
+                      { value: 'light', label: '浅色', icon: <Sun className="size-3.5" /> },
+                      { value: 'dark', label: '深色', icon: <Moon className="size-3.5" /> },
+                    ]}
+                  />
+                </SettingRow>
+              </SettingGroup>
+
+              <SettingGroup title="阅读样式">
+                <SettingRow title="阅读底色" description="选择阅读正文的纸张质感与对比度。" vertical>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {(['paper', 'sepia', 'night'] as const).map((key) => {
+                      const swatch = THEMES[key]
+                      const selected = (value.theme ?? 'paper') === key
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => patchInstant({ theme: key })}
+                          className={cn(
+                            'group relative flex cursor-pointer flex-col overflow-hidden rounded-lg border text-left transition-all',
+                            selected
+                              ? 'border-primary ring-2 ring-primary/25'
+                              : 'border-border/80 hover:border-foreground/30',
+                          )}
+                        >
+                          <div
+                            className="flex h-14 flex-col justify-between p-2.5"
+                            style={{ backgroundColor: swatch.bg, color: swatch.fg }}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="font-serif text-sm font-medium">Aa 字</span>
+                              {selected && (
+                                <span className="grid size-4 place-items-center rounded-full bg-primary text-primary-foreground">
+                                  <Check className="size-2.5 stroke-[2.5]" />
+                                </span>
+                              )}
+                            </div>
+                            <div className="space-y-1 opacity-35">
+                              <div className="h-1 w-4/5 rounded-full bg-current" />
+                              <div className="h-1 w-3/5 rounded-full bg-current" />
+                            </div>
+                          </div>
+                          <div className="border-t border-border/60 bg-card px-2.5 py-1.5 text-center text-xs font-medium text-foreground">
+                            {swatch.name}
+                          </div>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </SettingRow>
+
+                <SettingRow title="阅读字体" description="内置中英文字体或保留书籍原始字体。" vertical>
+                  <FontPicker
+                    value={value.fontFamily}
+                    onChange={(fontFamily) => patchInstant({ fontFamily })}
+                    className="sm:grid-cols-3"
+                  />
+                </SettingRow>
+
+                <SettingSliderRow
+                  title="字号"
+                  value={value.fontSize ?? DEFAULT_FONT_SIZE}
+                  valueLabel={`${value.fontSize ?? DEFAULT_FONT_SIZE} px`}
+                  min={14}
+                  max={28}
+                  defaultValue={DEFAULT_FONT_SIZE}
+                  onChange={(fontSize) => patchInstant({ fontSize })}
+                />
+
+                <SettingSliderRow
+                  title="行距"
+                  value={value.lineHeight ?? DEFAULT_LINE_HEIGHT}
+                  valueLabel={(value.lineHeight ?? DEFAULT_LINE_HEIGHT).toFixed(2)}
+                  min={1.3}
+                  max={2.2}
+                  step={0.05}
+                  defaultValue={DEFAULT_LINE_HEIGHT}
+                  onChange={(lineHeight) => patchInstant({ lineHeight })}
+                />
+              </SettingGroup>
+
+              <SettingGroup title="排版与文字">
+                <SettingRow title="翻页模式" description="选择左右翻页或连续上下滚动阅读。">
+                  <SettingSegmented
+                    ariaLabel="排版模式"
+                    value={value.flow ?? 'paginated'}
+                    onChange={(flow) => patchInstant({ flow })}
+                    options={[
+                      { value: 'paginated', label: '左右分页' },
+                      { value: 'scrolled', label: '上下滚动' },
                     ] as const}
                   />
-                ) : null}
-              </div>
-              <SettingChoices
-                label="中文转换"
-                value={value.chinese ?? 'original'}
-                onChange={(chinese) => patchInstant({ chinese })}
-                options={[
-                  { value: 'original', label: '保持原文' },
-                  { value: 'simplified', label: '转为简体' },
-                  { value: 'traditional', label: '转为繁体' },
-                ] as const}
-              />
-            </CardContent>
-          </Card>
+                </SettingRow>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Volume2 className="size-4 text-primary" />
-                语音朗读 (TTS)
-              </CardTitle>
-              <CardDescription>配置文本朗读的播放速率（修改自动保存）</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid gap-2">
-                <div className="flex justify-between text-xs">
-                  <Label>语速倍率</Label>
-                  <span className="font-mono text-muted-foreground">{value.ttsRate ?? 1}x</span>
-                </div>
-                <Slider
-                  thumbLabel="语速倍率"
+                {desktop && (
+                  <SettingRow title="显示分栏" description="宽屏桌面阅读时可切换双栏对照。">
+                    <SettingSegmented
+                      ariaLabel="显示分栏"
+                      value={value.columns ?? 1}
+                      onChange={(columns) => patchInstant({ columns })}
+                      options={[
+                        { value: 1, label: '单栏' },
+                        { value: 2, label: '双栏' },
+                      ] as const}
+                    />
+                  </SettingRow>
+                )}
+
+                <SettingRow title="中文转换" description="阅读时自动转换中文简繁体显示。">
+                  <SettingSegmented
+                    ariaLabel="中文转换"
+                    value={value.chinese ?? 'original'}
+                    onChange={(chinese) => patchInstant({ chinese })}
+                    options={[
+                      { value: 'original', label: '原文' },
+                      { value: 'simplified', label: '简体' },
+                      { value: 'traditional', label: '繁体' },
+                    ] as const}
+                  />
+                </SettingRow>
+              </SettingGroup>
+
+              <SettingGroup title="语音朗读 (TTS)">
+                <SettingSliderRow
+                  title="朗读语速"
+                  description="调节正文朗读的播放倍率。"
+                  value={value.ttsRate ?? 1}
+                  valueLabel={`${(value.ttsRate ?? 1).toFixed(1)}x`}
                   min={0.6}
                   max={1.6}
                   step={0.1}
-                  value={[value.ttsRate ?? 1]}
-                  onValueChange={([ttsRate]) => patchInstant({ ttsRate })}
+                  defaultValue={1}
+                  onChange={(ttsRate) => patchInstant({ ttsRate })}
                 />
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
+              </SettingGroup>
+            </div>
+          )}
 
-        <TabsContent value="sync" className="space-y-5">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Share2 className="size-4 text-primary" />
-                设备配对与状态
-              </CardTitle>
-              <CardDescription>连接另一台设备，或用加密恢复包导入同步配置。</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <DevicePairing
-                status={syncStatus}
-                onStatus={setSyncStatus}
-                onImported={() => void api.getSettings().then(setValue).catch(() => undefined)}
-              />
-              <section aria-labelledby="paired-devices-title" className="space-y-2 rounded-lg border p-3">
-                <h3 id="paired-devices-title" className="text-sm font-semibold">已配对设备</h3>
+          {section === 'sync' && (
+            <div className="space-y-6">
+              <SyncCenter status={syncStatus} onStatus={setSyncStatus} />
+
+              <SettingGroup
+                title="同步选项"
+                description="所有书籍与阅读数据在上传前均于本机端到端加密。更改后点击底部“保存配置”生效。"
+              >
+                <SettingRow
+                  title="同步范围"
+                  description="开启书库同步后，将同步书籍、封面、进度、书摘、书签、分类与阅读时长。"
+                >
+                  <SettingSegmented
+                    ariaLabel="同步范围"
+                    value={value.syncLibrary ? 'library' : 'settings'}
+                    onChange={(choice) => patch({ syncLibrary: choice === 'library' })}
+                    options={[
+                      { value: 'settings', label: '仅配置' },
+                      { value: 'library', label: '配置与书库' },
+                    ] as const}
+                  />
+                </SettingRow>
+                <SettingSwitchRow
+                  title="本机自动同步"
+                  description="应用运行时每 30 秒检查更新；离线修改保留在本地，联网后自动重试。"
+                  checked={value.autoSync !== false}
+                  onChange={(autoSync) => patch({ autoSync })}
+                />
+              </SettingGroup>
+
+              {desktop ? (
+                <SettingGroup
+                  title="云端存储后端"
+                  description="使用自有的 S3 兼容对象存储或 WebDAV 空间作为多端同步介质。"
+                >
+                  <SettingRow title="存储协议" description="选择同步数据的远程存储服务。">
+                    <SettingSegmented
+                      ariaLabel="存储协议"
+                      value={value.syncBackend ?? ''}
+                      onChange={(syncBackend) => patch({ syncBackend })}
+                      options={[
+                        { value: '', label: '未配置' },
+                        { value: 's3', label: 'S3 兼容' },
+                        { value: 'webdav', label: 'WebDAV' },
+                      ] as const}
+                    />
+                  </SettingRow>
+
+                  {value.syncBackend && (
+                    <div className="space-y-3.5 px-4 py-4">
+                      <div className="grid gap-1.5">
+                        <Label htmlFor="sync-endpoint" className="text-xs">
+                          服务端地址 (Endpoint)
+                        </Label>
+                        <Input
+                          id="sync-endpoint"
+                          type="url"
+                          value={value.syncEndpoint ?? ''}
+                          onChange={(event) => patch({ syncEndpoint: event.target.value })}
+                          placeholder={
+                            value.syncBackend === 's3'
+                              ? 'https://s3.example.com'
+                              : 'https://dav.example.com/leeef'
+                          }
+                        />
+                      </div>
+
+                      {value.syncBackend === 'webdav' && (
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="grid gap-1.5">
+                            <Label htmlFor="sync-webdav-user" className="text-xs">用户名</Label>
+                            <Input
+                              id="sync-webdav-user"
+                              value={value.syncUsername ?? ''}
+                              onChange={(event) => patch({ syncUsername: event.target.value })}
+                            />
+                          </div>
+                          <div className="grid gap-1.5">
+                            <Label htmlFor="sync-webdav-pass" className="text-xs">密码</Label>
+                            <PasswordInput
+                              id="sync-webdav-pass"
+                              value={value.syncPassword ?? ''}
+                              onChange={(event) => patch({ syncPassword: event.target.value })}
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {value.syncBackend === 's3' && (
+                        <>
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="grid gap-1.5">
+                              <Label htmlFor="sync-s3-bucket" className="text-xs">存储桶 (Bucket)</Label>
+                              <Input
+                                id="sync-s3-bucket"
+                                value={value.syncBucket ?? ''}
+                                onChange={(event) => patch({ syncBucket: event.target.value })}
+                              />
+                            </div>
+                            <div className="grid gap-1.5">
+                              <Label htmlFor="sync-s3-region" className="text-xs">区域 (Region)</Label>
+                              <Input
+                                id="sync-s3-region"
+                                value={value.syncRegion ?? 'us-east-1'}
+                                onChange={(event) => patch({ syncRegion: event.target.value })}
+                              />
+                            </div>
+                          </div>
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="grid gap-1.5">
+                              <Label htmlFor="sync-s3-ak" className="text-xs">Access Key</Label>
+                              <Input
+                                id="sync-s3-ak"
+                                value={value.syncAccessKey ?? ''}
+                                onChange={(event) => patch({ syncAccessKey: event.target.value })}
+                              />
+                            </div>
+                            <div className="grid gap-1.5">
+                              <Label htmlFor="sync-s3-sk" className="text-xs">Secret Key</Label>
+                              <PasswordInput
+                                id="sync-s3-sk"
+                                value={value.syncSecretKey ?? ''}
+                                onChange={(event) => patch({ syncSecretKey: event.target.value })}
+                              />
+                            </div>
+                          </div>
+                          <div className="grid gap-1.5">
+                            <Label htmlFor="sync-s3-prefix" className="text-xs">对象前缀 (Prefix)</Label>
+                            <Input
+                              id="sync-s3-prefix"
+                              value={value.syncPrefix ?? 'leeef'}
+                              onChange={(event) => patch({ syncPrefix: event.target.value })}
+                            />
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </SettingGroup>
+              ) : (
+                <div className="flex items-start gap-3 rounded-xl border border-dashed border-border/80 bg-muted/20 px-4 py-3.5 text-xs leading-relaxed text-muted-foreground">
+                  <MonitorSmartphone className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <p>
+                    云端存储凭据在桌面端统一配置，手机端通过下方设备配对或恢复包安全接收。
+                  </p>
+                </div>
+              )}
+
+              <SettingGroup
+                title="已配对设备"
+                description="通过局域网直连、扫码或加密恢复包将多台设备加入同一同步空间。"
+                action={
+                  <DevicePairing
+                    status={syncStatus}
+                    onStatus={setSyncStatus}
+                    onImported={() =>
+                      void api
+                        .getSettings()
+                        .then((settings) => {
+                          persistedRef.current = settings
+                          setValue(settings)
+                          setDirty(false)
+                        })
+                        .catch(() => undefined)
+                    }
+                  />
+                }
+              >
                 {pairedDevices.length > 0 ? (
-                  <ul className="divide-y">
+                  <ul className="divide-y divide-border/60" aria-label="已配对设备">
                     {pairedDevices.map((device) => (
-                      <li key={device.id} className="flex items-start gap-2 py-2 text-sm first:pt-0 last:pb-0">
-                        <MonitorSmartphone className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                        <span className="min-w-0 break-words">
-                          {device.name || '未知设备'}
-                          {(!device.name || pairedDevices.some((peer) => peer.id !== device.id && peer.name === device.name)) && (
-                            <span className="ml-1.5 text-xs text-muted-foreground"> {device.id.slice(0, 8)}</span>
-                          )}
-                        </span>
+                      <li key={device.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <MonitorSmartphone className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                          <span className="min-w-0 truncate font-medium text-foreground">
+                            {device.name || '未知设备'}
+                          </span>
+                        </div>
+                        {(!device.name ||
+                          pairedDevices.some((peer) => peer.id !== device.id && peer.name === device.name)) && (
+                          <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                            {device.id.slice(0, 8)}
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-xs text-muted-foreground">{syncStatus ? '暂无已配对设备。' : '尚未取得设备列表。'}</p>
+                  <p className="px-4 py-4 text-xs text-muted-foreground">
+                    {syncStatus ? '暂无已配对设备，点击右上角「配对新设备」开始连接。' : '正在读取设备列表…'}
+                  </p>
                 )}
-              </section>
-              <SyncCenter status={syncStatus} onStatus={setSyncStatus} />
-            </CardContent>
-          </Card>
-
-          {desktop ? (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <Cloud className="size-4 text-primary" />
-                  云端存储与多端同步后端
-                </CardTitle>
-                <CardDescription>
-                  配置 S3 兼容对象存储或 WebDAV 空间，同步阅读设置与服务配置；开启书库同步后，还会同步书籍、进度、书摘和分类
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <SettingChoices
-                  label="存储协议"
-                  value={value.syncBackend ?? ''}
-                  onChange={(syncBackend) => patch({ syncBackend })}
-                  options={[
-                    { value: '', label: '未配置' },
-                    { value: 's3', label: 'S3 兼容存储' },
-                    { value: 'webdav', label: 'WebDAV' },
-                  ] as const}
-                />
-                {value.syncBackend ? (
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="sync-endpoint">服务端地址 (Endpoint)</Label>
-                    <Input
-                      id="sync-endpoint"
-                      type="url"
-                      value={value.syncEndpoint ?? ''}
-                      onChange={(event) => patch({ syncEndpoint: event.target.value })}
-                      placeholder={
-                        value.syncBackend === 's3'
-                          ? 'https://s3.example.com'
-                          : 'https://dav.example.com/leeef'
-                      }
-                    />
-                  </div>
-                ) : null}
-                {value.syncBackend === 'webdav' ? (
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="grid gap-1.5">
-                      <Label>用户名</Label>
-                      <Input
-                        value={value.syncUsername ?? ''}
-                        onChange={(event) => patch({ syncUsername: event.target.value })}
-                      />
-                    </div>
-                    <div className="grid gap-1.5">
-                      <Label>密码</Label>
-                      <PasswordInput
-                        value={value.syncPassword ?? ''}
-                        onChange={(event) => patch({ syncPassword: event.target.value })}
-                      />
-                    </div>
-                  </div>
-                ) : null}
-                {value.syncBackend === 's3' ? (
-                  <>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="grid gap-1.5">
-                        <Label>存储桶 (Bucket)</Label>
-                        <Input
-                          value={value.syncBucket ?? ''}
-                          onChange={(event) => patch({ syncBucket: event.target.value })}
-                        />
-                      </div>
-                      <div className="grid gap-1.5">
-                        <Label>区域 (Region)</Label>
-                        <Input
-                          value={value.syncRegion ?? 'us-east-1'}
-                          onChange={(event) => patch({ syncRegion: event.target.value })}
-                        />
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="grid gap-1.5">
-                        <Label>Access Key</Label>
-                        <Input
-                          value={value.syncAccessKey ?? ''}
-                          onChange={(event) => patch({ syncAccessKey: event.target.value })}
-                        />
-                      </div>
-                      <div className="grid gap-1.5">
-                        <Label>Secret Key</Label>
-                        <PasswordInput
-                          value={value.syncSecretKey ?? ''}
-                          onChange={(event) => patch({ syncSecretKey: event.target.value })}
-                        />
-                      </div>
-                    </div>
-                    <div className="grid gap-1.5">
-                      <Label>对象前缀 (Prefix)</Label>
-                      <Input
-                        value={value.syncPrefix ?? 'leeef'}
-                        onChange={(event) => patch({ syncPrefix: event.target.value })}
-                      />
-                    </div>
-                  </>
-                ) : null}
-              </CardContent>
-            </Card>
-          ) : null}
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">书籍与阅读数据同步</CardTitle>
-              <CardDescription>
-                使用已配置的 S3 / WebDAV 同步书籍、封面、进度、书摘、书签、分类与阅读时长。
-                首次开启会上传本地书库，已配对设备会自动下载。所有内容在上传前加密。
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <SettingChoices
-                label="同步范围"
-                value={value.syncLibrary ? 'library' : 'settings'}
-                onChange={(choice) => patch({ syncLibrary: choice === 'library' })}
-                options={[
-                  { value: 'settings', label: '仅配置' },
-                  { value: 'library', label: '配置、书籍与阅读数据' },
-                ]}
-              />
-              <SettingSwitch
-                label="本机自动同步"
-                checked={value.autoSync !== false}
-                onChange={(autoSync) => patch({ autoSync })}
-              />
-              <p className="text-xs text-muted-foreground">保存后生效。自动同步在应用运行时每 30 秒检查一次；离线修改保留在本地，联网后重试。</p>
-            </CardContent>
-          </Card>
-
-          {desktop ? (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <NotebookPen className="size-4 text-primary" />
-                  EdgeEver 笔记同步
-                </CardTitle>
-                <CardDescription>
-                  每本书同步到同一篇笔记。同步会覆盖书摘区，保留标题、标签和书摘区外的内容。
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <SettingSwitch
-                  label="自动同步书摘到 EdgeEver"
-                  checked={value.edgeEverEnabled === true}
-                  onChange={(edgeEverEnabled) => patch({ edgeEverEnabled })}
-                />
-                <p className="text-xs text-muted-foreground">首次开启并保存配置后，已有书摘会自动同步到目标笔记本。</p>
-                <div className="grid gap-1.5">
-                  <Label htmlFor="edgeever-endpoint">实例地址</Label>
-                  <Input
-                    id="edgeever-endpoint"
-                    type="url"
-                    value={value.edgeEverEndpoint ?? ''}
-                    onChange={(event) => patch({ edgeEverEndpoint: event.target.value, edgeEverNotebookLabel: undefined })}
-                    placeholder="https://notes.example.com"
-                  />
-                </div>
-                <div className="grid gap-1.5">
-                  <Label htmlFor="edgeever-token">API Token</Label>
-                  <PasswordInput
-                    id="edgeever-token"
-                    value={value.edgeEverToken ?? ''}
-                    onChange={(event) => patch({ edgeEverToken: event.target.value })}
-                  />
-                  <p className="text-xs text-muted-foreground">需要 read:notebooks、read:memos 和 write:memos 权限。</p>
-                </div>
-                <div className="grid gap-1.5">
-                  <Label htmlFor="edgeever-notebook">目标笔记本</Label>
-                  <Select
-                    value={value.edgeEverNotebookId?.trim() || 'inbox-default'}
-                    onValueChange={(id) => patch({
-                      edgeEverNotebookId: id === 'inbox-default' ? '' : id,
-                      edgeEverNotebookLabel: edgeEverNotebooks.find((notebook) => notebook.id === id),
-                    })}
-                  >
-                    <SelectTrigger id="edgeever-notebook" className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="inbox-default">等待分类（默认）</SelectItem>
-                      {edgeEverNotebooks.map((nb) => (
-                        <SelectItem key={nb.id} value={nb.id}>
-                          {nb.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={edgeEverBusy}
-                    onClick={() => {
-                      setEdgeEverBusy(true)
-                      void api
-                        .edgeEverNotebooks(value)
-                        .then(setEdgeEverNotebooks)
-                        .then(() => api.edgeEverTest(value))
-                        .then((result) => toast.success(result.message))
-                        .catch((cause) => toast.error(String(cause)))
-                        .finally(() => setEdgeEverBusy(false))
-                    }}
-                  >
-                    测试连接并加载笔记本
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={edgeEverBusy || !value.edgeEverEnabled || !value.edgeEverEndpoint?.trim() || !value.edgeEverToken?.trim()}
-                    onClick={() => {
-                      setEdgeEverBusy(true)
-                      void prepareEdgeEverExcerptChapters()
-                        .then(() => api.saveSettings(value))
-                        .then(() => api.edgeEverSyncAll())
-                        .then((result) => {
-                          if (result.errors.length) toast.error(result.errors.join('\n'))
-                          else toast.success(`已同步 ${result.synced} 本，跳过 ${result.skipped} 本`)
-                        })
-                        .catch((cause) => toast.error(String(cause)))
-                        .finally(() => setEdgeEverBusy(false))
-                    }}
-                  >
-                    立即同步全部书摘
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ) : <EdgeEverStatusCard />}
-
-          <LibraryBackup />
-        </TabsContent>
-
-        <TabsContent value="ai" className="space-y-5">
-          {desktop ? (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <Bot className="size-4 text-primary" />
-                  AI 助手模型（仅桌面填写）
-                </CardTitle>
-                <CardDescription>
-                  支持 OpenAI 兼容 API，如 DeepSeek、OpenRouter、xAI 等，填入各自 Base URL 即可
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="grid gap-1.5">
-                  <Label>Endpoint 地址</Label>
-                  <Input
-                    value={value.aiEndpoint ?? ''}
-                    onChange={(event) => patch({ aiEndpoint: event.target.value })}
-                    placeholder="https://api.openai.com/v1"
-                  />
-                </div>
-                <div className="grid gap-1.5">
-                  <Label>API Key</Label>
-                  <PasswordInput
-                    value={value.aiKey ?? ''}
-                    onChange={(event) => patch({ aiKey: event.target.value })}
-                    placeholder="sk-..."
-                  />
-                </div>
-                <div className="grid gap-1.5">
-                  <Label>模型名称</Label>
-                  <Input
-                    value={value.aiModel ?? ''}
-                    onChange={(event) => patch({ aiModel: event.target.value })}
-                    placeholder="gpt-4o-mini 或 deepseek-chat"
-                  />
-                </div>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="rounded-xl border border-dashed p-4 text-center text-xs text-muted-foreground">
-              AI 与云存储敏感凭据在桌面端统一配置，手机端通过设备配对自动同步。
+              </SettingGroup>
             </div>
           )}
 
-          <McpSettings />
-        </TabsContent>
+          {section === 'backup' && (
+            <div className="space-y-6">
+              <LibraryBackup />
 
-        <TabsContent value="about" className="space-y-5">
-          <AboutCard />
-        </TabsContent>
-      </Tabs>
-    </main>
+              <SettingGroup
+                title="历史版本与误删恢复"
+                description="本机会保留书摘与阅读位置的修改记录，包括同步冲突与删除前的版本。"
+              >
+                <SettingRow
+                  title="浏览本地历史版本"
+                  description="对比并恢复历史书摘或阅读进度；恢复结果会作为新版本参与同步。"
+                >
+                  <LibraryHistory
+                    onRestored={() => {
+                      void api.settingsSyncStatus().then(setSyncStatus).catch(() => undefined)
+                    }}
+                  />
+                </SettingRow>
+              </SettingGroup>
+            </div>
+          )}
+
+          {section === 'integrations' && (
+            <div className="space-y-6">
+              {desktop ? (
+                <SettingGroup
+                  title="AI 助手模型"
+                  description="支持任意 OpenAI 兼容 API（如 OpenAI、DeepSeek、OpenRouter、xAI 等），手机端通过设备配对自动同步。"
+                  action={
+                    <Badge variant={aiConfigured ? 'default' : 'secondary'} className="text-[11px] font-normal">
+                      {aiConfigured ? '已配置' : '未配置'}
+                    </Badge>
+                  }
+                >
+                  <div className="space-y-3.5 px-4 py-4">
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="ai-endpoint" className="text-xs">Endpoint 地址</Label>
+                      <Input
+                        id="ai-endpoint"
+                        type="url"
+                        value={value.aiEndpoint ?? ''}
+                        onChange={(event) => patch({ aiEndpoint: event.target.value })}
+                        placeholder="https://api.openai.com/v1"
+                      />
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="grid gap-1.5">
+                        <Label htmlFor="ai-key" className="text-xs">API Key</Label>
+                        <PasswordInput
+                          id="ai-key"
+                          value={value.aiKey ?? ''}
+                          onChange={(event) => patch({ aiKey: event.target.value })}
+                          placeholder="sk-..."
+                        />
+                      </div>
+                      <div className="grid gap-1.5">
+                        <Label htmlFor="ai-model" className="text-xs">模型名称</Label>
+                        <Input
+                          id="ai-model"
+                          value={value.aiModel ?? ''}
+                          onChange={(event) => patch({ aiModel: event.target.value })}
+                          placeholder="gpt-4o-mini 或 deepseek-chat"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </SettingGroup>
+              ) : (
+                <SettingGroup
+                  title="AI 助手模型"
+                  action={
+                    <Badge variant={aiConfigured ? 'default' : 'secondary'} className="text-[11px] font-normal">
+                      {aiConfigured ? '已同步' : '未配置'}
+                    </Badge>
+                  }
+                >
+                  <div className="flex items-start gap-3 px-4 py-3.5 text-xs leading-relaxed text-muted-foreground">
+                    <MonitorSmartphone className="mt-0.5 size-4 shrink-0 text-primary" />
+                    <p>
+                      AI 与云存储敏感凭据在桌面端统一配置，手机端通过设备配对自动同步。
+                      {value.aiModel ? ` 当前模型：${value.aiModel}` : ''}
+                    </p>
+                  </div>
+                </SettingGroup>
+              )}
+
+              {desktop ? (
+                <SettingGroup
+                  title="EdgeEver 笔记同步"
+                  description="每本书对应一篇笔记；同步仅更新书摘区，保留笔记标题、标签与正文其他内容。"
+                  action={
+                    <Badge variant={edgeEverConfigured ? 'default' : 'secondary'} className="text-[11px] font-normal">
+                      {value.edgeEverEnabled ? (edgeEverConfigured ? '已开启' : '待完善') : '未开启'}
+                    </Badge>
+                  }
+                >
+                  <SettingSwitchRow
+                    title="自动同步书摘到 EdgeEver"
+                    description="首次开启并保存配置后，已有书摘会自动同步到目标笔记本。"
+                    checked={value.edgeEverEnabled === true}
+                    onChange={(edgeEverEnabled) => patch({ edgeEverEnabled })}
+                  />
+                  <div className="space-y-3.5 px-4 py-4">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="grid gap-1.5">
+                        <Label htmlFor="edgeever-endpoint" className="text-xs">实例地址</Label>
+                        <Input
+                          id="edgeever-endpoint"
+                          type="url"
+                          value={value.edgeEverEndpoint ?? ''}
+                          onChange={(event) =>
+                            patch({ edgeEverEndpoint: event.target.value, edgeEverNotebookLabel: undefined })
+                          }
+                          placeholder="https://notes.example.com"
+                        />
+                      </div>
+                      <div className="grid gap-1.5">
+                        <Label htmlFor="edgeever-token" className="text-xs">API Token</Label>
+                        <PasswordInput
+                          id="edgeever-token"
+                          value={value.edgeEverToken ?? ''}
+                          onChange={(event) => patch({ edgeEverToken: event.target.value })}
+                        />
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Token 需要 <code className="font-mono">read:notebooks</code>、
+                      <code className="font-mono">read:memos</code> 和{' '}
+                      <code className="font-mono">write:memos</code> 权限。
+                    </p>
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="edgeever-notebook" className="text-xs">目标笔记本</Label>
+                      <Select
+                        value={value.edgeEverNotebookId?.trim() || 'inbox-default'}
+                        onValueChange={(id) =>
+                          patch({
+                            edgeEverNotebookId: id === 'inbox-default' ? '' : id,
+                            edgeEverNotebookLabel: edgeEverNotebooks.find((notebook) => notebook.id === id),
+                          })
+                        }
+                      >
+                        <SelectTrigger id="edgeever-notebook" className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="inbox-default">等待分类（默认）</SelectItem>
+                          {edgeEverNotebooks.map((nb) => (
+                            <SelectItem key={nb.id} value={nb.id}>
+                              {nb.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 bg-muted/20 px-4 py-3">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={edgeEverBusy}
+                      onClick={() => {
+                        setEdgeEverBusy(true)
+                        void api
+                          .edgeEverNotebooks(value)
+                          .then(setEdgeEverNotebooks)
+                          .then(() => api.edgeEverTest(value))
+                          .then((result) => toast.success(result.message))
+                          .catch((cause) => toast.error(String(cause)))
+                          .finally(() => setEdgeEverBusy(false))
+                      }}
+                    >
+                      测试连接并加载笔记本
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={
+                        edgeEverBusy ||
+                        !value.edgeEverEnabled ||
+                        !value.edgeEverEndpoint?.trim() ||
+                        !value.edgeEverToken?.trim()
+                      }
+                      onClick={() => {
+                        setEdgeEverBusy(true)
+                        const nextValue = value
+                        void prepareEdgeEverExcerptChapters()
+                          .then(() => api.saveSettings(nextValue))
+                          .then(() => {
+                            persistedRef.current = nextValue
+                            setDirty(false)
+                            return api.edgeEverSyncAll()
+                          })
+                          .then((result) => {
+                            if (result.errors.length) toast.error(result.errors.join('\n'))
+                            else toast.success(`已同步 ${result.synced} 本，跳过 ${result.skipped} 本`)
+                          })
+                          .catch((cause) => toast.error(String(cause)))
+                          .finally(() => setEdgeEverBusy(false))
+                      }}
+                    >
+                      <RefreshCw className={cn('size-3.5', edgeEverBusy && 'animate-spin')} />
+                      立即同步全部书摘
+                    </Button>
+                  </div>
+                </SettingGroup>
+              ) : (
+                <EdgeEverStatusCard />
+              )}
+
+              <McpSettings />
+            </div>
+          )}
+
+          {section === 'about' && <AboutCard />}
+        </div>
+
+        {/* Contextual Unsaved Changes Bar */}
+        {dirty && (
+          <div className="pointer-events-none sticky bottom-4 z-20 px-4 md:px-8">
+            <div className="pointer-events-auto mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/95 px-4 py-2.5 shadow-lg backdrop-blur-md">
+              <div className="flex items-center gap-2 text-xs font-medium text-foreground sm:text-sm">
+                <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+                <span>有未保存的服务与同步配置更改</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={saving}
+                  onClick={handleDiscard}
+                >
+                  <Undo2 className="size-3.5" />
+                  放弃
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={saving}
+                  onClick={handleSave}
+                >
+                  <Save className="size-3.5" />
+                  {saving ? '保存中…' : '保存配置'}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
   )
 }

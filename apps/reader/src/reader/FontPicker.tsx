@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { READING_FONTS, resolveFont } from './fonts'
 import { mountReadingFont } from './fontLoader'
@@ -6,9 +7,10 @@ import { mountReadingFont } from './fontLoader'
 type Props = {
   value?: string
   onChange: (fontFamily: string) => void
+  className?: string
 }
 
-export function FontPicker({ value, onChange }: Props) {
+export function FontPicker({ value, onChange, className }: Props) {
   const current = resolveFont(value).id
 
   useEffect(() => {
@@ -29,24 +31,32 @@ export function FontPicker({ value, onChange }: Props) {
   }, [current])
 
   return (
-    <div className="grid grid-cols-2 gap-2">
+    <div className={cn('grid grid-cols-2 gap-2', className)}>
       {READING_FONTS.map((font) => {
         const selected = current === font.id
         return (
           <button
             key={font.id}
             type="button"
+            aria-pressed={selected}
             className={cn(
-              'rounded-lg border px-2.5 py-2 text-left transition-colors',
+              'relative rounded-lg border px-3 py-2 text-left transition-all',
               selected
-                ? 'border-primary bg-primary/10'
-                : 'border-border bg-background/70 hover:bg-muted',
+                ? 'border-primary bg-primary/8 ring-1 ring-primary/25'
+                : 'border-border/80 bg-background/60 hover:border-border hover:bg-muted/60',
             )}
             style={font.family ? { fontFamily: `"${font.family}", ${font.stack}` } : undefined}
             onClick={() => onChange(font.id)}
           >
-            <span className="block text-sm leading-tight">{font.label}</span>
-            <span className="text-muted-foreground mt-0.5 block truncate text-xs">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="truncate text-sm leading-tight font-medium text-foreground">
+                {font.label}
+              </span>
+              {selected && (
+                <Check className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+              )}
+            </div>
+            <span className="mt-1 block truncate text-xs text-muted-foreground">
               {font.sample}
             </span>
           </button>

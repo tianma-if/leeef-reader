@@ -1,12 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
-import { FileUp, Monitor, ScanLine } from 'lucide-react'
+import { ChevronDown, Copy, FileUp, KeyRound, Link2, Monitor, ScanLine } from 'lucide-react'
 import { toast } from 'sonner'
-import { api, isMobile, type PairingHostStatus, type PairingOffer, type PairingPeer, type SettingsSyncStatus } from '../api'
+import {
+  api,
+  isMobile,
+  type PairingHostStatus,
+  type PairingOffer,
+  type PairingPeer,
+  type SettingsSyncStatus,
+} from '../api'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { cn } from '@/lib/utils'
+import { PasswordInput } from './SettingControls'
 
 type JoinAction =
   | { kind: 'peer'; peer: PairingPeer }
@@ -41,7 +58,7 @@ function PairingQr({ qr }: { qr: NonNullable<PairingOffer['qr']> }) {
       ref={canvas}
       width={size}
       height={size}
-      className="mx-auto block h-auto w-56 max-w-full rounded-md [image-rendering:pixelated]"
+      className="mx-auto block h-auto w-52 max-w-full rounded-lg border bg-white p-1.5 shadow-xs [image-rendering:pixelated]"
       role="img"
       aria-label="配对二维码"
     />
@@ -52,10 +69,16 @@ export function DevicePairing({
   status,
   onStatus,
   onImported,
+  triggerVariant = 'outline',
+  triggerSize = 'sm',
+  triggerLabel = '配对新设备',
 }: {
   status: SettingsSyncStatus | null
   onStatus: (status: SettingsSyncStatus) => void
   onImported: () => void
+  triggerVariant?: 'default' | 'outline' | 'secondary'
+  triggerSize?: 'default' | 'sm'
+  triggerLabel?: string
 }) {
   const mobile = isMobile()
   const [open, setOpen] = useState(false)
@@ -71,6 +94,8 @@ export function DevicePairing({
   const [busy, setBusy] = useState<Operation | null>(null)
   const [error, setError] = useState('')
   const [recoveryOpen, setRecoveryOpen] = useState(false)
+  const [cipherOpen, setCipherOpen] = useState(false)
+  const [codeOpen, setCodeOpen] = useState(false)
   const [password, setPassword] = useState('')
   const [packageText, setPackageText] = useState('')
   const [filename, setFilename] = useState('')
@@ -249,6 +274,8 @@ export function DevicePairing({
       setCode('')
       setError('')
       setRecoveryOpen(false)
+      setCipherOpen(false)
+      setCodeOpen(false)
       setReplacement(null)
       setPassword('')
       setPackageText('')
@@ -260,13 +287,18 @@ export function DevicePairing({
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
-        <Button>开始配对</Button>
+        <Button variant={triggerVariant} size={triggerSize}>
+          <Link2 className="size-3.5" />
+          {triggerLabel}
+        </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[86dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>设备配对</DialogTitle>
           <DialogDescription>
-            {mobile ? '在电脑的设置页点击「开始配对」。' : '在手机的设置页点击「开始配对」，然后选择这台电脑或扫描二维码。'}
+            {mobile
+              ? '在电脑的设置页点击「配对新设备」，然后选择该电脑或扫描二维码。'
+              : '在手机的设置页点击「配对新设备」，然后选择这台电脑或扫描二维码。'}
           </DialogDescription>
         </DialogHeader>
 
@@ -278,24 +310,33 @@ export function DevicePairing({
         )}
 
         {busy === 'host' ? (
-          <p className="text-sm text-muted-foreground" role="status">正在开启配对…</p>
+          <p className="py-4 text-center text-sm text-muted-foreground" role="status">
+            正在开启配对…
+          </p>
         ) : offer ? (
-          <section className="grid gap-3 rounded-lg border p-4">
+          <section className="grid gap-3 rounded-xl border border-border/80 bg-muted/20 p-4">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="font-medium">等待另一台设备配对</h3>
+              <h3 className="text-sm font-medium">等待另一台设备配对</h3>
               <Button
                 size="sm"
                 variant="outline"
                 disabled={!!busy}
-                onClick={() => { setPending(null); setOffer(null) }}
+                onClick={() => {
+                  setPending(null)
+                  setOffer(null)
+                }}
               >
                 停止配对
               </Button>
             </div>
             {pending && (
-              <div className="grid gap-2 rounded-lg bg-muted p-3">
-                <p className="text-sm break-words">{pending.deviceName} 请求加入。请核对两台设备上的确认码。</p>
-                <strong className="font-mono text-lg tracking-wider">{pending.verification}</strong>
+              <div className="grid gap-2.5 rounded-lg border border-primary/25 bg-primary/5 p-3">
+                <p className="text-sm break-words">
+                  {pending.deviceName} 请求加入。请核对两台设备上的确认码：
+                </p>
+                <strong className="font-mono text-lg tracking-wider text-foreground">
+                  {pending.verification}
+                </strong>
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" onClick={() => void confirmNearby(true)} disabled={!!busy}>
                     一致，允许加入
@@ -306,74 +347,94 @@ export function DevicePairing({
                 </div>
               </div>
             )}
-            {offer.qr ? <PairingQr qr={offer.qr} /> : <p className="text-sm text-muted-foreground">连接 Wi-Fi 或网线后可生成直连二维码。</p>}
-            <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
-              <span className="text-muted-foreground">配对码</span>
-              <strong className="font-mono tracking-wider">{offer.code}</strong>
+            {offer.qr ? (
+              <PairingQr qr={offer.qr} />
+            ) : (
+              <p className="text-center text-xs text-muted-foreground">
+                连接 Wi-Fi 或网线后可生成直连二维码。
+              </p>
+            )}
+            <div className="flex flex-wrap items-center justify-center gap-2 rounded-lg bg-background/80 px-3 py-2 text-sm">
+              <span className="text-xs text-muted-foreground">配对码</span>
+              <strong className="select-all font-mono tracking-wider">{offer.code}</strong>
             </div>
           </section>
         ) : (
-          <>
-            <section className="grid gap-2">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-medium">附近等待配对的设备</h3>
+          <section className="grid gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-medium">附近等待配对的设备</h3>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!!busy}
+                onClick={() => {
+                  setSearching(true)
+                  setRefresh((v) => v + 1)
+                }}
+              >
+                刷新
+              </Button>
+            </div>
+            {peers.map((peer) => (
+              <Button
+                key={peer.sessionId}
+                variant="outline"
+                className="h-auto justify-start py-2.5 whitespace-normal break-all"
+                disabled={!!busy}
+                onClick={() => requestJoin({ kind: 'peer', peer })}
+              >
+                <Monitor className="size-4 shrink-0" />
+                {peer.name}
+              </Button>
+            ))}
+            {!peers.length && (
+              <p className="rounded-lg border border-dashed px-3 py-4 text-center text-xs text-muted-foreground" role="status">
+                {searching ? '正在查找附近设备…' : searchError || '暂未找到正在等待配对的设备。'}
+              </p>
+            )}
+            {busy === 'peer' && (
+              <div className="grid gap-2 rounded-lg border p-3">
+                <p className="text-sm" role="status">
+                  {verification ? '请在电脑上核对这组确认码并允许加入。' : '正在连接配对设备…'}
+                </p>
+                {verification && <strong className="font-mono text-lg tracking-wider">{verification}</strong>}
                 <Button
                   size="sm"
-                  variant="ghost"
-                  disabled={!!busy}
-                  onClick={() => { setSearching(true); setRefresh((value) => value + 1) }}
+                  variant="outline"
+                  className="w-fit"
+                  onClick={() => void api.pairingCancelJoin().catch((cause) => setError(String(cause)))}
                 >
-                  刷新
+                  取消连接
                 </Button>
               </div>
-              {peers.map((peer) => (
-                <Button
-                  key={peer.sessionId}
-                  variant="outline"
-                  className="h-auto justify-start py-2.5 whitespace-normal break-all"
-                  disabled={!!busy}
-                  onClick={() => requestJoin({ kind: 'peer', peer })}
-                >
-                  <Monitor className="size-4 shrink-0" />
-                  {peer.name}
-                </Button>
-              ))}
-              {!peers.length && (
-                <p className="text-sm text-muted-foreground" role="status">
-                  {searching ? '正在查找附近设备…' : searchError || '暂未找到正在等待配对的设备。'}
-                </p>
-              )}
-              {busy === 'peer' && (
-                <div className="grid gap-2 rounded-lg border p-3">
-                  <p className="text-sm" role="status">
-                    {verification ? '请在电脑上核对这组确认码并允许加入。' : '正在连接配对设备…'}
-                  </p>
-                  {verification && <strong className="font-mono text-lg tracking-wider">{verification}</strong>}
-                  <Button size="sm" variant="outline" className="w-fit"
-                    onClick={() => void api.pairingCancelJoin().catch((cause) => setError(String(cause)))}>
-                    取消连接
-                  </Button>
-                </div>
-              )}
-            </section>
-
-          </>
+            )}
+          </section>
         )}
 
         <div className="flex flex-wrap gap-2">
           {mobile && !offer && (
-            <Button variant="outline" disabled={!!busy} onClick={() => requestJoin({ kind: 'scan' })}>
-              <ScanLine className="size-4" /> 扫码直连
+            <Button variant="outline" size="sm" disabled={!!busy} onClick={() => requestJoin({ kind: 'scan' })}>
+              <ScanLine className="size-3.5" />
+              扫码直连
             </Button>
           )}
-          <Button variant="outline" disabled={!!busy} onClick={() => setRecoveryOpen((value) => !value)} aria-expanded={recoveryOpen}>
-            <FileUp className="size-4" /> {mobile ? '导入配置文件' : '导入或导出配置文件'}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!!busy}
+            onClick={() => setRecoveryOpen((v) => !v)}
+            aria-expanded={recoveryOpen}
+          >
+            <FileUp className="size-3.5" />
+            {mobile ? '导入恢复包' : '加密恢复包（导入 / 导出）'}
           </Button>
         </div>
 
         {replacement && (
-          <section className="grid gap-2 rounded-lg border p-3">
-            <p className="text-sm">本机已有同步空间。确认继续后，新配置可能替换当前同步关系。</p>
+          <section className="grid gap-2.5 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+            <p className="text-xs leading-relaxed">
+              本机已有同步空间。确认继续后，新配置可能替换当前同步关系。
+            </p>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" onClick={() => void execute(replacement, true)}>确认继续</Button>
               <Button size="sm" variant="outline" onClick={() => setReplacement(null)}>取消</Button>
@@ -381,22 +442,32 @@ export function DevicePairing({
           </section>
         )}
 
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
 
         {recoveryOpen && (
-          <section className="grid gap-3 rounded-lg border p-3">
-            <h3 className="font-medium">同步配置恢复包</h3>
-            <p className="text-sm text-muted-foreground">
-              选择另一台设备导出的 .leeef-recovery 文件，输入导出时设置的密码。此操作无需局域网连接。
-            </p>
-            <Input ref={fileInput} type="file" className="hidden" aria-label="配置恢复包文件"
+          <section className="grid gap-3 rounded-xl border border-border/80 bg-muted/20 p-3.5">
+            <div>
+              <h3 className="text-sm font-medium">同步配置恢复包</h3>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                选择另一台设备导出的 .leeef-recovery 文件并输入导出密码，无需局域网连接。
+              </p>
+            </div>
+            <Input
+              ref={fileInput}
+              type="file"
+              className="hidden"
+              aria-label="配置恢复包文件"
               onChange={(event) => {
                 const file = event.currentTarget.files?.[0]
                 event.currentTarget.value = ''
                 if (!file) return
                 setError('')
-                void file.text()
-                  .then((text) => { setPackageText(text); setFilename(file.name) })
+                void file
+                  .text()
+                  .then((text) => {
+                    setPackageText(text)
+                    setFilename(file.name)
+                  })
                   .catch((cause) => setError(String(cause)))
               }}
             />
@@ -404,60 +475,113 @@ export function DevicePairing({
               <Button variant="outline" size="sm" disabled={!!busy} onClick={() => fileInput.current?.click()}>
                 选择本地文件
               </Button>
-              {filename && <span className="break-all text-sm text-muted-foreground">{filename}</span>}
+              {filename && <span className="truncate text-xs text-muted-foreground">{filename}</span>}
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="pairing-recovery-password">恢复密码（至少 12 位）</Label>
-              <Input id="pairing-recovery-password" type="password" value={password}
-                onChange={(event) => setPassword(event.target.value)} autoComplete="off" disabled={!!busy} />
+              <Label htmlFor="pairing-recovery-password" className="text-xs">
+                恢复密码（至少 12 位）
+              </Label>
+              <PasswordInput
+                id="pairing-recovery-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete="off"
+                disabled={!!busy}
+              />
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" disabled={!!busy || !packageText.trim() || password.length < 12}
-                onClick={() => requestJoin({ kind: 'import' })}>
+              <Button
+                size="sm"
+                disabled={!!busy || !packageText.trim() || password.length < 12}
+                onClick={() => requestJoin({ kind: 'import' })}
+              >
                 {busy === 'import' ? '正在导入…' : '导入配置'}
               </Button>
-              <Button size="sm" variant="outline" disabled={!!busy || password.length < 12 || !(status?.paired || status?.configured)}
-                onClick={() => void exportPackage()}>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!!busy || password.length < 12 || !(status?.paired || status?.configured)}
+                onClick={() => void exportPackage()}
+              >
                 {busy === 'export' ? '正在导出…' : '导出加密恢复包'}
               </Button>
             </div>
-            <details>
-              <summary className="cursor-pointer text-sm text-muted-foreground">恢复包密文</summary>
-              <Textarea className="mt-2 font-mono text-xs" aria-label="恢复包密文" value={packageText}
-                onChange={(event) => { setPackageText(event.target.value); setFilename('') }}
-                disabled={!!busy} />
-              <Button variant="ghost" size="sm" disabled={!packageText.trim()}
-                onClick={() => void navigator.clipboard.writeText(packageText)
-                  .then(() => toast.success('恢复包已复制')).catch((cause) => setError(String(cause)))}>
-                复制恢复包
-              </Button>
-            </details>
+
+            <Collapsible open={cipherOpen} onOpenChange={setCipherOpen}>
+              <CollapsibleTrigger asChild>
+                <Button variant="ghost" size="xs" className="px-1 text-muted-foreground">
+                  <ChevronDown className={cn('size-3.5 transition-transform', cipherOpen && 'rotate-180')} />
+                  恢复包密文
+                </Button>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="mt-2 space-y-2">
+                <Textarea
+                  className="font-mono text-xs"
+                  aria-label="恢复包密文"
+                  value={packageText}
+                  onChange={(event) => {
+                    setPackageText(event.target.value)
+                    setFilename('')
+                  }}
+                  disabled={!!busy}
+                />
+                <Button
+                  variant="outline"
+                  size="xs"
+                  disabled={!packageText.trim()}
+                  onClick={() =>
+                    void navigator.clipboard
+                      .writeText(packageText)
+                      .then(() => toast.success('恢复包已复制'))
+                      .catch((cause) => setError(String(cause)))
+                  }
+                >
+                  <Copy className="size-3" />
+                  复制恢复包
+                </Button>
+              </CollapsibleContent>
+            </Collapsible>
           </section>
         )}
 
         {!offer && (
-          <details>
-            <summary className="cursor-pointer text-sm text-muted-foreground">使用配对码</summary>
-            <div className="mt-2 flex gap-2">
+          <Collapsible open={codeOpen} onOpenChange={setCodeOpen}>
+            <CollapsibleTrigger asChild>
+              <Button variant="ghost" size="xs" className="px-1 text-muted-foreground">
+                <KeyRound className="size-3.5" />
+                手动输入 12 位配对码
+                <ChevronDown className={cn('size-3.5 transition-transform', codeOpen && 'rotate-180')} />
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="mt-2 flex gap-2">
               <Input
                 aria-label="12 位配对码"
-                placeholder="12 位配对码"
+                placeholder="输入 12 位配对码"
                 value={code}
                 maxLength={12}
                 disabled={!!busy}
                 className="font-mono uppercase tracking-wider"
-                onChange={(event) => { setCode(event.target.value.toUpperCase()); setError('') }}
+                onChange={(event) => {
+                  setCode(event.target.value.toUpperCase())
+                  setError('')
+                }}
               />
               <Button disabled={!!busy || code.trim().length !== 12} onClick={() => requestJoin({ kind: 'code' })}>
                 加入
               </Button>
-            </div>
-          </details>
+            </CollapsibleContent>
+          </Collapsible>
         )}
 
         {mobile && !offer && (
-          <Button variant="ghost" className="justify-self-start" disabled={!!busy} onClick={() => void beginHosting()}>
-            {busy === 'host' ? '正在开启配对…' : '让另一台设备加入'}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="justify-self-start text-muted-foreground"
+            disabled={!!busy}
+            onClick={() => void beginHosting()}
+          >
+            {busy === 'host' ? '正在开启配对…' : '让另一台设备加入此设备'}
           </Button>
         )}
       </DialogContent>

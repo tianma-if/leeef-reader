@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { NotebookPen } from 'lucide-react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
 import { api, type EdgeEverStatus } from '../api'
+import { SettingGroup } from './SettingControls'
 
 const attemptDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -53,39 +53,47 @@ export function EdgeEverStatusCard() {
 
   const attempt = status?.lastAttempt
   const enabledLabel = status?.enabled
-    ? status.configured ? '已开启' : '已开启，配置未完成'
+    ? status.configured
+      ? '已开启'
+      : '配置未完成'
     : '未开启'
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <NotebookPen className="size-4 text-primary" />
-          EdgeEver 笔记同步
-        </CardTitle>
-        <CardDescription>在桌面端配置，手机通过可信设备同步接收设置。</CardDescription>
-      </CardHeader>
-      <CardContent aria-live="polite">
+    <SettingGroup
+      title="EdgeEver 笔记同步"
+      description="在桌面端配置，手机通过可信设备同步接收设置。"
+      action={
+        status ? (
+          <Badge variant={status.enabled && status.configured ? 'default' : 'secondary'} className="text-[11px] font-normal">
+            {enabledLabel}
+          </Badge>
+        ) : undefined
+      }
+    >
+      <div aria-live="polite">
         {status ? (
-          <dl className="divide-y rounded-lg border px-3 text-sm">
-            <div className="flex justify-between gap-3 py-2.5">
+          <dl className="divide-y divide-border/60 text-sm">
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
               <dt className="shrink-0 text-muted-foreground">书摘同步</dt>
               <dd className="text-right font-medium">{enabledLabel}</dd>
             </div>
-            <div className="flex justify-between gap-3 py-2.5">
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
               <dt className="shrink-0 text-muted-foreground">目标笔记本</dt>
               <dd className="min-w-0 break-words text-right font-medium">
                 {status.notebookName ?? '名称暂不可用'}
               </dd>
             </div>
-            <div className="flex justify-between gap-3 py-2.5">
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
               <dt className="shrink-0 text-muted-foreground">本机最近一次同步</dt>
               <dd className="text-right">
                 <span className={attempt && !attempt.succeeded ? 'font-medium text-destructive' : 'font-medium'}>
-                  {attempt ? attempt.succeeded ? '成功' : '失败' : '暂无同步记录'}
+                  {attempt ? (attempt.succeeded ? '成功' : '失败') : '暂无同步记录'}
                 </span>
                 {attempt && (
-                  <time className="block text-xs text-muted-foreground" dateTime={new Date(attempt.finishedAt).toISOString()}>
+                  <time
+                    className="block text-xs text-muted-foreground"
+                    dateTime={new Date(attempt.finishedAt).toISOString()}
+                  >
                     {attemptDate.format(attempt.finishedAt)}
                   </time>
                 )}
@@ -93,9 +101,11 @@ export function EdgeEverStatusCard() {
             </div>
           </dl>
         ) : (
-          <p className="text-sm text-muted-foreground">{unavailable ? '暂时无法读取同步状态' : '正在读取同步状态…'}</p>
+          <p className="px-4 py-3.5 text-xs text-muted-foreground">
+            {unavailable ? '暂时无法读取同步状态' : '正在读取同步状态…'}
+          </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </SettingGroup>
   )
 }

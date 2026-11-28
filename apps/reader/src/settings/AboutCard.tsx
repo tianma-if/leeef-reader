@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Copy, Info } from 'lucide-react'
+import { BookOpen, Copy } from 'lucide-react'
 import { toast } from 'sonner'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { api } from '../api'
 import { UpdateStatus } from '../update/UpdateStatus'
+import { SettingGroup } from './SettingControls'
 
 const platforms: Record<string, { name: string; webview: string }> = {
   android: { name: 'Android', webview: 'Android System WebView' },
@@ -49,23 +50,30 @@ export function AboutCard() {
 
   useEffect(() => {
     let disposed = false
-    void api.getAppInfo().then((result) => {
-      if (!disposed) setInfo(result)
-    }).catch(() => {
-      if (!disposed) setFailed(true)
-    })
-    return () => { disposed = true }
+    void api
+      .getAppInfo()
+      .then((result) => {
+        if (!disposed) setInfo(result)
+      })
+      .catch(() => {
+        if (!disposed) setFailed(true)
+      })
+    return () => {
+      disposed = true
+    }
   }, [])
 
   const platform = info && platforms[info.platform]
-  const fields = info ? [
-    { label: '应用版本', value: info.version },
-    { label: '操作系统', value: [platform?.name ?? info.platform, info.osVersion].filter(Boolean).join(' ') },
-    { label: '应用架构', value: info.arch },
-    { label: '构建类型', value: info.debug ? '调试构建' : '发布构建' },
-    { label: 'Tauri 版本', value: info.tauriVersion },
-    { label: 'WebView', value: [platform?.webview, info.webviewVersion].filter(Boolean).join(' ') || '未知' },
-  ] : []
+  const fields = info
+    ? [
+        { label: '应用版本', value: info.version },
+        { label: '操作系统', value: [platform?.name ?? info.platform, info.osVersion].filter(Boolean).join(' ') },
+        { label: '应用架构', value: info.arch },
+        { label: '构建类型', value: info.debug ? '调试构建' : '发布构建' },
+        { label: 'Tauri 版本', value: info.tauriVersion },
+        { label: 'WebView', value: [platform?.webview, info.webviewVersion].filter(Boolean).join(' ') || '未知' },
+      ]
+    : []
 
   const copyInfo = async () => {
     const details = fields.map(({ label, value }) => `${label}：${value}`)
@@ -77,40 +85,58 @@ export function AboutCard() {
   }
 
   return (
-    <Card role="region" aria-labelledby="about-title">
-      <CardHeader>
-        <CardTitle className="self-center">
-          <h2 id="about-title" className="flex items-center gap-2">
-            <Info className="size-4 shrink-0 text-primary" aria-hidden="true" />
-            关于 Leeef Reader
-          </h2>
-        </CardTitle>
+    <div className="space-y-6" role="region" aria-labelledby="about-title">
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border/80 bg-card p-5 shadow-2xs">
+        <div className="flex items-center gap-3.5">
+          <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary ring-1 ring-primary/20">
+            <BookOpen className="size-6 stroke-[1.75]" aria-hidden="true" />
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 id="about-title" className="font-heading text-lg font-semibold tracking-tight">
+                Leeef Reader
+              </h2>
+              {info && (
+                <Badge variant="secondary" className="font-mono text-xs font-normal">
+                  v{info.version}
+                </Badge>
+              )}
+            </div>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              本地优先的跨平台电子书阅读与知识沉淀工具
+            </p>
+          </div>
+        </div>
         {info && (
-          <CardAction>
-            <Button variant="outline" size="sm" onClick={() => void copyInfo()}>
-              <Copy aria-hidden="true" />
-              复制信息
-            </Button>
-          </CardAction>
+          <Button variant="outline" size="sm" onClick={() => void copyInfo()}>
+            <Copy className="size-3.5" aria-hidden="true" />
+            复制诊断信息
+          </Button>
         )}
-      </CardHeader>
-      <CardContent className="space-y-4">
+      </section>
+
+      <SettingGroup title="应用更新" description="检查并安装最新版本。">
+        <UpdateStatus />
+      </SettingGroup>
+
+      <SettingGroup title="运行环境" description="反馈问题时可点击上方“复制诊断信息”附带以下参数。">
         {info ? (
-          <dl className="grid select-text grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
+          <dl className="grid select-text grid-cols-2 gap-px bg-border/60 text-sm sm:grid-cols-3">
             {fields.map(({ label, value }) => (
-              <div key={label} className="min-w-0">
-                <dt className="text-xs text-muted-foreground">{label}</dt>
-                <dd className="mt-0.5 wrap-break-word font-medium">{value}</dd>
+              <div key={label} className="min-w-0 bg-card px-4 py-3">
+                <dt className="text-[11px] text-muted-foreground">{label}</dt>
+                <dd className="mt-1 wrap-break-word font-mono text-xs font-medium text-foreground">
+                  {value}
+                </dd>
               </div>
             ))}
           </dl>
         ) : (
-          <p role="status" className="text-sm text-muted-foreground">
+          <p role="status" className="px-4 py-4 text-xs text-muted-foreground">
             {failed ? '无法读取应用信息' : '正在读取应用信息…'}
           </p>
         )}
-        <UpdateStatus />
-      </CardContent>
-    </Card>
+      </SettingGroup>
+    </div>
   )
 }
