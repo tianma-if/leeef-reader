@@ -40,6 +40,8 @@ pub use pairing::{
 const SPACE_KEY: &str = "trusted_sync_space";
 const DEVICES_KEY: &str = "trusted_sync_devices";
 const DEVICE_NAMES_KEY: &str = "trusted_sync_device_names";
+const DEVICE_PROFILES_KEY: &str = "trusted_sync_device_profiles";
+const LOCAL_DEVICE_NAME_KEY: &str = "trusted_sync_local_device_name";
 const VERSIONS_KEY: &str = "trusted_sync_settings_versions";
 const PREVIOUS_BACKEND_KEY: &str = "trusted_sync_previous_backend";
 const DISCOVERY_PORT: u16 = 43781;
@@ -113,6 +115,21 @@ struct ConfigurationEntry {
     modified_by: String,
 }
 
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceProfile {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub platform: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub os_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_seen_at: Option<u64>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ConfigurationDocument {
@@ -121,6 +138,8 @@ struct ConfigurationDocument {
     device_id: String,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     device_names: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    device_profiles: BTreeMap<String, DeviceProfile>,
     entries: BTreeMap<String, ConfigurationEntry>,
 }
 
@@ -165,6 +184,8 @@ struct RecoveryPayload {
 #[serde(rename_all = "camelCase")]
 pub struct SyncStatus {
     pub paired: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current_device: Option<PairedDevice>,
     #[serde(default)]
     pub paired_devices: Vec<PairedDevice>,
     pub configured: bool,
@@ -184,6 +205,14 @@ pub struct SyncStatus {
 pub struct PairedDevice {
     id: String,
     name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    platform: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    os_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    last_seen_at: Option<u64>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -594,10 +623,26 @@ fn apply_trusted_snapshot(
     } else {
         BTreeMap::new()
     };
+    let mut profiles = if same_space {
+        load_device_profiles(&tx)?
+    } else {
+        BTreeMap::new()
+    };
     for (id, name) in &snapshot.configuration.device_names {
         if devices.contains(id) {
             if let Some(name) = clean_device_name(name) {
-                names.insert(id.clone(), name);
+                names.insert(id.clone(), name.clone());
+                profiles.entry(id.clone()).or_default().name = Some(name);
+            }
+        }
+    }
+    for (id, profile) in &snapshot.configuration.device_profiles {
+        if devices.contains(id) {
+            let cleaned = clean_device_profile(profile);
+            let entry = profiles.entry(id.clone()).or_default();
+            merge_device_profile(entry, &cleaned, id == &snapshot.configuration.device_id);
+            if let Some(name) = &entry.name {
+                names.insert(id.clone(), name.clone());
             }
         }
     }
@@ -608,7 +653,7 @@ fn apply_trusted_snapshot(
         SPACE_KEY,
         &serde_json::to_string(&snapshot.space).map_err(|error| error.to_string())?,
     )?;
-    write_roster(&tx, &devices, &names)?;
+    write_roster(&tx, &devices, &names, &profiles)?;
     db::kv_set_on(&tx, "settings", &Value::Object(settings).to_string())?;
     db::kv_set_on(
         &tx,
@@ -1046,7 +1091,7 @@ async fn synchronize_library_with_progress(
             on_library();
         }
     }
-    update_roster(state, &space, |known, _| {
+    update_roster(state, &space, |known, _, _| {
         known.extend(devices);
         Ok(())
     })?;
@@ -1888,6 +1933,7 @@ fn ensure_space(state: &AppState) -> Result<SpaceState, String> {
         &tx,
         &BTreeSet::from([state.device_id.clone()]),
         &BTreeMap::new(),
+        &BTreeMap::new(),
     )?;
     tx.commit().map_err(|error| error.to_string())?;
     Ok(space)
@@ -1915,20 +1961,244 @@ fn load_devices_on(db: &rusqlite::Connection) -> Result<BTreeSet<String>, String
         .unwrap_or_default())
 }
 
+static NATIVE_DEVICE_INFO: std::sync::OnceLock<DeviceProfile> = std::sync::OnceLock::new();
+static DETECTED_DEVICE_INFO: std::sync::OnceLock<DeviceProfile> = std::sync::OnceLock::new();
+
+#[cfg_attr(not(mobile), allow(dead_code))]
+pub fn set_native_device_info(
+    name: Option<String>,
+    model: Option<String>,
+    os_version: Option<String>,
+) {
+    let _ = NATIVE_DEVICE_INFO.set(clean_device_profile(&DeviceProfile {
+        name,
+        platform: Some(std::env::consts::OS.into()),
+        os_version,
+        model,
+        last_seen_at: None,
+    }));
+}
+
+fn detected_os_version() -> Option<String> {
+    match os_info::get().version() {
+        os_info::Version::Unknown => None,
+        version => clean_device_field(&version.to_string(), 32),
+    }
+}
+
+fn detected_hardware_model() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(output) = std::process::Command::new("sysctl")
+            .args(["-n", "hw.model"])
+            .output()
+        {
+            if output.status.success() {
+                if let Ok(text) = String::from_utf8(output.stdout) {
+                    if let Some(model) = clean_device_field(&text, 60) {
+                        return Some(model);
+                    }
+                }
+            }
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(text) = std::fs::read_to_string("/sys/devices/virtual/dmi/id/product_name") {
+            if let Some(model) = clean_device_field(&text, 60).filter(|value| {
+                !matches!(
+                    value.to_ascii_lowercase().as_str(),
+                    "system product name" | "to be filled by o.e.m." | "default string" | "none"
+                )
+            }) {
+                return Some(model);
+            }
+        }
+    }
+    None
+}
+
+fn detected_host_name() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(output) = std::process::Command::new("scutil")
+            .args(["--get", "ComputerName"])
+            .output()
+        {
+            if output.status.success() {
+                if let Ok(text) = String::from_utf8(output.stdout) {
+                    if let Some(name) = clean_device_name(&text) {
+                        return Some(name);
+                    }
+                }
+            }
+        }
+    }
+    hostname::get()
+        .ok()
+        .and_then(|name| name.into_string().ok())
+        .and_then(|name| clean_device_name(name.trim().trim_end_matches(".local")))
+        .filter(|name| {
+            !matches!(
+                name.to_ascii_lowercase().as_str(),
+                "localhost" | "localhost.localdomain"
+            )
+        })
+}
+
+fn platform_fallback_name() -> String {
+    match std::env::consts::OS {
+        "android" => "Android",
+        "ios" => "iPhone / iPad",
+        "macos" => "Mac",
+        "windows" => "Windows",
+        "linux" => "Linux",
+        _ => "Leeef Reader",
+    }
+    .into()
+}
+
+pub(super) fn detected_device_profile() -> DeviceProfile {
+    let base = DETECTED_DEVICE_INFO.get_or_init(|| DeviceProfile {
+        name: detected_host_name(),
+        platform: Some(std::env::consts::OS.into()),
+        os_version: detected_os_version(),
+        model: detected_hardware_model(),
+        last_seen_at: None,
+    });
+    let mut profile = base.clone();
+    if let Some(native) = NATIVE_DEVICE_INFO.get() {
+        if native.model.is_some() {
+            profile.model = native.model.clone();
+        }
+        if native.os_version.is_some() {
+            profile.os_version = native.os_version.clone();
+        }
+        if native.name.is_some() {
+            profile.name = native.name.clone();
+        }
+    }
+    if profile.name.is_none() {
+        profile.name = profile
+            .model
+            .clone()
+            .or_else(|| Some(platform_fallback_name()));
+    }
+    profile
+}
+
+pub(super) fn local_device_profile(state: &AppState) -> DeviceProfile {
+    let mut profile = detected_device_profile();
+    if let Ok(Some(custom)) = db::kv_get(state, LOCAL_DEVICE_NAME_KEY) {
+        if let Some(clean) = clean_device_name(&custom) {
+            profile.name = Some(clean);
+        }
+    }
+    profile
+}
+
+pub(super) fn local_device_name(state: &AppState) -> String {
+    local_device_profile(state)
+        .name
+        .unwrap_or_else(platform_fallback_name)
+}
+
+pub fn set_local_device_name(
+    state: &AppState,
+    runtime: &SyncRuntime,
+    name: Option<String>,
+) -> Result<SyncStatus, String> {
+    let cleaned = name.as_deref().and_then(clean_device_name);
+    if let Some(custom) = &cleaned {
+        db::kv_set(state, LOCAL_DEVICE_NAME_KEY, custom)?;
+    } else {
+        let db = state.db.lock().map_err(|error| error.to_string())?;
+        db::kv_delete_on(&db, LOCAL_DEVICE_NAME_KEY)?;
+    }
+    if let Some(space) = load_space(state)? {
+        let mut profile = local_device_profile(state);
+        profile.last_seen_at = Some(now_millis());
+        let display_name = profile.name.clone().unwrap_or_else(platform_fallback_name);
+        let _ = update_roster(state, &space, |devices, names, profiles| {
+            devices.insert(state.device_id.clone());
+            names.insert(state.device_id.clone(), display_name);
+            profiles.insert(state.device_id.clone(), profile);
+            Ok(())
+        });
+        runtime.trigger();
+    }
+    Ok(runtime.status(state))
+}
+
 fn load_device_names(db: &rusqlite::Connection) -> Result<BTreeMap<String, String>, String> {
     Ok(db::kv_get_on(db, DEVICE_NAMES_KEY)?
         .and_then(|value| serde_json::from_str(&value).ok())
         .unwrap_or_default())
 }
 
-fn clean_device_name(name: &str) -> Option<String> {
-    let name: String = name
+fn load_device_profiles(
+    db: &rusqlite::Connection,
+) -> Result<BTreeMap<String, DeviceProfile>, String> {
+    Ok(db::kv_get_on(db, DEVICE_PROFILES_KEY)?
+        .and_then(|value| serde_json::from_str(&value).ok())
+        .unwrap_or_default())
+}
+
+fn clean_device_field(text: &str, max_len: usize) -> Option<String> {
+    let value: String = text
         .trim()
         .chars()
         .filter(|c| !c.is_control())
-        .take(60)
+        .take(max_len)
         .collect();
-    (!name.is_empty()).then_some(name)
+    (!value.is_empty()).then_some(value)
+}
+
+fn clean_device_name(name: &str) -> Option<String> {
+    clean_device_field(name, 60)
+}
+
+fn clean_device_profile(profile: &DeviceProfile) -> DeviceProfile {
+    DeviceProfile {
+        name: profile.name.as_deref().and_then(clean_device_name),
+        platform: profile
+            .platform
+            .as_deref()
+            .and_then(|value| clean_device_field(value, 32)),
+        os_version: profile
+            .os_version
+            .as_deref()
+            .and_then(|value| clean_device_field(value, 32)),
+        model: profile
+            .model
+            .as_deref()
+            .and_then(|value| clean_device_field(value, 60)),
+        last_seen_at: profile.last_seen_at,
+    }
+}
+
+fn merge_device_profile(
+    existing: &mut DeviceProfile,
+    incoming: &DeviceProfile,
+    authoritative: bool,
+) {
+    let prefer_incoming = authoritative || incoming.last_seen_at > existing.last_seen_at;
+    if incoming.name.is_some() && (prefer_incoming || existing.name.is_none()) {
+        existing.name = incoming.name.clone();
+    }
+    if incoming.platform.is_some() && (prefer_incoming || existing.platform.is_none()) {
+        existing.platform = incoming.platform.clone();
+    }
+    if incoming.os_version.is_some() && (prefer_incoming || existing.os_version.is_none()) {
+        existing.os_version = incoming.os_version.clone();
+    }
+    if incoming.model.is_some() && (prefer_incoming || existing.model.is_none()) {
+        existing.model = incoming.model.clone();
+    }
+    existing.last_seen_at = match (existing.last_seen_at, incoming.last_seen_at) {
+        (Some(a), Some(b)) => Some(a.max(b)),
+        (a, b) => a.or(b),
+    };
 }
 
 fn check_roster_space(db: &rusqlite::Connection, space: &SpaceState) -> Result<(), String> {
@@ -1943,22 +2213,39 @@ fn configuration_document(
     state: &AppState,
     space: &SpaceState,
 ) -> Result<ConfigurationDocument, String> {
-    let mut device_names = {
+    let (mut device_names, mut device_profiles) = {
         let db = state.db.lock().map_err(|error| error.to_string())?;
         check_roster_space(&db, space)?;
-        load_device_names(&db)?
+        (load_device_names(&db)?, load_device_profiles(&db)?)
     };
-    device_names.insert(state.device_id.clone(), pairing::device_name());
+    let mut own_profile = local_device_profile(state);
+    own_profile.last_seen_at = Some(now_millis());
+    let own_name = own_profile
+        .name
+        .clone()
+        .unwrap_or_else(platform_fallback_name);
+    device_names.insert(state.device_id.clone(), own_name);
+    device_profiles.insert(state.device_id.clone(), own_profile);
     Ok(ConfigurationDocument {
         version: 1,
         space_id: space.id.clone(),
         device_id: state.device_id.clone(),
         device_names,
+        device_profiles,
         entries: capture_configuration(state)?,
     })
 }
 
 fn refresh_paired_devices(state: &AppState, status: &mut SyncStatus) {
+    let local_profile = local_device_profile(state);
+    status.current_device = Some(PairedDevice {
+        id: state.device_id.clone(),
+        name: local_profile.name,
+        platform: local_profile.platform,
+        os_version: local_profile.os_version,
+        model: local_profile.model,
+        last_seen_at: status.last_success_at,
+    });
     status.paired = false;
     status.paired_devices.clear();
     let Ok(db) = state.db.lock() else { return };
@@ -1970,13 +2257,23 @@ fn refresh_paired_devices(state: &AppState, status: &mut SyncStatus) {
         return;
     }
     let names = load_device_names(&db).unwrap_or_default();
+    let profiles = load_device_profiles(&db).unwrap_or_default();
     status.paired_devices = load_devices_on(&db)
         .unwrap_or_default()
         .into_iter()
         .filter(|id| id != &state.device_id)
-        .map(|id| PairedDevice {
-            name: names.get(&id).cloned(),
-            id,
+        .map(|id| {
+            let profile = profiles.get(&id);
+            PairedDevice {
+                name: profile
+                    .and_then(|item| item.name.clone())
+                    .or_else(|| names.get(&id).cloned()),
+                platform: profile.and_then(|item| item.platform.clone()),
+                os_version: profile.and_then(|item| item.os_version.clone()),
+                model: profile.and_then(|item| item.model.clone()),
+                last_seen_at: profile.and_then(|item| item.last_seen_at),
+                id,
+            }
         })
         .collect();
     status.paired_devices.sort_by(|a, b| {
@@ -1992,6 +2289,7 @@ fn write_roster(
     db: &rusqlite::Connection,
     devices: &BTreeSet<String>,
     names: &BTreeMap<String, String>,
+    profiles: &BTreeMap<String, DeviceProfile>,
 ) -> Result<(), String> {
     db::kv_set_on(
         db,
@@ -2002,24 +2300,34 @@ fn write_roster(
         db,
         DEVICE_NAMES_KEY,
         &serde_json::to_string(names).map_err(|e| e.to_string())?,
+    )?;
+    db::kv_set_on(
+        db,
+        DEVICE_PROFILES_KEY,
+        &serde_json::to_string(profiles).map_err(|e| e.to_string())?,
     )
 }
 
 fn update_roster<T>(
     state: &AppState,
     space: &SpaceState,
-    update: impl FnOnce(&mut BTreeSet<String>, &mut BTreeMap<String, String>) -> Result<T, String>,
+    update: impl FnOnce(
+        &mut BTreeSet<String>,
+        &mut BTreeMap<String, String>,
+        &mut BTreeMap<String, DeviceProfile>,
+    ) -> Result<T, String>,
 ) -> Result<T, String> {
     let mut db = state.db.lock().map_err(|error| error.to_string())?;
     let tx = db.transaction().map_err(|error| error.to_string())?;
     check_roster_space(&tx, space)?;
     let mut devices = load_devices_on(&tx)?;
     let mut names = load_device_names(&tx)?;
-    let result = update(&mut devices, &mut names)?;
+    let mut profiles = load_device_profiles(&tx)?;
+    let result = update(&mut devices, &mut names, &mut profiles)?;
     if devices.len() > 256 {
         return Err("同步设备数量超出支持范围".into());
     }
-    write_roster(&tx, &devices, &names)?;
+    write_roster(&tx, &devices, &names, &profiles)?;
     tx.commit().map_err(|error| error.to_string())?;
     Ok(result)
 }
@@ -2029,7 +2337,7 @@ fn remember_configuration_devices(
     space: &SpaceState,
     documents: &[ConfigurationDocument],
 ) -> Result<(), String> {
-    update_roster(state, space, |devices, names| {
+    update_roster(state, space, |devices, names, profiles| {
         for document in documents {
             for (id, name) in &document.device_names {
                 if id == &state.device_id || uuid::Uuid::parse_str(id).is_err() {
@@ -2038,9 +2346,30 @@ fn remember_configuration_devices(
                 if let Some(name) = clean_device_name(name) {
                     devices.insert(id.clone());
                     if id == &document.device_id {
-                        names.insert(id.clone(), name);
+                        names.insert(id.clone(), name.clone());
+                        profiles.entry(id.clone()).or_default().name = Some(name);
                     } else {
-                        names.entry(id.clone()).or_insert(name);
+                        names.entry(id.clone()).or_insert_with(|| name.clone());
+                        let entry = profiles.entry(id.clone()).or_default();
+                        if entry.name.is_none() {
+                            entry.name = Some(name);
+                        }
+                    }
+                }
+            }
+            for (id, profile) in &document.device_profiles {
+                if id == &state.device_id || uuid::Uuid::parse_str(id).is_err() {
+                    continue;
+                }
+                let cleaned = clean_device_profile(profile);
+                devices.insert(id.clone());
+                let entry = profiles.entry(id.clone()).or_default();
+                merge_device_profile(entry, &cleaned, id == &document.device_id);
+                if let Some(name) = &entry.name {
+                    if id == &document.device_id {
+                        names.insert(id.clone(), name.clone());
+                    } else {
+                        names.entry(id.clone()).or_insert_with(|| name.clone());
                     }
                 }
             }
@@ -2175,6 +2504,7 @@ mod tests {
             space_id: "space".into(),
             device_id: "remote".into(),
             device_names: BTreeMap::new(),
+            device_profiles: BTreeMap::new(),
             entries: BTreeMap::from([
                 (
                     "theme".into(),
@@ -2225,6 +2555,7 @@ mod tests {
             space_id: "space".into(),
             device_id: "device".into(),
             device_names: BTreeMap::new(),
+            device_profiles: BTreeMap::new(),
             entries: BTreeMap::new(),
         };
         let bytes = encrypt_document(&document, &[7; 32]).unwrap();
@@ -2286,7 +2617,7 @@ mod tests {
         let target = state("recovery-replace-target");
         let old_space = ensure_space(&target).unwrap();
         let old_peer = uuid::Uuid::new_v4().to_string();
-        update_roster(&target, &old_space, |devices, names| {
+        update_roster(&target, &old_space, |devices, names, _| {
             devices.insert(old_peer.clone());
             names.insert(old_peer.clone(), "Old peer".into());
             Ok(())
@@ -2365,13 +2696,14 @@ mod tests {
                 space_id: space.id.clone(),
                 device_id: desktop.device_id.clone(),
                 device_names: BTreeMap::new(),
+                device_profiles: BTreeMap::new(),
                 entries: capture_configuration(&desktop).unwrap(),
             },
         )
         .unwrap();
 
         let tablet_id = uuid::Uuid::new_v4().to_string();
-        update_roster(&desktop, &space, |ids, names| {
+        update_roster(&desktop, &space, |ids, names, _| {
             ids.insert(tablet_id.clone());
             names.insert(tablet_id.clone(), "Test tablet".into());
             Ok(())
@@ -2896,5 +3228,53 @@ mod tests {
         assert!(published.contains(&small.sha256));
         assert!(!published.contains(&large.sha256));
         assert_eq!(library_sync::pending_count(&desktop).unwrap(), 0);
+    }
+
+    #[test]
+    fn custom_device_name_updates_current_device_and_syncs_in_configuration() {
+        let local = state("custom-name-local");
+        let peer = state("custom-name-peer");
+        let space = ensure_space(&local).unwrap();
+        let runtime = SyncRuntime::default();
+
+        let renamed = set_local_device_name(&local, &runtime, Some("书房的 MacBook".into())).unwrap();
+        let current = renamed.current_device.expect("current device present");
+        assert_eq!(current.id, local.device_id);
+        assert_eq!(current.name.as_deref(), Some("书房的 MacBook"));
+        assert_eq!(current.platform.as_deref(), Some(std::env::consts::OS));
+
+        let doc = configuration_document(&local, &space).unwrap();
+        assert_eq!(
+            doc.device_names.get(&local.device_id).map(String::as_str),
+            Some("书房的 MacBook")
+        );
+        let published_profile = doc.device_profiles.get(&local.device_id).unwrap();
+        assert_eq!(published_profile.name.as_deref(), Some("书房的 MacBook"));
+        assert_eq!(
+            published_profile.platform.as_deref(),
+            Some(std::env::consts::OS)
+        );
+        assert!(published_profile.last_seen_at.is_some());
+
+        db::kv_set(&peer, SPACE_KEY, &serde_json::to_string(&space).unwrap()).unwrap();
+        remember_configuration_devices(&peer, &space, &[doc]).unwrap();
+        let peer_status = SyncRuntime::default().status(&peer);
+        assert_eq!(peer_status.paired_devices.len(), 1);
+        assert_eq!(peer_status.paired_devices[0].id, local.device_id);
+        assert_eq!(
+            peer_status.paired_devices[0].name.as_deref(),
+            Some("书房的 MacBook")
+        );
+        assert_eq!(
+            peer_status.paired_devices[0].platform.as_deref(),
+            Some(std::env::consts::OS)
+        );
+        assert!(peer_status.paired_devices[0].last_seen_at.is_some());
+
+        let reset = set_local_device_name(&local, &runtime, Some("   ".into())).unwrap();
+        assert_ne!(
+            reset.current_device.as_ref().and_then(|d| d.name.as_deref()),
+            Some("书房的 MacBook")
+        );
     }
 }

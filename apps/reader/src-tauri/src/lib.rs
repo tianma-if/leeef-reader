@@ -467,6 +467,15 @@ fn settings_sync_status(
 }
 
 #[tauri::command]
+fn set_device_name(
+    state: State<AppState>,
+    runtime: State<trusted_sync::SyncRuntime>,
+    name: Option<String>,
+) -> Result<trusted_sync::SyncStatus, String> {
+    trusted_sync::set_local_device_name(&state, &runtime, name)
+}
+
+#[tauri::command]
 async fn settings_sync_now(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
@@ -578,6 +587,13 @@ pub fn run() {
                 .plugin(tauri_plugin_updater::Builder::new().build())?;
             let root = app.path().app_data_dir().map_err(|e| e.to_string())?;
             std::fs::create_dir_all(&root)?;
+            #[cfg(mobile)]
+            {
+                use tauri_plugin_native_bridge::NativeBridgeExt;
+                if let Ok(info) = app.native_bridge().device_info() {
+                    trusted_sync::set_native_device_info(info.name, info.model, info.os_version);
+                }
+            }
             let state = db::open(root)?;
             let runtime = trusted_sync::SyncRuntime::default();
             trusted_sync::start_background(app.handle().clone(), state.clone(), runtime.clone());
@@ -636,6 +652,7 @@ pub fn run() {
             pairing_stop,
             pairing_cancel_join,
             settings_sync_status,
+            set_device_name,
             library_history,
             library_history_restore,
             settings_sync_now,

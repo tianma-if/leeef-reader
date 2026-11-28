@@ -24,6 +24,30 @@ class NativeBridgePlugin: Plugin {
     self.webView = webview
   }
 
+  @objc public func device_info(_ invoke: Invoke) {
+    DispatchQueue.main.async {
+      let device = UIDevice.current
+      var systemInfo = utsname()
+      uname(&systemInfo)
+      let machine = withUnsafePointer(to: &systemInfo.machine) {
+        $0.withMemoryRebound(to: CChar.self, capacity: 1) {
+          String(validatingUTF8: $0)
+        }
+      }
+      let model: String
+      if let machine, !machine.isEmpty, machine != "arm64", machine != "x86_64" {
+        model = machine
+      } else {
+        model = device.model
+      }
+      invoke.resolve([
+        "name": device.name,
+        "model": model,
+        "osVersion": device.systemVersion,
+      ])
+    }
+  }
+
   @objc public func browse_pairing_devices(_ invoke: Invoke) {
     DispatchQueue.main.async {
       let browser = NWBrowser(for: .bonjourWithTXTRecord(type: "_leeef-pair._tcp", domain: "local."), using: .tcp)

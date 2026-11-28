@@ -43,6 +43,10 @@ pub struct PairingNetworks {
 }
 
 impl<R: Runtime> NativeBridge<R> {
+    pub fn device_info(&self) -> crate::Result<crate::models::NativeDeviceInfo> {
+        Ok(self.0.run_mobile_plugin("device_info", ())?)
+    }
+
     pub async fn scan_pairing_qr(&self) -> crate::Result<Option<String>> {
         #[derive(serde::Deserialize)]
         struct ScannedQr {

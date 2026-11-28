@@ -1,8 +1,9 @@
 use super::{
-    apply_trusted_snapshot, capture_configuration, clean_device_name, configured_backend,
-    decrypt_pairing_snapshot, derive_pairing_key, encrypt_pairing_snapshot, ensure_space,
-    load_space, now_millis, pairing_code, pairing_proof, pairing_transport, sha256_text,
-    update_roster, AppState, ConfigurationDocument, DiscoveryRequest, DiscoveryResponse,
+    apply_trusted_snapshot, capture_configuration, clean_device_name, clean_device_profile,
+    configured_backend, decrypt_pairing_snapshot, derive_pairing_key, encrypt_pairing_snapshot,
+    ensure_space, load_space, local_device_name, local_device_profile, merge_device_profile,
+    now_millis, pairing_code, pairing_proof, pairing_transport, sha256_text, update_roster,
+    AppState, ConfigurationDocument, DeviceProfile, DiscoveryRequest, DiscoveryResponse,
     PairResponse, PairingSnapshot, SyncRuntime, SyncStatus, DISCOVERY_PORT, PAIRING_ALPHABET,
     PAIRING_TTL,
 };
@@ -121,6 +122,8 @@ struct PairRequest {
     device_id: String,
     #[serde(default)]
     device_name: String,
+    #[serde(default)]
+    device_profile: Option<DeviceProfile>,
     client_public_key: String,
     proof: String,
 }
@@ -131,6 +134,8 @@ struct ApprovalRequest {
     session_id: String,
     device_id: String,
     device_name: String,
+    #[serde(default)]
+    device_profile: Option<DeviceProfile>,
     client_public_key: String,
 }
 
@@ -147,7 +152,7 @@ pub async fn start_pairing(state: AppState, runtime: SyncRuntime) -> Result<Pair
     let secret = StaticSecret::random_from_rng(rand::rngs::OsRng);
     let peer = PairingPeer {
         session_id: Uuid::new_v4().to_string(),
-        name: device_name(),
+        name: local_device_name(&state),
         host_public_key: URL_SAFE_NO_PAD.encode(PublicKey::from(&secret).to_bytes()),
         addresses: pairing_transport::host_addresses(),
         port: listener
@@ -209,25 +214,6 @@ pub async fn start_pairing(state: AppState, runtime: SyncRuntime) -> Result<Pair
         expires_at: session.peer.expires_at,
         qr,
     })
-}
-
-pub(super) fn device_name() -> String {
-    hostname::get()
-        .ok()
-        .and_then(|name| name.into_string().ok())
-        .and_then(|name| clean_device_name(name.trim().trim_end_matches(".local")))
-        .filter(|name| !matches!(name.as_str(), "localhost" | "localhost.localdomain"))
-        .unwrap_or_else(|| {
-            match std::env::consts::OS {
-                "android" => "Android",
-                "ios" => "iPhone / iPad",
-                "macos" => "Mac",
-                "windows" => "Windows",
-                "linux" => "Linux",
-                _ => "Leeef Reader",
-            }
-            .into()
-        })
 }
 
 fn make_qr(peer: &PairingPeer, code: &str) -> Result<PairingQr, String> {
@@ -530,6 +516,7 @@ async fn pair_handler(
         &host,
         &request.device_id,
         clean_device_name(&request.device_name),
+        request.device_profile.as_ref().map(clean_device_profile),
         &key,
     )
     .map(Json)
@@ -549,14 +536,22 @@ async fn approval_handler(
     let (verification, key) =
         approval_keys(&shared, &request.session_id, host_public, client_public)
             .map_err(internal)?;
-    let name = clean_device_name(&request.device_name);
-    wait_for_approval(
-        &host.session,
-        name.clone().unwrap_or_else(|| "未知设备".into()),
-        verification,
-    )
-    .await?;
-    complete_pairing(&host, &request.device_id, name, &key).map(Json)
+    let profile = request.device_profile.as_ref().map(clean_device_profile);
+    let name = clean_device_name(&request.device_name)
+        .or_else(|| profile.as_ref().and_then(|item| item.name.clone()));
+    let approval_label = match (
+        name.as_deref(),
+        profile.as_ref().and_then(|item| item.model.as_deref()),
+    ) {
+        (Some(display), Some(model)) if !display.eq_ignore_ascii_case(model) => {
+            format!("{display} ({model})")
+        }
+        (Some(display), _) => display.to_owned(),
+        (None, Some(model)) => model.to_owned(),
+        (None, None) => "未知设备".into(),
+    };
+    wait_for_approval(&host.session, approval_label, verification).await?;
+    complete_pairing(&host, &request.device_id, name, profile, &key).map(Json)
 }
 
 struct PendingRequest<'a> {
@@ -624,6 +619,7 @@ fn complete_pairing(
     host: &PairHostState,
     device_id: &str,
     device_name: Option<String>,
+    device_profile: Option<DeviceProfile>,
     key: &[u8; 32],
 ) -> Result<PairResponse, PairError> {
     let mut completed = host
@@ -637,15 +633,27 @@ fn complete_pairing(
     }
     let space = ensure_space(&host.app_state).map_err(internal)?;
     let entries = capture_configuration(&host.app_state).map_err(internal)?;
-    let response = update_roster(&host.app_state, &space, |devices, names| {
+    let now = now_millis();
+    let mut host_profile = local_device_profile(&host.app_state);
+    host_profile.name = Some(host.session.peer.name.clone());
+    host_profile.last_seen_at = Some(now);
+    let mut incoming_profile = device_profile.unwrap_or_default();
+    if incoming_profile.name.is_none() {
+        incoming_profile.name = device_name.clone();
+    }
+    incoming_profile.last_seen_at = Some(now);
+    let response = update_roster(&host.app_state, &space, |devices, names, profiles| {
         devices.extend([host.app_state.device_id.clone(), device_id.into()]);
-        if let Some(name) = device_name {
+        if let Some(name) = incoming_profile.name.clone().or(device_name) {
             names.insert(device_id.into(), name);
         }
+        let peer_entry = profiles.entry(device_id.into()).or_default();
+        merge_device_profile(peer_entry, &incoming_profile, true);
         names.insert(
             host.app_state.device_id.clone(),
             host.session.peer.name.clone(),
         );
+        profiles.insert(host.app_state.device_id.clone(), host_profile);
         let snapshot = PairingSnapshot {
             space: space.clone(),
             devices: devices.iter().cloned().collect(),
@@ -654,6 +662,7 @@ fn complete_pairing(
                 space_id: space.id.clone(),
                 device_id: host.app_state.device_id.clone(),
                 device_names: names.clone(),
+                device_profiles: profiles.clone(),
                 entries,
             },
         };
@@ -718,10 +727,12 @@ fn code_request(
     code: &str,
     public_key: [u8; 32],
 ) -> Result<PairRequest, String> {
+    let profile = local_device_profile(state);
     Ok(PairRequest {
         session_id: session_id.into(),
         device_id: state.device_id.clone(),
-        device_name: device_name(),
+        device_name: local_device_name(state),
+        device_profile: Some(profile),
         client_public_key: URL_SAFE_NO_PAD.encode(public_key),
         proof: pairing_proof(code, session_id, &state.device_id, &public_key)?,
     })
@@ -821,7 +832,8 @@ pub async fn join_pairing_peer(
         let request = ApprovalRequest {
             session_id: peer.session_id,
             device_id: state.device_id.clone(),
-            device_name: device_name(),
+            device_name: local_device_name(state),
+            device_profile: Some(local_device_profile(state)),
             client_public_key: URL_SAFE_NO_PAD.encode(client_public),
         };
         let response = pairing_transport::exchange(
@@ -968,6 +980,13 @@ mod tests {
                 session_id: offer.session_id.clone(),
                 device_id: phone.device_id.clone(),
                 device_name: "Test phone".into(),
+                device_profile: Some(DeviceProfile {
+                    name: Some("Test phone".into()),
+                    platform: Some("android".into()),
+                    os_version: Some("15".into()),
+                    model: Some("Pixel 9 Pro".into()),
+                    last_seen_at: None,
+                }),
                 client_public_key: URL_SAFE_NO_PAD.encode(client_public),
             };
             let client = TcpStream::connect((Ipv4Addr::LOCALHOST, session.peer.port))
@@ -1010,6 +1029,19 @@ mod tests {
                     host_status.paired_devices[0].name.as_deref(),
                     Some("Test phone")
                 );
+                assert_eq!(
+                    host_status.paired_devices[0].platform.as_deref(),
+                    Some("android")
+                );
+                assert_eq!(
+                    host_status.paired_devices[0].model.as_deref(),
+                    Some("Pixel 9 Pro")
+                );
+                assert_eq!(
+                    host_status.paired_devices[0].os_version.as_deref(),
+                    Some("15")
+                );
+                assert!(host_status.paired_devices[0].last_seen_at.is_some());
                 assert_eq!(load_space(&phone).unwrap().unwrap().id, space.id);
                 assert_eq!(
                     super::super::settings_object(&phone).unwrap()["aiKey"],

@@ -56,6 +56,7 @@ import {
 } from './SettingControls'
 import { EdgeEverStatusCard } from './EdgeEverStatusCard'
 import { DevicePairing } from './DevicePairing'
+import { PairedDevicesList } from './PairedDevicesList'
 import { AboutCard } from './AboutCard'
 
 export type SettingsSection = 'reading' | 'sync' | 'backup' | 'integrations' | 'about'
@@ -299,7 +300,6 @@ export function SettingsScreen({
     setDirty(false)
   }
 
-  const pairedDevices = syncStatus?.pairedDevices ?? []
   const currentMeta = SECTIONS.find((item) => item.id === section) ?? SECTIONS[0]
   const aiConfigured = hasAiCredentials(value)
   const edgeEverConfigured = Boolean(
@@ -736,30 +736,7 @@ export function SettingsScreen({
                   />
                 }
               >
-                {pairedDevices.length > 0 ? (
-                  <ul className="divide-y divide-border/60" aria-label="已配对设备">
-                    {pairedDevices.map((device) => (
-                      <li key={device.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <MonitorSmartphone className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                          <span className="min-w-0 truncate font-medium text-foreground">
-                            {device.name || '未知设备'}
-                          </span>
-                        </div>
-                        {(!device.name ||
-                          pairedDevices.some((peer) => peer.id !== device.id && peer.name === device.name)) && (
-                          <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                            {device.id.slice(0, 8)}
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="px-4 py-4 text-xs text-muted-foreground">
-                    {syncStatus ? '暂无已配对设备，点击右上角「配对新设备」开始连接。' : '正在读取设备列表…'}
-                  </p>
-                )}
+                <PairedDevicesList status={syncStatus} onStatus={setSyncStatus} />
               </SettingGroup>
             </div>
           )}

@@ -11,9 +11,11 @@ import android.graphics.Rect
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.util.Base64
 import android.util.Log
 import android.view.Gravity
@@ -687,6 +689,59 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
         }
         return null
     }
+
+    @Command
+    fun device_info(invoke: Invoke) {
+        val result = JSObject()
+        val deviceName = readAndroidDeviceName()
+        val model = readAndroidDeviceModel()
+        val osVersion = Build.VERSION.RELEASE?.trim()?.takeIf { it.isNotEmpty() }
+        if (deviceName != null) result.put("name", deviceName)
+        if (model != null) result.put("model", model)
+        if (osVersion != null) result.put("osVersion", osVersion)
+        invoke.resolve(result)
+    }
+
+    private fun readAndroidDeviceName(): String? {
+        val resolver = activity.contentResolver
+        val candidates = listOfNotNull(
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
+                    Settings.Global.getString(resolver, Settings.Global.DEVICE_NAME)
+                } else {
+                    null
+                }
+            }.getOrNull(),
+            runCatching { Settings.Secure.getString(resolver, "bluetooth_name") }.getOrNull(),
+        )
+        return candidates
+            .map { it.trim() }
+            .firstOrNull { it.isNotEmpty() && !it.equals("localhost", ignoreCase = true) }
+    }
+
+    private fun readAndroidDeviceModel(): String? {
+        val marketName = readSystemProperty("ro.product.marketname")
+            ?: readSystemProperty("ro.config.marketing_name")
+        if (marketName != null) return marketName
+        val model = Build.MODEL?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val manufacturer = Build.MANUFACTURER?.trim()?.takeIf { it.isNotEmpty() }
+        if (manufacturer == null || model.startsWith(manufacturer, ignoreCase = true)) {
+            return model
+        }
+        val brand = if (manufacturer == manufacturer.lowercase()) {
+            manufacturer.replaceFirstChar { it.uppercase() }
+        } else {
+            manufacturer
+        }
+        return "$brand $model"
+    }
+
+    private fun readSystemProperty(key: String): String? =
+        runCatching {
+            val clazz = Class.forName("android.os.SystemProperties")
+            val getter = clazz.getMethod("get", String::class.java)
+            (getter.invoke(null, key) as? String)?.trim()?.takeIf { it.isNotEmpty() }
+        }.getOrNull()
 
     companion object {
         private const val CAPTURE_TAG = "LeeefCapture"

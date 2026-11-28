@@ -124,9 +124,19 @@ export type EdgeEverSyncResult = {
   errors: string[]
 }
 
+export type PairedDevice = {
+  id: string
+  name: string | null
+  platform?: string | null
+  osVersion?: string | null
+  model?: string | null
+  lastSeenAt?: number | null
+}
+
 export type SettingsSyncStatus = {
   paired: boolean
-  pairedDevices: { id: string; name: string | null }[]
+  currentDevice?: PairedDevice | null
+  pairedDevices: PairedDevice[]
   configured: boolean
   autoSync: boolean
   running: boolean
@@ -303,6 +313,7 @@ export const api = {
   libraryHistory: (beforeId: number | null = null, kind: 'excerpts' | 'reading_progresses' | null = null) => invoke<LibraryHistoryEntry[]>('library_history', { beforeId, kind }),
   libraryHistoryRestore: (id: number, expected: LibraryRevision | null) => invoke<void>('library_history_restore', { id, expected }),
   settingsSyncStatus: () => invoke<SettingsSyncStatus>('settings_sync_status'),
+  setDeviceName: (name: string | null) => invoke<SettingsSyncStatus>('set_device_name', { name }),
   settingsSyncNow: () => invoke<SettingsSyncStatus>('settings_sync_now'),
   settingsRecoveryExport: (password: string) =>
     invoke<string>('settings_recovery_export', { password }),

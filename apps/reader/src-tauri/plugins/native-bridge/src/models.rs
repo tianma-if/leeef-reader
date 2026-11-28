@@ -63,3 +63,11 @@ pub struct MobileUpdateStatus {
     pub bytes_downloaded: Option<u64>,
     pub total_bytes: Option<u64>,
 }
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NativeDeviceInfo {
+    pub name: Option<String>,
+    pub model: Option<String>,
+    pub os_version: Option<String>,
+}
