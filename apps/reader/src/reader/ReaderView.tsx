@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { listen } from '@tauri-apps/api/event'
+import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
 import {
   api,
@@ -30,6 +31,11 @@ import { useReaderChrome } from './useReaderChrome'
 import { createReadingTimer } from './readingTimer'
 import { createWheelTurnState, wheelTurnDirection } from './wheelTurn'
 import { useLibraryRefresh } from '../lib/useLibraryRefresh'
+import {
+  appThemeForReadingTheme,
+  readingThemeForAppMode,
+  rememberLightReadingTheme,
+} from '../lib/appTheme'
 import type { ReadingSource } from '../ai/selectionAgent'
 
 const ReaderAiPanel = lazy(() => import('./ReaderAiPanel').then((module) => ({ default: module.ReaderAiPanel })))
@@ -116,6 +122,8 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
   const searchNavRef = useRef(searchNav)
   searchNavRef.current = searchNav
   const mobile = isMobile()
+  const { theme: appTheme, resolvedTheme, setTheme: setAppTheme } = useTheme()
+  const prevResolvedThemeRef = useRef<string | undefined>(undefined)
   const chrome = useReaderChrome()
   const chromeRef = useRef(chrome)
   chromeRef.current = chrome
@@ -179,6 +187,10 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
   }, [])
 
   const patchSettings = (partial: Partial<Settings>) => {
+    if (partial.theme) {
+      rememberLightReadingTheme(partial.theme)
+      setAppTheme(appThemeForReadingTheme(partial.theme))
+    }
     setSettings((current) => {
       const next = { ...current, ...partial }
       settingsRef.current = next
@@ -194,6 +206,25 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
       return next
     })
   }
+
+  useEffect(() => {
+    const previous = prevResolvedThemeRef.current
+    prevResolvedThemeRef.current = resolvedTheme
+    if (!previous || previous === resolvedTheme || appTheme !== 'system') return
+    if (resolvedTheme !== 'dark' && resolvedTheme !== 'light') return
+    const target = readingThemeForAppMode(resolvedTheme, settingsRef.current.theme)
+    if (settingsRef.current.theme === target) return
+    setSettings((current) => {
+      const next = { ...current, theme: target }
+      settingsRef.current = next
+      const view = viewRef.current
+      if (view) {
+        applyViewLayout(view, next, mobile)
+        void applyReadingFont(view, next)
+      }
+      return next
+    })
+  }, [appTheme, resolvedTheme, mobile])
 
   const turn = (forward: boolean) => {
     const view = viewRef.current

@@ -42,6 +42,12 @@ import {
   type ThemeName,
 } from '../reader/bookStyles'
 import { resolveFont } from '../reader/fonts'
+import {
+  appThemeForReadingTheme,
+  readingThemeForAppMode,
+  rememberLightReadingTheme,
+  resolveAppThemeMode,
+} from '../lib/appTheme'
 import { LibraryBackup } from './LibraryBackup'
 import { LibraryHistory } from './LibraryHistory'
 import { McpSettings } from './McpSettings'
@@ -184,7 +190,7 @@ export function SettingsScreen({
   initialSection?: SettingsSection
 } = {}) {
   const desktop = !isMobile()
-  const { theme: appTheme, setTheme: setAppTheme } = useTheme()
+  const { theme: appTheme, systemTheme, setTheme: setAppTheme } = useTheme()
   const [section, setSection] = useState<SettingsSection>(initialSection)
   const [value, setValue] = useState<Settings>({})
   const [dirty, setDirty] = useState(false)
@@ -408,25 +414,35 @@ export function SettingsScreen({
             <div className="space-y-6">
               <ReadingPreview
                 value={value}
-                onReset={() =>
+                onReset={() => {
+                  rememberLightReadingTheme('paper')
+                  setAppTheme('light')
                   patchInstant({
                     theme: 'paper',
                     fontFamily: DEFAULT_FONT_FAMILY,
                     fontSize: DEFAULT_FONT_SIZE,
                     lineHeight: DEFAULT_LINE_HEIGHT,
                   })
-                }
+                }}
               />
 
               <SettingGroup title="应用界面">
                 <SettingRow
                   title="外观模式"
-                  description="控制主界面配色，不影响阅读底色。"
+                  description="切换整个应用的日间与夜间外观，并同步阅读底色。"
                 >
                   <SettingSegmented
                     ariaLabel="应用外观"
                     value={appTheme ?? 'system'}
-                    onChange={setAppTheme}
+                    onChange={(nextMode) => {
+                      setAppTheme(nextMode)
+                      if (value.theme) rememberLightReadingTheme(value.theme)
+                      const resolved = resolveAppThemeMode(nextMode, systemTheme)
+                      const nextReadingTheme = readingThemeForAppMode(resolved, value.theme)
+                      if (value.theme !== nextReadingTheme) {
+                        patchInstant({ theme: nextReadingTheme })
+                      }
+                    }}
                     options={[
                       { value: 'system', label: '自动', icon: <Monitor className="size-3.5" /> },
                       { value: 'light', label: '浅色', icon: <Sun className="size-3.5" /> },
@@ -437,7 +453,7 @@ export function SettingsScreen({
               </SettingGroup>
 
               <SettingGroup title="阅读样式">
-                <SettingRow title="阅读底色" description="选择阅读正文的纸张质感与对比度。" vertical>
+                <SettingRow title="阅读底色" description="选择阅读正文的纸张质感与对比度，切换夜间/日间时同步应用外观。" vertical>
                   <div className="grid grid-cols-3 gap-2.5">
                     {(['paper', 'sepia', 'night'] as const).map((key) => {
                       const swatch = THEMES[key]
@@ -447,7 +463,11 @@ export function SettingsScreen({
                           key={key}
                           type="button"
                           aria-pressed={selected}
-                          onClick={() => patchInstant({ theme: key })}
+                          onClick={() => {
+                            rememberLightReadingTheme(key)
+                            setAppTheme(appThemeForReadingTheme(key))
+                            patchInstant({ theme: key })
+                          }}
                           className={cn(
                             'group relative flex cursor-pointer flex-col overflow-hidden rounded-lg border text-left transition-all',
                             selected

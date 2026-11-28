@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useEffectEvent, useState } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { onBackButtonPress } from '@tauri-apps/api/app'
 import { listen } from '@tauri-apps/api/event'
 import { toast } from 'sonner'
@@ -12,11 +12,16 @@ import {
 import { api, isAndroid, type Book, type ReadingDestination } from './api'
 import { Button } from '@/components/ui/button'
 import { LibraryScreen } from './library/LibraryScreen'
+import {
+  LAST_OPENED_BOOK_STORAGE_KEY,
+  OPEN_LAST_BOOK_STORAGE_KEY,
+} from './library/LibraryDrawerMenu'
 import { NotesScreen } from './notes/NotesScreen'
 import { ReaderView } from './reader/ReaderView'
 import { SettingsScreen, type SettingsSection } from './settings/SettingsScreen'
 import { StatsScreen } from './stats/StatsScreen'
 import { UpdateCoordinator } from './update/UpdateCoordinator'
+import { AppThemeCoordinator } from './lib/appTheme'
 import './App.css'
 import { useLibraryRefresh } from './lib/useLibraryRefresh'
 
@@ -42,7 +47,18 @@ function App() {
   const [preview, setPreview] = useState<ReadingDestination | null>(null)
   const [readerVersion, setReaderVersion] = useState(0)
   const [books, setBooks] = useState<Book[]>([])
+  const autoOpenedLastBook = useRef(false)
   const readerOpen = open !== null || preview !== null
+
+  const openBook = (book: Book, locator?: string) => {
+    setOpenLocator(locator)
+    setOpen(book)
+    try {
+      localStorage.setItem(LAST_OPENED_BOOK_STORAGE_KEY, book.id)
+    } catch {
+      // Ignore storage errors in restricted environments.
+    }
+  }
 
   const closeReader = () => {
     if (preview) {
@@ -82,7 +98,22 @@ function App() {
   useLibraryRefresh(() => api.listBooks().then(setBooks))
 
   useEffect(() => {
-    void api.listBooks().then(setBooks).catch(() => undefined)
+    void api.listBooks().then((list) => {
+      setBooks(list)
+      if (autoOpenedLastBook.current) return
+      autoOpenedLastBook.current = true
+      try {
+        if (localStorage.getItem(OPEN_LAST_BOOK_STORAGE_KEY) !== 'true') return
+        const lastId = localStorage.getItem(LAST_OPENED_BOOK_STORAGE_KEY)
+        if (!lastId) return
+        const target = list.find((book) => book.id === lastId)
+        if (target) {
+          setOpen((current) => current ?? target)
+        }
+      } catch {
+        // Ignore storage errors.
+      }
+    }).catch(() => undefined)
   }, [open, tab])
 
   useEffect(() => {
@@ -142,6 +173,7 @@ function App() {
 
   return (
     <>
+      <AppThemeCoordinator />
       <UpdateCoordinator />
       {preview ? (
         <ReaderView
@@ -198,9 +230,12 @@ function App() {
           <div className="min-h-0 flex-1 overflow-y-auto">
             {tab === 'library' ? (
               <LibraryScreen
-                onOpen={(book) => {
-                  setOpenLocator(undefined)
-                  setOpen(book)
+                onOpen={(book) => openBook(book)}
+                onNavigate={(nextTab, nextSettingsSection) => {
+                  if (nextTab === 'settings') {
+                    setSettingsSection(nextSettingsSection ?? 'reading')
+                  }
+                  setTab(nextTab)
                 }}
               />
             ) : null}
@@ -208,10 +243,7 @@ function App() {
               <NotesScreen
                 onOpenBook={(id, locator) => {
                   const book = books.find((item) => item.id === id)
-                  if (book) {
-                    setOpenLocator(locator)
-                    setOpen(book)
-                  }
+                  if (book) openBook(book, locator)
                 }}
               />
             ) : null}
@@ -219,10 +251,7 @@ function App() {
               <StatsScreen
                 onOpenBook={(id) => {
                   const book = books.find((item) => item.id === id)
-                  if (book) {
-                    setOpenLocator(undefined)
-                    setOpen(book)
-                  }
+                  if (book) openBook(book)
                 }}
               />
             ) : null}

@@ -1,13 +1,15 @@
 import type { CSSProperties } from "react"
+import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
 const bottomOffset = "calc(16px + max(env(safe-area-inset-bottom, 0px), var(--leeef-safe-bottom, 0px)))"
 
 const Toaster = ({ ...props }: ToasterProps) => {
+  const { resolvedTheme } = useTheme()
   return (
     <Sonner
-      theme="light"
+      theme={(resolvedTheme === "dark" ? "dark" : "light") as ToasterProps["theme"]}
       className="toaster group"
       icons={{
         success: (

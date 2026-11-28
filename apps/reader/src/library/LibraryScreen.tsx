@@ -6,9 +6,11 @@ import {
   FolderPlus,
   LayoutGrid,
   List as ListIcon,
+  Loader2,
   MoreVertical,
   Plus,
   SlidersHorizontal,
+  SquareCheck,
   Tag as TagIcon,
   Trash2,
   Upload,
@@ -38,11 +40,14 @@ import {
 } from '@/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { CoverImage } from './CoverImage'
+import { LibraryDrawerMenu, type LibraryNavTarget } from './LibraryDrawerMenu'
 import { useLibraryRefresh } from '../lib/useLibraryRefresh'
 import { importBatch, type ImportFailure } from './importBatch'
+import type { SettingsSection } from '../settings/SettingsScreen'
 
 type Props = {
   onOpen: (book: Book) => void
+  onNavigate?: (tab: LibraryNavTarget, settingsSection?: SettingsSection) => void
 }
 
 const ACCEPT = '.epub,.txt,.mobi,.azw3,.fb2,.pdf,application/epub+zip,text/plain,application/pdf'
@@ -58,7 +63,7 @@ const decodeBase64 = (data: string) => {
   return bytes
 }
 
-export function LibraryScreen({ onOpen }: Props) {
+export function LibraryScreen({ onOpen, onNavigate }: Props) {
   const [books, setBooks] = useState<Book[]>([])
   const [tags, setTags] = useState<Tag[]>([])
   const [shelves, setShelves] = useState<Shelf[]>([])
@@ -292,6 +297,47 @@ export function LibraryScreen({ onOpen }: Props) {
     </Button>
   )
 
+  const importIconButton = isAndroid() ? (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      disabled={busy}
+      aria-label={busy ? '导入中' : '导入书籍'}
+      title={busy ? '导入中…' : '导入书籍'}
+      onClick={() => void onAndroidImport()}
+    >
+      {busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+    </Button>
+  ) : (
+    <Button
+      asChild
+      variant="ghost"
+      size="icon-sm"
+      disabled={busy}
+    >
+      <label
+        aria-label={busy ? '导入中' : '导入书籍'}
+        title={busy ? '导入中…' : '导入书籍'}
+        className="cursor-pointer"
+      >
+        {busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+        <input
+          hidden
+          type="file"
+          accept={ACCEPT}
+          multiple
+          disabled={busy}
+          onChange={(event) => {
+            const files = [...(event.target.files ?? [])]
+            event.target.value = ''
+            void importPicked(files)
+          }}
+        />
+      </label>
+    </Button>
+  )
+
   return (
     <main
       className="relative min-h-full px-4 pt-4 pb-6"
@@ -373,7 +419,7 @@ export function LibraryScreen({ onOpen }: Props) {
       ) : null}
       <header className="mb-4 flex items-center justify-between gap-3">
         <h1 className="font-heading text-2xl">书架</h1>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1">
           <ToggleGroup
             type="single"
             variant="outline"
@@ -383,6 +429,7 @@ export function LibraryScreen({ onOpen }: Props) {
               if (value === 'grid' || value === 'list') setViewModeAndSave(value)
             }}
             aria-label="书架视图切换"
+            className="mr-1"
           >
             <ToggleGroupItem value="grid" aria-label="网格视图" title="网格视图">
               <LayoutGrid className="size-3.5" />
@@ -392,17 +439,24 @@ export function LibraryScreen({ onOpen }: Props) {
             </ToggleGroupItem>
           </ToggleGroup>
 
+          {importIconButton}
+
           <Button
             type="button"
-            variant={selecting ? 'secondary' : 'outline'}
+            variant={selecting ? 'secondary' : 'ghost'}
+            size={selecting ? 'sm' : 'icon-sm'}
+            aria-label={selecting ? '完成选择' : '批量选择'}
+            title={selecting ? '完成选择' : '批量选择'}
+            aria-pressed={selecting}
             onClick={() => {
               setSelecting((current) => !current)
               setSelected(new Set())
             }}
           >
-            {selecting ? '完成' : '选择'}
+            {selecting ? '完成' : <SquareCheck className="size-4" />}
           </Button>
-          {importButton}
+
+          <LibraryDrawerMenu onNavigate={onNavigate} />
         </div>
       </header>
 
