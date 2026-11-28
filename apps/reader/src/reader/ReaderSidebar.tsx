@@ -5,12 +5,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Slider } from '@/components/ui/slider'
+import { cn } from '@/lib/utils'
 import type { Bookmark, Excerpt, Settings } from '../api'
-import { THEMES, labelOf, type ThemeName } from './bookStyles'
-import { FontPicker } from './FontPicker'
+import { labelOf } from './bookStyles'
 
-type SidebarTab = 'toc' | 'excerpts' | 'bookmarks' | 'style'
+type SidebarTab = 'toc' | 'excerpts' | 'bookmarks'
 export type SearchHit = { cfi: string; excerpt: FoliateSearchExcerpt; chapter?: string }
 
 type Props = {
@@ -24,9 +23,9 @@ type Props = {
   progress: number
   bookmarks: Bookmark[]
   excerpts: Excerpt[]
-  settings: Settings
+  settings?: Settings
   canBookmark: boolean
-  onPatch: (partial: Partial<Settings>) => void
+  onPatch?: (partial: Partial<Settings>) => void
   onSearch: (query: string, signal: AbortSignal) => Promise<SearchHit[]>
   onClearSearch: () => void
   searchSeed?: { id: number; query: string } | null
@@ -85,11 +84,17 @@ function TocList({ toc, currentToc, locator, progress, onGo }: Pick<Props, 'toc'
         const active = Boolean(currentToc && (item === currentToc || (item.id !== undefined && item.id === currentToc.id)))
         return (
           <li key={item.id ?? index}>
-            <div className="reader-toc-row" data-current={active} style={{ paddingInlineStart: indent }}>
+            <div
+              className={cn(
+                'flex min-w-0 items-start rounded-lg transition-colors',
+                active ? 'bg-accent text-primary' : 'hover:bg-muted',
+              )}
+              style={{ paddingInlineStart: indent }}
+            >
               <button
                 ref={active ? activeRow : undefined}
                 type="button"
-                className="reader-list-link"
+                className="grid min-h-11 min-w-0 flex-1 content-center gap-1 rounded-[inherit] px-3 py-2.5 text-start text-sm [overflow-wrap:anywhere] enabled:cursor-pointer"
                 aria-current={active ? 'location' : undefined}
                 disabled={!item.href && !hasChildren}
                 onClick={() => item.href ? onGo(item.href) : toggle(item)}
@@ -100,7 +105,7 @@ function TocList({ toc, currentToc, locator, progress, onGo }: Pick<Props, 'toc'
                 <Button
                   type="button"
                   variant="ghost"
-                  className="reader-nav-icon"
+                  className="size-11 shrink-0 p-0 [&_svg]:size-4.5"
                   aria-expanded={isExpanded}
                   aria-label={`${isExpanded ? '收起' : '展开'}${label}`}
                   onClick={() => toggle(item)}
@@ -112,7 +117,7 @@ function TocList({ toc, currentToc, locator, progress, onGo }: Pick<Props, 'toc'
             {active && locator ? (
               <button
                 type="button"
-                className="reader-current-position"
+                className="block min-h-11 cursor-pointer px-2 text-start text-xs text-primary"
                 style={{ marginInlineStart: indent + 12 }}
                 onClick={() => onGo(locator)}
               >
@@ -126,20 +131,40 @@ function TocList({ toc, currentToc, locator, progress, onGo }: Pick<Props, 'toc'
     </ul>
   )
 
-  return toc.length ? renderItems(toc) : <p className="reader-nav-empty">这本书没有目录</p>
+  return toc.length ? renderItems(toc) : (
+    <p className="grid min-h-full content-center justify-items-center p-4 text-center text-sm text-muted-foreground">
+      这本书没有目录
+    </p>
+  )
 }
 
 function SearchResults({ hits, searching, onGo, onPick }: { hits: SearchHit[] | null; searching: boolean; onGo: Props['onGo']; onPick?: Props['onPickSearch'] }) {
-  if (searching) return <p role="status" className="reader-nav-empty">正在搜索…</p>
+  if (searching) {
+    return (
+      <p role="status" className="grid min-h-full content-center justify-items-center p-4 text-center text-sm text-muted-foreground">
+        正在搜索…
+      </p>
+    )
+  }
   if (!hits) return null
-  if (!hits.length) return <p role="status" className="reader-nav-empty">未找到匹配内容</p>
+  if (!hits.length) {
+    return (
+      <p role="status" className="grid min-h-full content-center justify-items-center p-4 text-center text-sm text-muted-foreground">
+        未找到匹配内容
+      </p>
+    )
+  }
   return (
-    <ul className="reader-mark-list">
+    <ul className="grid gap-2">
       {hits.map(({ cfi, excerpt, chapter }, index) => (
-        <li className="reader-mark-row" key={cfi}>
-          <button type="button" className="reader-list-link" onClick={() => onPick ? onPick(hits, index) : onGo(cfi)}>
-            {chapter ? <span className="reader-mark-note">{chapter}</span> : null}
-            <span>{excerpt.pre}<mark>{excerpt.match}</mark>{excerpt.post}</span>
+        <li className="flex min-w-0 items-start rounded-lg bg-background transition-colors hover:bg-muted" key={cfi}>
+          <button
+            type="button"
+            className="grid min-h-11 min-w-0 flex-1 cursor-pointer content-center gap-1 rounded-[inherit] px-3 py-2.5 text-start text-sm [overflow-wrap:anywhere]"
+            onClick={() => onPick ? onPick(hits, index) : onGo(cfi)}
+          >
+            {chapter ? <span className="text-[13px] whitespace-pre-wrap text-muted-foreground">{chapter}</span> : null}
+            <span>{excerpt.pre}<mark className="rounded-xs bg-highlight-gold/35 px-0.5 text-foreground">{excerpt.match}</mark>{excerpt.post}</span>
           </button>
         </li>
       ))}
@@ -233,18 +258,25 @@ function ReaderSidebarBody(props: Props) {
 
   return (
     <>
-      <header className="reader-nav-header">
-        <Button type="button" variant="ghost" className="reader-nav-icon" aria-label="返回阅读" data-reader-nav-close onClick={props.onClose}>
+      <header className="flex flex-none items-center gap-2 border-b border-border px-2.5 pt-1 pb-2">
+        <Button
+          type="button"
+          variant="ghost"
+          className="size-11 shrink-0 p-0 [&_svg]:size-4.5"
+          aria-label="返回阅读"
+          data-reader-nav-close
+          onClick={props.onClose}
+        >
           <ChevronLeft />
         </Button>
-        <div className="reader-nav-book">
-          <strong>{props.title}</strong>
-          {props.author ? <span>{props.author}</span> : null}
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <strong className="truncate text-sm font-medium">{props.title}</strong>
+          {props.author ? <span className="truncate text-xs text-muted-foreground">{props.author}</span> : null}
         </div>
         <Button
           type="button"
           variant="ghost"
-          className={tab === 'style' ? 'reader-nav-icon invisible' : 'reader-nav-icon'}
+          className="size-11 shrink-0 p-0 [&_svg]:size-4.5"
           aria-label={searchOpen ? '关闭搜索' : tab === 'excerpts' ? '搜索书摘' : '书内搜索'}
           aria-expanded={searchOpen}
           onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}
@@ -253,12 +285,16 @@ function ReaderSidebarBody(props: Props) {
         </Button>
       </header>
       {searchOpen ? (
-        <form className="reader-nav-search" onSubmit={(event) => {
-          event.preventDefault()
-          if (searchInBook) void searchBook()
-        }}>
+        <form
+          className="flex flex-none gap-2 px-4 pt-2.5 pb-1"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (searchInBook) void searchBook()
+          }}
+        >
           <Input
             ref={searchInput}
+            className={props.mobile ? 'text-base' : undefined}
             aria-label={searchExcerpts ? '搜索书摘' : '书内搜索'}
             placeholder={searchExcerpts ? '搜索原文或笔记' : '搜索书内文字'}
             type="search"
@@ -269,8 +305,8 @@ function ReaderSidebarBody(props: Props) {
           {searchInBook ? <Button type="submit" variant="secondary" disabled={!term}>搜索</Button> : null}
         </form>
       ) : null}
-      <Tabs value={tab} onValueChange={changeTab} activationMode="manual" className="reader-nav-tabs">
-        <TabsContent value="toc" className="reader-nav-scroll">
+      <Tabs value={tab} onValueChange={changeTab} activationMode="manual" className="min-h-0 flex-1 gap-0">
+        <TabsContent value="toc" className="min-h-0 overflow-y-auto overscroll-contain px-3 py-2">
           {searchInBook ? <SearchResults hits={hits} searching={searching} onGo={props.onGo} onPick={props.onPickSearch} /> : (
             <TocList
               key={props.currentToc?.id ?? props.currentToc?.href}
@@ -282,35 +318,59 @@ function ReaderSidebarBody(props: Props) {
             />
           )}
         </TabsContent>
-        <TabsContent value="excerpts" className="reader-nav-scroll">
+        <TabsContent value="excerpts" className="min-h-0 overflow-y-auto overscroll-contain px-3 py-2">
           {shownExcerpts.length ? (
-            <ul className="reader-mark-list">
+            <ul className="grid gap-2">
               {shownExcerpts.map((item) => (
-                <li key={item.id} className="reader-mark-row">
-                  <button type="button" className="reader-list-link" onClick={() => props.onGo(item.locator)}>
-                    <span className="reader-excerpt-quote" style={{ borderInlineStartColor: item.color || undefined }}>{item.quote}</span>
-                    {item.note ? <span className="reader-mark-note">{item.note}</span> : null}
+                <li key={item.id} className="flex min-w-0 items-start rounded-lg bg-background transition-colors hover:bg-muted">
+                  <button
+                    type="button"
+                    className="grid min-h-11 min-w-0 flex-1 cursor-pointer content-center gap-1 rounded-[inherit] px-3 py-2.5 text-start text-sm [overflow-wrap:anywhere]"
+                    onClick={() => props.onGo(item.locator)}
+                  >
+                    <span
+                      className="border-s-2 border-primary ps-2.5 whitespace-pre-wrap"
+                      style={{ borderInlineStartColor: item.color || undefined }}
+                    >
+                      {item.quote}
+                    </span>
+                    {item.note ? <span className="text-[13px] whitespace-pre-wrap text-muted-foreground">{item.note}</span> : null}
                   </button>
                 </li>
               ))}
             </ul>
-          ) : <p className="reader-nav-empty">{term ? '未找到匹配的书摘' : '还没有书摘，选中文字后点「存书摘」'}</p>}
+          ) : (
+            <p className="grid min-h-full content-center justify-items-center p-4 text-center text-sm text-muted-foreground">
+              {term ? '未找到匹配的书摘' : '还没有书摘，选中文字后点「存书摘」'}
+            </p>
+          )}
         </TabsContent>
-        <TabsContent value="bookmarks" className="reader-nav-scroll">
+        <TabsContent value="bookmarks" className="min-h-0 overflow-y-auto overscroll-contain px-3 py-2">
           {searchInBook ? <SearchResults hits={hits} searching={searching} onGo={props.onGo} onPick={props.onPickSearch} /> : props.bookmarks.length ? (
-            <ul className="reader-mark-list">
+            <ul className="grid gap-2">
               {props.bookmarks.map((item) => {
                 const label = item.title?.trim() || '未命名书签'
+                const active = item.locator === props.locator
                 return (
-                  <li key={item.id} className="reader-mark-row" data-current={item.locator === props.locator}>
-                    <button type="button" className="reader-list-link" onClick={() => props.onGo(item.locator)}>
+                  <li
+                    key={item.id}
+                    className={cn(
+                      'flex min-w-0 items-start rounded-lg transition-colors',
+                      active ? 'bg-accent text-primary' : 'bg-background hover:bg-muted',
+                    )}
+                  >
+                    <button
+                      type="button"
+                      className="grid min-h-11 min-w-0 flex-1 cursor-pointer content-center gap-1 rounded-[inherit] px-3 py-2.5 text-start text-sm [overflow-wrap:anywhere]"
+                      onClick={() => props.onGo(item.locator)}
+                    >
                       <span>{label}</span>
-                      {item.note ? <span className="reader-mark-note">{item.note}</span> : null}
+                      {item.note ? <span className="text-[13px] whitespace-pre-wrap text-muted-foreground">{item.note}</span> : null}
                     </button>
                     <Button
                       type="button"
                       variant="ghost"
-                      className="reader-nav-icon reader-mark-delete"
+                      className="size-11 shrink-0 p-0 text-muted-foreground hover:text-destructive [&_svg]:size-4.5"
                       aria-label={`删除书签：${label}`}
                       onClick={() => props.onDeleteBookmark(item.id)}
                     >
@@ -321,7 +381,7 @@ function ReaderSidebarBody(props: Props) {
               })}
             </ul>
           ) : (
-            <div className="reader-nav-empty">
+            <div className="grid min-h-full content-center justify-items-center gap-3 p-4 text-center text-sm text-muted-foreground">
               <p>还没有书签</p>
               <Button type="button" variant="outline" disabled={!props.canBookmark} onClick={props.onAddBookmark}>
                 <BookmarkIcon /> 为当前页添加书签
@@ -329,87 +389,15 @@ function ReaderSidebarBody(props: Props) {
             </div>
           )}
         </TabsContent>
-        {!props.mobile ? (
-          <TabsContent value="style" className="reader-nav-scroll">
-            <div className="grid gap-4 px-2 py-2">
-              <FontPicker
-                value={props.settings.fontFamily}
-                onChange={(fontFamily) => props.onPatch({ fontFamily })}
-              />
-              <div className="flex flex-wrap gap-2">
-                {(Object.keys(THEMES) as ThemeName[]).map((name) => (
-                  <Button
-                    key={name}
-                    type="button"
-                    size="sm"
-                    variant={(props.settings.theme ?? 'paper') === name ? 'default' : 'outline'}
-                    onClick={() => props.onPatch({ theme: name })}
-                  >
-                    {THEMES[name].name}
-                  </Button>
-                ))}
-              </div>
-              <label className="grid gap-2 text-sm">
-                字号 {props.settings.fontSize ?? 18}
-                <Slider
-                  min={14}
-                  max={28}
-                  value={[props.settings.fontSize ?? 18]}
-                  onValueChange={([value]) => props.onPatch({ fontSize: value })}
-                />
-              </label>
-              <label className="grid gap-2 text-sm">
-                行距 {(props.settings.lineHeight ?? 1.65).toFixed(2)}
-                <Slider
-                  min={1.3}
-                  max={2.2}
-                  step={0.05}
-                  value={[props.settings.lineHeight ?? 1.65]}
-                  onValueChange={([value]) => props.onPatch({ lineHeight: value })}
-                />
-              </label>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={(props.settings.flow ?? 'paginated') === 'paginated' ? 'default' : 'outline'}
-                  onClick={() => props.onPatch({ flow: 'paginated' })}
-                >
-                  分页
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={props.settings.flow === 'scrolled' ? 'default' : 'outline'}
-                  onClick={() => props.onPatch({ flow: 'scrolled' })}
-                >
-                  滚动
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={(props.settings.columns ?? 1) === 1 ? 'default' : 'outline'}
-                  onClick={() => props.onPatch({ columns: 1 })}
-                >
-                  单栏
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={props.settings.columns === 2 ? 'default' : 'outline'}
-                  onClick={() => props.onPatch({ columns: 2 })}
-                >
-                  双栏
-                </Button>
-              </div>
-            </div>
-          </TabsContent>
-        ) : null}
-        <TabsList className="reader-nav-tabs-list" aria-label="阅读导航">
+        <TabsList className="h-auto w-full flex-none gap-1 rounded-none border-t border-border bg-transparent px-2.5 py-1.5" aria-label="阅读导航">
           {navigationTabs.map(({ value, label, Icon }) => (
             <TabsTrigger
               key={value}
               value={value}
+              className={cn(
+                'min-h-11 data-[state=active]:border-transparent data-[state=active]:bg-accent data-[state=active]:text-foreground data-[state=active]:shadow-none',
+                props.mobile && 'min-h-13 flex-col gap-0.5 text-xs [&_svg]:size-4.5',
+              )}
               onMouseDown={(event) => {
                 if (props.mobile && value === tab && event.button === 0 && !event.ctrlKey) props.onClose()
               }}
@@ -421,7 +409,6 @@ function ReaderSidebarBody(props: Props) {
               {label}
             </TabsTrigger>
           ))}
-          {!props.mobile ? <TabsTrigger value="style">样式</TabsTrigger> : null}
         </TabsList>
       </Tabs>
     </>
@@ -436,7 +423,12 @@ export function ReaderSidebar(props: Props) {
     <Sheet open={props.open} onOpenChange={(open) => !open && props.onClose()}>
       <SheetContent
         side={props.mobile ? 'bottom' : 'right'}
-        className={props.mobile ? 'reader-nav-sheet reader-nav-sheet-mobile' : 'reader-nav-sheet'}
+        className={cn(
+          'reader-nav-sheet gap-0 overflow-hidden',
+          props.mobile
+            ? 'reader-nav-sheet-mobile rounded-t-2xl'
+            : 'data-[side=right]:w-[min(22rem,86vw)] data-[side=right]:max-w-none',
+        )}
         style={{ translate: dragOffset ? `0 ${dragOffset}px` : undefined }}
         showCloseButton={false}
         aria-describedby={undefined}
@@ -454,7 +446,7 @@ export function ReaderSidebar(props: Props) {
         <SheetTitle className="sr-only">目录、书摘与书签</SheetTitle>
         {props.mobile ? (
           <div
-            className="reader-nav-grip"
+            className="grid min-h-6 flex-none cursor-grab touch-none place-items-center"
             aria-hidden="true"
             onPointerDown={(event) => {
               if (!event.isPrimary || event.button !== 0) return
@@ -476,7 +468,9 @@ export function ReaderSidebar(props: Props) {
               dragStart.current = null
               setDragOffset(0)
             }}
-          ><span /></div>
+          >
+            <span className="h-1 w-8 rounded-full bg-muted-foreground/45" />
+          </div>
         ) : null}
         <ReaderSidebarBody {...props} />
       </SheetContent>

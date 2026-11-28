@@ -101,13 +101,13 @@ export const applyReadingFont = async (
 
 export const highlightDraw = (
   rects: DOMRectList | DOMRect[],
-  options: { color?: string } = {},
+  options: { color?: string; dark?: boolean } = {},
 ) => {
   const ns = 'http://www.w3.org/2000/svg'
   const group = document.createElementNS(ns, 'g')
   group.setAttribute('fill', options.color ?? '#c4a35a')
-  group.style.opacity = '0.38'
-  group.style.mixBlendMode = 'multiply'
+  group.style.opacity = options.dark ? '0.45' : '0.38'
+  group.style.mixBlendMode = options.dark ? 'screen' : 'multiply'
   for (const rect of Array.from(rects)) {
     const el = document.createElementNS(ns, 'rect')
     el.setAttribute('x', String(rect.left))

@@ -8,11 +8,12 @@ import {
   type ToolUIPart,
 } from 'ai'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Bot, Send, Sparkles, StopCircle } from 'lucide-react'
+import { Bot, ChevronDown, RotateCcw, Send, Sparkles, StopCircle } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import { api, isMobile, type Settings } from '../api'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
 import { createLeeefTransport, type LeeefUIMessage } from './agent'
 import { hasAiCredentials } from './provider'
@@ -80,7 +81,7 @@ function AiChat({ settings }: { settings: Settings }) {
     () => createLeeefTransport(settings),
     [settings.aiEndpoint, settings.aiKey, settings.aiModel],
   )
-  const { messages, sendMessage, status, stop, error, addToolApprovalResponse } =
+  const { messages, setMessages, sendMessage, status, stop, error, addToolApprovalResponse } =
     useChat<LeeefUIMessage>({
       transport,
       sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
@@ -100,16 +101,31 @@ function AiChat({ settings }: { settings: Settings }) {
 
   return (
     <main className="flex h-full flex-col px-4 pt-4 pb-4 max-w-3xl mx-auto">
-      <header className="mb-3 flex items-center justify-between">
+      <header className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Sparkles className="size-5 text-primary" />
           <h1 className="font-heading text-2xl">AI 助手</h1>
         </div>
-        {settings.aiModel ? (
-          <Badge variant="outline" className="text-xs font-mono">
-            {settings.aiModel}
-          </Badge>
-        ) : null}
+        <div className="flex items-center gap-2">
+          {settings.aiModel ? (
+            <Badge variant="outline" className="text-xs font-mono">
+              {settings.aiModel}
+            </Badge>
+          ) : null}
+          {messages.length > 0 ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => setMessages([])}
+              title="开启新对话"
+            >
+              <RotateCcw className="size-3.5" />
+              新对话
+            </Button>
+          ) : null}
+        </div>
       </header>
 
       <div className="mb-3 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
@@ -167,7 +183,7 @@ function AiChat({ settings }: { settings: Settings }) {
                     return (
                       <div
                         key={index}
-                        className="prose prose-sm dark:prose-invert max-w-none break-words text-sm leading-relaxed space-y-2 [&_p]:my-1.5 [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4 [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-xs [&_pre]:bg-muted [&_pre]:p-2.5 [&_pre]:rounded-lg [&_pre]:overflow-x-auto [&_blockquote]:border-l-2 [&_blockquote]:border-primary/60 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground"
+                        className="max-w-none break-words text-sm leading-relaxed space-y-2 [&_p]:my-1.5 [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4 [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-xs [&_pre]:bg-muted [&_pre]:p-2.5 [&_pre]:rounded-lg [&_pre]:overflow-x-auto [&_blockquote]:border-l-2 [&_blockquote]:border-primary/60 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground"
                       >
                         <ReactMarkdown>{part.text}</ReactMarkdown>
                         {isLastAssistant && (
@@ -267,25 +283,39 @@ function ToolCallCard({
   const label = TOOL_LABELS[name] ?? name
   const waiting =
     part.state === 'approval-requested' && part.approval.isAutomatic !== true
+  const [open, setOpen] = useState(waiting)
+  const hasDetails = part.input != null || part.state === 'output-available'
 
   return (
-    <div className="bg-muted/60 space-y-2 rounded-lg p-2.5 text-xs border border-border/50">
+    <Collapsible open={open} onOpenChange={setOpen} className="space-y-2 rounded-lg border border-border/50 bg-muted/60 p-2.5 text-xs">
       <div className="flex items-center justify-between gap-2">
-        <Badge variant="outline" className="text-[11px] font-medium">
-          {label}
-        </Badge>
-        <span className="text-muted-foreground text-[10px]">{toolStateLabel(part)}</span>
+        <div className="flex items-center gap-2">
+          <Badge variant="outline" className="text-[11px] font-medium">
+            {label}
+          </Badge>
+          <span className="text-muted-foreground text-[10px]">{toolStateLabel(part)}</span>
+        </div>
+        {hasDetails ? (
+          <CollapsibleTrigger asChild>
+            <Button type="button" size="xs" variant="ghost" className="h-6 px-1.5 text-[11px] text-muted-foreground">
+              {open ? '收起详情' : '查看详情'}
+              <ChevronDown className={`size-3 transition-transform ${open ? 'rotate-180' : ''}`} />
+            </Button>
+          </CollapsibleTrigger>
+        ) : null}
       </div>
-      {part.input != null ? (
-        <pre className="text-muted-foreground overflow-x-auto text-[11px] whitespace-pre-wrap font-mono bg-background/50 p-1.5 rounded">
-          {formatJson(part.input)}
-        </pre>
-      ) : null}
-      {part.state === 'output-available' ? (
-        <pre className="overflow-x-auto text-[11px] whitespace-pre-wrap font-mono bg-background/50 p-1.5 rounded">
-          {formatJson(part.output)}
-        </pre>
-      ) : null}
+      <CollapsibleContent className="space-y-1.5">
+        {part.input != null ? (
+          <pre className="max-h-40 overflow-auto rounded bg-background/60 p-1.5 font-mono text-[11px] whitespace-pre-wrap text-muted-foreground">
+            {formatJson(part.input)}
+          </pre>
+        ) : null}
+        {part.state === 'output-available' ? (
+          <pre className="max-h-48 overflow-auto rounded bg-background/60 p-1.5 font-mono text-[11px] whitespace-pre-wrap">
+            {formatJson(part.output)}
+          </pre>
+        ) : null}
+      </CollapsibleContent>
       {part.state === 'output-error' ? (
         <p className="text-destructive text-xs">{part.errorText}</p>
       ) : null}
@@ -304,7 +334,7 @@ function ToolCallCard({
           </Button>
         </div>
       ) : null}
-    </div>
+    </Collapsible>
   )
 }
 

@@ -3,6 +3,7 @@ import { Bookmark, Bot, Copy, Highlighter, MessageSquarePlus, Search, Trash2 } f
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
+import { cn } from '@/lib/utils'
 import type { Excerpt, ExcerptChapter } from '../api'
 
 export type SelectionState = {
@@ -125,11 +126,13 @@ export function SelectionPopup({
       event.preventDefault()
       if (!saving) void saveAndDismiss(() => onSaveNote(draft.trim()))
     }}>
-      <blockquote className="reader-excerpt-quote line-clamp-2 text-sm text-muted-foreground">{selection.text}</blockquote>
+      <blockquote className="line-clamp-2 border-s-2 border-primary ps-2.5 text-sm whitespace-pre-wrap text-muted-foreground">
+        {selection.text}
+      </blockquote>
       <Textarea
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
-        className="reader-note-input"
+        className="min-h-[clamp(3rem,18dvh,8rem)] resize-none [field-sizing:fixed]"
         aria-label="批注内容"
         placeholder="写下你的想法…"
         autoFocus
@@ -163,7 +166,7 @@ export function SelectionPopup({
   return (
     <div
       ref={popupRef}
-      className="reader-selection"
+      className="fixed z-30 grid w-[min(19rem,calc(100vw-1rem))] gap-1.5 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
       aria-label={editor ? '书摘批注' : '选中文字操作'}
       onMouseDown={(event) => {
         if ((event.target as Element).closest('button')) event.preventDefault()
@@ -171,48 +174,57 @@ export function SelectionPopup({
     >
       {editor ?? (
         <>
-          <div className="reader-selection-colors" role="group" aria-label={excerpt ? '修改书摘颜色' : '选择颜色并保存书摘'}>
-            {HIGHLIGHT_COLORS.map(({ id, label }) => (
-              <button
-                key={id}
-                type="button"
-                aria-label={excerpt ? `改成${label}高亮` : `存为${label}书摘`}
-                aria-pressed={excerpt?.color === id}
-                title={excerpt ? `改成${label}高亮` : `存为${label}书摘`}
-                className="reader-selection-swatch"
-                disabled={saving}
-                onClick={() => void run(() => onColor(id))}
-              >
-                <span style={{ backgroundColor: id }} />
-              </button>
-            ))}
+          <div className="flex items-center justify-between border-b border-border px-1.5 pb-1" role="group" aria-label={excerpt ? '修改书摘颜色' : '选择颜色并保存书摘'}>
+            {HIGHLIGHT_COLORS.map(({ id, label }) => {
+              const pressed = excerpt?.color === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-label={excerpt ? `改成${label}高亮` : `存为${label}书摘`}
+                  aria-pressed={pressed}
+                  title={excerpt ? `改成${label}高亮` : `存为${label}书摘`}
+                  className="grid size-10 cursor-pointer place-items-center rounded-lg transition-colors hover:bg-muted disabled:opacity-50"
+                  disabled={saving}
+                  onClick={() => void run(() => onColor(id))}
+                >
+                  <span
+                    className={cn(
+                      'block size-5 rounded-full',
+                      pressed && 'outline outline-1 outline-offset-3 outline-foreground',
+                    )}
+                    style={{ backgroundColor: id }}
+                  />
+                </button>
+              )
+            })}
           </div>
-          {excerpt?.note ? <p className="mx-2 line-clamp-2 text-sm text-muted-foreground">{excerpt.note}</p> : null}
-          <div className="reader-selection-actions">
+          {excerpt?.note ? <p className="mx-2 line-clamp-2 text-xs text-muted-foreground">{excerpt.note}</p> : null}
+          <div className="flex items-center justify-between gap-0.5">
             {excerpt ? (
-              <Button type="button" size="icon" variant="ghost" disabled={saving} onClick={() => void run(onRemove)} aria-label="移除书摘" title="移除书摘">
+              <Button type="button" size="icon-sm" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={saving} onClick={() => void run(onRemove)} aria-label="移除书摘" title="移除书摘">
                 <Trash2 />
               </Button>
             ) : (
-              <Button type="button" disabled={saving} onClick={() => void saveAndDismiss(() => onColor(defaultColor))}>
+              <Button type="button" size="sm" disabled={saving} onClick={() => void saveAndDismiss(() => onColor(defaultColor))}>
                 <Highlighter />
                 存书摘
               </Button>
             )}
-            <Button type="button" variant="ghost" onClick={editNote} disabled={saving}>
+            <Button type="button" size="sm" variant="ghost" onClick={editNote} disabled={saving}>
               <MessageSquarePlus />
-              {excerpt?.note ? '编辑批注' : '批注'}
+              {excerpt?.note ? '编辑' : '批注'}
             </Button>
-            <Button type="button" size="icon" variant="ghost" onClick={onCopy} disabled={saving} aria-label="复制文字" title="复制文字">
+            <Button type="button" size="icon-sm" variant="ghost" onClick={onCopy} disabled={saving} aria-label="复制文字" title="复制文字">
               <Copy />
             </Button>
-            <Button type="button" size="icon" variant="ghost" onClick={onBookmark} disabled={saving} aria-label="添加书签" title="添加书签">
+            <Button type="button" size="icon-sm" variant="ghost" onClick={onBookmark} disabled={saving} aria-label="添加书签" title="添加书签">
               <Bookmark />
             </Button>
-            <Button type="button" size="icon" variant="ghost" onClick={onSearch} disabled={saving} aria-label="在书中搜索" title="在书中搜索">
+            <Button type="button" size="icon-sm" variant="ghost" onClick={onSearch} disabled={saving} aria-label="在书中搜索" title="在书中搜索">
               <Search />
             </Button>
-            <Button type="button" size="icon" variant="ghost" onClick={onAiExplain} disabled={saving} aria-label="AI 解释" title="AI 解释">
+            <Button type="button" size="icon-sm" variant="ghost" onClick={onAiExplain} disabled={saving} aria-label="AI 解释" title="AI 解释">
               <Bot />
             </Button>
           </div>

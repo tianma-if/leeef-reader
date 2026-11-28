@@ -3,6 +3,7 @@ import { RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type SettingsSyncStatus } from '../api'
 import { Button } from '@/components/ui/button'
+import { Progress } from '@/components/ui/progress'
 import { LibraryHistory } from './LibraryHistory'
 
 const phases: Record<string, string> = {
@@ -52,7 +53,13 @@ export function SyncCenter({ status, onStatus }: {
             {(busy || status.lastError) && progress?.currentItem ? <p className="break-words">当前文件：{progress.currentItem}</p> : null}
             {(busy || status.lastError) && transfer ? <>
               <p>{phases[progress.phase]}：已完成 {progress.completed} / {progress.total} 个，剩余 {Math.max(0, progress.total - progress.completed)} 个（含封面）</p>
-              {progress.total > 0 ? <progress className="h-2 w-full accent-primary" aria-label={phases[progress.phase]} value={progress.completed} max={progress.total} /> : null}
+              {progress.total > 0 ? (
+                <Progress
+                  className="h-2"
+                  aria-label={phases[progress.phase]}
+                  value={Math.round((progress.completed / progress.total) * 100)}
+                />
+              ) : null}
             </> : null}
             {status.lastError ? <div className="rounded-md bg-destructive/10 p-2 text-destructive break-words">
               <p>{phases[progress?.phase ?? ''] ?? '同步'}失败：{status.lastError}</p>

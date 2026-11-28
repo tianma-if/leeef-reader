@@ -11,10 +11,12 @@ import {
   SlidersHorizontal,
   Tag as TagIcon,
   Trash2,
+  Upload,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, isAndroid, isMobile, type Book, type Shelf, type Tag } from '../api'
 import { prepareBookFile } from '../lib/bookFile'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -26,6 +28,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Progress } from '@/components/ui/progress'
 import {
   Select,
   SelectContent,
@@ -33,6 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { CoverImage } from './CoverImage'
 import { useLibraryRefresh } from '../lib/useLibraryRefresh'
 import { importBatch, type ImportFailure } from './importBatch'
@@ -81,6 +85,8 @@ export function LibraryScreen({ onOpen }: Props) {
   const [newTagOpen, setNewTagOpen] = useState(false)
   const [newTagName, setNewTagName] = useState('')
   const [deleteConfirmTarget, setDeleteConfirmTarget] = useState<Book | 'batch' | null>(null)
+  const [dragging, setDragging] = useState(false)
+  const dragDepth = useRef(0)
 
   const desktop = !isMobile()
 
@@ -288,7 +294,25 @@ export function LibraryScreen({ onOpen }: Props) {
 
   return (
     <main
-      className="px-4 pt-4 pb-6"
+      className="relative min-h-full px-4 pt-4 pb-6"
+      onDragEnter={
+        desktop
+          ? (event) => {
+              event.preventDefault()
+              dragDepth.current += 1
+              setDragging(true)
+            }
+          : undefined
+      }
+      onDragLeave={
+        desktop
+          ? (event) => {
+              event.preventDefault()
+              dragDepth.current = Math.max(0, dragDepth.current - 1)
+              if (dragDepth.current === 0) setDragging(false)
+            }
+          : undefined
+      }
       onDragOver={
         desktop
           ? (event) => {
@@ -300,6 +324,8 @@ export function LibraryScreen({ onOpen }: Props) {
         desktop
           ? (event) => {
               event.preventDefault()
+              dragDepth.current = 0
+              setDragging(false)
               if (busy || importing.current) return
               const files = [...event.dataTransfer.files].filter((file) =>
                 /\.(epub|txt|mobi|azw3|fb2|pdf)$/i.test(file.name),
@@ -309,6 +335,20 @@ export function LibraryScreen({ onOpen }: Props) {
           : undefined
       }
     >
+      {dragging ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-4 z-40 grid place-items-center rounded-2xl border-2 border-dashed border-primary bg-background/85 backdrop-blur-xs"
+        >
+          <div className="flex flex-col items-center gap-2 text-center">
+            <div className="grid size-12 place-items-center rounded-full bg-primary/10 text-primary">
+              <Upload className="size-6" />
+            </div>
+            <p className="text-base font-medium">松开即可导入电子书</p>
+            <p className="text-xs text-muted-foreground">支持 EPUB、TXT、MOBI、AZW3、FB2、PDF</p>
+          </div>
+        </div>
+      ) : null}
       {busy && importProgress.total > 0 ? (
         <p role="status" className="mb-3 text-sm text-muted-foreground">
           正在导入 {importProgress.completed} / {importProgress.total} 本…
@@ -334,33 +374,23 @@ export function LibraryScreen({ onOpen }: Props) {
       <header className="mb-4 flex items-center justify-between gap-3">
         <h1 className="font-heading text-2xl">书架</h1>
         <div className="flex items-center gap-2">
-          {/* View mode toggle */}
-          <div className="flex items-center rounded-lg border border-border p-0.5 bg-muted/40">
-            <button
-              type="button"
-              className={`rounded-md p-1.5 transition-colors ${
-                viewMode === 'grid'
-                  ? 'bg-background text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-              title="网格视图"
-              onClick={() => setViewModeAndSave('grid')}
-            >
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            value={viewMode}
+            onValueChange={(value) => {
+              if (value === 'grid' || value === 'list') setViewModeAndSave(value)
+            }}
+            aria-label="书架视图切换"
+          >
+            <ToggleGroupItem value="grid" aria-label="网格视图" title="网格视图">
               <LayoutGrid className="size-3.5" />
-            </button>
-            <button
-              type="button"
-              className={`rounded-md p-1.5 transition-colors ${
-                viewMode === 'list'
-                  ? 'bg-background text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-              title="列表视图"
-              onClick={() => setViewModeAndSave('list')}
-            >
+            </ToggleGroupItem>
+            <ToggleGroupItem value="list" aria-label="列表视图" title="列表视图">
               <ListIcon className="size-3.5" />
-            </button>
-          </div>
+            </ToggleGroupItem>
+          </ToggleGroup>
 
           <Button
             type="button"
@@ -398,7 +428,7 @@ export function LibraryScreen({ onOpen }: Props) {
             <SlidersHorizontal />
             <span className="sr-only">{filtersOpen ? '收起筛选' : '筛选和排序'}</span>
             {filtersActive ? (
-              <span className="absolute top-1 right-1 size-1.5 rounded-full bg-[#c4a35a]" aria-hidden />
+              <span className="absolute top-1 right-1 size-1.5 rounded-full bg-highlight-gold" aria-hidden />
             ) : null}
           </Button>
         </div>
@@ -503,7 +533,7 @@ export function LibraryScreen({ onOpen }: Props) {
                           {book.progress > 0.001 ? (
                             <span className="absolute inset-x-0 bottom-0 h-1 bg-black/30">
                               <span
-                                className="block h-full bg-[#c4a35a]"
+                                className="block h-full bg-highlight-gold"
                                 style={{ width: `${Math.round(book.progress * 100)}%` }}
                               />
                             </span>
@@ -537,7 +567,10 @@ export function LibraryScreen({ onOpen }: Props) {
                       {!selecting ? (
                         <button
                           type="button"
-                          className="absolute top-1 right-1 rounded-md bg-black/40 p-1 text-white opacity-0 transition-opacity hover:bg-black/60 group-hover:opacity-100"
+                          className={`absolute top-1 right-1 rounded-md bg-black/45 p-1 text-white transition-opacity hover:bg-black/65 ${
+                            desktop ? 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100' : 'opacity-85'
+                          }`}
+                          aria-label={`管理《${book.title}》`}
                           title="管理书籍"
                           onClick={(e) => {
                             e.stopPropagation()
@@ -592,18 +625,17 @@ export function LibraryScreen({ onOpen }: Props) {
                           <span className="text-xs text-muted-foreground font-mono">
                             {book.progress > 0.001 ? `${Math.round(book.progress * 100)}%` : '未读'}
                           </span>
-                          <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-[#c4a35a] rounded-full"
-                              style={{ width: `${Math.round(book.progress * 100)}%` }}
-                            />
-                          </div>
+                          <Progress
+                            value={Math.round(book.progress * 100)}
+                            className="h-1.5 [&_[data-slot=progress-indicator]]:bg-highlight-gold"
+                          />
                         </div>
 
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon-xs"
+                          aria-label={`管理《${book.title}》`}
                           onClick={(e) => {
                             e.stopPropagation()
                             setEditing(book)
@@ -622,38 +654,53 @@ export function LibraryScreen({ onOpen }: Props) {
       )}
 
       {/* Floating Batch Actions Bar */}
-      {selecting && selected.size > 0 ? (
+      {selecting ? (
         <div className="bg-card/95 backdrop-blur-md sticky bottom-3 flex flex-wrap items-center gap-3 rounded-xl border border-border px-4 py-2.5 shadow-lg">
           <span className="text-sm font-medium">已选 {selected.size} 本书</span>
-          <Select
-            onValueChange={(shelfId) => {
-              void Promise.all(
-                [...selected].map((id) => api.addBookToShelf(shelfId, id)),
-              )
-                .then(reload)
-                .then(() => toast.success('已加入目录'))
-            }}
-          >
-            <SelectTrigger className="w-36">
-              <SelectValue placeholder="加入目录" />
-            </SelectTrigger>
-            <SelectContent>
-              {shelves.map((shelf) => (
-                <SelectItem key={shelf.id} value={shelf.id}>
-                  {shelf.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
           <Button
             type="button"
-            variant="destructive"
+            variant="outline"
             size="sm"
-            onClick={() => setDeleteConfirmTarget('batch')}
+            onClick={() => {
+              if (selected.size === visible.length) setSelected(new Set())
+              else setSelected(new Set(visible.map((book) => book.id)))
+            }}
           >
-            <Trash2 className="size-3.5" />
-            删除
+            {selected.size === visible.length && visible.length > 0 ? '取消全选' : '全选'}
           </Button>
+          {selected.size > 0 ? (
+            <>
+              <Select
+                onValueChange={(shelfId) => {
+                  void Promise.all(
+                    [...selected].map((id) => api.addBookToShelf(shelfId, id)),
+                  )
+                    .then(reload)
+                    .then(() => toast.success('已加入目录'))
+                }}
+              >
+                <SelectTrigger className="w-36">
+                  <SelectValue placeholder="加入目录" />
+                </SelectTrigger>
+                <SelectContent>
+                  {shelves.map((shelf) => (
+                    <SelectItem key={shelf.id} value={shelf.id}>
+                      {shelf.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={() => setDeleteConfirmTarget('batch')}
+              >
+                <Trash2 className="size-3.5" />
+                删除
+              </Button>
+            </>
+          ) : null}
         </div>
       ) : null}
 
@@ -705,6 +752,17 @@ export function LibraryScreen({ onOpen }: Props) {
                     新建目录
                   </Button>
                 </div>
+                {editing && editing.shelfIds.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {shelves
+                      .filter((shelf) => editing.shelfIds.includes(shelf.id))
+                      .map((shelf) => (
+                        <Badge key={shelf.id} variant="secondary" className="text-xs">
+                          {shelf.name}
+                        </Badge>
+                      ))}
+                  </div>
+                ) : null}
                 <Select
                   onValueChange={(shelfId) => {
                     if (editing) void api.addBookToShelf(shelfId, editing.id).then(reload)

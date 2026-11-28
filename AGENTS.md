@@ -5,6 +5,10 @@
 ## UI 与交互设计
 
 - 新增或调整 UI 与交互时，尽量参考 Readest 的界面布局、操作流程和交互反馈，并结合 Leeef Reader 的功能和各平台的使用习惯做适配。
+- **组件与样式约束（shadcn/ui + Tailwind CSS v4）**：
+  - 优先使用 `apps/reader/src/components/ui/` 中通过 shadcn/ui 安装的原生组件（缺失时使用 `bunx shadcn@latest add <component>` 安装），并使用 Tailwind CSS v4 原子类与语义化主题 Token（`bg-background`、`text-foreground`、`var(--highlight-gold)` 等）编排布局和样式。
+  - **除非必要，禁止自己重复造轮子**：不得手写已有 shadcn/ui 等价物的交互控件（如 Switch、ToggleGroup、Popover、Collapsible、Progress、Dialog、Sheet、Tabs、Slider、Select 等），也不得在 `App.css` 等文件中新增常规布局/排版/卡片/按钮样式。
+  - 仅在以下必要底层场景允许保留极少量原生 CSS：`foliate-view` 阅读 iframe 内部注入样式（`bookStyles.ts`）、移动端安全区与软键盘动态避让计算（`env(safe-area-inset-*)` / `--leeef-keyboard-bottom`）、以及跨组件/Portal 级底层状态联动（如翻页截屏隐藏、禁用遮罩模糊）。
 
 ## Android 调测规则
 

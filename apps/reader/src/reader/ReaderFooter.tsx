@@ -1,8 +1,22 @@
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, List, Palette, Redo2, SlidersHorizontal, Type, Undo2 } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  List,
+  Palette,
+  Redo2,
+  SlidersHorizontal,
+  Type,
+  Undo2,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Slider } from '@/components/ui/slider'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { cn } from '@/lib/utils'
 import type { Settings } from '../api'
 import { THEMES, type ThemeName } from './bookStyles'
 import { FontPicker } from './FontPicker'
@@ -30,6 +44,46 @@ type Props = {
   onRequestHide: () => void
 }
 
+function ThemeSwatches({
+  theme,
+  onSelect,
+}: {
+  theme: ThemeName
+  onSelect: (name: ThemeName) => void
+}) {
+  return (
+    <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="阅读底色">
+      {(Object.keys(THEMES) as ThemeName[]).map((name) => {
+        const swatch = THEMES[name]
+        const active = theme === name
+        return (
+          <button
+            key={name}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            className={cn(
+              'flex flex-col items-center gap-1.5 rounded-lg border p-2 text-xs transition-colors cursor-pointer',
+              active
+                ? 'border-primary ring-1 ring-primary'
+                : 'border-border/80 hover:border-foreground/40',
+            )}
+            onClick={() => onSelect(name)}
+          >
+            <span
+              className="grid h-7 w-full place-items-center rounded-sm border border-black/10 font-serif text-sm font-medium"
+              style={{ backgroundColor: swatch.bg, color: swatch.fg }}
+            >
+              字
+            </span>
+            <span>{swatch.name}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 export function ReaderFooter({
   mobile,
   visible,
@@ -51,58 +105,42 @@ export function ReaderFooter({
   onKeepVisible,
   onRequestHide,
 }: Props) {
-  const theme = settings.theme ?? 'paper'
+  const theme = (settings.theme ?? 'paper') as ThemeName
   const fontSize = settings.fontSize ?? 18
   const lineHeight = settings.lineHeight ?? 1.65
   const flow = settings.flow ?? 'paginated'
   const columns = settings.columns ?? 1
   const pageTurn = settings.pageTurn ?? 'push'
-  const navigation = (
-    <ReadingNavigation
-      canGoBack={canGoBack}
-      canGoForward={canGoForward}
-      locationCurrent={locationCurrent}
-      locationTotal={locationTotal}
-      onGoToLocation={onGoToLocation}
-      onHistory={onHistory}
-      onSection={onSection}
-      onTurn={onTurn}
-    />
-  )
+
+  const desktopIconBtn = 'text-current hover:bg-current/10 hover:text-current'
 
   return (
     <footer
-      className={visible ? 'reader-footer' : 'reader-footer is-hidden'}
+      className={cn(
+        'reader-footer reader-chrome-surface absolute inset-x-0 bottom-0 z-12 border-t pb-[max(env(safe-area-inset-bottom,0px),0px)] transition-[opacity,transform] duration-200 ease-out',
+        !visible && 'is-hidden pointer-events-none translate-y-1.5 opacity-0',
+      )}
       onMouseEnter={!mobile ? onKeepVisible : undefined}
       onMouseLeave={!mobile ? onRequestHide : undefined}
     >
       {mobile ? (
         <>
           {footerTab === 'theme' ? (
-            <div className="reader-footer-panel">
-              <div className="flex flex-wrap gap-2">
-                {(Object.keys(THEMES) as ThemeName[]).map((name) => (
-                  <Button
-                    key={name}
-                    type="button"
-                    size="sm"
-                    variant={theme === name ? 'default' : 'outline'}
-                    onClick={() => onPatch({ theme: name })}
-                  >
-                    {THEMES[name].name}
-                  </Button>
-                ))}
-              </div>
+            <div className="max-h-[46vh] overflow-auto px-4 pt-3 pb-1">
+              <ThemeSwatches theme={theme} onSelect={(name) => onPatch({ theme: name })} />
             </div>
           ) : null}
           {footerTab === 'font' ? (
-            <div className="reader-footer-panel grid gap-3">
+            <div className="grid max-h-[46vh] gap-3 overflow-auto px-4 pt-3 pb-1">
               <FontPicker
                 value={settings.fontFamily}
                 onChange={(fontFamily) => onPatch({ fontFamily })}
               />
               <label className="grid gap-2 text-sm">
-                字号 {fontSize}
+                <span className="flex items-center justify-between text-xs">
+                  <span>字号</span>
+                  <span className="font-mono opacity-75">{fontSize} px</span>
+                </span>
                 <Slider
                   min={14}
                   max={28}
@@ -111,7 +149,10 @@ export function ReaderFooter({
                 />
               </label>
               <label className="grid gap-2 text-sm">
-                行距 {lineHeight.toFixed(2)}
+                <span className="flex items-center justify-between text-xs">
+                  <span>行距</span>
+                  <span className="font-mono opacity-75">{lineHeight.toFixed(2)}</span>
+                </span>
                 <Slider
                   min={1.3}
                   max={2.2}
@@ -120,99 +161,204 @@ export function ReaderFooter({
                   onValueChange={([value]) => onPatch({ lineHeight: value })}
                 />
               </label>
-              {flow === 'paginated' ? (
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
+              <div className="flex flex-wrap items-center gap-2">
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  size="sm"
+                  value={flow}
+                  onValueChange={(value) => {
+                    if (value === 'paginated' || value === 'scrolled') onPatch({ flow: value })
+                  }}
+                >
+                  <ToggleGroupItem value="paginated">分页</ToggleGroupItem>
+                  <ToggleGroupItem value="scrolled">滚动</ToggleGroupItem>
+                </ToggleGroup>
+                {flow === 'paginated' ? (
+                  <ToggleGroup
+                    type="single"
+                    variant="outline"
                     size="sm"
-                    variant={pageTurn === 'push' ? 'default' : 'outline'}
-                    onClick={() => onPatch({ pageTurn: 'push' })}
+                    value={pageTurn}
+                    onValueChange={(value) => {
+                      if (value === 'push' || value === 'slide') onPatch({ pageTurn: value })
+                    }}
                   >
-                    推移
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={pageTurn === 'slide' ? 'default' : 'outline'}
-                    onClick={() => onPatch({ pageTurn: 'slide' })}
-                  >
-                    滑动
-                  </Button>
-                </div>
-              ) : null}
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={flow === 'paginated' ? 'default' : 'outline'}
-                  onClick={() => onPatch({ flow: 'paginated' })}
-                >
-                  分页
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={flow === 'scrolled' ? 'default' : 'outline'}
-                  onClick={() => onPatch({ flow: 'scrolled' })}
-                >
-                  滚动
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={columns === 1 ? 'default' : 'outline'}
-                  onClick={() => onPatch({ columns: 1 })}
-                >
-                  单栏
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={columns === 2 ? 'default' : 'outline'}
-                  onClick={() => onPatch({ columns: 2 })}
-                >
-                  双栏
-                </Button>
+                    <ToggleGroupItem value="push">推移</ToggleGroupItem>
+                    <ToggleGroupItem value="slide">滑动</ToggleGroupItem>
+                  </ToggleGroup>
+                ) : null}
               </div>
             </div>
           ) : null}
           {footerTab === 'progress' ? (
-            <div className="reader-footer-panel grid gap-3">
-              <p className="text-muted-foreground truncate text-sm">{chapter}</p>
+            <div className="grid max-h-[46vh] gap-3 overflow-auto px-4 pt-3 pb-1">
+              <p className="truncate text-sm opacity-75">{chapter}</p>
               <Slider
                 min={0}
                 max={1000}
                 value={[Math.round(progress * 1000)]}
                 onValueChange={([value]) => onGoToFraction(value / 1000)}
               />
-              {navigation}
+              <ReadingNavigation
+                canGoBack={canGoBack}
+                canGoForward={canGoForward}
+                locationCurrent={locationCurrent}
+                locationTotal={locationTotal}
+                onGoToLocation={onGoToLocation}
+                onHistory={onHistory}
+                onSection={onSection}
+                onTurn={onTurn}
+              />
             </div>
           ) : null}
-          <div className="reader-footer-bar">
-            <Button type="button" variant="ghost" aria-label="目录" aria-haspopup="dialog" className="size-11" onClick={() => onOpenTab('toc')}>
+          <div className="flex items-center justify-around gap-2 px-3 py-1.5">
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label="目录"
+              aria-haspopup="dialog"
+              className="size-11 text-current hover:bg-current/10 hover:text-current"
+              onClick={() => onOpenTab('toc')}
+            >
               <List />
             </Button>
-            <Button type="button" variant="ghost" size="icon" aria-label="主题" onClick={() => onOpenTab('theme')}>
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label="主题"
+              aria-pressed={footerTab === 'theme'}
+              className={cn(
+                'size-11 text-current hover:bg-current/10 hover:text-current',
+                footerTab === 'theme' && 'bg-current/12',
+              )}
+              onClick={() => onOpenTab('theme')}
+            >
               <Palette />
             </Button>
-            <Button type="button" variant="ghost" size="icon" aria-label="进度" onClick={() => onOpenTab('progress')}>
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label="进度"
+              aria-pressed={footerTab === 'progress'}
+              className={cn(
+                'size-11 text-current hover:bg-current/10 hover:text-current',
+                footerTab === 'progress' && 'bg-current/12',
+              )}
+              onClick={() => onOpenTab('progress')}
+            >
               <SlidersHorizontal />
             </Button>
-            <Button type="button" variant="ghost" size="icon" aria-label="字体排版" onClick={() => onOpenTab('font')}>
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label="字体排版"
+              aria-pressed={footerTab === 'font'}
+              className={cn(
+                'size-11 text-current hover:bg-current/10 hover:text-current',
+                footerTab === 'font' && 'bg-current/12',
+              )}
+              onClick={() => onOpenTab('font')}
+            >
               <Type />
             </Button>
           </div>
         </>
       ) : (
-        <>
-          {footerTab === 'font' ? (
-            <div className="reader-footer-panel grid gap-3">
-              <FontPicker
-                value={settings.fontFamily}
-                onChange={(fontFamily) => onPatch({ fontFamily })}
-              />
+        <div className="flex items-center gap-1.5 px-3 py-1.5">
+          <Button type="button" variant="ghost" size="icon-sm" className={desktopIconBtn} aria-label="上一章" onClick={() => onSection(false)}>
+            <ChevronsLeft />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" className={desktopIconBtn} aria-label="上一页" onClick={() => onTurn(false)}>
+            <ChevronLeft />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" className={desktopIconBtn} aria-label="返回上一位置" disabled={!canGoBack} onClick={() => onHistory(false)}>
+            <Undo2 />
+          </Button>
+          <Slider
+            className="mx-1 flex-1"
+            min={0}
+            max={1000}
+            value={[Math.round(progress * 1000)]}
+            onValueChange={([value]) => onGoToFraction(value / 1000)}
+          />
+          {locationTotal ? (
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className={cn(desktopIconBtn, 'h-7 px-2 font-mono text-xs tabular-nums')}
+                  title="点击输入页码跳转"
+                >
+                  {(progress * 100).toFixed(1)}%
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent side="top" align="center" className="w-52 p-3">
+                <LocationJumpForm
+                  locationCurrent={locationCurrent}
+                  locationTotal={locationTotal}
+                  onGoToLocation={onGoToLocation}
+                />
+              </PopoverContent>
+            </Popover>
+          ) : (
+            <span className="w-14 text-right font-mono text-xs tabular-nums opacity-75">
+              {(progress * 100).toFixed(1)}%
+            </span>
+          )}
+          <Button type="button" variant="ghost" size="icon-sm" className={desktopIconBtn} aria-label="前进到下一位置" disabled={!canGoForward} onClick={() => onHistory(true)}>
+            <Redo2 />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" className={desktopIconBtn} aria-label="下一页" onClick={() => onTurn(true)}>
+            <ChevronRight />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" className={desktopIconBtn} aria-label="下一章" onClick={() => onSection(true)}>
+            <ChevronsRight />
+          </Button>
+          <Popover
+            open={footerTab === 'font'}
+            onOpenChange={(open) => {
+              if (open && footerTab !== 'font') onOpenTab('font')
+              else if (!open && footerTab === 'font') onOpenTab('font')
+            }}
+          >
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className={cn(desktopIconBtn, footerTab === 'font' && 'bg-current/12')}
+                aria-label="外观与排版"
+                title="外观与排版"
+              >
+                <Type />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              side="top"
+              align="end"
+              sideOffset={10}
+              className="grid max-h-[75vh] w-80 gap-4 overflow-y-auto p-4"
+              onMouseEnter={onKeepVisible}
+            >
+              <div className="grid gap-2">
+                <span className="text-xs font-medium text-muted-foreground">阅读底色</span>
+                <ThemeSwatches theme={theme} onSelect={(name) => onPatch({ theme: name })} />
+              </div>
+              <div className="grid gap-2">
+                <span className="text-xs font-medium text-muted-foreground">阅读字体</span>
+                <FontPicker
+                  value={settings.fontFamily}
+                  onChange={(fontFamily) => onPatch({ fontFamily })}
+                />
+              </div>
               <label className="grid gap-2 text-sm">
-                字号 {fontSize}
+                <span className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">字号</span>
+                  <span className="font-mono">{fontSize} px</span>
+                </span>
                 <Slider
                   min={14}
                   max={28}
@@ -221,7 +367,10 @@ export function ReaderFooter({
                 />
               </label>
               <label className="grid gap-2 text-sm">
-                行距 {lineHeight.toFixed(2)}
+                <span className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">行距</span>
+                  <span className="font-mono">{lineHeight.toFixed(2)}</span>
+                </span>
                 <Slider
                   min={1.3}
                   max={2.2}
@@ -230,50 +379,75 @@ export function ReaderFooter({
                   onValueChange={([value]) => onPatch({ lineHeight: value })}
                 />
               </label>
-            </div>
-          ) : null}
-          <div className="reader-footer-desktop">
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="上一章" onClick={() => onSection(false)}>
-              <ChevronsLeft />
-            </Button>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="上一页" onClick={() => onTurn(false)}>
-              <ChevronLeft />
-            </Button>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="返回上一位置" disabled={!canGoBack} onClick={() => onHistory(false)}>
-              <Undo2 />
-            </Button>
-            <Slider
-              className="flex-1"
-              min={0}
-              max={1000}
-              value={[Math.round(progress * 1000)]}
-              onValueChange={([value]) => onGoToFraction(value / 1000)}
-            />
-            <span className="text-muted-foreground w-14 text-right text-xs">
-              {(progress * 100).toFixed(1)}%
-            </span>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="前进到下一位置" disabled={!canGoForward} onClick={() => onHistory(true)}>
-              <Redo2 />
-            </Button>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="下一页" onClick={() => onTurn(true)}>
-              <ChevronRight />
-            </Button>
-            <Button type="button" variant="ghost" size="icon-sm" aria-label="下一章" onClick={() => onSection(true)}>
-              <ChevronsRight />
-            </Button>
-            <Button
-              type="button"
-              variant={footerTab === 'font' ? 'secondary' : 'ghost'}
-              size="icon-sm"
-              aria-label="字体"
-              onClick={() => onOpenTab('font')}
-            >
-              <Type />
-            </Button>
-          </div>
-        </>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  size="sm"
+                  value={flow}
+                  onValueChange={(value) => {
+                    if (value === 'paginated' || value === 'scrolled') onPatch({ flow: value })
+                  }}
+                >
+                  <ToggleGroupItem value="paginated">分页</ToggleGroupItem>
+                  <ToggleGroupItem value="scrolled">滚动</ToggleGroupItem>
+                </ToggleGroup>
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  size="sm"
+                  value={String(columns)}
+                  onValueChange={(value) => {
+                    if (value === '1' || value === '2') onPatch({ columns: Number(value) as 1 | 2 })
+                  }}
+                >
+                  <ToggleGroupItem value="1">单栏</ToggleGroupItem>
+                  <ToggleGroupItem value="2">双栏</ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+            </PopoverContent>
+          </Popover>
+        </div>
       )}
     </footer>
+  )
+}
+
+function LocationJumpForm({
+  locationCurrent,
+  locationTotal,
+  onGoToLocation,
+}: {
+  locationCurrent: number | null
+  locationTotal: number
+  onGoToLocation: (page: number) => void
+}) {
+  const [draft, setDraft] = useState(locationCurrent ? String(locationCurrent) : '')
+  const [editing, setEditing] = useState(false)
+  useEffect(() => {
+    if (!editing) setDraft(locationCurrent ? String(locationCurrent) : '')
+  }, [editing, locationCurrent])
+
+  return (
+    <form
+      className="flex items-center justify-center gap-2 text-sm"
+      onSubmit={(event) => {
+        event.preventDefault()
+        const page = Number(draft)
+        if (Number.isInteger(page)) onGoToLocation(page)
+      }}
+    >
+      <Input
+        className="h-8 w-20 text-center"
+        inputMode="numeric"
+        aria-label="跳转到位置"
+        value={draft}
+        onFocus={() => setEditing(true)}
+        onBlur={() => setEditing(false)}
+        onChange={(event) => setDraft(event.target.value)}
+      />
+      <span className="text-muted-foreground">/ {locationTotal}</span>
+    </form>
   )
 }
 
@@ -296,52 +470,33 @@ function ReadingNavigation({
   onSection: (forward: boolean) => void
   onTurn: (forward: boolean) => void
 }) {
-  const [draft, setDraft] = useState(locationCurrent ? String(locationCurrent) : '')
-  const [editing, setEditing] = useState(false)
-  useEffect(() => {
-    if (!editing) setDraft(locationCurrent ? String(locationCurrent) : '')
-  }, [editing, locationCurrent])
-
+  const iconBtn = 'text-current hover:bg-current/10 hover:text-current'
   return (
     <div className="grid gap-3">
       {locationTotal ? (
-        <form
-          className="flex items-center justify-center gap-2 text-sm"
-          onSubmit={(event) => {
-            event.preventDefault()
-            const page = Number(draft)
-            if (Number.isInteger(page)) onGoToLocation(page)
-          }}
-        >
-          <Input
-            className="h-8 w-20 text-center"
-            inputMode="numeric"
-            aria-label="跳转到位置"
-            value={draft}
-            onFocus={() => setEditing(true)}
-            onBlur={() => setEditing(false)}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-          <span className="text-muted-foreground">/ {locationTotal}</span>
-        </form>
+        <LocationJumpForm
+          locationCurrent={locationCurrent}
+          locationTotal={locationTotal}
+          onGoToLocation={onGoToLocation}
+        />
       ) : null}
       <div className="flex items-center justify-between gap-1">
-        <Button type="button" variant="ghost" size="icon" aria-label="上一章" onClick={() => onSection(false)}>
+        <Button type="button" variant="ghost" size="icon" className={iconBtn} aria-label="上一章" onClick={() => onSection(false)}>
           <ChevronsLeft />
         </Button>
-        <Button type="button" variant="ghost" size="icon" aria-label="上一页" onClick={() => onTurn(false)}>
+        <Button type="button" variant="ghost" size="icon" className={iconBtn} aria-label="上一页" onClick={() => onTurn(false)}>
           <ChevronLeft />
         </Button>
-        <Button type="button" variant="ghost" size="icon" aria-label="返回上一位置" disabled={!canGoBack} onClick={() => onHistory(false)}>
+        <Button type="button" variant="ghost" size="icon" className={iconBtn} aria-label="返回上一位置" disabled={!canGoBack} onClick={() => onHistory(false)}>
           <Undo2 />
         </Button>
-        <Button type="button" variant="ghost" size="icon" aria-label="前进到下一位置" disabled={!canGoForward} onClick={() => onHistory(true)}>
+        <Button type="button" variant="ghost" size="icon" className={iconBtn} aria-label="前进到下一位置" disabled={!canGoForward} onClick={() => onHistory(true)}>
           <Redo2 />
         </Button>
-        <Button type="button" variant="ghost" size="icon" aria-label="下一页" onClick={() => onTurn(true)}>
+        <Button type="button" variant="ghost" size="icon" className={iconBtn} aria-label="下一页" onClick={() => onTurn(true)}>
           <ChevronRight />
         </Button>
-        <Button type="button" variant="ghost" size="icon" aria-label="下一章" onClick={() => onSection(true)}>
+        <Button type="button" variant="ghost" size="icon" className={iconBtn} aria-label="下一章" onClick={() => onSection(true)}>
           <ChevronsRight />
         </Button>
       </div>

@@ -39,6 +39,7 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
+    --color-highlight-gold: var(--highlight-gold);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -75,14 +76,14 @@
     --chart-4: oklch(0.45 0.04 145);
     --chart-5: oklch(0.30 0.03 120);
     --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --sidebar: oklch(0.975 0.012 85);
+    --sidebar-foreground: oklch(0.28 0.02 120);
+    --sidebar-primary: oklch(0.34 0.04 145);
+    --sidebar-primary-foreground: oklch(0.98 0.01 85);
+    --sidebar-accent: oklch(0.93 0.022 85);
+    --sidebar-accent-foreground: oklch(0.28 0.02 120);
+    --sidebar-border: oklch(0.88 0.02 80);
+    --sidebar-ring: oklch(0.45 0.04 145);
     --highlight-gold: #c4a35a;
 }
 

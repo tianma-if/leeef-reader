@@ -39,6 +39,7 @@ export function NotesScreen({ onOpenBook }: Props) {
   const [books, setBooks] = useState<Book[]>([])
   const [query, setQuery] = useState('')
   const [selectedBookId, setSelectedBookId] = useState<string>('all')
+  const [selectedColor, setSelectedColor] = useState<string>('all')
   const [exporting, setExporting] = useState(false)
   const [editing, setEditing] = useState<{ id: string; quote: string; note: string } | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Excerpt | null>(null)
@@ -61,10 +62,11 @@ export function NotesScreen({ onOpenBook }: Props) {
   const visible = useMemo(() => {
     return items.filter((item) => {
       if (selectedBookId !== 'all' && item.bookId !== selectedBookId) return false
+      if (selectedColor !== 'all' && (item.color || '#c4a35a') !== selectedColor) return false
       const hay = `${item.quote} ${item.note ?? ''} ${item.bookTitle ?? ''}`.toLowerCase()
       return !query || hay.includes(query.toLowerCase())
     })
-  }, [items, selectedBookId, query])
+  }, [items, selectedBookId, selectedColor, query])
 
   const allDocuments = useMemo(() => groupExcerptsByBook(items, books), [items, books])
   const documents = useMemo(() => groupExcerptsByBook(visible, books), [visible, books])
@@ -147,7 +149,7 @@ export function NotesScreen({ onOpenBook }: Props) {
           />
         </div>
         <Select value={selectedBookId} onValueChange={setSelectedBookId}>
-          <SelectTrigger className="w-44">
+          <SelectTrigger className="w-44" aria-label="按书籍筛选">
             <SelectValue placeholder="筛选书籍" />
           </SelectTrigger>
           <SelectContent>
@@ -159,6 +161,18 @@ export function NotesScreen({ onOpenBook }: Props) {
             ))}
           </SelectContent>
         </Select>
+        <Select value={selectedColor} onValueChange={setSelectedColor}>
+          <SelectTrigger className="w-32" aria-label="按颜色筛选">
+            <SelectValue placeholder="全部颜色" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">全部颜色</SelectItem>
+            <SelectItem value="#c4a35a">金色高亮</SelectItem>
+            <SelectItem value="#529b6f">青绿高亮</SelectItem>
+            <SelectItem value="#488bc2">天蓝高亮</SelectItem>
+            <SelectItem value="#c25272">桃粉高亮</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {visible.length === 0 ? (
@@ -167,11 +181,11 @@ export function NotesScreen({ onOpenBook }: Props) {
             <StickyNote className="size-8 stroke-[1.5]" />
           </div>
           <h3 className="text-base font-semibold mb-1">
-            {query || selectedBookId !== 'all' ? '未找到匹配的书摘' : '还没有书摘与笔记'}
+            {query || selectedBookId !== 'all' || selectedColor !== 'all' ? '未找到匹配的书摘' : '还没有书摘与笔记'}
           </h3>
           <p className="text-muted-foreground text-xs max-w-sm mb-4 leading-relaxed">
-            {query || selectedBookId !== 'all'
-              ? '请尝试更换搜索关键字或清除书籍筛选。'
+            {query || selectedBookId !== 'all' || selectedColor !== 'all'
+              ? '请尝试更换搜索关键字或清除筛选条件。'
               : '阅读时选中文字，点「存书摘」即可保存。'}
           </p>
         </div>
@@ -214,7 +228,7 @@ export function NotesScreen({ onOpenBook }: Props) {
                   className="relative overflow-hidden transition-shadow hover:shadow-xs"
                   style={{
                     borderLeftWidth: '4px',
-                    borderLeftColor: item.color || '#c4a35a',
+                    borderLeftColor: item.color || 'var(--highlight-gold)',
                   }}
                 >
                   <CardContent className="space-y-3 pt-3">
@@ -242,7 +256,7 @@ export function NotesScreen({ onOpenBook }: Props) {
                       </div>
                     ) : (
                       <>
-                        <blockquote className="font-serif text-sm leading-relaxed border-l-2 border-muted-foreground/30 pl-3 my-1">
+                        <blockquote className="font-serif text-sm leading-relaxed text-foreground/95 my-1">
                           {item.quote}
                         </blockquote>
                         {item.note ? (
@@ -318,6 +332,8 @@ export function NotesScreen({ onOpenBook }: Props) {
                         <Button
                           size="xs"
                           variant="ghost"
+                          aria-label="删除书摘"
+                          title="删除书摘"
                           className="text-destructive hover:text-destructive hover:bg-destructive/10"
                           onClick={() => setDeleteTarget(item)}
                         >

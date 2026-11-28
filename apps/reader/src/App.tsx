@@ -159,17 +159,32 @@ function App() {
         />
       ) : (
         <div className="flex h-full min-h-0 flex-col bg-background md:flex-row">
-          <nav className="order-2 flex border-t bg-card md:order-0 md:w-20 md:flex-col md:border-t-0 md:border-r">
+          <nav
+            aria-label="主导航"
+            className="order-2 flex border-t border-sidebar-border bg-sidebar text-sidebar-foreground md:order-0 md:w-20 md:flex-col md:gap-1 md:border-t-0 md:border-r md:p-2"
+          >
             {tabs.map((item) => {
               const Icon = item.icon
+              const active = tab === item.id
               return (
                 <Button
                   key={item.id}
                   type="button"
-                  variant={tab === item.id ? 'secondary' : 'ghost'}
-                  className="h-auto flex-1 flex-col gap-1 rounded-none py-3 md:flex-none"
+                  variant="ghost"
+                  aria-current={active ? 'page' : undefined}
+                  className={
+                    active
+                      ? 'relative h-auto flex-1 flex-col gap-1 rounded-none bg-sidebar-accent py-2.5 text-sidebar-primary font-medium hover:bg-sidebar-accent hover:text-sidebar-primary md:flex-none md:rounded-lg md:py-3'
+                      : 'relative h-auto flex-1 flex-col gap-1 rounded-none py-2.5 text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground md:flex-none md:rounded-lg md:py-3'
+                  }
                   onClick={() => setTab(item.id)}
                 >
+                  {active ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-sidebar-primary md:inset-y-2.5 md:inset-x-auto md:left-0 md:h-auto md:w-0.5"
+                    />
+                  ) : null}
                   <Icon className="size-4" />
                   <span className="text-[0.7rem]">{item.label}</span>
                 </Button>
@@ -196,7 +211,17 @@ function App() {
                 }}
               />
             ) : null}
-            {tab === 'stats' ? <StatsScreen /> : null}
+            {tab === 'stats' ? (
+              <StatsScreen
+                onOpenBook={(id) => {
+                  const book = books.find((item) => item.id === id)
+                  if (book) {
+                    setOpenLocator(undefined)
+                    setOpen(book)
+                  }
+                }}
+              />
+            ) : null}
             {tab === 'ai' ? (
               <Suspense fallback={<p className="text-muted-foreground px-4 pt-8">加载 AI…</p>}>
                 <AiScreen onNavigateToSettings={() => setTab('settings')} />

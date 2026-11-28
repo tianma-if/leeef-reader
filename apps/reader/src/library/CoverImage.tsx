@@ -10,6 +10,16 @@ const COVER_PALETTES = [
   'from-[#42382b] to-[#261f16]', // 琥珀褐
 ]
 
+const formatLabel = (mediaType: string) => {
+  const lower = mediaType.toLowerCase()
+  if (lower.includes('pdf')) return 'PDF'
+  if (lower.includes('text/plain') || lower.includes('txt')) return 'TXT'
+  if (lower.includes('mobi') || lower.includes('mobipocket')) return 'MOBI'
+  if (lower.includes('azw')) return 'AZW3'
+  if (lower.includes('fb2') || lower.includes('fictionbook')) return 'FB2'
+  return 'EPUB'
+}
+
 export function CoverImage({ book }: { book: Book }) {
   const [url, setUrl] = useState<string | null>(null)
 
@@ -53,7 +63,7 @@ export function CoverImage({ book }: { book: Book }) {
         <div className="flex items-center justify-between text-white/40">
           <BookOpen className="size-3" />
           <span className="text-[9px] uppercase tracking-wider font-mono opacity-60">
-            {book.mediaType.includes('pdf') ? 'PDF' : 'EPUB'}
+            {formatLabel(book.mediaType)}
           </span>
         </div>
 

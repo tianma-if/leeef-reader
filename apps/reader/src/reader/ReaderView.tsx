@@ -418,10 +418,13 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
       }) as EventListener)
       view.addEventListener('draw-annotation', ((event: Event) => {
         const detail = (event as CustomEvent).detail as {
-          draw: (fn: typeof highlightDraw, options: { color?: string }) => void
+          draw: (fn: typeof highlightDraw, options: { color?: string; dark?: boolean }) => void
           annotation: { color?: string }
         }
-        detail.draw(highlightDraw, { color: detail.annotation.color ?? DEFAULT_HIGHLIGHT_COLOR })
+        detail.draw(highlightDraw, {
+          color: detail.annotation.color ?? DEFAULT_HIGHLIGHT_COLOR,
+          dark: settingsRef.current.theme === 'night',
+        })
       }) as EventListener)
       view.addEventListener('create-overlay', (() => {
         if (view) paintHighlights(view)
@@ -766,11 +769,22 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
 
   return (
     <div
-      className={mobile ? 'reader-shell is-mobile' : 'reader-shell'}
-      style={{ color: theme.fg, background: theme.bg }}
+      className={mobile ? 'reader-shell is-mobile relative h-full overflow-hidden' : 'reader-shell relative h-full overflow-hidden'}
+      style={{
+        color: theme.fg,
+        background: theme.bg,
+        ['--reader-bg' as string]: theme.bg,
+        ['--reader-fg' as string]: theme.fg,
+      }}
     >
-      <div className="reader-stage outline-none" ref={hostRef} tabIndex={-1}>
-        {status ? <p className="reader-status">{status}</p> : null}
+      <div className="reader-stage absolute inset-0 isolate overflow-hidden bg-inherit outline-none" ref={hostRef} tabIndex={-1}>
+        {status ? (
+          <div className="pointer-events-none absolute inset-0 z-2 grid place-items-center p-6">
+            <p role="status" className="rounded-full bg-current/5 px-4 py-2 text-sm opacity-70">
+              {status}
+            </p>
+          </div>
+        ) : null}
       </div>
 
       <ReaderChrome
@@ -870,6 +884,8 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
           }}
           onCopy={() => {
             void navigator.clipboard.writeText(selection.text)
+              .then(() => toast.success('已复制选中文字'))
+              .catch(() => toast.error('复制失败'))
             clearSelection()
           }}
           onColor={async (color) => {
@@ -888,8 +904,9 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
           onBookmark={() => {
             void api.addBookmark(book.id, selection.cfi, selection.text.slice(0, 40)).then(() => {
               void reloadMarks()
+              toast.success('已添加书签')
               if (selectionRef.current?.cfi === selection.cfi) clearSelection()
-            })
+            }).catch(() => toast.error('书签添加失败'))
           }}
           onSearch={() => {
             const query = selection.text.replace(/\s+/g, ' ').trim().slice(0, 80)
@@ -901,9 +918,9 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
         />
       ) : null}
       {aiSource ? (
-        <Suspense fallback={<p role="status" className="reader-error">正在加载阅读助手…</p>}>
+        <Suspense fallback={<p role="status" className="absolute right-4 bottom-4 left-4 z-20 text-sm text-muted-foreground">正在加载阅读助手…</p>}>
           <ReaderAiPanel key={`${book.id}:${aiSource.locator}`} bookId={book.id} source={aiSource}
-            settings={settings} onClose={() => setAiSource(null)} onSaved={async () => {
+            settings={settings} mobile={mobile} onClose={() => setAiSource(null)} onSaved={async () => {
               await reloadMarks()
               void viewRef.current?.addAnnotation({ value: aiSource.locator, color: '#488bc2' })
             }}
@@ -911,15 +928,19 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
         </Suspense>
       ) : null}
       {searchNav && !chrome.sidebar ? (
-        <div className="reader-search-nav" role="navigation" aria-label="搜索结果">
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="上一处" disabled={searchNav.index <= 0} onClick={() => showSearchHit(searchNav.index - 1)}>
+        <div
+          className="reader-search-nav reader-chrome-surface absolute left-1/2 z-11 flex -translate-x-1/2 items-center gap-1 rounded-full border px-1.5 py-1 shadow-lg"
+          role="navigation"
+          aria-label="搜索结果"
+        >
+          <Button type="button" variant="ghost" size="icon-sm" className="text-current hover:bg-current/10 hover:text-current" aria-label="上一处" disabled={searchNav.index <= 0} onClick={() => showSearchHit(searchNav.index - 1)}>
             <ChevronLeft />
           </Button>
-          <span className="text-xs tabular-nums">{searchNav.index + 1} / {searchNav.hits.length}</span>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="下一处" disabled={searchNav.index >= searchNav.hits.length - 1} onClick={() => showSearchHit(searchNav.index + 1)}>
+          <span className="px-1 text-xs tabular-nums">{searchNav.index + 1} / {searchNav.hits.length}</span>
+          <Button type="button" variant="ghost" size="icon-sm" className="text-current hover:bg-current/10 hover:text-current" aria-label="下一处" disabled={searchNav.index >= searchNav.hits.length - 1} onClick={() => showSearchHit(searchNav.index + 1)}>
             <ChevronRight />
           </Button>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="关闭搜索" onClick={() => {
+          <Button type="button" variant="ghost" size="icon-sm" className="text-current hover:bg-current/10 hover:text-current" aria-label="关闭搜索" onClick={() => {
             searchNavRef.current = null
             setSearchNav(null)
             viewRef.current?.clearSearch()
@@ -942,7 +963,11 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
           setExternalHref(null)
         }}
       />
-      {error ? <p className="reader-error">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="absolute right-4 bottom-4 left-4 z-20 rounded-lg border border-destructive/30 bg-background/95 px-3 py-2 text-sm text-destructive shadow-md">
+          {error}
+        </p>
+      ) : null}
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { Switch } from 'radix-ui'
+import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 
 type Choice<Value> = {
@@ -57,8 +57,11 @@ export function SettingChoices<Value extends string | number>({
                 </span>
               )}
               {option.swatch && (
-                <span aria-hidden="true" className="grid h-8 w-full place-items-center rounded-sm border border-black/10 font-serif font-medium"
-                  style={{ color: option.swatch.fg, backgroundColor: option.swatch.bg }}>
+                <span
+                  aria-hidden="true"
+                  className="grid h-8 w-full place-items-center rounded-sm border border-black/10 font-serif font-medium"
+                  style={{ color: option.swatch.fg, backgroundColor: option.swatch.bg }}
+                >
                   字
                 </span>
               )}
@@ -84,14 +87,7 @@ export function SettingSwitch({
   return (
     <label htmlFor={id} className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2">
       <span className="text-sm font-medium">{label}</span>
-      <Switch.Root
-        id={id}
-        checked={checked}
-        onCheckedChange={onChange}
-        className="inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent bg-muted-foreground/40 transition-colors data-[state=checked]:bg-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
-      >
-        <Switch.Thumb className="block size-5 rounded-full bg-white shadow-sm transition-transform data-[state=checked]:translate-x-5" />
-      </Switch.Root>
+      <Switch id={id} checked={checked} onCheckedChange={onChange} />
     </label>
   )
 }

@@ -12,7 +12,11 @@ import { countReadingDays } from './readingDays'
 import { useLibraryRefresh } from '../lib/useLibraryRefresh'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
-export function StatsScreen() {
+type Props = {
+  onOpenBook?: (bookId: string) => void
+}
+
+export function StatsScreen({ onOpenBook }: Props = {}) {
   const [sessions, setSessions] = useState<Session[]>([])
   const [books, setBooks] = useState<Book[]>([])
 
@@ -98,9 +102,9 @@ export function StatsScreen() {
           <h1 className="font-heading text-2xl">阅读统计</h1>
           <p className="text-xs text-muted-foreground mt-0.5">记录你的阅读旅程与成长轨迹</p>
         </div>
-        <div className="flex items-center gap-1 text-xs text-muted-foreground bg-muted/60 px-3 py-1.5 rounded-full">
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/60 px-3 py-1.5 rounded-full">
           <Flame className="size-3.5 text-amber-500 fill-amber-500" />
-          <span>阅读习惯培养中</span>
+          <span>{days > 0 ? `累计打卡 ${days} 天` : '开启第一天阅读'}</span>
         </div>
       </header>
 
@@ -146,14 +150,29 @@ export function StatsScreen() {
           <div className="space-y-4">
             {byBook.map((item, index) => {
               const percentage = Math.max(5, Math.round((item.seconds / maxBookSeconds) * 100))
+              const exists = books.some((book) => book.id === item.id)
+              const clickable = Boolean(onOpenBook && exists)
               return (
-                <div key={item.id} className="space-y-1.5">
+                <div
+                  key={item.id}
+                  className={clickable ? 'space-y-1.5 rounded-lg p-1.5 -mx-1.5 transition-colors hover:bg-muted/40' : 'space-y-1.5'}
+                >
                   <div className="flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2 min-w-0 pr-2">
                       <span className="grid size-4 shrink-0 place-items-center rounded-full bg-muted text-[10px] font-bold text-muted-foreground font-mono">
                         {index + 1}
                       </span>
-                      <strong className="truncate font-medium">{item.title}</strong>
+                      {clickable ? (
+                        <button
+                          type="button"
+                          className="truncate text-left font-medium hover:text-primary hover:underline cursor-pointer"
+                          onClick={() => onOpenBook?.(item.id)}
+                        >
+                          {item.title}
+                        </button>
+                      ) : (
+                        <strong className="truncate font-medium">{item.title}</strong>
+                      )}
                       {item.author ? (
                         <span className="text-muted-foreground truncate hidden sm:inline">
                           · {item.author}
