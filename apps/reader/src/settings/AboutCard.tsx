@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { api } from '../api'
+import { UpdateStatus } from '../update/UpdateStatus'
 
 const platforms: Record<string, { name: string; webview: string }> = {
   android: { name: 'Android', webview: 'Android System WebView' },
@@ -93,7 +94,7 @@ export function AboutCard() {
           </CardAction>
         )}
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
         {info ? (
           <dl className="grid select-text grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
             {fields.map(({ label, value }) => (
@@ -108,6 +109,7 @@ export function AboutCard() {
             {failed ? '无法读取应用信息' : '正在读取应用信息…'}
           </p>
         )}
+        <UpdateStatus />
       </CardContent>
     </Card>
   )
