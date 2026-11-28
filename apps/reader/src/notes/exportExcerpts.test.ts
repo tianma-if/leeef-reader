@@ -4,6 +4,7 @@ import {
   bookExcerptMarkdown,
   bookExcerptText,
   excerptExportContent,
+  excerptTimestamp,
   safeExportFilename,
 } from './exportExcerpts'
 
@@ -66,5 +67,11 @@ describe('excerpt export', () => {
     })
 
     expect(output).toContain('— 2026-09-21')
+  })
+
+  it('parses Unix seconds and ISO strings into comparable timestamps', () => {
+    expect(excerptTimestamp('1789948800')).toBe(Date.parse('2026-09-21T00:00:00Z'))
+    expect(excerptTimestamp('2026-09-21T08:00:00Z')).toBeGreaterThan(excerptTimestamp('1789948800'))
+    expect(excerptTimestamp('not-a-date')).toBe(0)
   })
 })
