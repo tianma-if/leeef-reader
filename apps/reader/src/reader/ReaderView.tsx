@@ -113,6 +113,7 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
   const [aiSource, setAiSource] = useState<ReadingSource | null>(null)
   const [historyNav, setHistoryNav] = useState({ back: false, forward: false })
   const [location, setLocation] = useState<{ current: number; total: number } | null>(null)
+  const [fixedLayout, setFixedLayout] = useState(book.mediaType === 'application/pdf')
   const [footnote, setFootnote] = useState<string | null>(null)
   const [picture, setPicture] = useState<{ src: string; alt: string } | null>(null)
   const [table, setTable] = useState<HTMLTableElement | null>(null)
@@ -233,7 +234,7 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
     if (selectionRef.current) clearSelection()
     turnQueue.current!.run(async () => {
       if (viewRef.current !== view) return
-      const useCapture = usesCapturedSlide(settingsRef.current, isMobile())
+      const useCapture = usesCapturedSlide(settingsRef.current, isMobile(), !!view.isFixedLayout)
       const started = useCapture && await getTurner().turn(forward)
       if (!started && viewRef.current === view) await (forward ? view.next() : view.prev())
       if (viewRef.current === view && useCapture) void getTurner().prepare()
@@ -303,10 +304,12 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
     let unlistenHistory: (() => void) | undefined
     const events = new AbortController()
     const { signal } = events
-    const isPaginated = () => (settingsRef.current.flow ?? 'paginated') === 'paginated'
+    const isPaginated = () =>
+      !!viewRef.current?.isFixedLayout || (settingsRef.current.flow ?? 'paginated') === 'paginated'
     const wheelState = createWheelTurnState()
     const onWheel = (event: WheelEvent) => {
       if (!isPaginated() || !viewRef.current || event.ctrlKey || event.metaKey) return
+      if (viewRef.current.isFixedLayout && (settingsRef.current.pdfZoom ?? 'fit-page') !== 'fit-page') return
       if (event.deltaY === 0 || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
       event.preventDefault()
       const direction = wheelTurnDirection(wheelState, event, host.clientHeight)
@@ -322,7 +325,7 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
         frame,
         paginated: () => isPaginated() && !chromeRef.current.visible && !chromeRef.current.sidebar,
         selecting,
-        captureTurns: () => usesCapturedSlide(settingsRef.current, mobile),
+        captureTurns: () => usesCapturedSlide(settingsRef.current, mobile, !!view?.isFixedLayout),
         prepareTurn: () => { void getTurner().prepare() },
         startTurn: (forward) => {
           if (turnQueue.current?.busy || selectionRef.current) return false
@@ -441,7 +444,7 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
         }
         getTurner().invalidate()
         window.clearTimeout(prepareTimer.current)
-        if (usesCapturedSlide(settingsRef.current, mobile)) {
+        if (usesCapturedSlide(settingsRef.current, mobile, !!view?.isFixedLayout)) {
           prepareTimer.current = window.setTimeout(() => {
             void getTurner().prepare()
           }, 160)
@@ -572,6 +575,7 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
       }) as EventListener)
       await view.open(source)
       if (cancelled) return
+      setFixedLayout(!!view.isFixedLayout)
       if (loaded.edgeEverEnabled) {
         void api.listExcerpts(book.id)
           .then((items) => { if (!cancelled) return cacheExcerptChapters(reader, book.id, items) })
@@ -753,11 +757,13 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
   }
 
   const turnSection = (forward: boolean) => {
-    const renderer = viewRef.current?.renderer
-    if (!renderer) return
+    const view = viewRef.current
+    const renderer = view?.renderer
+    if (!view || !renderer) return
     clearSelection()
     chrome.hide()
-    void (forward ? renderer.nextSection?.() : renderer.prevSection?.())
+    if (forward) void (renderer.nextSection ? renderer.nextSection() : view.next())
+    else void (renderer.prevSection ? renderer.prevSection() : view.prev())
   }
 
   const goToLocation = (page: number) => {
@@ -836,6 +842,7 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
       />
       <ReaderFooter
         mobile={mobile}
+        fixedLayout={fixedLayout}
         visible={chrome.visible}
         footerTab={chrome.footerTab}
         settings={settings}

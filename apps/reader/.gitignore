@@ -9,6 +9,7 @@ lerna-debug.log*
 
 node_modules
 dist
+public/vendor/foliate-js/vendor/pdfjs
 src-tauri/target
 src-tauri/gen/schemas
 dist-ssr

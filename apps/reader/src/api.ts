@@ -82,6 +82,7 @@ export type Settings = {
   /** Mobile paginated turn. `push` is the paginator strip; `slide` is the captured sheet. */
   pageTurn?: 'push' | 'slide'
   columns?: 1 | 2
+  pdfZoom?: 'fit-page' | 'fit-width' | number
   ttsRate?: number
   aiEndpoint?: string
   aiKey?: string

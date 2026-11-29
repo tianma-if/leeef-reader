@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
   Type,
   Undo2,
+  ZoomIn,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -24,6 +25,7 @@ import type { FooterTab } from './useReaderChrome'
 
 type Props = {
   mobile: boolean
+  fixedLayout?: boolean
   visible: boolean
   footerTab: FooterTab
   settings: Settings
@@ -84,8 +86,56 @@ function ThemeSwatches({
   )
 }
 
+function PdfZoomControls({
+  zoom,
+  onChange,
+}: {
+  zoom: 'fit-page' | 'fit-width' | number
+  onChange: (zoom: 'fit-page' | 'fit-width' | number) => void
+}) {
+  const mode = typeof zoom === 'number' ? 'custom' : zoom
+  const scalePercent = Math.round((typeof zoom === 'number' ? zoom : 1) * 100)
+  return (
+    <div className="grid gap-3">
+      <div className="grid gap-2">
+        <span className="text-xs font-medium text-muted-foreground">页面适配</span>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          value={mode}
+          onValueChange={(value) => {
+            if (value === 'fit-page' || value === 'fit-width') onChange(value)
+            else if (value === 'custom') onChange(typeof zoom === 'number' ? zoom : 1)
+          }}
+        >
+          <ToggleGroupItem value="fit-page">适配页面</ToggleGroupItem>
+          <ToggleGroupItem value="fit-width">适配宽度</ToggleGroupItem>
+          <ToggleGroupItem value="custom">自定义</ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+      <label className="grid gap-2 text-sm">
+        <span className="flex items-center justify-between text-xs">
+          <span className="text-muted-foreground">缩放比例</span>
+          <span className="font-mono opacity-75">
+            {typeof zoom === 'number' ? `${scalePercent}%` : mode === 'fit-width' ? '适配宽度' : '适配页面'}
+          </span>
+        </span>
+        <Slider
+          min={50}
+          max={250}
+          step={10}
+          value={[scalePercent]}
+          onValueChange={([value]) => onChange(Number((value / 100).toFixed(2)))}
+        />
+      </label>
+    </div>
+  )
+}
+
 export function ReaderFooter({
   mobile,
+  fixedLayout = false,
   visible,
   footerTab,
   settings,
@@ -111,6 +161,7 @@ export function ReaderFooter({
   const flow = settings.flow ?? 'paginated'
   const columns = settings.columns ?? 1
   const pageTurn = settings.pageTurn ?? 'push'
+  const pdfZoom = settings.pdfZoom ?? 'fit-page'
 
   const desktopIconBtn = 'text-current hover:bg-current/10 hover:text-current'
 
@@ -132,63 +183,69 @@ export function ReaderFooter({
           ) : null}
           {footerTab === 'font' ? (
             <div className="grid max-h-[46vh] gap-3 overflow-auto px-4 pt-3 pb-1">
-              <FontPicker
-                value={settings.fontFamily}
-                onChange={(fontFamily) => onPatch({ fontFamily })}
-              />
-              <label className="grid gap-2 text-sm">
-                <span className="flex items-center justify-between text-xs">
-                  <span>字号</span>
-                  <span className="font-mono opacity-75">{fontSize} px</span>
-                </span>
-                <Slider
-                  min={14}
-                  max={28}
-                  value={[fontSize]}
-                  onValueChange={([value]) => onPatch({ fontSize: value })}
-                />
-              </label>
-              <label className="grid gap-2 text-sm">
-                <span className="flex items-center justify-between text-xs">
-                  <span>行距</span>
-                  <span className="font-mono opacity-75">{lineHeight.toFixed(2)}</span>
-                </span>
-                <Slider
-                  min={1.3}
-                  max={2.2}
-                  step={0.05}
-                  value={[lineHeight]}
-                  onValueChange={([value]) => onPatch({ lineHeight: value })}
-                />
-              </label>
-              <div className="flex flex-wrap items-center gap-2">
-                <ToggleGroup
-                  type="single"
-                  variant="outline"
-                  size="sm"
-                  value={flow}
-                  onValueChange={(value) => {
-                    if (value === 'paginated' || value === 'scrolled') onPatch({ flow: value })
-                  }}
-                >
-                  <ToggleGroupItem value="paginated">分页</ToggleGroupItem>
-                  <ToggleGroupItem value="scrolled">滚动</ToggleGroupItem>
-                </ToggleGroup>
-                {flow === 'paginated' ? (
-                  <ToggleGroup
-                    type="single"
-                    variant="outline"
-                    size="sm"
-                    value={pageTurn}
-                    onValueChange={(value) => {
-                      if (value === 'push' || value === 'slide') onPatch({ pageTurn: value })
-                    }}
-                  >
-                    <ToggleGroupItem value="push">推移</ToggleGroupItem>
-                    <ToggleGroupItem value="slide">滑动</ToggleGroupItem>
-                  </ToggleGroup>
-                ) : null}
-              </div>
+              {fixedLayout ? (
+                <PdfZoomControls zoom={pdfZoom} onChange={(next) => onPatch({ pdfZoom: next })} />
+              ) : (
+                <>
+                  <FontPicker
+                    value={settings.fontFamily}
+                    onChange={(fontFamily) => onPatch({ fontFamily })}
+                  />
+                  <label className="grid gap-2 text-sm">
+                    <span className="flex items-center justify-between text-xs">
+                      <span>字号</span>
+                      <span className="font-mono opacity-75">{fontSize} px</span>
+                    </span>
+                    <Slider
+                      min={14}
+                      max={28}
+                      value={[fontSize]}
+                      onValueChange={([value]) => onPatch({ fontSize: value })}
+                    />
+                  </label>
+                  <label className="grid gap-2 text-sm">
+                    <span className="flex items-center justify-between text-xs">
+                      <span>行距</span>
+                      <span className="font-mono opacity-75">{lineHeight.toFixed(2)}</span>
+                    </span>
+                    <Slider
+                      min={1.3}
+                      max={2.2}
+                      step={0.05}
+                      value={[lineHeight]}
+                      onValueChange={([value]) => onPatch({ lineHeight: value })}
+                    />
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ToggleGroup
+                      type="single"
+                      variant="outline"
+                      size="sm"
+                      value={flow}
+                      onValueChange={(value) => {
+                        if (value === 'paginated' || value === 'scrolled') onPatch({ flow: value })
+                      }}
+                    >
+                      <ToggleGroupItem value="paginated">分页</ToggleGroupItem>
+                      <ToggleGroupItem value="scrolled">滚动</ToggleGroupItem>
+                    </ToggleGroup>
+                    {flow === 'paginated' ? (
+                      <ToggleGroup
+                        type="single"
+                        variant="outline"
+                        size="sm"
+                        value={pageTurn}
+                        onValueChange={(value) => {
+                          if (value === 'push' || value === 'slide') onPatch({ pageTurn: value })
+                        }}
+                      >
+                        <ToggleGroupItem value="push">推移</ToggleGroupItem>
+                        <ToggleGroupItem value="slide">滑动</ToggleGroupItem>
+                      </ToggleGroup>
+                    ) : null}
+                  </div>
+                </>
+              )}
             </div>
           ) : null}
           {footerTab === 'progress' ? (
@@ -252,7 +309,7 @@ export function ReaderFooter({
             <Button
               type="button"
               variant="ghost"
-              aria-label="字体排版"
+              aria-label={fixedLayout ? '缩放与视图' : '字体排版'}
               aria-pressed={footerTab === 'font'}
               className={cn(
                 'size-11 text-current hover:bg-current/10 hover:text-current',
@@ -260,7 +317,7 @@ export function ReaderFooter({
               )}
               onClick={() => onOpenTab('font')}
             >
-              <Type />
+              {fixedLayout ? <ZoomIn /> : <Type />}
             </Button>
           </div>
         </>
@@ -330,10 +387,10 @@ export function ReaderFooter({
                 variant="ghost"
                 size="icon-sm"
                 className={cn(desktopIconBtn, footerTab === 'font' && 'bg-current/12')}
-                aria-label="外观与排版"
-                title="外观与排版"
+                aria-label={fixedLayout ? '外观与缩放' : '外观与排版'}
+                title={fixedLayout ? '外观与缩放' : '外观与排版'}
               >
-                <Type />
+                {fixedLayout ? <ZoomIn /> : <Type />}
               </Button>
             </PopoverTrigger>
             <PopoverContent
@@ -347,64 +404,70 @@ export function ReaderFooter({
                 <span className="text-xs font-medium text-muted-foreground">阅读底色</span>
                 <ThemeSwatches theme={theme} onSelect={(name) => onPatch({ theme: name })} />
               </div>
-              <div className="grid gap-2">
-                <span className="text-xs font-medium text-muted-foreground">阅读字体</span>
-                <FontPicker
-                  value={settings.fontFamily}
-                  onChange={(fontFamily) => onPatch({ fontFamily })}
-                />
-              </div>
-              <label className="grid gap-2 text-sm">
-                <span className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">字号</span>
-                  <span className="font-mono">{fontSize} px</span>
-                </span>
-                <Slider
-                  min={14}
-                  max={28}
-                  value={[fontSize]}
-                  onValueChange={([value]) => onPatch({ fontSize: value })}
-                />
-              </label>
-              <label className="grid gap-2 text-sm">
-                <span className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">行距</span>
-                  <span className="font-mono">{lineHeight.toFixed(2)}</span>
-                </span>
-                <Slider
-                  min={1.3}
-                  max={2.2}
-                  step={0.05}
-                  value={[lineHeight]}
-                  onValueChange={([value]) => onPatch({ lineHeight: value })}
-                />
-              </label>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <ToggleGroup
-                  type="single"
-                  variant="outline"
-                  size="sm"
-                  value={flow}
-                  onValueChange={(value) => {
-                    if (value === 'paginated' || value === 'scrolled') onPatch({ flow: value })
-                  }}
-                >
-                  <ToggleGroupItem value="paginated">分页</ToggleGroupItem>
-                  <ToggleGroupItem value="scrolled">滚动</ToggleGroupItem>
-                </ToggleGroup>
-                <ToggleGroup
-                  type="single"
-                  variant="outline"
-                  size="sm"
-                  value={String(columns)}
-                  onValueChange={(value) => {
-                    if (value === '1' || value === '2') onPatch({ columns: Number(value) as 1 | 2 })
-                  }}
-                >
-                  <ToggleGroupItem value="1">单栏</ToggleGroupItem>
-                  <ToggleGroupItem value="2">双栏</ToggleGroupItem>
-                </ToggleGroup>
-              </div>
+              {fixedLayout ? (
+                <PdfZoomControls zoom={pdfZoom} onChange={(next) => onPatch({ pdfZoom: next })} />
+              ) : (
+                <>
+                  <div className="grid gap-2">
+                    <span className="text-xs font-medium text-muted-foreground">阅读字体</span>
+                    <FontPicker
+                      value={settings.fontFamily}
+                      onChange={(fontFamily) => onPatch({ fontFamily })}
+                    />
+                  </div>
+                  <label className="grid gap-2 text-sm">
+                    <span className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">字号</span>
+                      <span className="font-mono">{fontSize} px</span>
+                    </span>
+                    <Slider
+                      min={14}
+                      max={28}
+                      value={[fontSize]}
+                      onValueChange={([value]) => onPatch({ fontSize: value })}
+                    />
+                  </label>
+                  <label className="grid gap-2 text-sm">
+                    <span className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">行距</span>
+                      <span className="font-mono">{lineHeight.toFixed(2)}</span>
+                    </span>
+                    <Slider
+                      min={1.3}
+                      max={2.2}
+                      step={0.05}
+                      value={[lineHeight]}
+                      onValueChange={([value]) => onPatch({ lineHeight: value })}
+                    />
+                  </label>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <ToggleGroup
+                      type="single"
+                      variant="outline"
+                      size="sm"
+                      value={flow}
+                      onValueChange={(value) => {
+                        if (value === 'paginated' || value === 'scrolled') onPatch({ flow: value })
+                      }}
+                    >
+                      <ToggleGroupItem value="paginated">分页</ToggleGroupItem>
+                      <ToggleGroupItem value="scrolled">滚动</ToggleGroupItem>
+                    </ToggleGroup>
+                    <ToggleGroup
+                      type="single"
+                      variant="outline"
+                      size="sm"
+                      value={String(columns)}
+                      onValueChange={(value) => {
+                        if (value === '1' || value === '2') onPatch({ columns: Number(value) as 1 | 2 })
+                      }}
+                    >
+                      <ToggleGroupItem value="1">单栏</ToggleGroupItem>
+                      <ToggleGroupItem value="2">双栏</ToggleGroupItem>
+                    </ToggleGroup>
+                  </div>
+                </>
+              )}
             </PopoverContent>
           </Popover>
         </div>

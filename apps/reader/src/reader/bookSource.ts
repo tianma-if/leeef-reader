@@ -27,7 +27,14 @@ export async function loadBookSource(book: Book) {
     const epub = txtToEpub(bytes, `${book.title}.txt`)
     return new File([epub], `${book.title}.epub`, { type: 'application/epub+zip' })
   }
-  const name = `${book.title}.epub`
+  const ext = type === 'application/pdf'
+    ? 'pdf'
+    : type === 'application/epub+zip'
+      ? 'epub'
+      : type.startsWith('application/')
+        ? type.slice('application/'.length)
+        : 'epub'
+  const name = `${book.title}.${ext}`
   if (book.filePath) {
     try {
       const response = await fetch(api.bookFileUrl(book.filePath))

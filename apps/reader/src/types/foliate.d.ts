@@ -59,6 +59,7 @@ declare global {
       removeEventListener: (type: 'index-change', listener: () => void) => void
     }
     renderer: FoliateRendererElement
+    readonly isFixedLayout?: boolean
     search: (opts: { query: string }) => AsyncIterable<FoliateSearchResult>
     clearSearch: () => void
   }

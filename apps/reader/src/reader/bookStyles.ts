@@ -51,8 +51,13 @@ img, svg, video { max-width: 100%; }
 }
 
 /** Captured-sheet slide is opt-in. The default mobile turn is the paginator push. */
-export const usesCapturedSlide = (settings: Settings, mobile: boolean) =>
-  mobile
+export const usesCapturedSlide = (
+  settings: Settings,
+  mobile: boolean,
+  fixedLayout = false,
+) =>
+  !fixedLayout
+  && mobile
   && (settings.flow ?? 'paginated') === 'paginated'
   && (settings.pageTurn ?? 'push') === 'slide'
 
@@ -63,6 +68,13 @@ export const applyViewLayout = (
 ) => {
   const renderer = view.renderer
   if (!renderer) return
+  if (view.isFixedLayout) {
+    const zoom = settings.pdfZoom ?? 'fit-page'
+    renderer.setAttribute('zoom', String(zoom))
+    view.removeAttribute('no-swipe')
+    renderer.removeAttribute('no-swipe')
+    return
+  }
   const flow = settings.flow ?? 'paginated'
   const paginated = flow === 'paginated'
   renderer.setAttribute('flow', flow)
@@ -95,6 +107,7 @@ export const applyReadingFont = async (
   view: FoliateViewElement | null | undefined,
   settings: Settings,
 ) => {
+  if (view?.isFixedLayout) return
   await mountReadingFontOnView(view, settings.fontFamily)
   view?.renderer?.setStyles?.(bookCss(settings))
 }

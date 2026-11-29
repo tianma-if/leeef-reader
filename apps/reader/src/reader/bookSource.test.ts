@@ -17,3 +17,15 @@ it('opens a plain-text library book through the existing TXT-to-EPUB converter',
   const entries = unzipSync(new Uint8Array(await file.arrayBuffer()))
   expect(strFromU8(entries['OEBPS/text/chap1.xhtml'])).toContain('Imported from MCP')
 })
+
+it('preserves the .pdf filename and media type when loading a PDF book', async () => {
+  const book = { id: 'pdf-book', title: 'Design Systems', mediaType: 'application/pdf' } as Book
+  const source = new TextEncoder().encode('%PDF-1.7\n')
+  const bookBytes = vi.spyOn(api, 'bookBytes').mockResolvedValue(source)
+
+  const file = await loadBookSource(book)
+
+  expect(bookBytes).toHaveBeenCalledWith(book.id)
+  expect(file.name).toBe('Design Systems.pdf')
+  expect(file.type).toBe('application/pdf')
+})

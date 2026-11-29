@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyViewLayout, bookCss, PAGE_MARGIN_PX, themeOf, usesCapturedSlide } from './bookStyles'
 
-const fakeView = () => {
+const fakeView = (isFixedLayout = false) => {
   const attrs = new Map<string, string>()
   const renderer = {
     setAttribute: (name: string, value: string) => {
@@ -14,6 +14,7 @@ const fakeView = () => {
   }
   const view = {
     renderer,
+    isFixedLayout,
     setAttribute: (name: string, value: string) => {
       attrs.set(`view:${name}`, value)
     },
@@ -90,5 +91,17 @@ describe('applyViewLayout', () => {
     expect(attrs.get('margin')).toBe(`${PAGE_MARGIN_PX.desktop}px`)
     expect(attrs.get('max-column-count')).toBe('2')
     expect(attrs.has('animated')).toBe(true)
+  })
+
+  it('applies zoom and disables captured slide for fixed-layout PDFs', () => {
+    const { view, attrs } = fakeView(true)
+    applyViewLayout(view, { pdfZoom: 'fit-width', pageTurn: 'slide' }, true)
+    expect(attrs.get('zoom')).toBe('fit-width')
+    expect(attrs.has('flow')).toBe(false)
+    expect(attrs.has('view:no-swipe')).toBe(false)
+    expect(usesCapturedSlide({ pageTurn: 'slide' }, true, true)).toBe(false)
+
+    applyViewLayout(view, { pdfZoom: 1.5 }, false)
+    expect(attrs.get('zoom')).toBe('1.5')
   })
 })
