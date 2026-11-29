@@ -196,7 +196,7 @@ The Leeef Reader name, logo, and other brand identifiers distinguish the officia
 
 ## Disclaimer
 
-Leeef does not host your library. Content you import is your responsibility. Optional third-party AI, TTS, and object-storage services are operated by those providers under their own terms.
+Leeef Reader is a local reading app and does not provide or host any book content—please make sure you have the right to use the files you import. If you choose to connect third-party services such as AI models or cloud storage, their use and privacy are governed by those providers' own terms.
 
 ## License
 
