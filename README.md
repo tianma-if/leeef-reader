@@ -24,6 +24,9 @@
     <a href="#developer-guide">🛠️ Developer Guide</a> &nbsp;|&nbsp;
     <a href="#community">💬 Community</a>
   </p>
+  <p>
+    <img src="assets/readme/leeef-reader-hero-en.webp" alt="Leeef Reader bookshelf of classics and a phone-sized preview of highlighted passages from Walden" width="900" />
+  </p>
 </div>
 
 Leeef Reader is a local-first ebook reader built for people who want their library, progress, and notes to stay on their own devices. Import your books and start reading right away with no Leeef account. Whenever you want multi-device sync, AI reading assistance, or knowledge-base workflows, plug in your own cloud storage, AI model, [EdgeEver](https://github.com/tianma-if/edgeever) workspace, or local AI agents via MCP.
@@ -40,16 +43,6 @@ Leeef Reader is built around three simple ideas for long-term reading:
 - **Your library belongs to you**: Import your EPUB, PDF, TXT, MOBI, AZW3, and FB2 files and start reading with no account and no vendor lock-in. When you want multi-device sync, connect your own S3 or WebDAV storage with end-to-end encryption.
 - **Pure, tactile reading**: No feeds, rankings, or ads competing for your attention—just clean typography, curated fonts, distraction-free themes, smooth finger-following page turns on mobile, and clean Chinese TXT support out of the box.
 - **Reading that connects to your knowledge workflow**: Highlight and take notes effortlessly, ask your own AI model to explain or summarize any passage, sync book excerpts straight into EdgeEver, and open up your local library to AI agents via native MCP.
-
-## Screenshots
-
-<p align="center">
-  <img src="store-assets/screenshots/android/01-library-zh-CN.jpg" alt="Leeef library with shelves, tags, and book covers" width="220" />
-  &nbsp;
-  <img src="store-assets/screenshots/android/02-reader-zh-CN.jpg" alt="Leeef paginated reader with chapter text" width="220" />
-  &nbsp;
-  <img src="store-assets/screenshots/android/03-notes-zh-CN.jpg" alt="Leeef notes with excerpts and bookmarks" width="220" />
-</p>
 
 <a id="downloads"></a>
 ## Downloads

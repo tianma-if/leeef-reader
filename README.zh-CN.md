@@ -24,6 +24,9 @@
     <a href="#developer-guide">🛠️ 开发者指南</a> &nbsp;|&nbsp;
     <a href="#community">💬 社区与反馈</a>
   </p>
+  <p>
+    <img src="assets/readme/leeef-reader-hero-zh-CN.webp" alt="Leeef Reader 的经典名著书架与手机尺寸的《瓦尔登湖》高亮节选" width="900" />
+  </p>
 </div>
 
 Leeef Reader 是一款把书库、阅读进度和笔记留在你自己设备上的跨平台电子书阅读器。导入书籍即可开始阅读，无需注册 Leeef 账号。当你需要跨设备同步、AI 阅读助手或知识库联动时，随时可以接入你自己的云存储、AI 模型、[EdgeEver](https://github.com/tianma-if/edgeever) 笔记空间，或通过原生 MCP 让本地 AI Agent 直接协作。
@@ -40,16 +43,6 @@ Leeef Reader 围绕三个简单但长期重要的原则设计：
 - **书库和笔记真正属于你**：无需注册账号、不绑定任何平台，导入 EPUB、PDF、TXT、MOBI、AZW3 或 FB2 即可开读；需要多端同步时，直接接入你自己的 S3 或 WebDAV 加密同步。
 - **回到安静纯粹的阅读本身**：没有信息流、榜单和广告打扰，专注排版、精选字体与护眼主题，手机端提供顺滑跟手的翻页手感，中文 TXT 也能自动分章、干净阅读。
 - **让阅读自然沉淀为知识**：划词即可调用你自己的 AI 解释、翻译或总结，书摘可自动同步至 EdgeEver 形成读书笔记，开启内置 MCP 即可让 AI Agent 协助检索书摘与复盘阅读。
-
-## 界面预览
-
-<p align="center">
-  <img src="store-assets/screenshots/android/01-library-zh-CN.jpg" alt="Leeef 书库：书架、标签与封面" width="220" />
-  &nbsp;
-  <img src="store-assets/screenshots/android/02-reader-zh-CN.jpg" alt="Leeef 分页阅读界面" width="220" />
-  &nbsp;
-  <img src="store-assets/screenshots/android/03-notes-zh-CN.jpg" alt="Leeef 笔记：书摘与书签" width="220" />
-</p>
 
 <a id="downloads"></a>
 ## 客户端下载
