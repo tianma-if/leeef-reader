@@ -3,7 +3,7 @@
     <img src="assets/brand/leeef-reader-logo.png" alt="Leeef Reader Logo" width="48" align="absmiddle" /> Leeef Reader
   </h1>
   <p>
-    <b>开源、离线优先的跨平台电子书阅读器。手机跟手滑动翻页、自有云加密同步、自带 AI 助手、EdgeEver 书摘同步与原生 MCP —— 无需账号，开箱即读。</b>
+    <b>开源跨平台电子书阅读器，专注阅读体验、多端同步与 AI 接入。</b>
   </p>
   <p>
     <a href="https://github.com/tianma-if/leeef-reader/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/leeef-reader?style=social" alt="GitHub Stars" /></a>
@@ -18,9 +18,9 @@
   </p>
   <p>
     <a href="#downloads">📥 客户端下载</a> &nbsp;|&nbsp;
-    <a href="#features">✨ 核心功能</a> &nbsp;|&nbsp;
-    <a href="#ai-mcp">🤖 AI、MCP 与 EdgeEver</a> &nbsp;|&nbsp;
-    <a href="#sync-backup">🔄 同步与备份</a> &nbsp;|&nbsp;
+    <a href="#reading">📖 阅读体验</a> &nbsp;|&nbsp;
+    <a href="#sync">🔄 多端同步</a> &nbsp;|&nbsp;
+    <a href="#ai">🤖 AI 接入</a> &nbsp;|&nbsp;
     <a href="#developer-guide">🛠️ 开发者指南</a> &nbsp;|&nbsp;
     <a href="#community">💬 社区与反馈</a>
   </p>
@@ -28,21 +28,6 @@
     <img src="assets/readme/leeef-reader-hero-zh-CN.webp" alt="Leeef Reader 的经典名著书架与手机尺寸的《瓦尔登湖》高亮节选" width="900" />
   </p>
 </div>
-
-Leeef Reader 是一款把书库、阅读进度和笔记留在你自己设备上的跨平台电子书阅读器。导入书籍即可开始阅读，无需注册 Leeef 账号。当你需要跨设备同步、AI 阅读助手或知识库联动时，随时可以接入你自己的云存储、AI 模型、[EdgeEver](https://github.com/tianma-if/edgeever) 笔记空间，或通过原生 MCP 让本地 AI Agent 直接协作。
-
-> 💡 **书与笔记，完全留在你自己的设备上**<br>
-> 无需账号、没有官方云绑定、没有广告。你的书籍、书架、书摘和进度全部保存在本机；可选的云存储与 AI 密钥完全由你掌控。
-
-> ⭐ 如果 Leeef Reader 对你有帮助，欢迎点个 Star。你的支持会让更多人发现这款开放、离线优先的电子书阅读器。
-
-## 为什么选择 Leeef
-
-Leeef Reader 围绕三个简单但长期重要的原则设计：
-
-- **书库和笔记真正属于你**：无需注册账号、不绑定任何平台，导入 EPUB、PDF、TXT、MOBI、AZW3 或 FB2 即可开读；需要多端同步时，直接接入你自己的 S3 或 WebDAV 加密同步。
-- **回到安静纯粹的阅读本身**：没有信息流、榜单和广告打扰，专注排版、精选字体与护眼主题，手机端提供顺滑跟手的翻页手感，中文 TXT 也能自动分章、干净阅读。
-- **让阅读自然沉淀为知识**：划词即可调用你自己的 AI 解释、翻译或总结，书摘可自动同步至 EdgeEver 形成读书笔记，开启内置 MCP 即可让 AI Agent 协助检索书摘与复盘阅读。
 
 <a id="downloads"></a>
 ## 客户端下载
@@ -59,60 +44,27 @@ Leeef Reader 围绕三个简单但长期重要的原则设计：
 - **Android**：在 [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest) 下载已签名 APK，或通过 [Google Play](https://play.google.com/store/apps/details?id=dev.leeef.leeef_reader) 安装。
 - **iOS**：通过 [App Store](https://apps.apple.com/app/id6805425493) 安装。
 
-<a id="features"></a>
-## 核心功能与场景矩阵
-
-专注、克制且面向 AI 时代的个人阅读空间，串联「静心阅读 · 书摘沉淀 · 知识互联」：
-
-| 模块 | 核心功能与特性 |
-| :--- | :--- |
-| **书库与整理** | • **六大格式、离线优先**：本地导入 EPUB、PDF、TXT、MOBI、AZW3 与 FB2，无需账号，无广告、无追踪<br>• **真正好用的中文 TXT**：自动识别常见中文编码不乱码，自动识别章节，享受与 EPUB 一致的分页阅读体验<br>• **书架、标签与元数据**：多层嵌套书架、标签、搜索、未读 / 在读 / 读完筛选，清爽的默认封面与元数据编辑 |
-| **沉浸阅读体验** | • **手机跟手滑动翻页**：手机端丝滑跟手的滑动翻页，桌面端流畅动画翻页，两端均支持切换连续滚动<br>• **精选字体与排版**：内置思源宋体、思源黑体、霞鹜文楷、朱雀仿宋、Literata 及书籍原字体 / 系统字体；字号、行距、单栏 / 双栏自由调节<br>• **主题与简繁转换**：纸张、护眼、夜间主题与应用壳层日夜联动，支持一键简繁切换 |
-| **书摘、笔记与统计** | • **高亮、批注与书签**：多色高亮、批注与书签绑定到书籍；独立笔记页配备按书侧栏，支持按书籍、类型与颜色筛选<br>• **便携导出**：一键将书摘与笔记导出为规整的 Markdown 或纯文本 TXT<br>• **阅读统计**：统计累计阅读时长、阅读天数、读完本数与各书阅读时长排行<br>• **本地误删恢复**：随时查看并还原被覆盖或误删的书摘与阅读位置 |
-| **AI 助手与原生 MCP** | • **自带 AI 模型**：桌面端配置 OpenAI、DeepSeek、OpenRouter、xAI 等任意 OpenAI 兼容模型，应用内直接对话检索书库（改库前始终先请你确认）<br>• **阅读划词助手**：阅读时划选任意段落即可解释、翻译或总结，保留段落对话记录，支持一键存为笔记<br>• **内置 MCP 服务**：在设置里一键开启并复制配置，即可让 Claude Code、Codex 等 AI Agent 安全检索书库、复盘阅读与整理书架 |
-| **同步与知识联动** | • **EdgeEver 书摘自动同步**：按书自动同步高亮与批注到你的 [EdgeEver](https://github.com/tianma-if/edgeever) 笔记本，按章节分组且完整保留你的手写正文<br>• **零账号局域网配对**：同一 Wi-Fi 下手机与电脑一键配对同步配置，密钥无需在手机上重复填写<br>• **自有云加密同步**：使用**你自己的** S3 兼容存储或 WebDAV 同步设置，并可按需开启加密同步书籍、封面、书架、标签、书摘、书签、进度与时长<br>• **加密备份与灾难恢复**：支持导出受密码保护的书库备份与同步空间恢复包，数据安全有兜底 |
-
 ---
 
-<a id="ai-mcp"></a>
-## AI、MCP 与 EdgeEver 互联
+<a id="reading"></a>
+## 1. 阅读体验
 
-### 内置 MCP，连接你的 AI Agent
+- 手机端跟手滑动翻页，桌面端流畅翻页，支持分页与连续滚动。
+- 内置思源宋体、思源黑体、霞鹜文楷、朱雀仿宋等字体，支持简繁切换；中文 TXT 自动识别编码与章节。
+- 支持 EPUB、PDF、TXT、MOBI、AZW3、FB2。
 
-在**设置**中开启 MCP 并一键复制 JSON 配置，即可让 Claude Code、Codex、Antigravity 等 AI 客户端直接接入本地书库：
+<a id="sync"></a>
+## 2. 书籍与书摘的多端同步
 
-- **导入本机电子书**：让 Agent 帮你把本机 EPUB、TXT、PDF、FB2、MOBI 或 AZW3 收入书库，自动提取书名、作者与封面。
-- **跨书检索书摘**：按关键词、书名、颜色或时间搜出历史划线与批注，点击桌面链接即可临时回看原文，不打乱当前续读点。
-- **接续上次阅读**：快速回顾当前在读进度与附近书摘，并附上直达书页的续读链接。
-- **复盘阅读周期**：按任意时间范围汇总各书的阅读时长、书摘与批注。
-- **安全可控**：所有会修改书库的操作都会先生成待确认计划，经你确认后才会执行。
+- **自有云同步**：接入自己的 S3 兼容存储或 WebDAV，端到端加密同步书籍、进度与书摘。
+- **局域网配对**：同一 Wi-Fi 下电脑与手机一键配对同步配置，无需在手机重复填写密钥（[说明](docs/trusted-device-sync.md)）。
+- **EdgeEver 同步**：将高亮与批注按书、按章自动同步至 [EdgeEver](https://github.com/tianma-if/edgeever)，不覆盖你的手写正文（[说明](docs/edgeever-excerpt-sync.md)）。
 
-### 自带模型 AI 阅读助手
+<a id="ai"></a>
+## 3. AI 接入
 
-- 在桌面端接入任意 OpenAI 兼容服务（OpenAI、DeepSeek、OpenRouter、xAI 等），应用内不出售 AI 额度，也不绑定任何厂商。
-- 既可以在 AI 页面跨书问答、检索书库，也可以在阅读时划词解释、翻译、概括，并把有价值的回答一键保存为笔记。
-
-### EdgeEver 书摘自动同步
-
-Leeef Reader 原生支持对接你自托管的 [EdgeEver](https://github.com/tianma-if/edgeever) 知识库，让阅读中的灵感自动沉淀：
-
-- **一书一笔记，自动去重**：在指定笔记本中为每本有书摘的书维护唯一笔记，反复同步不重复建篇。
-- **按章分组、按位排序**：高亮原文与批注按书中顺序和章节整齐排布。
-- **保留你的手写思考**：同步书摘位于明确分隔区域内，你在 EdgeEver 中写在区外的个人笔记与总结永不被覆盖。
-
-详细配置与行为说明见 [docs/edgeever-excerpt-sync.md](docs/edgeever-excerpt-sync.md)。
-
-> 💡 **场景启发：**<br>
-> 在电脑上管好书库与凭据，局域网配对把配置带到手机；日常离线安静读书、随手划线，书摘自动流入 EdgeEver 沉淀为结构化笔记；复盘时打开 Claude Code 或 Codex 连上 MCP，跨书检索观点、总结一周阅读，一点即可回到书页原文。
-
----
-
-<a id="sync-backup"></a>
-## 数据主权、多端同步与备份
-
-- **默认完全本地**：除非主动开启同步，所有书籍与阅读记录都只留在你的设备上。应用内不出售云存储，也没有强制订阅。
-- **自有云端到端加密同步**：使用**你自己的** S3 兼容存储桶或 WebDAV。电脑与手机在同一 Wi-Fi 下配对即可安全同步配置（云存储与 AI 密钥无需在手机填写）；书籍与阅读数据同步默认关闭，开启后全程加密传输，设备遗失可随时撤销授权。详见 [docs/trusted-device-sync.md](docs/trusted-device-sync.md)。
-- **备份、恢复与历史防误删**：支持导出受密码保护的书库备份（`.leeef-backup`）与全设备丢失兜底的恢复包（`.leeef-recovery`）；本地同时保留书摘与阅读位置的覆盖/删除历史，随时可还原。
+- **内置 MCP**：设置中一键开启，接入 Claude Code、Codex、Antigravity 等 Agent，支持导入书籍、跨书检索书摘、回顾进度与复盘阅读（改库前需确认）。
+- **自带模型**：桌面端接入任意 OpenAI 兼容模型，支持跨书问答，以及阅读时划词解释、翻译与总结。
 
 ---
 

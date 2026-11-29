@@ -3,7 +3,7 @@
     <img src="assets/brand/leeef-reader-logo.png" alt="Leeef Reader logo" width="48" align="absmiddle" /> Leeef Reader
   </h1>
   <p>
-    <b>Open-source, offline-first cross-platform ebook reader. Smooth finger-following page turns, encrypted sync on your own cloud, bring-your-own AI, EdgeEver excerpt sync &amp; native MCP — no account required.</b>
+    <b>Open-source, cross-platform ebook reader focused on reading experience, multi-device sync, and AI integration.</b>
   </p>
   <p>
     <a href="https://github.com/tianma-if/leeef-reader/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/leeef-reader?style=social" alt="GitHub Stars" /></a>
@@ -18,9 +18,9 @@
   </p>
   <p>
     <a href="#downloads">📥 Downloads</a> &nbsp;|&nbsp;
-    <a href="#features">✨ Features</a> &nbsp;|&nbsp;
-    <a href="#ai-mcp">🤖 AI, MCP &amp; EdgeEver</a> &nbsp;|&nbsp;
-    <a href="#sync-backup">🔄 Sync &amp; Backup</a> &nbsp;|&nbsp;
+    <a href="#reading">📖 Reading Experience</a> &nbsp;|&nbsp;
+    <a href="#sync">🔄 Multi-Device Sync</a> &nbsp;|&nbsp;
+    <a href="#ai">🤖 AI Integration</a> &nbsp;|&nbsp;
     <a href="#developer-guide">🛠️ Developer Guide</a> &nbsp;|&nbsp;
     <a href="#community">💬 Community</a>
   </p>
@@ -28,21 +28,6 @@
     <img src="assets/readme/leeef-reader-hero-en.webp" alt="Leeef Reader bookshelf of classics and a phone-sized preview of highlighted passages from Walden" width="900" />
   </p>
 </div>
-
-Leeef Reader is a local-first ebook reader built for people who want their library, progress, and notes to stay on their own devices. Import your books and start reading right away with no Leeef account. Whenever you want multi-device sync, AI reading assistance, or knowledge-base workflows, plug in your own cloud storage, AI model, [EdgeEver](https://github.com/tianma-if/edgeever) workspace, or local AI agents via MCP.
-
-> 💡 **Your Books Stay on Your Device**<br>
-> No mandatory sign-in, no official cloud lock-in, no ads. Your books, shelves, highlights, and reading progress stay locally on your device—and optional cloud storage or AI keys remain entirely under your control.
-
-> ⭐ If Leeef Reader is useful to you, consider giving it a Star. Your support helps more readers discover an open, local-first ebook reader.
-
-## Why Leeef
-
-Leeef Reader is built around three simple ideas for long-term reading:
-
-- **Your library belongs to you**: Import your EPUB, PDF, TXT, MOBI, AZW3, and FB2 files and start reading with no account and no vendor lock-in. When you want multi-device sync, connect your own S3 or WebDAV storage with end-to-end encryption.
-- **Pure, tactile reading**: No feeds, rankings, or ads competing for your attention—just clean typography, curated fonts, distraction-free themes, smooth finger-following page turns on mobile, and clean Chinese TXT support out of the box.
-- **Reading that connects to your knowledge workflow**: Highlight and take notes effortlessly, ask your own AI model to explain or summarize any passage, sync book excerpts straight into EdgeEver, and open up your local library to AI agents via native MCP.
 
 <a id="downloads"></a>
 ## Downloads
@@ -59,60 +44,27 @@ Leeef Reader is built around three simple ideas for long-term reading:
 - **Android**: Signed APK on [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest), or install via [Google Play](https://play.google.com/store/apps/details?id=dev.leeef.leeef_reader).
 - **iOS**: Install via the [App Store](https://apps.apple.com/app/id6805425493).
 
-<a id="features"></a>
-## Feature Matrix & Capabilities
-
-A calm, distraction-free reading workspace connecting immersive reading, personal notes, and AI workflows:
-
-| Module | Core Capabilities & Features |
-| :--- | :--- |
-| **Library & Organization** | • **Six Formats, Offline-First**: Import EPUB, PDF, TXT, MOBI, AZW3, and FB2 locally—no account, no ads, no tracking<br>• **Clean Chinese TXT Support**: Automatically handles common Chinese encodings without garbled text and detects chapters for clean paginated reading<br>• **Shelves, Tags & Metadata**: Nested shelves, tags, search, unread / reading / finished filters, clean default book covers, and cover / metadata editing |
-| **Reading Experience** | • **Smooth Finger-Following Page Turns**: Responsive slide paging that follows your finger on mobile, smooth animated paging on desktop, plus continuous scrolling on both<br>• **Curated Fonts & Typography**: Built-in reading fonts (Noto Serif SC, Noto Sans SC, LXGW WenKai, Zhuque Fangsong, Literata, plus publisher & system fonts), adjustable font size, line height, and single / two-column layout<br>• **Themes & Chinese Conversion**: Paper, sepia, and night reading themes synced with app appearance, plus one-click Simplified / Traditional Chinese conversion |
-| **Excerpts, Notes & Stats** | • **Highlights, Notes & Bookmarks**: Multi-color highlights, inline annotations, and bookmarks anchored to each book; dedicated Notes view with book sidebar and filters by book, type, and color<br>• **Portable Export**: Export highlights and notes to clean Markdown or plain text<br>• **Reading Stats**: Track total reading time, reading days, finished books, and time spent per book<br>• **Local Recovery History**: Inspect and restore accidentally deleted or overwritten highlights and reading positions |
-| **AI & Native MCP** | • **Bring-Your-Own AI**: Connect OpenAI, DeepSeek, OpenRouter, xAI, or any OpenAI-compatible model on desktop for in-app library chat (with confirmation before any library change)<br>• **In-Reader Selection Assistant**: Select any passage while reading to explain, translate, or summarize—with saved per-passage chat history and one-click save to note<br>• **Built-In MCP Server**: Turn on MCP in Settings and copy the connection config so Claude Code, Codex, and other AI agents can search your books, recap progress, and manage your library safely |
-| **Sync & Knowledge Flow** | • **Native EdgeEver Excerpt Sync**: Automatically sync highlights and notes per book to your [EdgeEver](https://github.com/tianma-if/edgeever) notebook—grouped by chapter while preserving your own handwritten notes<br>• **Zero-Account Device Pairing**: Pair mobile and desktop over local Wi-Fi so settings and keys arrive on your phone safely without typing secrets on mobile<br>• **Encrypted Own-Cloud Sync**: Sync settings—and optionally books, covers, shelves, tags, highlights, bookmarks, progress, and reading time—via **your own** S3-compatible storage or WebDAV<br>• **Encrypted Backup & Recovery**: Export password-protected library backups and sync recovery packages for peace of mind |
-
 ---
 
-<a id="ai-mcp"></a>
-## AI, MCP & EdgeEver Integration
+<a id="reading"></a>
+## 1. Reading Experience
 
-### Built-In MCP for AI Agents
+- Finger-following slide page turns on mobile, animated paging on desktop, plus continuous scrolling.
+- Built-in reading fonts (Noto Serif SC, Noto Sans SC, LXGW WenKai, Zhuque Fangsong, Literata) and Simplified / Traditional Chinese conversion; Chinese TXT auto-detects encoding and chapters.
+- Supports EPUB, PDF, TXT, MOBI, AZW3, and FB2.
 
-Enable MCP in **Settings** and copy the ready-to-use JSON configuration to connect AI clients such as Claude Code, Codex, and Antigravity directly to your local library.
+<a id="sync"></a>
+## 2. Multi-Device Sync for Books & Excerpts
 
-- **Import local ebooks**: Let an agent import local EPUB, TXT, PDF, FB2, MOBI, or AZW3 files with automatic title, author, and cover extraction.
-- **Search highlights across books**: Find quotes and notes by keyword, book, color, or date—with desktop links that jump straight to the passage without moving your saved reading position.
-- **Pick up where you left off**: Ask your agent for a quick recap of your current book, nearby highlights, and a link to resume reading.
-- **Review your reading week**: Summarize reading time, highlights, and notes by book across any date range.
-- **Safe by design**: Any action that modifies your library always previews a plan and requires explicit confirmation before applying.
+- **Own-cloud sync**: Connect your own S3-compatible bucket or WebDAV server for end-to-end encrypted sync of books, progress, and highlights.
+- **LAN pairing**: Pair desktop and mobile over local Wi-Fi to transfer settings without typing keys on mobile ([docs](docs/trusted-device-sync.md)).
+- **EdgeEver sync**: Auto-sync highlights and notes by book and chapter to [EdgeEver](https://github.com/tianma-if/edgeever) without overwriting your own notes ([docs](docs/edgeever-excerpt-sync.md)).
 
-### Bring-Your-Own AI Reading Assistant
+<a id="ai"></a>
+## 3. AI Integration
 
-- Configure any OpenAI-compatible service on desktop (OpenAI, DeepSeek, OpenRouter, xAI, and similar)—Leeef never sells AI credits or locks you into a single provider.
-- Ask questions across your library in the AI tab, or select any passage while reading to explain, translate, summarize, and save insights directly as notes.
-
-### Native EdgeEver Excerpt Sync
-
-Connect Leeef Reader to your self-hosted [EdgeEver](https://github.com/tianma-if/edgeever) workspace to turn reading highlights into lasting knowledge notes automatically:
-
-- **One note per book**: Keeps a single dedicated note per book in your chosen EdgeEver notebook, updating cleanly without duplicates.
-- **Ordered & chapter-grouped**: Highlights and annotations are organized by chapter and reading order.
-- **Your writing stays untouched**: Synced excerpts live inside a clearly marked section—any personal reflections you write outside it in EdgeEver are always preserved.
-
-For setup details, see [docs/edgeever-excerpt-sync.md](docs/edgeever-excerpt-sync.md).
-
-> 💡 **Workflow Inspiration:**<br>
-> Keep your library and credentials on desktop, pair your phone over Wi-Fi for distraction-free reading on the go, let your highlights flow into EdgeEver automatically, and use Claude Code or Codex via MCP whenever you want to search across books or review what you read this week.
-
----
-
-<a id="sync-backup"></a>
-## Data Sovereignty, Sync & Backup
-
-- **Offline & local by default**: Everything stays on your device unless you choose to sync. Leeef has no official cloud subscription and sells neither AI nor storage.
-- **Own-cloud encrypted sync**: Connect **your own** S3-compatible bucket or WebDAV server. Pair your phone with your desktop over local Wi-Fi to transfer settings securely (credentials stay off mobile settings forms). Books and reading data sync is end-to-end encrypted and opt-in; lost devices can be revoked anytime. See [docs/trusted-device-sync.md](docs/trusted-device-sync.md).
-- **Backup, disaster recovery & undo history**: Export a password-protected library backup (`.leeef-backup`) or a sync recovery package (`.leeef-recovery`, for recovering if all trusted devices are lost). Overwritten or deleted highlights and reading positions are also kept in local history so you can restore them anytime.
+- **Built-in MCP**: Enable in Settings to connect Claude Code, Codex, Antigravity, and other agents—import local ebooks, search highlights across books, recap progress, and review reading periods (mutations require confirmation).
+- **Bring-your-own model**: Connect any OpenAI-compatible model on desktop for library Q&A and in-reader passage explanation, translation, and summarization.
 
 ---
 
