@@ -35,17 +35,21 @@ import {
 import { cn } from '@/lib/utils'
 import { FontPicker } from '../reader/FontPicker'
 import {
+  DARK_THEME_NAMES,
   DEFAULT_FONT_FAMILY,
   DEFAULT_FONT_SIZE,
   DEFAULT_LINE_HEIGHT,
+  LIGHT_THEME_NAMES,
   THEMES,
+  resolveThemeName,
+  themeOf,
   type ThemeName,
 } from '../reader/bookStyles'
 import { resolveFont } from '../reader/fonts'
 import {
   appThemeForReadingTheme,
   readingThemeForAppMode,
-  rememberLightReadingTheme,
+  rememberReadingTheme,
   resolveAppThemeMode,
 } from '../lib/appTheme'
 import { LibraryBackup } from './LibraryBackup'
@@ -129,14 +133,14 @@ function ReadingPreview({
   value: Settings
   onReset: () => void
 }) {
-  const themeKey = (value.theme ?? 'paper') as ThemeName
-  const palette = THEMES[themeKey]
+  const themeKey = resolveThemeName(value.theme)
+  const palette = themeOf(value)
   const font = resolveFont(value.fontFamily)
   const fontSize = value.fontSize ?? DEFAULT_FONT_SIZE
   const lineHeight = value.lineHeight ?? DEFAULT_LINE_HEIGHT
   const isTraditional = value.chinese === 'traditional'
   const customized =
-    (value.theme ?? 'paper') !== 'paper' ||
+    themeKey !== 'paper' ||
     (value.fontFamily ?? DEFAULT_FONT_FAMILY) !== DEFAULT_FONT_FAMILY ||
     fontSize !== DEFAULT_FONT_SIZE ||
     Math.abs(lineHeight - DEFAULT_LINE_HEIGHT) > 1e-6
@@ -415,7 +419,7 @@ export function SettingsScreen({
               <ReadingPreview
                 value={value}
                 onReset={() => {
-                  rememberLightReadingTheme('paper')
+                  rememberReadingTheme('paper')
                   setAppTheme('light')
                   patchInstant({
                     theme: 'paper',
@@ -436,7 +440,7 @@ export function SettingsScreen({
                     value={appTheme ?? 'system'}
                     onChange={(nextMode) => {
                       setAppTheme(nextMode)
-                      if (value.theme) rememberLightReadingTheme(value.theme)
+                      if (value.theme) rememberReadingTheme(value.theme)
                       const resolved = resolveAppThemeMode(nextMode, systemTheme)
                       const nextReadingTheme = readingThemeForAppMode(resolved, value.theme)
                       if (value.theme !== nextReadingTheme) {
@@ -453,51 +457,65 @@ export function SettingsScreen({
               </SettingGroup>
 
               <SettingGroup title="阅读样式">
-                <SettingRow title="阅读底色" description="选择阅读正文的纸张质感与对比度，切换夜间/日间时同步应用外观。" vertical>
-                  <div className="grid grid-cols-3 gap-2.5">
-                    {(['paper', 'sepia', 'night'] as const).map((key) => {
-                      const swatch = THEMES[key]
-                      const selected = (value.theme ?? 'paper') === key
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => {
-                            rememberLightReadingTheme(key)
-                            setAppTheme(appThemeForReadingTheme(key))
-                            patchInstant({ theme: key })
-                          }}
-                          className={cn(
-                            'group relative flex cursor-pointer flex-col overflow-hidden rounded-lg border text-left transition-all',
-                            selected
-                              ? 'border-primary ring-2 ring-primary/25'
-                              : 'border-border/80 hover:border-foreground/30',
-                          )}
-                        >
-                          <div
-                            className="flex h-14 flex-col justify-between p-2.5"
-                            style={{ backgroundColor: swatch.bg, color: swatch.fg }}
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="font-serif text-sm font-medium">Aa 字</span>
-                              {selected && (
-                                <span className="grid size-4 place-items-center rounded-full bg-primary text-primary-foreground">
-                                  <Check className="size-2.5 stroke-[2.5]" />
-                                </span>
-                              )}
-                            </div>
-                            <div className="space-y-1 opacity-35">
-                              <div className="h-1 w-4/5 rounded-full bg-current" />
-                              <div className="h-1 w-3/5 rounded-full bg-current" />
-                            </div>
-                          </div>
-                          <div className="border-t border-border/60 bg-card px-2.5 py-1.5 text-center text-xs font-medium text-foreground">
-                            {swatch.name}
-                          </div>
-                        </button>
-                      )
-                    })}
+                <SettingRow title="阅读底色" description="选择阅读正文的纸张质感与对比度，切换浅色/深色主题时同步应用外观。" vertical>
+                  <div className="space-y-3">
+                    {(
+                      [
+                        { label: '浅色', keys: LIGHT_THEME_NAMES },
+                        { label: '深色', keys: DARK_THEME_NAMES },
+                      ] as const
+                    ).map((group) => (
+                      <div key={group.label} className="space-y-1.5">
+                        <div className="text-[11px] font-medium text-muted-foreground">
+                          {group.label}
+                        </div>
+                        <div className="grid grid-cols-3 gap-2.5">
+                          {group.keys.map((key: ThemeName) => {
+                            const swatch = THEMES[key]
+                            const selected = resolveThemeName(value.theme) === key
+                            return (
+                              <button
+                                key={key}
+                                type="button"
+                                aria-pressed={selected}
+                                onClick={() => {
+                                  rememberReadingTheme(key)
+                                  setAppTheme(appThemeForReadingTheme(key))
+                                  patchInstant({ theme: key })
+                                }}
+                                className={cn(
+                                  'group relative flex cursor-pointer flex-col overflow-hidden rounded-lg border text-left transition-all',
+                                  selected
+                                    ? 'border-primary ring-2 ring-primary/25'
+                                    : 'border-border/80 hover:border-foreground/30',
+                                )}
+                              >
+                                <div
+                                  className="flex h-14 flex-col justify-between p-2.5"
+                                  style={{ backgroundColor: swatch.bg, color: swatch.fg }}
+                                >
+                                  <div className="flex items-center justify-between">
+                                    <span className="font-serif text-sm font-medium">Aa 字</span>
+                                    {selected && (
+                                      <span className="grid size-4 place-items-center rounded-full bg-primary text-primary-foreground">
+                                        <Check className="size-2.5 stroke-[2.5]" />
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="space-y-1 opacity-35">
+                                    <div className="h-1 w-4/5 rounded-full bg-current" />
+                                    <div className="h-1 w-3/5 rounded-full bg-current" />
+                                  </div>
+                                </div>
+                                <div className="border-t border-border/60 bg-card px-2.5 py-1.5 text-center text-xs font-medium text-foreground">
+                                  {swatch.name}
+                                </div>
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </SettingRow>
 

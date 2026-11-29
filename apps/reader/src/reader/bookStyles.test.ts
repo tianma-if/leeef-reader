@@ -57,12 +57,26 @@ describe('bookCss', () => {
     expect(css).toContain('1.8')
     expect(css).toContain('color-scheme: dark')
   })
+
+  it('applies dark color-scheme for additional dark themes and light for additional light themes', () => {
+    const charcoalCss = bookCss({ theme: 'charcoal' })
+    expect(charcoalCss).toContain('#25272a')
+    expect(charcoalCss).toContain('#cfd4dc')
+    expect(charcoalCss).toContain('color-scheme: dark')
+
+    const sageCss = bookCss({ theme: 'sage' })
+    expect(sageCss).toContain('#e6efe2')
+    expect(sageCss).toContain('#253528')
+    expect(sageCss).toContain('color-scheme: light')
+  })
 })
 
 describe('themeOf', () => {
-  it('falls back to paper', () => {
+  it('falls back to paper for empty or unknown themes', () => {
     expect(themeOf({}).name).toBe('纸张')
     expect(themeOf({ theme: 'sepia' }).bg).toBe('#f4ecd8')
+    expect(themeOf({ theme: 'dusk' }).dark).toBe(true)
+    expect(themeOf({ theme: 'unknown' as never }).name).toBe('纸张')
   })
 })
 

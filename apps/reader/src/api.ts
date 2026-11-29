@@ -1,4 +1,5 @@
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core'
+import type { ThemeName } from './reader/bookStyles'
 
 type AppInfo = {
   version: string
@@ -74,7 +75,7 @@ export type Session = {
 }
 
 export type Settings = {
-  theme?: 'paper' | 'night' | 'sepia'
+  theme?: ThemeName
   fontSize?: number
   lineHeight?: number
   fontFamily?: string

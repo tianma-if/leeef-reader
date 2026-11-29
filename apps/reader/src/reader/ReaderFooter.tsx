@@ -19,7 +19,13 @@ import { Slider } from '@/components/ui/slider'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 import type { Settings } from '../api'
-import { THEMES, type ThemeName } from './bookStyles'
+import {
+  DARK_THEME_NAMES,
+  LIGHT_THEME_NAMES,
+  THEMES,
+  resolveThemeName,
+  type ThemeName,
+} from './bookStyles'
 import { FontPicker } from './FontPicker'
 import type { FooterTab } from './useReaderChrome'
 
@@ -46,6 +52,11 @@ type Props = {
   onRequestHide: () => void
 }
 
+const THEME_GROUPS: ReadonlyArray<{ label: string; names: readonly ThemeName[] }> = [
+  { label: '浅色', names: LIGHT_THEME_NAMES },
+  { label: '深色', names: DARK_THEME_NAMES },
+]
+
 function ThemeSwatches({
   theme,
   onSelect,
@@ -54,34 +65,44 @@ function ThemeSwatches({
   onSelect: (name: ThemeName) => void
 }) {
   return (
-    <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="阅读底色">
-      {(Object.keys(THEMES) as ThemeName[]).map((name) => {
-        const swatch = THEMES[name]
-        const active = theme === name
-        return (
-          <button
-            key={name}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            className={cn(
-              'flex flex-col items-center gap-1.5 rounded-lg border p-2 text-xs transition-colors cursor-pointer',
-              active
-                ? 'border-primary ring-1 ring-primary'
-                : 'border-border/80 hover:border-foreground/40',
-            )}
-            onClick={() => onSelect(name)}
-          >
-            <span
-              className="grid h-7 w-full place-items-center rounded-sm border border-black/10 font-serif text-sm font-medium"
-              style={{ backgroundColor: swatch.bg, color: swatch.fg }}
-            >
-              字
-            </span>
-            <span>{swatch.name}</span>
-          </button>
-        )
-      })}
+    <div className="grid gap-2.5" role="radiogroup" aria-label="阅读底色">
+      {THEME_GROUPS.map((group) => (
+        <div key={group.label} className="grid gap-1.5">
+          <span className="text-[11px] font-medium opacity-60">{group.label}</span>
+          <div className="grid grid-cols-3 gap-2">
+            {group.names.map((name) => {
+              const swatch = THEMES[name]
+              const active = theme === name
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  className={cn(
+                    'flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border p-1.5 text-xs transition-colors',
+                    active
+                      ? 'border-primary ring-1 ring-primary'
+                      : 'border-border/80 hover:border-foreground/40',
+                  )}
+                  onClick={() => onSelect(name)}
+                >
+                  <span
+                    className={cn(
+                      'grid h-7 w-full place-items-center rounded-sm border font-serif text-sm font-medium',
+                      swatch.dark ? 'border-white/15' : 'border-black/10',
+                    )}
+                    style={{ backgroundColor: swatch.bg, color: swatch.fg }}
+                  >
+                    字
+                  </span>
+                  <span>{swatch.name}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      ))}
     </div>
   )
 }
@@ -155,7 +176,7 @@ export function ReaderFooter({
   onKeepVisible,
   onRequestHide,
 }: Props) {
-  const theme = (settings.theme ?? 'paper') as ThemeName
+  const theme = resolveThemeName(settings.theme)
   const fontSize = settings.fontSize ?? 18
   const lineHeight = settings.lineHeight ?? 1.65
   const flow = settings.flow ?? 'paginated'

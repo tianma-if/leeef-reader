@@ -3,26 +3,42 @@ import { mountReadingFontOnView } from './fontLoader'
 import { resolveFont, shouldOverrideBookFont } from './fonts'
 
 export const THEMES = {
-  paper: { fg: '#292b29', bg: '#fbf8f1', name: '纸张' },
-  sepia: { fg: '#5b4636', bg: '#f4ecd8', name: '护眼' },
-  night: { fg: '#d6d6d6', bg: '#121212', name: '夜间' },
+  paper: { fg: '#292b29', bg: '#fbf8f1', name: '纸张', dark: false },
+  snow: { fg: '#1f2328', bg: '#ffffff', name: '素白', dark: false },
+  sepia: { fg: '#5b4636', bg: '#f4ecd8', name: '护眼', dark: false },
+  sage: { fg: '#253528', bg: '#e6efe2', name: '豆沙绿', dark: false },
+  mist: { fg: '#263238', bg: '#eceff1', name: '冷灰', dark: false },
+  blush: { fg: '#3f2c2c', bg: '#f7eceb', name: '浅樱', dark: false },
+  charcoal: { fg: '#cfd4dc', bg: '#25272a', name: '深灰', dark: true },
+  dusk: { fg: '#d5c7b4', bg: '#201b17', name: '暖夜', dark: true },
+  night: { fg: '#d6d6d6', bg: '#121212', name: '夜间', dark: true },
 } as const
 
 export type ThemeName = keyof typeof THEMES
+
+export const THEME_NAMES = Object.keys(THEMES) as ThemeName[]
+export const LIGHT_THEME_NAMES = THEME_NAMES.filter((name) => !THEMES[name].dark)
+export const DARK_THEME_NAMES = THEME_NAMES.filter((name) => THEMES[name].dark)
+
+export const isThemeName = (value: unknown): value is ThemeName =>
+  typeof value === 'string' && Object.prototype.hasOwnProperty.call(THEMES, value)
+
+export const resolveThemeName = (theme: unknown): ThemeName =>
+  isThemeName(theme) ? theme : 'paper'
 
 export const DEFAULT_FONT_SIZE = 18
 export const DEFAULT_LINE_HEIGHT = 1.65
 export const DEFAULT_FONT_FAMILY = 'noto-serif-sc'
 export const PAGE_MARGIN_PX = { mobile: 16, desktop: 44 } as const
 
-export const themeOf = (settings: Settings) => THEMES[settings.theme ?? 'paper']
+export const themeOf = (settings: Settings) => THEMES[resolveThemeName(settings.theme)]
 
 export const bookCss = (settings: Settings) => {
   const theme = themeOf(settings)
   const fontSize = settings.fontSize ?? DEFAULT_FONT_SIZE
   const lineHeight = settings.lineHeight ?? DEFAULT_LINE_HEIGHT
   const font = resolveFont(settings.fontFamily)
-  const night = settings.theme === 'night'
+  const night = theme.dark
   const override = shouldOverrideBookFont(font)
   return `
 html {

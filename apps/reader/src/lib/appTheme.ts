@@ -3,17 +3,27 @@ import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useTheme } from 'next-themes'
 import { api, isMobile } from '../api'
-import type { ThemeName } from '../reader/bookStyles'
+import { THEMES, isThemeName, type ThemeName } from '../reader/bookStyles'
 
 export type AppThemeMode = 'system' | 'light' | 'dark'
 export type ResolvedAppTheme = 'light' | 'dark'
-export type LightReadingTheme = 'paper' | 'sepia'
+export type LightReadingTheme = {
+  [K in ThemeName]: (typeof THEMES)[K]['dark'] extends false ? K : never
+}[ThemeName]
+export type DarkReadingTheme = {
+  [K in ThemeName]: (typeof THEMES)[K]['dark'] extends true ? K : never
+}[ThemeName]
 
 export const LIGHT_READING_THEME_STORAGE_KEY = 'leeef_light_reading_theme'
+export const DARK_READING_THEME_STORAGE_KEY = 'leeef_dark_reading_theme'
 const NEXT_THEMES_STORAGE_KEY = 'theme'
 
 export function isLightReadingTheme(theme: unknown): theme is LightReadingTheme {
-  return theme === 'paper' || theme === 'sepia'
+  return isThemeName(theme) && !THEMES[theme].dark
+}
+
+export function isDarkReadingTheme(theme: unknown): theme is DarkReadingTheme {
+  return isThemeName(theme) && THEMES[theme].dark
 }
 
 export function getPreferredLightReadingTheme(): LightReadingTheme {
@@ -26,6 +36,16 @@ export function getPreferredLightReadingTheme(): LightReadingTheme {
   return 'paper'
 }
 
+export function getPreferredDarkReadingTheme(): DarkReadingTheme {
+  try {
+    const stored = localStorage.getItem(DARK_READING_THEME_STORAGE_KEY)
+    if (isDarkReadingTheme(stored)) return stored
+  } catch {
+    // Ignore storage errors in restricted environments.
+  }
+  return 'night'
+}
+
 export function rememberLightReadingTheme(theme: ThemeName | undefined): void {
   if (!isLightReadingTheme(theme)) return
   try {
@@ -35,15 +55,35 @@ export function rememberLightReadingTheme(theme: ThemeName | undefined): void {
   }
 }
 
+export function rememberDarkReadingTheme(theme: ThemeName | undefined): void {
+  if (!isDarkReadingTheme(theme)) return
+  try {
+    localStorage.setItem(DARK_READING_THEME_STORAGE_KEY, theme)
+  } catch {
+    // Ignore storage errors in restricted environments.
+  }
+}
+
+export function rememberReadingTheme(theme: ThemeName | undefined): void {
+  if (isDarkReadingTheme(theme)) {
+    rememberDarkReadingTheme(theme)
+  } else {
+    rememberLightReadingTheme(theme)
+  }
+}
+
 export function appThemeForReadingTheme(readingTheme: ThemeName): ResolvedAppTheme {
-  return readingTheme === 'night' ? 'dark' : 'light'
+  return isDarkReadingTheme(readingTheme) ? 'dark' : 'light'
 }
 
 export function readingThemeForAppMode(
   resolved: ResolvedAppTheme,
   currentReadingTheme?: ThemeName,
 ): ThemeName {
-  if (resolved === 'dark') return 'night'
+  if (resolved === 'dark') {
+    if (isDarkReadingTheme(currentReadingTheme)) return currentReadingTheme
+    return getPreferredDarkReadingTheme()
+  }
   if (isLightReadingTheme(currentReadingTheme)) return currentReadingTheme
   return getPreferredLightReadingTheme()
 }
@@ -67,9 +107,7 @@ export async function syncReadingThemeWithAppMode(
 ): Promise<ThemeName> {
   const resolved = resolveAppThemeMode(mode, systemTheme)
   const settings = await api.getSettings()
-  if (isLightReadingTheme(settings.theme)) {
-    rememberLightReadingTheme(settings.theme)
-  }
+  rememberReadingTheme(settings.theme)
   const target = readingThemeForAppMode(resolved, settings.theme)
   if (settings.theme !== target) {
     await api.saveSettings({ ...settings, theme: target })
@@ -93,7 +131,7 @@ export function AppThemeCoordinator() {
     void getCurrentWindow().setTheme(nativeTheme).catch(() => undefined)
   }, [theme])
 
-  // On first launch after upgrading, align app theme if user had saved `night` reading theme
+  // On first launch after upgrading, align app theme if user had saved a dark reading theme
   // without an explicit app theme preference yet.
   useEffect(() => {
     let disposed = false
@@ -101,16 +139,14 @@ export function AppThemeCoordinator() {
       .getSettings()
       .then((settings) => {
         if (disposed || !settings.theme) return
-        if (isLightReadingTheme(settings.theme)) {
-          rememberLightReadingTheme(settings.theme)
-        }
+        rememberReadingTheme(settings.theme)
         let hasStoredAppTheme = false
         try {
           hasStoredAppTheme = localStorage.getItem(NEXT_THEMES_STORAGE_KEY) !== null
         } catch {
           // Ignore storage errors.
         }
-        if (!hasStoredAppTheme && settings.theme === 'night') {
+        if (!hasStoredAppTheme && isDarkReadingTheme(settings.theme)) {
           setTheme('dark')
         }
       })
@@ -128,7 +164,7 @@ export function AppThemeCoordinator() {
         .getSettings()
         .then((settings) => {
           if (disposed || !settings.theme) return
-          rememberLightReadingTheme(settings.theme)
+          rememberReadingTheme(settings.theme)
           setTheme(appThemeForReadingTheme(settings.theme))
         })
         .catch(() => undefined)

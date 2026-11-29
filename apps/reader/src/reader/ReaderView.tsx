@@ -33,8 +33,9 @@ import { createWheelTurnState, wheelTurnDirection } from './wheelTurn'
 import { useLibraryRefresh } from '../lib/useLibraryRefresh'
 import {
   appThemeForReadingTheme,
+  isDarkReadingTheme,
   readingThemeForAppMode,
-  rememberLightReadingTheme,
+  rememberReadingTheme,
 } from '../lib/appTheme'
 import type { ReadingSource } from '../ai/selectionAgent'
 
@@ -189,7 +190,7 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
 
   const patchSettings = (partial: Partial<Settings>) => {
     if (partial.theme) {
-      rememberLightReadingTheme(partial.theme)
+      rememberReadingTheme(partial.theme)
       setAppTheme(appThemeForReadingTheme(partial.theme))
     }
     setSettings((current) => {
@@ -457,7 +458,7 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
         }
         detail.draw(highlightDraw, {
           color: detail.annotation.color ?? DEFAULT_HIGHLIGHT_COLOR,
-          dark: settingsRef.current.theme === 'night',
+          dark: isDarkReadingTheme(settingsRef.current.theme),
         })
       }) as EventListener)
       view.addEventListener('create-overlay', (() => {
