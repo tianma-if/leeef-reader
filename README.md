@@ -55,11 +55,9 @@ Leeef Reader is built around three simple ideas for long-term reading:
 </p>
 
 - **macOS**: Signed and notarized universal installer (DMG / ZIP) on [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest).
-- **Windows (Preview)**: Unsigned x64 installer on [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest). Windows SmartScreen may show a warning because the preview build is not Authenticode-signed; download only from this repository and do not disable SmartScreen to install it.
+- **Windows (Preview)**: Unsigned x64 installer (SmartScreen may warn) on [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest).
 - **Android**: Signed APK on [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest), or install via [Google Play](https://play.google.com/store/apps/details?id=dev.leeef.leeef_reader).
-- **iOS**: Distributed via App Store Connect (not attached to GitHub Releases).
-
-> Upgrading from the legacy Flutter app? It does not auto-update or auto-migrate libraries to the new client.
+- **iOS**: Install via the [App Store](https://apps.apple.com/app/id6805425493).
 
 <a id="features"></a>
 ## Feature Matrix & Capabilities
@@ -197,8 +195,6 @@ Leeef Reader is a free, open-source project. Sustaining cross-platform developme
 The Leeef Reader name, logo, and other brand identifiers distinguish the official project. Forks and modified versions may state that they are based on Leeef Reader, but must not imply official status or mislead users. The open-source license does not grant trademark rights; other uses require prior written permission from the project maintainers.
 
 ## Disclaimer
-
-Leeef Reader is an independent open-source application. It is not affiliated with, authorized, sponsored, or endorsed by Amazon, Apple, Google, or any ebook store.
 
 Leeef does not host your library. Content you import is your responsibility. Optional third-party AI, TTS, and object-storage services are operated by those providers under their own terms.
 

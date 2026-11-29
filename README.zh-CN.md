@@ -55,11 +55,9 @@ Leeef Reader 围绕三个简单但长期重要的原则设计：
 </p>
 
 - **macOS**：已签名并公证的通用安装包（DMG / ZIP），前往 [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest) 下载。
-- **Windows（预览版）**：未签名的 x64 安装包，前往 [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest) 下载。因预览版尚未做 Authenticode 签名，Windows SmartScreen 可能会弹出拦截提示；请仅从本仓库下载，不要为了安装而关闭 SmartScreen。
+- **Windows（预览版）**：未签名 x64 安装包（SmartScreen 可能提示拦截），前往 [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest) 下载。
 - **Android**：在 [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest) 下载已签名 APK，或通过 [Google Play](https://play.google.com/store/apps/details?id=dev.leeef.leeef_reader) 安装。
-- **iOS**：通过 App Store Connect 交付，不附在 GitHub Release 中。
-
-> 如果正在使用旧版 Flutter 客户端：旧版不会自动升级到当前版本，书库也不会自动迁移。
+- **iOS**：通过 [App Store](https://apps.apple.com/app/id6805425493) 安装。
 
 <a id="features"></a>
 ## 核心功能与场景矩阵
@@ -197,8 +195,6 @@ Leeef Reader 是一款免费开源项目。持续推进 macOS、Windows、Androi
 Leeef Reader 名称、Logo 及其他品牌标识用于识别官方项目。Fork 或修改版可以说明其「基于 Leeef Reader」，但不得暗示官方身份或误导用户。开源许可不授予商标权利；其他使用须事先取得项目维护者的书面许可。
 
 ## 免责声明
-
-Leeef Reader 是一款完全独立的开源软件，与 Amazon、Apple、Google 或任何电子书商店不存在授权、赞助或隶属关系。
 
 Leeef 不托管你的书库。你导入的内容由你负责。可选的第三方 AI、TTS 与对象存储服务由对应提供商运营，适用其自身条款。
 
