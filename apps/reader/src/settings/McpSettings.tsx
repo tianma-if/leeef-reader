@@ -8,6 +8,8 @@ import { cn } from '@/lib/utils'
 import { api, type McpStatus } from '../api'
 import { SettingGroup, SettingRow } from './SettingControls'
 
+const MCP_SERVER_NAME = import.meta.env.DEV ? 'leeef-reader-dev' : 'leeef-reader'
+
 export function McpSettings() {
   const [status, setStatus] = useState<McpStatus | null>(null)
   const [busy, setBusy] = useState(false)
@@ -23,7 +25,7 @@ export function McpSettings() {
       ? JSON.stringify(
           {
             mcpServers: {
-              'leeef-reader': {
+              [MCP_SERVER_NAME]: {
                 type: 'http',
                 url: status.endpoint,
                 headers: { Authorization: `Bearer ${status.token}` },

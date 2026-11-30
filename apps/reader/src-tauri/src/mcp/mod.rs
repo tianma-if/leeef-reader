@@ -12,6 +12,12 @@ use uuid::Uuid;
 use crate::db::{self, AppState};
 
 // Keep the opt-in and credentials on this device, outside synced settings.
+// Isolate debug builds from release builds so `tauri dev` can run alongside an
+// installed Leeef Reader without contending for the same port or clobbering its
+// saved MCP opt-in and token in the shared SQLite database.
+#[cfg(debug_assertions)]
+const CONNECTION_KEY: &str = "mcp_connection_dev";
+#[cfg(not(debug_assertions))]
 const CONNECTION_KEY: &str = "mcp_connection";
 
 #[derive(Deserialize, Serialize)]
@@ -300,6 +306,33 @@ mod tests {
         );
         assert_ne!(restarted.start(&state).unwrap().token, original.token);
         restarted.stop(&state).unwrap();
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn debug_connection_is_isolated_from_release_connection_key() {
+        let root = tempfile::tempdir().unwrap();
+        let state = db::open(root.path().to_owned()).unwrap();
+        let release_value = r#"{"port":50467,"token":"leeef-release-token"}"#;
+        db::kv_set(&state, "mcp_connection", release_value).unwrap();
+
+        let dev = McpHandle::restore(&state, None);
+        assert!(!dev.status(&state).unwrap().running);
+        assert!(dev.status(&state).unwrap().error.is_none());
+
+        let started = dev.start(&state).unwrap();
+        assert!(started.running);
+        assert_ne!(started.token.as_deref(), Some("leeef-release-token"));
+        assert_eq!(
+            db::kv_get(&state, "mcp_connection").unwrap().as_deref(),
+            Some(release_value)
+        );
+
+        dev.stop(&state).unwrap();
+        assert_eq!(
+            db::kv_get(&state, "mcp_connection").unwrap().as_deref(),
+            Some(release_value)
+        );
     }
 
     #[tokio::test]
