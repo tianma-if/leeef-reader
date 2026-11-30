@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Copy,
   Download,
+  Image as ImageIcon,
   Layers,
   MoreHorizontal,
   Pencil,
@@ -45,6 +46,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 import { CoverImage } from '../library/CoverImage'
+import { DEFAULT_HIGHLIGHT_COLOR, HIGHLIGHT_COLORS } from '../lib/highlights'
 import { useLibraryRefresh } from '../lib/useLibraryRefresh'
 import {
   excerptDate,
@@ -55,6 +57,7 @@ import {
   type ExcerptExportFormat,
 } from './exportExcerpts'
 import { saveTextExport } from './saveExport'
+import { QuoteShareDialog, type QuoteCardData } from './QuoteShareDialog'
 
 type Props = {
   initialBookId?: string
@@ -81,14 +84,7 @@ type EditingState = {
   color: string
 }
 
-const HIGHLIGHT_COLORS = [
-  { id: '#c4a35a', label: '金色' },
-  { id: '#529b6f', label: '青绿' },
-  { id: '#488bc2', label: '天蓝' },
-  { id: '#c25272', label: '桃粉' },
-] as const
-
-const DEFAULT_COLOR = HIGHLIGHT_COLORS[0].id
+const DEFAULT_COLOR = DEFAULT_HIGHLIGHT_COLOR
 
 function BookMiniCover({ book, size = 'sm' }: { book?: Book; size?: 'xs' | 'sm' | 'md' }) {
   const sizeClass =
@@ -136,6 +132,7 @@ export function NotesScreen({ initialBookId, onOpenBook }: Props) {
   const [savingEdit, setSavingEdit] = useState(false)
   const [editing, setEditing] = useState<EditingState | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Excerpt | null>(null)
+  const [sharingQuote, setSharingQuote] = useState<QuoteCardData | null>(null)
 
   const reload = async () => {
     const [nextItems, nextBooks] = await Promise.all([api.listExcerpts(), api.listBooks()])
@@ -430,10 +427,10 @@ export function NotesScreen({ initialBookId, onOpenBook }: Props) {
       {/* Desktop Book Sidebar */}
       <aside
         aria-label="按书籍浏览笔记"
-        className="hidden md:flex md:w-64 lg:w-72 shrink-0 flex-col border-r border-border/70 bg-sidebar/40"
+        className="hidden md:flex md:w-64 lg:w-72 shrink-0 flex-col border-r border-border/55 bg-sidebar/45"
       >
         <div className="px-4 pt-5 pb-3">
-          <h1 className="font-heading text-xl font-semibold tracking-tight">笔记</h1>
+          <h1 className="font-heading text-2xl font-semibold tracking-tight">笔记</h1>
           <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
             {bookSummaries.length} 本书 · {items.length} 条书摘
           </p>
@@ -565,12 +562,12 @@ export function NotesScreen({ initialBookId, onOpenBook }: Props) {
           )}
 
           {/* Search & Filter Bar */}
-          <div className="mb-5 space-y-2.5">
+          <div className="mb-6 space-y-2.5">
             <div className="flex items-center gap-2">
               <div className="relative min-w-0 flex-1">
-                <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground/80" />
                 <Input
-                  className="pr-8 pl-8"
+                  className="h-9 rounded-full border-border/60 bg-card/85 pr-8 pl-8.5 text-sm shadow-2xs"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder={activeSummary ? '在当前书中搜索…' : '搜索书摘、笔记或书名…'}
@@ -581,7 +578,7 @@ export function NotesScreen({ initialBookId, onOpenBook }: Props) {
                     type="button"
                     aria-label="清空搜索"
                     onClick={() => setQuery('')}
-                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:text-foreground"
                   >
                     <X className="size-3.5" />
                   </button>
@@ -591,17 +588,17 @@ export function NotesScreen({ initialBookId, onOpenBook }: Props) {
                 type="button"
                 size="icon"
                 variant={filtersOpen || filtersActive ? 'secondary' : 'outline'}
-                className="relative shrink-0"
+                className="relative size-9 shrink-0 rounded-full border-border/60 bg-card/85 shadow-2xs"
                 aria-expanded={filtersOpen}
                 aria-controls="notes-filters"
                 title="筛选与排序"
                 onClick={() => setFiltersOpen((open) => !open)}
               >
-                <SlidersHorizontal />
+                <SlidersHorizontal className="size-3.5" />
                 <span className="sr-only">{filtersOpen ? '收起筛选' : '筛选与排序'}</span>
                 {filtersActive ? (
                   <span
-                    className="absolute top-1 right-1 size-1.5 rounded-full bg-highlight-gold"
+                    className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-highlight-gold"
                     aria-hidden
                   />
                 ) : null}
@@ -850,30 +847,30 @@ export function NotesScreen({ initialBookId, onOpenBook }: Props) {
                       </div>
                     ) : null}
 
-                    <div className="divide-y divide-border/50 overflow-hidden rounded-xl border border-border/70 bg-card">
+                    <div className="divide-y divide-border/45 overflow-hidden rounded-2xl border border-border/55 bg-card/85 shadow-2xs">
                       {document.excerpts.map((item) => (
                         <article
                           key={item.id}
-                          className="group px-4 py-4 transition-colors hover:bg-muted/25 sm:px-5"
+                          className="group px-5 py-5 transition-colors hover:bg-muted/25 sm:px-6"
                         >
-                          <div className="flex gap-3">
+                          <div className="flex gap-3.5">
                             <span
                               aria-hidden="true"
                               className="my-1 w-[3px] shrink-0 rounded-full"
                               style={{ backgroundColor: item.color || 'var(--highlight-gold)' }}
                             />
-                            <blockquote className="min-w-0 flex-1 font-serif text-[15px] leading-[1.75] text-foreground whitespace-pre-wrap break-words">
+                            <blockquote className="min-w-0 flex-1 font-serif text-[15.5px] leading-[1.8] text-foreground whitespace-pre-wrap break-words">
                               {item.quote}
                             </blockquote>
                           </div>
 
                           {item.note ? (
-                            <p className="mt-2.5 ml-3.5 rounded-lg bg-muted/45 px-3 py-2 text-[13.5px] leading-relaxed text-foreground/85 whitespace-pre-wrap break-words">
+                            <p className="mt-3 ml-4 rounded-xl border border-border/40 bg-muted/35 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-foreground/85 whitespace-pre-wrap break-words">
                               {item.note}
                             </p>
                           ) : null}
 
-                          <div className="mt-2.5 ml-3.5 flex items-center justify-between gap-2">
+                          <div className="mt-3 ml-4 flex items-center justify-between gap-2">
                             <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
                               {item.chapter?.title ? (
                                 <>
@@ -919,6 +916,21 @@ export function NotesScreen({ initialBookId, onOpenBook }: Props) {
                                   <DropdownMenuItem onSelect={() => void copyExcerpt(item)}>
                                     <Copy />
                                     复制
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onSelect={() =>
+                                      setSharingQuote({
+                                        quote: item.quote,
+                                        note: item.note,
+                                        bookTitle: document.title,
+                                        author: document.author,
+                                        chapter: item.chapter?.title,
+                                        color: item.color || DEFAULT_COLOR,
+                                      })
+                                    }
+                                  >
+                                    <ImageIcon />
+                                    金句分享卡
                                   </DropdownMenuItem>
                                   {hasBook ? (
                                     <DropdownMenuItem
@@ -1062,6 +1074,8 @@ export function NotesScreen({ initialBookId, onOpenBook }: Props) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <QuoteShareDialog data={sharingQuote} onClose={() => setSharingQuote(null)} />
     </main>
   )
 }

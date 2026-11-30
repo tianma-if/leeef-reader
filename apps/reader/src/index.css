@@ -6,8 +6,9 @@
 @custom-variant dark (&:is(.dark, .dark *));
 
 @theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
+    --font-heading: "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+    --font-serif: "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+    --font-sans: 'Geist Variable', -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -52,73 +53,73 @@
 :root {
     --leeef-safe-top: 0px;
     --leeef-safe-bottom: 0px;
-    --background: oklch(0.96 0.015 85);
-    --foreground: oklch(0.28 0.02 120);
-    --card: oklch(0.99 0.012 85);
-    --card-foreground: oklch(0.28 0.02 120);
-    --popover: oklch(0.99 0.012 85);
-    --popover-foreground: oklch(0.28 0.02 120);
-    --primary: oklch(0.34 0.04 145);
-    --primary-foreground: oklch(0.98 0.01 85);
-    --secondary: oklch(0.94 0.02 85);
-    --secondary-foreground: oklch(0.28 0.02 120);
-    --muted: oklch(0.94 0.015 85);
-    --muted-foreground: oklch(0.5 0.02 80);
-    --accent: oklch(0.93 0.025 85);
-    --accent-foreground: oklch(0.28 0.02 120);
+    --background: oklch(0.972 0.011 85);
+    --foreground: oklch(0.24 0.016 115);
+    --card: oklch(0.994 0.007 85);
+    --card-foreground: oklch(0.24 0.016 115);
+    --popover: oklch(0.994 0.007 85);
+    --popover-foreground: oklch(0.24 0.016 115);
+    --primary: oklch(0.34 0.042 145);
+    --primary-foreground: oklch(0.985 0.008 85);
+    --secondary: oklch(0.945 0.014 85);
+    --secondary-foreground: oklch(0.26 0.016 115);
+    --muted: oklch(0.945 0.012 85);
+    --muted-foreground: oklch(0.50 0.015 85);
+    --accent: oklch(0.935 0.018 85);
+    --accent-foreground: oklch(0.24 0.016 115);
     --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.88 0.02 80);
-    --input: oklch(0.88 0.02 80);
+    --border: oklch(0.90 0.014 82);
+    --input: oklch(0.89 0.014 82);
     --ring: oklch(0.45 0.04 145);
-    --chart-1: oklch(0.34 0.04 145);
-    --chart-2: oklch(0.65 0.08 85);
-    --chart-3: oklch(0.55 0.06 180);
-    --chart-4: oklch(0.45 0.04 145);
-    --chart-5: oklch(0.30 0.03 120);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.975 0.012 85);
-    --sidebar-foreground: oklch(0.28 0.02 120);
-    --sidebar-primary: oklch(0.34 0.04 145);
-    --sidebar-primary-foreground: oklch(0.98 0.01 85);
-    --sidebar-accent: oklch(0.93 0.022 85);
-    --sidebar-accent-foreground: oklch(0.28 0.02 120);
-    --sidebar-border: oklch(0.88 0.02 80);
+    --chart-1: oklch(0.36 0.045 145);
+    --chart-2: oklch(0.68 0.08 82);
+    --chart-3: oklch(0.54 0.055 175);
+    --chart-4: oklch(0.48 0.04 145);
+    --chart-5: oklch(0.32 0.03 120);
+    --radius: 0.75rem;
+    --sidebar: oklch(0.958 0.012 85);
+    --sidebar-foreground: oklch(0.25 0.016 115);
+    --sidebar-primary: oklch(0.34 0.042 145);
+    --sidebar-primary-foreground: oklch(0.985 0.008 85);
+    --sidebar-accent: oklch(0.922 0.018 85);
+    --sidebar-accent-foreground: oklch(0.24 0.016 115);
+    --sidebar-border: oklch(0.895 0.014 82);
     --sidebar-ring: oklch(0.45 0.04 145);
     --highlight-gold: #c4a35a;
 }
 
 .dark {
-    --background: oklch(0.16 0.012 120);
-    --foreground: oklch(0.92 0.01 85);
-    --card: oklch(0.20 0.015 120);
-    --card-foreground: oklch(0.92 0.01 85);
-    --popover: oklch(0.20 0.015 120);
-    --popover-foreground: oklch(0.92 0.01 85);
-    --primary: oklch(0.72 0.06 145);
-    --primary-foreground: oklch(0.16 0.012 120);
-    --secondary: oklch(0.24 0.015 120);
-    --secondary-foreground: oklch(0.92 0.01 85);
-    --muted: oklch(0.22 0.012 120);
-    --muted-foreground: oklch(0.65 0.015 85);
-    --accent: oklch(0.25 0.02 120);
-    --accent-foreground: oklch(0.92 0.01 85);
+    --background: oklch(0.155 0.009 115);
+    --foreground: oklch(0.93 0.009 85);
+    --card: oklch(0.195 0.011 115);
+    --card-foreground: oklch(0.93 0.009 85);
+    --popover: oklch(0.205 0.012 115);
+    --popover-foreground: oklch(0.93 0.009 85);
+    --primary: oklch(0.74 0.058 145);
+    --primary-foreground: oklch(0.155 0.009 115);
+    --secondary: oklch(0.235 0.012 115);
+    --secondary-foreground: oklch(0.93 0.009 85);
+    --muted: oklch(0.215 0.010 115);
+    --muted-foreground: oklch(0.65 0.013 85);
+    --accent: oklch(0.245 0.016 115);
+    --accent-foreground: oklch(0.93 0.009 85);
     --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(0.28 0.015 120);
-    --input: oklch(0.28 0.015 120);
-    --ring: oklch(0.65 0.06 145);
-    --chart-1: oklch(0.72 0.06 145);
-    --chart-2: oklch(0.65 0.08 85);
-    --chart-3: oklch(0.55 0.06 180);
-    --chart-4: oklch(0.48 0.05 120);
-    --chart-5: oklch(0.38 0.04 120);
-    --sidebar: oklch(0.18 0.015 120);
-    --sidebar-foreground: oklch(0.92 0.01 85);
-    --sidebar-primary: oklch(0.72 0.06 145);
-    --sidebar-primary-foreground: oklch(0.16 0.012 120);
-    --sidebar-accent: oklch(0.24 0.015 120);
-    --sidebar-accent-foreground: oklch(0.92 0.01 85);
-    --sidebar-border: oklch(0.28 0.015 120);
-    --sidebar-ring: oklch(0.65 0.06 145);
+    --border: oklch(0.275 0.012 115);
+    --input: oklch(0.275 0.012 115);
+    --ring: oklch(0.65 0.055 145);
+    --chart-1: oklch(0.74 0.058 145);
+    --chart-2: oklch(0.70 0.08 82);
+    --chart-3: oklch(0.58 0.055 175);
+    --chart-4: oklch(0.50 0.045 120);
+    --chart-5: oklch(0.40 0.035 120);
+    --sidebar: oklch(0.175 0.010 115);
+    --sidebar-foreground: oklch(0.93 0.009 85);
+    --sidebar-primary: oklch(0.74 0.058 145);
+    --sidebar-primary-foreground: oklch(0.155 0.009 115);
+    --sidebar-accent: oklch(0.24 0.015 115);
+    --sidebar-accent-foreground: oklch(0.93 0.009 85);
+    --sidebar-border: oklch(0.26 0.012 115);
+    --sidebar-ring: oklch(0.65 0.055 145);
     --highlight-gold: #d4b36a;
 }
 
@@ -127,7 +128,7 @@
     @apply border-border outline-ring/50;
     }
   html {
-    @apply font-sans;
+    @apply font-sans antialiased;
     height: 100%;
     height: 100dvh;
     box-sizing: border-box;
@@ -135,7 +136,7 @@
     padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--leeef-safe-bottom, 0px));
     }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground selection:bg-highlight-gold/25;
     height: 100%;
     min-height: 0;
     margin: 0;

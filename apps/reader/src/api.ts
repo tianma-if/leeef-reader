@@ -339,3 +339,4 @@ export const api = {
 
 export const isAndroid = () => /Android/i.test(navigator.userAgent)
 export const isMobile = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+export const isMacOS = () => !isMobile() && /Mac|Macintosh/i.test(navigator.userAgent)

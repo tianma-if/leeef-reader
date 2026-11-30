@@ -8,13 +8,24 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import { api, type Book, type Session } from '../api'
-import { countReadingDays } from './readingDays'
+import { buildReadingHeatmap, countReadingDays } from './readingDays'
 import { useLibraryRefresh } from '../lib/useLibraryRefresh'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { CoverImage } from '../library/CoverImage'
+import { cn } from '@/lib/utils'
 
 type Props = {
   onOpenBook?: (bookId: string) => void
 }
+
+const HEATMAP_LEVEL_CLASS = [
+  'bg-muted/75',
+  'bg-primary/25',
+  'bg-primary/45',
+  'bg-primary/70',
+  'bg-primary',
+] as const
+
+const WEEKDAY_LABELS = ['一', '', '三', '', '五', '', '日'] as const
 
 export function StatsScreen({ onOpenBook }: Props = {}) {
   const [sessions, setSessions] = useState<Session[]>([])
@@ -35,11 +46,15 @@ export function StatsScreen({ onOpenBook }: Props = {}) {
     setBooks(nextBooks)
   })
 
+  const booksById = useMemo(() => new Map(books.map((book) => [book.id, book])), [books])
   const totalSeconds = sessions.reduce((sum, item) => sum + item.durationSeconds, 0)
   const totalMinutes = Math.round(totalSeconds / 60)
   const totalHours = (totalMinutes / 60).toFixed(1)
   const days = countReadingDays(sessions)
   const finishedBooks = books.filter((book) => book.progress >= 0.999).length
+  const readingBooks = books.filter((b) => b.progress > 0.01 && b.progress < 0.999).length
+
+  const heatmap = useMemo(() => buildReadingHeatmap(sessions, 16), [sessions])
 
   const byBook = useMemo(() => {
     const map = new Map<string, number>()
@@ -49,14 +64,18 @@ export function StatsScreen({ onOpenBook }: Props = {}) {
     return [...map.entries()]
       .sort((a, b) => b[1] - a[1])
       .slice(0, 6)
-      .map(([id, seconds]) => ({
-        id,
-        title: books.find((book) => book.id === id)?.title ?? id,
-        author: books.find((book) => book.id === id)?.author,
-        seconds,
-        minutes: Math.round(seconds / 60),
-      }))
-  }, [sessions, books])
+      .map(([id, seconds]) => {
+        const book = booksById.get(id)
+        return {
+          id,
+          book,
+          title: book?.title ?? id,
+          author: book?.author,
+          seconds,
+          minutes: Math.round(seconds / 60),
+        }
+      })
+  }, [sessions, booksById])
 
   const maxBookSeconds = byBook[0]?.seconds || 1
 
@@ -67,23 +86,23 @@ export function StatsScreen({ onOpenBook }: Props = {}) {
       unit: '小时',
       subtext: `${totalMinutes} 分钟`,
       icon: Clock,
-      color: 'text-amber-500',
+      iconBg: 'bg-highlight-gold/15 text-highlight-gold',
     },
     {
       label: '阅读天数',
       value: days,
       unit: '天',
-      subtext: '坚持日常阅读',
+      subtext: heatmap.currentStreak > 0 ? `连续 ${heatmap.currentStreak} 天` : '开启日常阅读',
       icon: Calendar,
-      color: 'text-emerald-500',
+      iconBg: 'bg-primary/12 text-primary',
     },
     {
       label: '书库藏书',
       value: books.length,
       unit: '本',
-      subtext: `${books.filter((b) => b.progress > 0.01 && b.progress < 0.999).length} 本在读`,
+      subtext: `${readingBooks} 本在读`,
       icon: BookOpen,
-      color: 'text-blue-500',
+      iconBg: 'bg-muted text-foreground/75',
     },
     {
       label: '已读完',
@@ -91,107 +110,197 @@ export function StatsScreen({ onOpenBook }: Props = {}) {
       unit: '本',
       subtext: books.length > 0 ? `完读率 ${Math.round((finishedBooks / books.length) * 100)}%` : '0%',
       icon: BookCheck,
-      color: 'text-rose-500',
+      iconBg: 'bg-primary/12 text-primary',
     },
   ]
 
   return (
-    <main className="px-4 pt-4 pb-8 max-w-4xl mx-auto">
-      <header className="mb-6 flex items-center justify-between">
+    <main className="mx-auto max-w-4xl px-5 pt-4 pb-10 md:px-8 md:pt-5">
+      <header className="mb-7 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-heading text-2xl">阅读统计</h1>
-          <p className="text-xs text-muted-foreground mt-0.5">记录你的阅读旅程与成长轨迹</p>
+          <h1 className="font-heading text-2xl font-semibold tracking-tight md:text-[1.75rem]">
+            阅读统计
+          </h1>
+          <p className="mt-1 text-xs text-muted-foreground">记录你的阅读旅程与时间沉淀</p>
         </div>
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/60 px-3 py-1.5 rounded-full">
-          <Flame className="size-3.5 text-amber-500 fill-amber-500" />
-          <span>{days > 0 ? `累计打卡 ${days} 天` : '开启第一天阅读'}</span>
+        <div className="inline-flex items-center gap-1.5 rounded-full border border-border/55 bg-card/85 px-3.5 py-1.5 text-xs text-foreground/80 shadow-2xs">
+          <Flame className="size-3.5 fill-highlight-gold text-highlight-gold" />
+          <span className="tabular-nums">
+            {heatmap.currentStreak > 0
+              ? `连续阅读 ${heatmap.currentStreak} 天`
+              : days > 0
+                ? `累计阅读 ${days} 天`
+                : '开启第一天阅读'}
+          </span>
         </div>
       </header>
 
-      {/* Metric Cards Grid */}
-      <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {/* Warm Metric Cards Grid */}
+      <div className="mb-6 grid grid-cols-2 gap-3.5 sm:grid-cols-4">
         {cards.map((card) => {
           const Icon = card.icon
           return (
-            <Card key={card.label} size="sm" className="relative overflow-hidden">
-              <CardHeader className="flex flex-row items-center justify-between pb-1">
-                <CardTitle className="text-muted-foreground text-xs font-medium">
-                  {card.label}
-                </CardTitle>
-                <Icon className={`size-4 ${card.color}`} />
-              </CardHeader>
-              <CardContent className="space-y-1">
-                <div className="flex items-baseline gap-1">
-                  <span className="text-2xl font-bold tracking-tight">{card.value}</span>
-                  <span className="text-xs text-muted-foreground font-medium">{card.unit}</span>
-                </div>
-                <p className="text-[11px] text-muted-foreground">{card.subtext}</p>
-              </CardContent>
-            </Card>
+            <div
+              key={card.label}
+              className="rounded-2xl border border-border/55 bg-card/85 p-4 shadow-2xs transition-colors"
+            >
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">{card.label}</span>
+                <span className={cn('grid size-7 place-items-center rounded-full', card.iconBg)}>
+                  <Icon className="size-3.5" />
+                </span>
+              </div>
+              <div className="flex items-baseline gap-1">
+                <span className="font-heading text-3xl font-semibold tracking-tight tabular-nums text-foreground">
+                  {card.value}
+                </span>
+                <span className="text-xs font-medium text-muted-foreground">{card.unit}</span>
+              </div>
+              <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">{card.subtext}</p>
+            </div>
           )
         })}
       </div>
 
-      {/* Top Read Books - Horizontal Visualized Bars */}
-      <section className="rounded-xl border border-border/70 bg-card p-5 shadow-xs">
+      {/* 16-Week Reading Heatmap */}
+      <section className="mb-6 rounded-2xl border border-border/55 bg-card/85 p-5 shadow-2xs">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2 className="font-heading text-base font-semibold tracking-tight">阅读足迹</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+              近 16 周共有 {heatmap.activeDays} 天留下阅读记录
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <span>少</span>
+            {HEATMAP_LEVEL_CLASS.map((cls, index) => (
+              <span
+                key={index}
+                aria-hidden="true"
+                className={cn('size-2.5 rounded-[3px]', cls)}
+              />
+            ))}
+            <span>多</span>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto pb-1">
+          <div className="inline-flex items-start gap-2">
+            <div className="grid grid-rows-7 gap-1.5 pt-0.5 text-[10px] leading-none text-muted-foreground/75">
+              {WEEKDAY_LABELS.map((label, index) => (
+                <span key={index} className="grid h-3.5 items-center">
+                  {label}
+                </span>
+              ))}
+            </div>
+            <div
+              className="grid gap-1.5"
+              style={{ gridTemplateColumns: `repeat(${heatmap.weeks.length}, minmax(0, 1fr))` }}
+              role="img"
+              aria-label={`近 16 周阅读热力图，共有 ${heatmap.activeDays} 天阅读记录`}
+            >
+              {heatmap.weeks.map((week, weekIndex) => (
+                <div key={weekIndex} className="grid grid-rows-7 gap-1.5">
+                  {week.map((day) => {
+                    const label = `${day.date.getFullYear()}年${day.date.getMonth() + 1}月${day.date.getDate()}日：${
+                      day.minutes > 0 ? `阅读 ${day.minutes} 分钟` : '无记录'
+                    }`
+                    return (
+                      <span
+                        key={day.key}
+                        title={day.inFuture ? undefined : label}
+                        className={cn(
+                          'size-3.5 rounded-[4px] transition-colors',
+                          day.inFuture ? 'bg-transparent' : HEATMAP_LEVEL_CLASS[day.level],
+                        )}
+                      />
+                    )
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Top Read Books - Tactile Cover + Bar */}
+      <section className="rounded-2xl border border-border/55 bg-card/85 p-5 shadow-2xs">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <TrendingUp className="size-4 text-primary" />
-            <h2 className="text-base font-semibold">阅读时长排行</h2>
+            <h2 className="font-heading text-base font-semibold tracking-tight">阅读时长排行</h2>
           </div>
-          <span className="text-xs text-muted-foreground">TOP {byBook.length}</span>
+          {byBook.length > 0 ? (
+            <span className="text-xs text-muted-foreground tabular-nums">TOP {byBook.length}</span>
+          ) : null}
         </div>
 
         {byBook.length === 0 ? (
-          <div className="py-8 text-center text-muted-foreground text-xs">
+          <div className="py-10 text-center text-xs text-muted-foreground">
             暂无阅读时长数据，打开一本书开始阅读吧。
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3.5">
             {byBook.map((item, index) => {
-              const percentage = Math.max(5, Math.round((item.seconds / maxBookSeconds) * 100))
-              const exists = books.some((book) => book.id === item.id)
-              const clickable = Boolean(onOpenBook && exists)
+              const percentage = Math.max(6, Math.round((item.seconds / maxBookSeconds) * 100))
+              const clickable = Boolean(onOpenBook && item.book)
               return (
                 <div
                   key={item.id}
-                  className={clickable ? 'space-y-1.5 rounded-lg p-1.5 -mx-1.5 transition-colors hover:bg-muted/40' : 'space-y-1.5'}
+                  className={cn(
+                    'flex items-center gap-3.5 rounded-xl p-2 -mx-2 transition-colors',
+                    clickable && 'hover:bg-muted/45',
+                  )}
                 >
-                  <div className="flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-2 min-w-0 pr-2">
-                      <span className="grid size-4 shrink-0 place-items-center rounded-full bg-muted text-[10px] font-bold text-muted-foreground font-mono">
-                        {index + 1}
-                      </span>
-                      {clickable ? (
-                        <button
-                          type="button"
-                          className="truncate text-left font-medium hover:text-primary hover:underline cursor-pointer"
-                          onClick={() => onOpenBook?.(item.id)}
-                        >
-                          {item.title}
-                        </button>
-                      ) : (
-                        <strong className="truncate font-medium">{item.title}</strong>
-                      )}
-                      {item.author ? (
-                        <span className="text-muted-foreground truncate hidden sm:inline">
-                          · {item.author}
-                        </span>
-                      ) : null}
-                    </div>
-                    <span className="shrink-0 font-mono text-muted-foreground">
-                      {item.minutes >= 60
-                        ? `${(item.minutes / 60).toFixed(1)} 小时`
-                        : `${item.minutes} 分钟`}
-                    </span>
+                  <span className="w-4 shrink-0 text-center font-mono text-xs font-medium text-muted-foreground/80 tabular-nums">
+                    {index + 1}
+                  </span>
+
+                  <div className="h-11 w-8 shrink-0 overflow-hidden rounded-[3px] shadow-xs ring-1 ring-inset ring-black/8 dark:ring-white/10">
+                    {item.book ? (
+                      <CoverImage book={item.book} compact />
+                    ) : (
+                      <div className="grid size-full place-items-center bg-muted text-muted-foreground">
+                        <BookOpen className="size-3.5" />
+                      </div>
+                    )}
                   </div>
 
-                  {/* Visual Bar */}
-                  <div className="h-2 w-full rounded-full bg-muted/60 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-primary/80 to-primary transition-all duration-500"
-                      style={{ width: `${percentage}%` }}
-                    />
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <div className="flex min-w-0 items-baseline gap-1.5">
+                        {clickable ? (
+                          <button
+                            type="button"
+                            className="font-heading truncate text-left text-sm font-semibold transition-colors hover:text-primary cursor-pointer"
+                            onClick={() => onOpenBook?.(item.id)}
+                          >
+                            {item.title}
+                          </button>
+                        ) : (
+                          <strong className="font-heading truncate text-sm font-semibold">
+                            {item.title}
+                          </strong>
+                        )}
+                        {item.author ? (
+                          <span className="hidden truncate text-xs text-muted-foreground sm:inline">
+                            · {item.author}
+                          </span>
+                        ) : null}
+                      </div>
+                      <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
+                        {item.minutes >= 60
+                          ? `${(item.minutes / 60).toFixed(1)} 小时`
+                          : `${item.minutes} 分钟`}
+                      </span>
+                    </div>
+
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/70">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-highlight-gold/85 to-primary transition-all duration-500"
+                        style={{ width: `${percentage}%` }}
+                      />
+                    </div>
                   </div>
                 </div>
               )

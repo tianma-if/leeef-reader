@@ -8,21 +8,21 @@ import {
   type ToolUIPart,
 } from 'ai'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Bot, ChevronDown, RotateCcw, Send, Sparkles, StopCircle } from 'lucide-react'
+import { ArrowUp, Bot, ChevronDown, RotateCcw, Sparkles, Square } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import { api, isMobile, type Settings } from '../api'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { createLeeefTransport, type LeeefUIMessage } from './agent'
 import { hasAiCredentials } from './provider'
 import { TOOL_LABELS } from './tools'
 
 const SUGGESTED_PROMPTS = [
-  '我的书库里有哪些书？',
-  '最近在读什么进度？',
-  '帮我找与“思考”相关的书摘',
+  { title: '盘点书库', prompt: '我的书库里有哪些书？' },
+  { title: '在读进度', prompt: '最近在读什么进度？' },
+  { title: '检索书摘', prompt: '帮我找与“思考”相关的书摘' },
 ]
 
 type AiScreenProps = {
@@ -45,27 +45,30 @@ export function AiScreen({ onNavigateToSettings }: AiScreenProps) {
 
   if (settings == null) {
     return (
-      <main className="px-4 pt-4 pb-4 max-w-3xl mx-auto">
-        <h1 className="font-heading mb-4 text-2xl">AI 助手</h1>
-        <p className="text-muted-foreground text-sm">正在读取配置…</p>
+      <main className="mx-auto max-w-3xl space-y-5 px-5 pt-5 pb-6 md:px-8">
+        <div className="h-8 w-28 animate-pulse rounded-lg bg-muted/70" />
+        <div className="h-32 w-full animate-pulse rounded-2xl bg-muted/50" />
+        <div className="h-24 w-4/5 animate-pulse rounded-2xl bg-muted/40" />
       </main>
     )
   }
 
   if (!hasAiCredentials(settings)) {
     return (
-      <main className="flex h-full flex-col items-center justify-center px-4 py-16 text-center max-w-md mx-auto">
-        <div className="size-16 rounded-2xl bg-muted/60 flex items-center justify-center text-muted-foreground mb-4 shadow-inner">
-          <Bot className="size-8 stroke-[1.5]" />
+      <main className="mx-auto flex h-full max-w-md flex-col items-center justify-center px-5 py-16 text-center">
+        <div className="mb-4 flex size-16 items-center justify-center rounded-2xl bg-muted/70 text-muted-foreground shadow-inner">
+          <Bot className="size-8 stroke-[1.4]" />
         </div>
-        <h2 className="font-heading text-lg font-semibold mb-2">未配置 AI 凭据</h2>
-        <p className="text-muted-foreground text-xs leading-relaxed mb-6">
+        <h2 className="font-heading mb-2 text-xl font-semibold tracking-tight">未配置 AI 凭据</h2>
+        <p className="mb-6 text-xs leading-relaxed text-muted-foreground">
           {isMobile()
             ? '请在桌面设置里填写 OpenAI 兼容 Endpoint 和 API Key，再通过配对同步到手机。'
             : '请在设置里填写 OpenAI 兼容 Endpoint 和 API Key。支持 DeepSeek、OpenRouter、ChatGPT 等各类模型。'}
         </p>
         {onNavigateToSettings ? (
-          <Button onClick={onNavigateToSettings}>前往设置配置</Button>
+          <Button className="rounded-full px-5" onClick={onNavigateToSettings}>
+            前往设置配置
+          </Button>
         ) : null}
       </main>
     )
@@ -100,15 +103,22 @@ function AiChat({ settings }: { settings: Settings }) {
   }
 
   return (
-    <main className="flex h-full flex-col px-4 pt-4 pb-4 max-w-3xl mx-auto">
-      <header className="mb-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Sparkles className="size-5 text-primary" />
-          <h1 className="font-heading text-2xl">AI 助手</h1>
+    <main className="mx-auto flex h-full max-w-3xl flex-col px-5 pt-4 pb-5 md:px-8 md:pt-5">
+      <header className="mb-4 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <span className="grid size-8 place-items-center rounded-full bg-primary/12 text-primary">
+            <Sparkles className="size-4" />
+          </span>
+          <h1 className="font-heading text-2xl font-semibold tracking-tight md:text-[1.75rem]">
+            AI 助手
+          </h1>
         </div>
         <div className="flex items-center gap-2">
           {settings.aiModel ? (
-            <Badge variant="outline" className="text-xs font-mono">
+            <Badge
+              variant="outline"
+              className="rounded-full border-border/60 bg-card/80 px-2.5 font-mono text-[11px] font-normal text-muted-foreground"
+            >
               {settings.aiModel}
             </Badge>
           ) : null}
@@ -117,6 +127,7 @@ function AiChat({ settings }: { settings: Settings }) {
               type="button"
               size="sm"
               variant="ghost"
+              className="rounded-full text-xs text-muted-foreground hover:text-foreground"
               disabled={busy}
               onClick={() => setMessages([])}
               title="开启新对话"
@@ -130,25 +141,28 @@ function AiChat({ settings }: { settings: Settings }) {
 
       <div className="mb-3 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
         {messages.length === 0 ? (
-          <div className="space-y-4 py-8">
-            <div className="text-center space-y-1.5">
-              <p className="text-sm font-medium">随时提问你的书库与笔记</p>
+          <div className="flex min-h-full flex-col items-center justify-center py-10">
+            <div className="mb-6 space-y-1.5 text-center">
+              <h2 className="font-heading text-xl font-semibold tracking-tight">
+                与你的书库和书摘对话
+              </h2>
               <p className="text-xs text-muted-foreground">
-                支持检索书籍、查询进度、总结书摘。写操作会先向你请求确认。
+                可随时检索书籍、查询在读进度、梳理书摘主题；涉及修改操作时会先向你确认。
               </p>
             </div>
-            <div className="flex flex-wrap justify-center gap-2 pt-2">
-              {SUGGESTED_PROMPTS.map((prompt) => (
-                <Button
-                  key={prompt}
+            <div className="grid w-full max-w-xl gap-2.5 sm:grid-cols-3">
+              {SUGGESTED_PROMPTS.map((item) => (
+                <button
+                  key={item.prompt}
                   type="button"
-                  size="sm"
-                  variant="outline"
-                  className="rounded-full text-xs"
-                  onClick={() => submit(prompt)}
+                  onClick={() => submit(item.prompt)}
+                  className="group cursor-pointer rounded-2xl border border-border/55 bg-card/85 p-3.5 text-left shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-xs"
                 >
-                  {prompt}
-                </Button>
+                  <div className="text-xs font-medium text-primary">{item.title}</div>
+                  <p className="mt-1 text-xs leading-relaxed text-foreground/80">
+                    {item.prompt}
+                  </p>
+                </button>
               ))}
             </div>
           </div>
@@ -230,41 +244,55 @@ function AiChat({ settings }: { settings: Settings }) {
       </div>
 
       <form
-        className="flex gap-2 pt-2 border-t border-border/60"
+        className="rounded-2xl border border-border/60 bg-card/90 p-2 shadow-sm transition-all focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/15"
         onSubmit={(event) => {
           event.preventDefault()
           submit(input)
         }}
       >
-        <Input
+        <Textarea
           value={input}
           onChange={(event) => setInput(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault()
+              submit(input)
+            }
+          }}
+          rows={1}
           placeholder="问书库、阅读进度或总结书摘…"
           disabled={busy}
-          className="rounded-full px-4"
+          className="min-h-10 max-h-36 resize-none border-0 bg-transparent px-2.5 py-2 text-sm shadow-none focus-visible:ring-0"
         />
-        {busy ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="rounded-full shrink-0"
-            onClick={() => stop()}
-            title="停止生成"
-          >
-            <StopCircle className="size-4 text-destructive" />
-          </Button>
-        ) : (
-          <Button
-            type="submit"
-            size="icon"
-            className="rounded-full shrink-0"
-            disabled={!input.trim()}
-            title="发送"
-          >
-            <Send className="size-4" />
-          </Button>
-        )}
+        <div className="flex items-center justify-between gap-2 px-1.5 pt-1">
+          <span className="text-[11px] text-muted-foreground/75">
+            Enter 发送 · Shift + Enter 换行
+          </span>
+          {busy ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              className="shrink-0 rounded-full"
+              onClick={() => stop()}
+              title="停止生成"
+              aria-label="停止生成"
+            >
+              <Square className="size-3.5 fill-current text-destructive" />
+            </Button>
+          ) : (
+            <Button
+              type="submit"
+              size="icon-sm"
+              className="shrink-0 rounded-full"
+              disabled={!input.trim()}
+              title="发送"
+              aria-label="发送"
+            >
+              <ArrowUp className="size-4" />
+            </Button>
+          )}
+        </div>
       </form>
     </main>
   )
@@ -283,17 +311,26 @@ function ToolCallCard({
   const label = TOOL_LABELS[name] ?? name
   const waiting =
     part.state === 'approval-requested' && part.approval.isAutomatic !== true
+  const running = part.state === 'input-streaming' || part.state === 'input-available'
   const [open, setOpen] = useState(waiting)
   const hasDetails = part.input != null || part.state === 'output-available'
 
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="space-y-2 rounded-lg border border-border/50 bg-muted/60 p-2.5 text-xs">
+    <Collapsible open={open} onOpenChange={setOpen} className="space-y-2 rounded-xl border border-border/50 bg-muted/45 px-3 py-2 text-xs">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className="text-[11px] font-medium">
-            {label}
-          </Badge>
-          <span className="text-muted-foreground text-[10px]">{toolStateLabel(part)}</span>
+          <span
+            aria-hidden="true"
+            className={`size-1.5 rounded-full ${
+              running
+                ? 'animate-pulse bg-highlight-gold'
+                : part.state === 'output-error'
+                  ? 'bg-destructive'
+                  : 'bg-primary'
+            }`}
+          />
+          <span className="font-medium text-foreground/90">{label}</span>
+          <span className="text-[11px] text-muted-foreground">{toolStateLabel(part)}</span>
         </div>
         {hasDetails ? (
           <CollapsibleTrigger asChild>

@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
-  BarChart3,
-  Bot,
   Check,
   ChevronRight,
   Cloud,
@@ -18,7 +16,6 @@ import {
   Settings as SettingsIcon,
   SlidersHorizontal,
   Sparkles,
-  StickyNote,
   Sun,
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
@@ -280,34 +277,10 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
 
           <DropdownMenuItem
             className="gap-2.5 px-2.5 py-1.5"
-            onSelect={() => onNavigate?.('stats')}
-          >
-            <BarChart3 className="size-4 text-muted-foreground" />
-            <span>阅读统计</span>
-          </DropdownMenuItem>
-
-          <DropdownMenuItem
-            className="gap-2.5 px-2.5 py-1.5"
-            onSelect={() => onNavigate?.('notes')}
-          >
-            <StickyNote className="size-4 text-muted-foreground" />
-            <span>笔记与书摘</span>
-          </DropdownMenuItem>
-
-          <DropdownMenuItem
-            className="gap-2.5 px-2.5 py-1.5"
-            onSelect={() => onNavigate?.('ai')}
-          >
-            <Bot className="size-4 text-muted-foreground" />
-            <span>AI 助手</span>
-          </DropdownMenuItem>
-
-          <DropdownMenuItem
-            className="gap-2.5 px-2.5 py-1.5"
             onSelect={() => onNavigate?.('settings', 'reading')}
           >
             <SettingsIcon className="size-4 text-muted-foreground" />
-            <span>设置</span>
+            <span>阅读偏好设置</span>
           </DropdownMenuItem>
         </DropdownMenuGroup>
 

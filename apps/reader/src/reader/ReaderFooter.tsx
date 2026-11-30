@@ -184,13 +184,16 @@ export function ReaderFooter({
   const pageTurn = settings.pageTurn ?? 'push'
   const pdfZoom = settings.pdfZoom ?? 'fit-page'
 
-  const desktopIconBtn = 'text-current hover:bg-current/10 hover:text-current'
+  const desktopIconBtn = 'rounded-full text-current hover:bg-current/10 hover:text-current'
 
   return (
     <footer
       className={cn(
-        'reader-footer reader-chrome-surface absolute inset-x-0 bottom-0 z-12 border-t pb-[max(env(safe-area-inset-bottom,0px),0px)] transition-[opacity,transform] duration-200 ease-out',
-        !visible && 'is-hidden pointer-events-none translate-y-1.5 opacity-0',
+        'reader-footer reader-chrome-surface absolute z-12 transition-[opacity,transform] duration-200 ease-out',
+        mobile
+          ? 'inset-x-0 bottom-0 rounded-t-2xl border-t pb-[max(env(safe-area-inset-bottom,0px),0px)] shadow-[0_-8px_30px_-12px_rgba(20,16,10,0.18)]'
+          : 'bottom-4 left-1/2 w-[min(42rem,calc(100%-2.5rem))] -translate-x-1/2 rounded-full border shadow-[0_14px_38px_-12px_rgba(20,16,10,0.28)]',
+        !visible && 'is-hidden pointer-events-none translate-y-2 opacity-0',
       )}
       onMouseEnter={!mobile ? onKeepVisible : undefined}
       onMouseLeave={!mobile ? onRequestHide : undefined}
@@ -343,7 +346,7 @@ export function ReaderFooter({
           </div>
         </>
       ) : (
-        <div className="flex items-center gap-1.5 px-3 py-1.5">
+        <div className="flex items-center gap-1 px-2.5 py-1.5">
           <Button type="button" variant="ghost" size="icon-sm" className={desktopIconBtn} aria-label="上一章" onClick={() => onSection(false)}>
             <ChevronsLeft />
           </Button>

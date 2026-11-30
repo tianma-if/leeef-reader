@@ -9,8 +9,10 @@ import {
   Settings,
   StickyNote,
 } from 'lucide-react'
-import { api, isAndroid, type Book, type ReadingDestination } from './api'
+import { api, isAndroid, isMacOS, type Book, type ReadingDestination } from './api'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import { mountReadingFont } from './reader/fontLoader'
 import { LibraryScreen } from './library/LibraryScreen'
 import {
   LAST_OPENED_BOOK_STORAGE_KEY,
@@ -50,6 +52,11 @@ function App() {
   const [books, setBooks] = useState<Book[]>([])
   const autoOpenedLastBook = useRef(false)
   const readerOpen = open !== null || preview !== null
+  const macDesktop = isMacOS()
+
+  useEffect(() => {
+    void mountReadingFont(document, 'noto-serif-sc').catch(() => undefined)
+  }, [])
 
   const openBook = (book: Book, locator?: string) => {
     setOpenLocator(locator)
@@ -195,7 +202,11 @@ function App() {
         <div className="flex h-full min-h-0 flex-col bg-background md:flex-row">
           <nav
             aria-label="主导航"
-            className="order-2 flex border-t border-sidebar-border bg-sidebar text-sidebar-foreground md:order-0 md:w-20 md:flex-col md:gap-1 md:border-t-0 md:border-r md:p-2"
+            data-tauri-drag-region={macDesktop ? '' : undefined}
+            className={cn(
+              'order-2 flex border-t border-sidebar-border/60 bg-sidebar/90 px-1.5 py-1 text-sidebar-foreground backdrop-blur-xl md:order-0 md:w-[76px] md:flex-col md:gap-1.5 md:border-t-0 md:border-r md:bg-sidebar/80 md:px-2 md:pb-3',
+              macDesktop ? 'md:pt-11' : 'md:pt-4',
+            )}
           >
             {tabs.map((item) => {
               const Icon = item.icon
@@ -206,76 +217,88 @@ function App() {
                   type="button"
                   variant="ghost"
                   aria-current={active ? 'page' : undefined}
-                  className={
+                  className={cn(
+                    'relative h-auto flex-1 flex-col gap-1 rounded-xl py-2 transition-all duration-150 md:flex-none md:py-2.5',
                     active
-                      ? 'relative h-auto flex-1 flex-col gap-1 rounded-none bg-sidebar-accent py-2.5 text-sidebar-primary font-medium hover:bg-sidebar-accent hover:text-sidebar-primary md:flex-none md:rounded-lg md:py-3'
-                      : 'relative h-auto flex-1 flex-col gap-1 rounded-none py-2.5 text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground md:flex-none md:rounded-lg md:py-3'
-                  }
+                      ? 'bg-card text-primary font-medium shadow-2xs ring-1 ring-border/50 hover:bg-card hover:text-primary'
+                      : 'text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground',
+                  )}
                   onClick={() => {
                     if (item.id === 'settings') setSettingsSection('reading')
                     if (item.id === 'notes') setNotesBookId(undefined)
                     setTab(item.id)
                   }}
                 >
-                  {active ? (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-sidebar-primary md:inset-y-2.5 md:inset-x-auto md:left-0 md:h-auto md:w-0.5"
-                    />
-                  ) : null}
-                  <Icon className="size-4" />
-                  <span className="text-[0.7rem]">{item.label}</span>
+                  <Icon className={cn('size-[18px]', active && 'stroke-[2.1]')} />
+                  <span className="text-[11px] leading-none">{item.label}</span>
                 </Button>
               )
             })}
           </nav>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {tab === 'library' ? (
-              <LibraryScreen
-                onOpen={(book) => openBook(book)}
-                onOpenNotes={(bookId) => {
-                  setNotesBookId(bookId)
-                  setTab('notes')
-                }}
-                onNavigate={(nextTab, nextSettingsSection) => {
-                  if (nextTab === 'settings') {
-                    setSettingsSection(nextSettingsSection ?? 'reading')
-                  }
-                  if (nextTab === 'notes') {
-                    setNotesBookId(undefined)
-                  }
-                  setTab(nextTab)
-                }}
+          <div className="flex min-h-0 flex-1 flex-col">
+            {macDesktop ? (
+              <div
+                data-tauri-drag-region=""
+                className="hidden h-7 w-full shrink-0 select-none md:block"
+                aria-hidden="true"
               />
             ) : null}
-            {tab === 'notes' ? (
-              <NotesScreen
-                initialBookId={notesBookId}
-                onOpenBook={(id, locator) => {
-                  const book = books.find((item) => item.id === id)
-                  if (book) openBook(book, locator)
-                }}
-              />
-            ) : null}
-            {tab === 'stats' ? (
-              <StatsScreen
-                onOpenBook={(id) => {
-                  const book = books.find((item) => item.id === id)
-                  if (book) openBook(book)
-                }}
-              />
-            ) : null}
-            {tab === 'ai' ? (
-              <Suspense fallback={<p className="text-muted-foreground px-4 pt-8">加载 AI…</p>}>
-                <AiScreen
-                  onNavigateToSettings={() => {
-                    setSettingsSection('integrations')
-                    setTab('settings')
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {tab === 'library' ? (
+                <LibraryScreen
+                  onOpen={(book) => openBook(book)}
+                  onOpenNotes={(bookId) => {
+                    setNotesBookId(bookId)
+                    setTab('notes')
+                  }}
+                  onNavigate={(nextTab, nextSettingsSection) => {
+                    if (nextTab === 'settings') {
+                      setSettingsSection(nextSettingsSection ?? 'reading')
+                    }
+                    if (nextTab === 'notes') {
+                      setNotesBookId(undefined)
+                    }
+                    setTab(nextTab)
                   }}
                 />
-              </Suspense>
-            ) : null}
-            {tab === 'settings' ? <SettingsScreen initialSection={settingsSection} /> : null}
+              ) : null}
+              {tab === 'notes' ? (
+                <NotesScreen
+                  initialBookId={notesBookId}
+                  onOpenBook={(id, locator) => {
+                    const book = books.find((item) => item.id === id)
+                    if (book) openBook(book, locator)
+                  }}
+                />
+              ) : null}
+              {tab === 'stats' ? (
+                <StatsScreen
+                  onOpenBook={(id) => {
+                    const book = books.find((item) => item.id === id)
+                    if (book) openBook(book)
+                  }}
+                />
+              ) : null}
+              {tab === 'ai' ? (
+                <Suspense
+                  fallback={
+                    <div className="mx-auto max-w-3xl space-y-4 px-5 pt-6">
+                      <div className="h-7 w-32 animate-pulse rounded-lg bg-muted/70" />
+                      <div className="h-28 w-full animate-pulse rounded-2xl bg-muted/50" />
+                      <div className="h-20 w-4/5 animate-pulse rounded-2xl bg-muted/40" />
+                    </div>
+                  }
+                >
+                  <AiScreen
+                    onNavigateToSettings={() => {
+                      setSettingsSection('integrations')
+                      setTab('settings')
+                    }}
+                  />
+                </Suspense>
+              ) : null}
+              {tab === 'settings' ? <SettingsScreen initialSection={settingsSection} /> : null}
+            </div>
           </div>
         </div>
       )}

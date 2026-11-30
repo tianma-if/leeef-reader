@@ -8,6 +8,7 @@ import {
   List as ListIcon,
   Loader2,
   Plus,
+  Search,
   SlidersHorizontal,
   SquareCheck,
   Tag as TagIcon,
@@ -80,7 +81,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
   const [filter, setFilter] = useState<FilterKey>('all')
   const [tag, setTag] = useState('all')
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const filtersActive = filter !== 'all' || sort !== 'updated' || tag !== 'all'
+  const filtersActive = sort !== 'updated' || tag !== 'all'
   const [busy, setBusy] = useState(false)
   const importing = useRef(false)
   const [importProgress, setImportProgress] = useState({ completed: 0, total: 0 })
@@ -201,6 +202,9 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
   }, [books, query, sort, filter, tag])
 
   const groups = useMemo(() => {
+    if (shelves.length === 0) {
+      return visible.length ? [{ id: 'all', name: '', books: visible }] : []
+    }
     const used = new Set<string>()
     const sections = shelves
       .map((shelf) => ({
@@ -468,7 +472,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
 
   return (
     <main
-      className="relative min-h-full px-4 pt-4 pb-6"
+      className="relative mx-auto min-h-full max-w-6xl px-5 pt-4 pb-10 md:px-8 md:pt-5"
       onDragEnter={
         desktop
           ? (event) => {
@@ -545,8 +549,17 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
           </Button>
         </section>
       ) : null}
-      <header className="mb-4 flex items-center justify-between gap-3">
-        <h1 className="font-heading text-2xl">书架</h1>
+      <header className="mb-6 flex items-end justify-between gap-3">
+        <div className="flex items-baseline gap-2.5">
+          <h1 className="font-heading text-2xl font-semibold tracking-tight md:text-[1.75rem]">
+            书架
+          </h1>
+          {books.length > 0 ? (
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {books.length} 本藏书
+            </span>
+          ) : null}
+        </div>
         <div className="flex items-center gap-1">
           <ToggleGroup
             type="single"
@@ -588,70 +601,131 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
         </div>
       </header>
 
-      <div className="mb-5 space-y-2">
-        <div className="flex items-center gap-2">
-          <Input
-            className="min-w-0 flex-1"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="搜索书名或作者…"
-            aria-label="搜索书名或作者"
-          />
-          <Button
-            type="button"
-            size="icon"
-            variant={filtersOpen || filtersActive ? 'secondary' : 'outline'}
-            className="relative shrink-0"
-            aria-expanded={filtersOpen}
-            aria-controls="library-filters"
-            title="筛选和排序"
-            onClick={() => setFiltersOpen((open) => !open)}
+      {/* Search & Warm Pill Filters */}
+      <div className="mb-6 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:max-w-sm">
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground/80" />
+              <Input
+                className="h-9 rounded-full border-border/60 bg-card/85 pr-8 pl-8.5 text-sm shadow-2xs"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="搜索书名或作者…"
+                aria-label="搜索书名或作者"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  aria-label="清空搜索"
+                  onClick={() => setQuery('')}
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </button>
+              ) : null}
+            </div>
+            <Button
+              type="button"
+              size="icon"
+              variant={filtersOpen || filtersActive ? 'secondary' : 'outline'}
+              className="relative size-9 shrink-0 rounded-full border-border/60 bg-card/85 shadow-2xs"
+              aria-expanded={filtersOpen}
+              aria-controls="library-filters"
+              title="排序与标签"
+              onClick={() => setFiltersOpen((open) => !open)}
+            >
+              <SlidersHorizontal className="size-3.5" />
+              <span className="sr-only">{filtersOpen ? '收起筛选' : '排序与标签'}</span>
+              {filtersActive ? (
+                <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-highlight-gold" aria-hidden />
+              ) : null}
+            </Button>
+          </div>
+
+          <div
+            role="group"
+            aria-label="阅读状态筛选"
+            className="flex items-center gap-1 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            <SlidersHorizontal />
-            <span className="sr-only">{filtersOpen ? '收起筛选' : '筛选和排序'}</span>
-            {filtersActive ? (
-              <span className="absolute top-1 right-1 size-1.5 rounded-full bg-highlight-gold" aria-hidden />
-            ) : null}
-          </Button>
+            {(
+              [
+                { value: 'all', label: '全部' },
+                { value: 'reading', label: '在读' },
+                { value: 'unread', label: '未读' },
+                { value: 'done', label: '已读完' },
+              ] as const
+            ).map((item) => {
+              const active = filter === item.value
+              return (
+                <button
+                  key={item.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setFilter(item.value)}
+                  className={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs transition-all duration-150 ${
+                    active
+                      ? 'bg-primary font-medium text-primary-foreground shadow-2xs'
+                      : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              )
+            })}
+          </div>
         </div>
+
         {filtersOpen ? (
-          <div id="library-filters" className="flex flex-wrap gap-2">
-            <Select value={filter} onValueChange={(value) => setFilter(value as FilterKey)}>
-              <SelectTrigger className="w-28" aria-label="阅读状态">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">全部状态</SelectItem>
-                <SelectItem value="unread">未开始</SelectItem>
-                <SelectItem value="reading">阅读中</SelectItem>
-                <SelectItem value="done">已读完</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={sort} onValueChange={(value) => setSort(value as SortKey)}>
-              <SelectTrigger className="w-28" aria-label="排序">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="updated">最近阅读</SelectItem>
-                <SelectItem value="title">按标题</SelectItem>
-                <SelectItem value="author">按作者</SelectItem>
-                <SelectItem value="progress">按进度</SelectItem>
-                <SelectItem value="created">导入时间</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={tag} onValueChange={setTag}>
-              <SelectTrigger className="w-28" aria-label="标签">
-                <SelectValue placeholder="标签" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">全部标签</SelectItem>
-                {tags.map((item) => (
-                  <SelectItem key={item.id} value={item.name}>
-                    {item.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div
+            id="library-filters"
+            className="flex flex-wrap items-center gap-2.5 rounded-xl border border-border/60 bg-card/75 px-3.5 py-2.5 shadow-2xs"
+          >
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-muted-foreground">排序</span>
+              <Select value={sort} onValueChange={(value) => setSort(value as SortKey)}>
+                <SelectTrigger className="h-8 w-28 rounded-lg border-border/60 bg-background/80 text-xs" aria-label="排序">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="updated">最近阅读</SelectItem>
+                  <SelectItem value="title">按标题</SelectItem>
+                  <SelectItem value="author">按作者</SelectItem>
+                  <SelectItem value="progress">按进度</SelectItem>
+                  <SelectItem value="created">导入时间</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-muted-foreground">标签</span>
+              <Select value={tag} onValueChange={setTag}>
+                <SelectTrigger className="h-8 w-28 rounded-lg border-border/60 bg-background/80 text-xs" aria-label="标签">
+                  <SelectValue placeholder="标签" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">全部标签</SelectItem>
+                  {tags.map((item) => (
+                    <SelectItem key={item.id} value={item.name}>
+                      {item.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {filtersActive ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                className="ml-auto text-muted-foreground"
+                onClick={() => {
+                  setSort('updated')
+                  setTag('all')
+                }}
+              >
+                重置
+              </Button>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -659,52 +733,72 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
       {/* Empty State */}
       {visible.length === 0 ? (
         books.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-            <div className="size-16 rounded-2xl bg-muted/60 flex items-center justify-center text-muted-foreground mb-4 shadow-inner">
-              <BookOpen className="size-8 stroke-[1.5]" />
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/70 bg-card/40 px-4 py-20 text-center">
+            <div className="mb-4 flex size-16 items-center justify-center rounded-2xl bg-muted/70 text-muted-foreground shadow-inner">
+              <BookOpen className="size-8 stroke-[1.4]" />
             </div>
-            <h3 className="text-base font-semibold mb-1">书架还是空的</h3>
-            <p className="text-muted-foreground text-xs max-w-sm mb-6 leading-relaxed">
+            <h3 className="font-heading mb-1.5 text-lg font-semibold">书架还是空的</h3>
+            <p className="mb-6 max-w-sm text-xs leading-relaxed text-muted-foreground">
               支持导入 EPUB、TXT、MOBI、AZW3、FB2、PDF 电子书
               {desktop ? '，也可以直接将文件拖拽到此窗口。' : '。'}
             </p>
             {importButton}
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-            <h3 className="text-base font-semibold mb-1">没有匹配的书</h3>
-            <p className="text-muted-foreground text-xs max-w-sm leading-relaxed">
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/70 bg-card/40 px-4 py-16 text-center">
+            <h3 className="font-heading mb-1 text-base font-semibold">没有匹配的书</h3>
+            <p className="mb-4 max-w-sm text-xs leading-relaxed text-muted-foreground">
               换个书名或作者，或调整筛选条件。
             </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="rounded-full"
+              onClick={() => {
+                setQuery('')
+                setFilter('all')
+                setTag('all')
+                setSort('updated')
+              }}
+            >
+              重置筛选
+            </Button>
           </div>
         )
       ) : (
         groups.map((group) => (
-          <section key={group.id} className="mb-8">
+          <section key={group.id} className="mb-9">
             {group.name ? (
-              <div className="mb-3 flex items-center justify-between border-b pb-1">
-                <h2 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-                  {group.name} ({group.books.length})
+              <div className="mb-4 flex items-baseline justify-between border-b border-border/50 pb-2">
+                <h2 className="font-heading text-sm font-semibold tracking-tight text-foreground/85">
+                  {group.name}
+                  <span className="ml-1.5 font-sans text-xs font-normal text-muted-foreground tabular-nums">
+                    ({group.books.length})
+                  </span>
                 </h2>
               </div>
             ) : null}
 
             {viewMode === 'grid' ? (
-              /* Grid Layout */
-              <ul className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-7">
+              /* Minimal Pure-Cover Grid Layout */
+              <ul className="grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
                 {group.books.map((book) => {
                   const isSelected = selected.has(book.id)
                   const menuActions = bookMenuProps(book)
+                  const pct = Math.round(book.progress * 100)
+                  const started = book.progress > 0.001
+                  const finished = book.progress >= 0.999
                   return (
                     <BookContextMenu key={book.id} {...menuActions}>
                       <li
                         className="group relative"
                         title={`${book.title}${book.author ? ` — ${book.author}` : ''}`}
                       >
-                        <div className="relative mb-1.5 overflow-hidden rounded-md shadow-xs ring-1 ring-inset ring-black/8 dark:ring-white/10 transition-transform duration-200 group-hover:-translate-y-1 group-hover:shadow-md">
+                        <div className="relative overflow-hidden rounded-[6px] shadow-[0_10px_24px_-12px_rgba(30,24,16,0.34),0_2px_6px_-2px_rgba(30,24,16,0.14)] ring-1 ring-inset ring-black/8 transition-all duration-300 ease-out group-hover:-translate-y-1.5 group-hover:shadow-[0_18px_36px_-14px_rgba(30,24,16,0.42),0_6px_14px_-4px_rgba(30,24,16,0.18)] dark:ring-white/10 dark:shadow-[0_12px_28px_-10px_rgba(0,0,0,0.65)]">
                           <button
                             type="button"
-                            className="block w-full text-left"
+                            className="block w-full cursor-pointer text-left"
                             aria-label={`打开《${book.title}》${book.author ? `，作者 ${book.author}` : ''}`}
                             onClick={() => {
                               if (selecting) toggleSelected(book.id)
@@ -714,18 +808,10 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                             <div className="aspect-[2/3]">
                               <CoverImage book={book} />
                             </div>
-                            {book.progress > 0.001 ? (
-                              <span className="absolute inset-x-0 bottom-0 z-20 h-1 bg-black/25">
-                                <span
-                                  className="block h-full bg-highlight-gold"
-                                  style={{ width: `${Math.round(book.progress * 100)}%` }}
-                                />
-                              </span>
-                            ) : null}
                             {selecting ? (
                               <span
                                 className={`absolute top-1.5 right-1.5 z-20 grid size-5 place-items-center rounded-full shadow-sm ${
-                                  isSelected ? 'bg-primary text-primary-foreground' : 'bg-black/40 text-white'
+                                  isSelected ? 'bg-primary text-primary-foreground' : 'bg-black/45 text-white backdrop-blur-xs'
                                 }`}
                               >
                                 {isSelected ? <Check className="size-3" /> : null}
@@ -739,17 +825,23 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                           ) : null}
                         </div>
 
-                        {/* Minimal reading progress below cover */}
-                        <div className="px-0.5 text-[11px] leading-tight">
-                          <span
-                            className={
-                              book.progress > 0.001
-                                ? 'font-medium text-foreground/75'
-                                : 'text-muted-foreground/80'
-                            }
-                          >
-                            {book.progress > 0.001 ? `已读 ${Math.round(book.progress * 100)}%` : '未读'}
-                          </span>
+                        {/* Minimal hairline progress below cover */}
+                        <div className="mt-2 flex items-center gap-2 px-0.5 text-[11px] leading-none">
+                          {started ? (
+                            <>
+                              <span className="h-[3px] flex-1 overflow-hidden rounded-full bg-border/65">
+                                <span
+                                  className="block h-full rounded-full bg-highlight-gold"
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </span>
+                              <span className="shrink-0 font-medium text-muted-foreground tabular-nums">
+                                {finished ? '已读完' : `${pct}%`}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-muted-foreground/65">未读</span>
+                          )}
                         </div>
                       </li>
                     </BookContextMenu>
@@ -758,20 +850,20 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
               </ul>
             ) : (
               /* List Layout */
-              <div className="divide-y divide-border/60 rounded-lg border border-border/80 bg-card overflow-hidden">
+              <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/60 bg-card/85 shadow-2xs">
                 {group.books.map((book) => {
                   const isSelected = selected.has(book.id)
                   const menuActions = bookMenuProps(book)
                   return (
                     <BookContextMenu key={book.id} {...menuActions}>
                       <div
-                        className="flex items-center justify-between gap-3 p-3 transition-colors hover:bg-muted/40 cursor-pointer"
+                        className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40"
                         onClick={() => {
                           if (selecting) toggleSelected(book.id)
                           else onOpen(book)
                         }}
                       >
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="flex min-w-0 flex-1 items-center gap-3.5">
                           {selecting ? (
                             <span
                               className={`grid size-5 shrink-0 place-items-center rounded-full ${
@@ -781,22 +873,29 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                               {isSelected ? <Check className="size-3" /> : null}
                             </span>
                           ) : null}
-                          <div className="w-10 h-14 shrink-0 rounded overflow-hidden shadow-xs ring-1 ring-inset ring-black/8 dark:ring-white/10">
+                          <div className="h-14 w-10 shrink-0 overflow-hidden rounded-[4px] shadow-sm ring-1 ring-inset ring-black/8 dark:ring-white/10">
                             <CoverImage book={book} compact />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <strong className="block text-sm truncate font-medium">{book.title}</strong>
-                            <p className="text-xs text-muted-foreground truncate mt-0.5">
+                            <strong className="font-heading block truncate text-[15px] font-semibold leading-snug">
+                              {book.title}
+                            </strong>
+                            <p className="mt-0.5 truncate text-xs text-muted-foreground">
                               {book.author || '未知作者'}
+                              {book.chapterTitle ? ` · ${book.chapterTitle}` : ''}
                             </p>
                           </div>
                         </div>
 
                         {/* Progress bar and percentage */}
-                        <div className="flex items-center gap-4 shrink-0">
-                          <div className="w-24 flex flex-col items-end gap-1">
-                            <span className="text-xs text-muted-foreground font-mono">
-                              {book.progress > 0.001 ? `${Math.round(book.progress * 100)}%` : '未读'}
+                        <div className="flex shrink-0 items-center gap-4">
+                          <div className="flex w-24 flex-col items-end gap-1">
+                            <span className="text-xs text-muted-foreground tabular-nums">
+                              {book.progress >= 0.999
+                                ? '已读完'
+                                : book.progress > 0.001
+                                  ? `${Math.round(book.progress * 100)}%`
+                                  : '未读'}
                             </span>
                             <Progress
                               value={Math.round(book.progress * 100)}

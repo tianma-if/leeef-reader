@@ -1,6 +1,6 @@
 import { useChat } from '@ai-sdk/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Send, Sparkles, StopCircle } from 'lucide-react'
+import { ArrowUp, Sparkles, Square } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import { toast } from 'sonner'
 import { api, type Settings } from '../api'
@@ -8,8 +8,8 @@ import { hasAiCredentials } from '../ai/provider'
 import { loadSelectionHistory, saveSelectionHistory, selectionHistoryKey } from '../ai/selectionHistory'
 import { conversationNote, selectionTransport, type ReadingSource, type SelectionMessage } from '../ai/selectionAgent'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -142,22 +142,35 @@ function SelectionChat({ bookId, source, settings, onGo, onSaved }: Props) {
         ) : null}
         <div ref={bottomRef} />
       </div>
-      <form className="flex gap-2 border-t border-border/60 pt-2" onSubmit={(event) => { event.preventDefault(); submit(input) }}>
-        <Input
+      <form
+        className="flex items-end gap-2 rounded-2xl border border-border/60 bg-card/90 p-1.5 shadow-2xs transition-all focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/15"
+        onSubmit={(event) => {
+          event.preventDefault()
+          submit(input)
+        }}
+      >
+        <Textarea
           aria-label="追问选中原文"
-          className="rounded-full px-4"
+          rows={1}
+          className="min-h-9 max-h-28 resize-none border-0 bg-transparent px-2.5 py-1.5 text-sm shadow-none focus-visible:ring-0"
           value={input}
           disabled={busy}
           onChange={(event) => setInput(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault()
+              submit(input)
+            }
+          }}
           placeholder="继续追问这段原文…"
         />
         {busy ? (
-          <Button type="button" variant="outline" size="icon" className="shrink-0 rounded-full" onClick={() => void stop()} aria-label="停止生成">
-            <StopCircle className="size-4 text-destructive" />
+          <Button type="button" variant="outline" size="icon-sm" className="shrink-0 rounded-full" onClick={() => void stop()} aria-label="停止生成">
+            <Square className="size-3.5 fill-current text-destructive" />
           </Button>
         ) : (
-          <Button type="submit" size="icon" className="shrink-0 rounded-full" disabled={!input.trim()} aria-label="发送">
-            <Send className="size-4" />
+          <Button type="submit" size="icon-sm" className="shrink-0 rounded-full" disabled={!input.trim()} aria-label="发送">
+            <ArrowUp className="size-4" />
           </Button>
         )}
       </form>

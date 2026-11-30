@@ -1,12 +1,15 @@
 import { Bookmark, ChevronLeft, PanelRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { isMacOS } from '../api'
 import type { BookmarkPull } from './readerTouch'
 
 type Props = {
   title: string
   chapter: string
   progress: number
+  locationCurrent?: number | null
+  locationTotal?: number | null
   visible: boolean
   preview: boolean
   bookmarked: boolean
@@ -24,6 +27,8 @@ export function ReaderChrome({
   title,
   chapter,
   progress,
+  locationCurrent,
+  locationTotal,
   visible,
   preview,
   bookmarked,
@@ -36,32 +41,38 @@ export function ReaderChrome({
   onKeepVisible,
   onRequestHide,
 }: Props) {
+  const macDesktop = !mobile && isMacOS()
+
   return (
     <>
       <p
         className={cn(
-          'reader-band pointer-events-none absolute z-3 max-w-[70%] truncate opacity-55',
+          'reader-band pointer-events-none absolute z-3 max-w-[70%] truncate tracking-wide opacity-45',
           mobile
             ? 'top-[max(env(safe-area-inset-top,0px),0.25rem)] left-[max(env(safe-area-inset-left,0px),0.75rem)] h-4 text-[0.65rem] leading-4'
-            : 'top-2 left-4 text-[0.7rem]',
+            : macDesktop
+              ? 'top-2.5 left-1/2 max-w-[55%] -translate-x-1/2 text-[0.7rem]'
+              : 'top-2.5 left-5 text-[0.7rem]',
         )}
       >
         {chapter || title}
       </p>
       <p
         className={cn(
-          'reader-band pointer-events-none absolute z-3 max-w-[70%] truncate tabular-nums opacity-55',
+          'reader-band pointer-events-none absolute z-3 max-w-[70%] truncate tabular-nums tracking-wide opacity-45',
           mobile
             ? 'right-[max(env(safe-area-inset-right,0px),0.75rem)] bottom-[max(env(safe-area-inset-bottom,0px),0.25rem)] h-4 text-[0.65rem] leading-4'
-            : 'right-4 bottom-2 text-[0.7rem]',
+            : 'right-5 bottom-2.5 text-[0.7rem]',
         )}
       >
-        {(progress * 100).toFixed(1)}%
+        {locationCurrent && locationTotal
+          ? `${locationCurrent} / ${locationTotal} · ${(progress * 100).toFixed(1)}%`
+          : `${(progress * 100).toFixed(1)}%`}
       </p>
       {bookmarked || bookmarkPull ? (
         <span
           className={cn(
-            'pointer-events-none absolute top-0 right-5 z-5 h-6.5 w-1.25 origin-top rounded-b-xs bg-primary transition-[opacity,transform] duration-150',
+            'pointer-events-none absolute top-0 right-6 z-5 h-7 w-1.5 origin-top rounded-b-xs bg-highlight-gold shadow-xs transition-[opacity,transform] duration-200',
             !bookmarked && bookmarkPull === 'pulling' && 'scale-y-65 opacity-40',
           )}
           aria-hidden
@@ -71,20 +82,23 @@ export function ReaderChrome({
       {!mobile ? (
         <>
           <div
+            data-tauri-drag-region={macDesktop ? '' : undefined}
             className="absolute inset-x-0 top-0 z-11 h-11"
             onMouseEnter={onKeepVisible}
           />
           <div
-            className="absolute inset-x-0 bottom-0 z-11 h-11"
+            className="absolute inset-x-0 bottom-0 z-11 h-14"
             onMouseEnter={onKeepVisible}
           />
         </>
       ) : null}
 
       <header
+        data-tauri-drag-region={macDesktop ? '' : undefined}
         className={cn(
-          'reader-chrome-surface absolute inset-x-0 top-0 z-12 flex items-center gap-1 border-b px-2 pt-[max(env(safe-area-inset-top,0px),0.4rem)] pb-1.5 transition-[opacity,transform] duration-200 ease-out',
-          !visible && 'pointer-events-none -translate-y-1.5 opacity-0',
+          'reader-chrome-surface absolute inset-x-0 top-0 z-12 flex items-center gap-1.5 border-b px-3 pt-[max(env(safe-area-inset-top,0px),0.45rem)] pb-2 transition-[opacity,transform] duration-200 ease-out',
+          macDesktop && 'pl-[4.75rem]',
+          !visible && 'pointer-events-none -translate-y-2 opacity-0',
         )}
         onMouseEnter={!mobile ? onKeepVisible : undefined}
         onMouseLeave={!mobile ? onRequestHide : undefined}
@@ -93,37 +107,44 @@ export function ReaderChrome({
           type="button"
           variant="ghost"
           size="sm"
-          className="text-current hover:bg-current/10 hover:text-current"
+          className="rounded-full text-current hover:bg-current/10 hover:text-current"
           onClick={onBack}
         >
           <ChevronLeft />
           {preview ? '退出回看' : '书架'}
         </Button>
-        <strong className="min-w-0 flex-1 truncate text-sm font-medium">{title}</strong>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="text-current hover:bg-current/10 hover:text-current"
-          disabled={!canBookmark}
-          aria-label={bookmarked ? '取消书签' : '添加书签'}
-          onClick={onToggleBookmark}
+        <strong
+          data-tauri-drag-region={macDesktop ? '' : undefined}
+          className="font-heading min-w-0 flex-1 truncate text-center text-sm font-medium tracking-tight"
         >
-          <Bookmark className={bookmarked ? 'fill-current' : undefined} />
-        </Button>
-        {!mobile ? (
+          {title}
+        </strong>
+        <div className="flex shrink-0 items-center gap-0.5">
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="text-current hover:bg-current/10 hover:text-current"
-            aria-label="目录、书摘与书签"
-            aria-haspopup="dialog"
-            onClick={onOpenSidebar}
+            className="rounded-full text-current hover:bg-current/10 hover:text-current"
+            disabled={!canBookmark}
+            aria-label={bookmarked ? '取消书签' : '添加书签'}
+            onClick={onToggleBookmark}
           >
-            <PanelRight />
+            <Bookmark className={bookmarked ? 'fill-highlight-gold text-highlight-gold' : undefined} />
           </Button>
-        ) : null}
+          {!mobile ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="rounded-full text-current hover:bg-current/10 hover:text-current"
+              aria-label="目录、书摘与书签"
+              aria-haspopup="dialog"
+              onClick={onOpenSidebar}
+            >
+              <PanelRight />
+            </Button>
+          ) : null}
+        </div>
       </header>
     </>
   )

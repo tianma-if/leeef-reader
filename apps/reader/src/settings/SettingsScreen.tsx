@@ -329,10 +329,10 @@ export function SettingsScreen({
       {/* Desktop Left Settings Navigation */}
       <aside
         aria-label="设置分类"
-        className="hidden w-56 shrink-0 flex-col border-r border-border/70 bg-muted/20 px-3 py-5 md:flex"
+        className="hidden w-56 shrink-0 flex-col border-r border-border/55 bg-sidebar/45 px-3 py-5 md:flex"
       >
         <div className="px-2.5 pb-4">
-          <h1 className="font-heading text-lg font-semibold tracking-tight text-foreground">设置</h1>
+          <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground">设置</h1>
         </div>
         <nav className="space-y-0.5">
           {SECTIONS.map((item) => {

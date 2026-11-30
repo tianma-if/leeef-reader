@@ -66,10 +66,12 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
     return cached ? 'loaded' : 'empty'
   })
   const [url, setUrl] = useState<string | null>(() => (cached ? cached : null))
+  const [imageReady, setImageReady] = useState(() => Boolean(cached))
 
   useEffect(() => {
     if (!hasCoverPath) {
       setUrl(null)
+      setImageReady(false)
       setStatus('empty')
       return
     }
@@ -77,6 +79,7 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
     const hit = coverCache.get(cacheKey)
     if (hit !== undefined) {
       setUrl(hit)
+      setImageReady(Boolean(hit))
       setStatus(hit ? 'loaded' : 'empty')
       return
     }
@@ -84,6 +87,7 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
     let cancelled = false
     setStatus('loading')
     setUrl(null)
+    setImageReady(false)
 
     void api
       .bookCover(book.id)
@@ -114,16 +118,26 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
 
   if (status === 'loaded' && url) {
     return (
-      <div className="relative size-full overflow-hidden bg-[#efeae0]">
-        <img src={url} alt="" className="size-full object-cover" />
-        {/* Subtle book spine crease for visual consistency */}
-        <div className="pointer-events-none absolute inset-y-0 left-0 w-2 bg-gradient-to-r from-black/18 to-transparent" />
+      <div className="relative size-full overflow-hidden bg-muted/70">
+        <img
+          src={url}
+          alt=""
+          onLoad={() => setImageReady(true)}
+          className={`size-full object-cover transition-opacity duration-300 ${
+            imageReady ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+        {/* Subtle physical book spine crease & paper edge sheen */}
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-2.5 bg-gradient-to-r from-black/20 via-black/6 to-transparent" />
+        <div className="pointer-events-none absolute inset-y-0 left-[7px] w-px bg-white/25" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-px bg-white/30 dark:bg-white/12" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/30 dark:bg-white/12" />
       </div>
     )
   }
 
   if (status === 'loading') {
-    return <div className="size-full bg-[#ebe5d9] dark:bg-muted animate-pulse" />
+    return <div className="size-full animate-pulse bg-muted/70" />
   }
 
   const palette = COVER_PALETTES[hashString(`${book.id}:${book.title}`) % COVER_PALETTES.length]
@@ -179,10 +193,12 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
         </span>
       </div>
 
-      {/* Book spine crease layered over the band for realistic physical depth */}
+      {/* Book spine crease & outer page edge layered over the band for realistic physical depth */}
       <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-2.5 bg-gradient-to-r from-black/22 via-black/8 to-transparent" />
       <div className="pointer-events-none absolute inset-y-0 left-2.5 z-10 w-px bg-white/28" />
       <div className="pointer-events-none absolute inset-y-0 left-[11px] z-10 w-px bg-black/10" />
+      <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-px bg-white/28" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-px bg-white/25" />
     </div>
   )
 }

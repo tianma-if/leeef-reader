@@ -804,6 +804,12 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
   }
 
   const selectedExcerpt = selection ? excerpts.find((item) => item.locator === selection.cfi) : undefined
+  const showDualGutter =
+    !mobile
+    && !fixedLayout
+    && (settings.flow ?? 'paginated') === 'paginated'
+    && (settings.columns ?? 1) === 2
+  const warmPaperAtmosphere = theme.bg === '#fbf8f1' || theme.bg === '#f4ecd8'
 
   return (
     <div
@@ -816,9 +822,21 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
       }}
     >
       <div className="reader-stage absolute inset-0 isolate overflow-hidden bg-inherit outline-none" ref={hostRef} tabIndex={-1}>
+        {warmPaperAtmosphere ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-1 bg-[radial-gradient(ellipse_at_center,transparent_62%,rgba(92,72,44,0.055)_100%)]"
+          />
+        ) : null}
+        {showDualGutter ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-1/2 z-1 w-12 -translate-x-1/2 bg-gradient-to-r from-transparent via-black/[0.045] to-transparent dark:via-black/30"
+          />
+        ) : null}
         {status ? (
           <div className="pointer-events-none absolute inset-0 z-2 grid place-items-center p-6">
-            <p role="status" className="rounded-full bg-current/5 px-4 py-2 text-sm opacity-70">
+            <p role="status" className="rounded-full bg-current/6 px-4 py-2 text-xs tracking-wide opacity-70 backdrop-blur-xs">
               {status}
             </p>
           </div>
@@ -829,6 +847,8 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
         title={title}
         chapter={chapter}
         progress={progress}
+        locationCurrent={location ? location.current + 1 : null}
+        locationTotal={location?.total ?? null}
         visible={preview || chrome.visible}
         preview={preview}
         bookmarked={bookmarked}

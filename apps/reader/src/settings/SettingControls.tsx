@@ -38,7 +38,7 @@ export function SettingGroup({
           {action && <div className="shrink-0">{action}</div>}
         </div>
       )}
-      <div className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/80 bg-card shadow-2xs">
+      <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/55 bg-card/85 shadow-2xs">
         {children}
       </div>
     </section>

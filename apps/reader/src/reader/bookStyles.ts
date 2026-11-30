@@ -43,6 +43,9 @@ export const bookCss = (settings: Settings) => {
   return `
 html {
   color-scheme: ${night ? 'dark' : 'light'};
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  hanging-punctuation: allow-end;
 }
 body {
   color: ${theme.fg} !important;
@@ -50,6 +53,17 @@ body {
   font-size: ${fontSize}px !important;
   line-height: ${lineHeight} !important;
   font-family: ${font.stack} !important;
+}
+p {
+  text-align: justify;
+  text-wrap: pretty;
+}
+hr {
+  border: none;
+  border-top: 1px solid currentColor;
+  opacity: 0.16;
+  width: 32%;
+  margin: 1.6em auto;
 }
 ${
   override
@@ -93,8 +107,9 @@ export const applyViewLayout = (
   }
   const flow = settings.flow ?? 'paginated'
   const paginated = flow === 'paginated'
+  const columnCount = mobile ? 1 : (settings.columns ?? 1)
   renderer.setAttribute('flow', flow)
-  renderer.setAttribute('max-column-count', String(mobile ? 1 : (settings.columns ?? 1)))
+  renderer.setAttribute('max-column-count', String(columnCount))
   renderer.setAttribute('margin', `${mobile ? PAGE_MARGIN_PX.mobile : PAGE_MARGIN_PX.desktop}px`)
   renderer.setAttribute('max-block-size', '10000px')
   if (usesCapturedSlide(settings, mobile)) {
@@ -108,10 +123,12 @@ export const applyViewLayout = (
     renderer.removeAttribute('no-swipe')
     renderer.setAttribute('animated', '')
   } else if (paginated) {
+    renderer.setAttribute('max-inline-size', columnCount === 1 ? '720px' : '1280px')
     view.removeAttribute('no-swipe')
     renderer.removeAttribute('no-swipe')
     renderer.setAttribute('animated', '')
   } else {
+    renderer.setAttribute('max-inline-size', mobile ? '10000' : '720px')
     view.removeAttribute('no-swipe')
     renderer.removeAttribute('no-swipe')
     renderer.removeAttribute('animated')
@@ -135,14 +152,16 @@ export const highlightDraw = (
   const ns = 'http://www.w3.org/2000/svg'
   const group = document.createElementNS(ns, 'g')
   group.setAttribute('fill', options.color ?? '#c4a35a')
-  group.style.opacity = options.dark ? '0.45' : '0.38'
+  group.style.opacity = options.dark ? '0.42' : '0.32'
   group.style.mixBlendMode = options.dark ? 'screen' : 'multiply'
   for (const rect of Array.from(rects)) {
     const el = document.createElementNS(ns, 'rect')
-    el.setAttribute('x', String(rect.left))
-    el.setAttribute('y', String(rect.top))
-    el.setAttribute('width', String(rect.width))
-    el.setAttribute('height', String(rect.height))
+    el.setAttribute('x', String(rect.left - 1))
+    el.setAttribute('y', String(rect.top - 1))
+    el.setAttribute('width', String(rect.width + 2))
+    el.setAttribute('height', String(rect.height + 2))
+    el.setAttribute('rx', '3')
+    el.setAttribute('ry', '3')
     group.append(el)
   }
   return group
