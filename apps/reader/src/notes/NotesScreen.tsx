@@ -56,7 +56,10 @@ import {
 } from './exportExcerpts'
 import { saveTextExport } from './saveExport'
 
-type Props = { onOpenBook: (bookId: string, locator?: string) => void }
+type Props = {
+  initialBookId?: string
+  onOpenBook: (bookId: string, locator?: string) => void
+}
 
 type SortOrder = 'newest' | 'oldest'
 type NoteFilter = 'all' | 'with-note'
@@ -120,11 +123,11 @@ function BookMiniCover({ book, size = 'sm' }: { book?: Book; size?: 'xs' | 'sm' 
   )
 }
 
-export function NotesScreen({ onOpenBook }: Props) {
+export function NotesScreen({ initialBookId, onOpenBook }: Props) {
   const [items, setItems] = useState<Excerpt[]>([])
   const [books, setBooks] = useState<Book[]>([])
   const [query, setQuery] = useState('')
-  const [selectedBookId, setSelectedBookId] = useState<string>('all')
+  const [selectedBookId, setSelectedBookId] = useState<string>(initialBookId ?? 'all')
   const [selectedColor, setSelectedColor] = useState<string>('all')
   const [noteFilter, setNoteFilter] = useState<NoteFilter>('all')
   const [sortOrder, setSortOrder] = useState<SortOrder>('newest')
@@ -139,6 +142,10 @@ export function NotesScreen({ onOpenBook }: Props) {
     setItems(nextItems)
     setBooks(nextBooks)
   }
+
+  useEffect(() => {
+    setSelectedBookId(initialBookId ?? 'all')
+  }, [initialBookId])
 
   useEffect(() => {
     void reload().catch((cause) => toast.error(String(cause)))
@@ -183,9 +190,26 @@ export function NotesScreen({ onOpenBook }: Props) {
     [bookSummaries],
   )
 
+  const selectedBook = selectedBookId !== 'all' ? booksById.get(selectedBookId) : undefined
   const effectiveBookId =
-    selectedBookId !== 'all' && summaryById.has(selectedBookId) ? selectedBookId : 'all'
-  const activeSummary = effectiveBookId === 'all' ? null : (summaryById.get(effectiveBookId) ?? null)
+    selectedBookId !== 'all' && (summaryById.has(selectedBookId) || Boolean(selectedBook))
+      ? selectedBookId
+      : 'all'
+  const activeSummary: BookSummary | null =
+    effectiveBookId === 'all'
+      ? null
+      : (summaryById.get(effectiveBookId) ??
+        (selectedBook
+          ? {
+              bookId: selectedBook.id,
+              title: selectedBook.title,
+              author: selectedBook.author,
+              book: selectedBook,
+              totalCount: 0,
+              noteCount: 0,
+              latestAt: 0,
+            }
+          : null))
 
   const filtersActive =
     selectedColor !== 'all' || noteFilter !== 'all' || sortOrder !== 'newest'
@@ -363,7 +387,7 @@ export function NotesScreen({ onOpenBook }: Props) {
       ? '当前筛选'
       : '全部'
 
-  if (items.length === 0) {
+  if (items.length === 0 && !activeSummary) {
     return (
       <main className="mx-auto flex min-h-full max-w-3xl flex-col px-4 pt-4 pb-8">
         <header className="mb-4">
@@ -710,15 +734,49 @@ export function NotesScreen({ onOpenBook }: Props) {
 
           {/* Excerpt List */}
           {documents.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 px-4 py-16 text-center">
-              <h3 className="mb-1 text-sm font-semibold">未找到匹配的书摘</h3>
-              <p className="mb-4 max-w-xs text-xs leading-relaxed text-muted-foreground">
-                换个关键词，或清除当前的筛选条件。
-              </p>
-              <Button type="button" size="sm" variant="outline" onClick={resetFilters}>
-                清除筛选
-              </Button>
-            </div>
+            activeSummary && activeSummary.totalCount === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 px-4 py-16 text-center">
+                <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-muted/60 text-muted-foreground">
+                  <StickyNote className="size-6 stroke-[1.5]" />
+                </div>
+                <h3 className="mb-1 text-sm font-semibold">这本书还没有书摘与笔记</h3>
+                <p className="mb-4 max-w-xs text-xs leading-relaxed text-muted-foreground">
+                  打开书籍后选中文字，点击高亮或写批注，就会自动沉淀到这里。
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {activeSummary.book ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => onOpenBook(activeSummary.bookId)}
+                    >
+                      <BookOpen className="size-3.5" />
+                      打开书籍
+                    </Button>
+                  ) : null}
+                  {items.length > 0 ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setSelectedBookId('all')}
+                    >
+                      查看全部笔记
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 px-4 py-16 text-center">
+                <h3 className="mb-1 text-sm font-semibold">未找到匹配的书摘</h3>
+                <p className="mb-4 max-w-xs text-xs leading-relaxed text-muted-foreground">
+                  换个关键词，或清除当前的筛选条件。
+                </p>
+                <Button type="button" size="sm" variant="outline" onClick={resetFilters}>
+                  清除筛选
+                </Button>
+              </div>
+            )
           ) : (
             <div className="space-y-7">
               {documents.map((document) => {

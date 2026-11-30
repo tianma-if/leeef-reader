@@ -230,6 +230,7 @@ export const api = {
     asBytes(await invoke<ArrayBuffer | number[]>('book_bytes', { id })),
   bookCover: async (id: string) =>
     asBytes(await invoke<ArrayBuffer | number[]>('book_cover', { id })),
+  revealBook: (id: string) => invoke<void>('reveal_book', { id }),
   bookFileUrl: (filePath: string) => convertFileSrc(filePath),
   saveProgress: (
     bookId: string,

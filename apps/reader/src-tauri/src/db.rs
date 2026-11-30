@@ -531,9 +531,9 @@ pub fn update_book(
     Ok(())
 }
 
-pub fn book_bytes(state: &AppState, id: &str) -> Result<Vec<u8>, String> {
+pub fn book_file_path(state: &AppState, id: &str) -> Result<PathBuf, String> {
     let db = state.db.lock().map_err(|e| e.to_string())?;
-    let path: String = db
+    let path: Option<String> = db
         .query_row(
             "SELECT file_path FROM books WHERE id = ?1 AND is_deleted = 0",
             params![id],
@@ -541,6 +541,18 @@ pub fn book_bytes(state: &AppState, id: &str) -> Result<Vec<u8>, String> {
         )
         .map_err(|e| e.to_string())?;
     drop(db);
+    let path = path
+        .filter(|value| !value.trim().is_empty())
+        .map(PathBuf::from)
+        .ok_or_else(|| "书籍文件尚未下载到本地".to_string())?;
+    if !path.exists() {
+        return Err("本地书籍文件不存在".to_string());
+    }
+    Ok(path)
+}
+
+pub fn book_bytes(state: &AppState, id: &str) -> Result<Vec<u8>, String> {
+    let path = book_file_path(state, id)?;
     fs::read(path).map_err(|e| e.to_string())
 }
 
@@ -1473,5 +1485,27 @@ mod tests {
         assert_eq!(excerpts.len(), 1);
         assert_eq!(excerpts[0].quote, quote);
         assert_eq!(excerpts[0].note.as_deref(), Some(note));
+    }
+
+    #[test]
+    fn book_file_path_returns_existing_path_and_rejects_missing_file() {
+        let root = tempfile::tempdir().expect("temporary app data directory");
+        let state = open(root.path().to_path_buf()).expect("open database");
+        let book = import_book(
+            &state,
+            "reveal.txt",
+            b"hello",
+            "Reveal Book",
+            None,
+            "text/plain",
+            None,
+        )
+        .expect("import book");
+
+        let path = book_file_path(&state, &book.id).expect("resolve book path");
+        assert!(path.exists());
+
+        fs::remove_file(&path).expect("remove local book file");
+        assert!(book_file_path(&state, &book.id).is_err());
     }
 }

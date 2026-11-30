@@ -7,13 +7,13 @@ import {
   LayoutGrid,
   List as ListIcon,
   Loader2,
-  MoreVertical,
   Plus,
   SlidersHorizontal,
   SquareCheck,
   Tag as TagIcon,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, isAndroid, isMobile, type Book, type Shelf, type Tag } from '../api'
@@ -40,13 +40,21 @@ import {
 } from '@/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { CoverImage } from './CoverImage'
+import { BookContextMenu, BookDropdownMenu, type BookMenuActions } from './BookActionMenu'
 import { LibraryDrawerMenu, type LibraryNavTarget } from './LibraryDrawerMenu'
 import { useLibraryRefresh } from '../lib/useLibraryRefresh'
 import { importBatch, type ImportFailure } from './importBatch'
+import {
+  excerptExportContent,
+  safeExportFilename,
+  type ExcerptExportFormat,
+} from '../notes/exportExcerpts'
+import { saveTextExport } from '../notes/saveExport'
 import type { SettingsSection } from '../settings/SettingsScreen'
 
 type Props = {
   onOpen: (book: Book) => void
+  onOpenNotes?: (bookId: string) => void
   onNavigate?: (tab: LibraryNavTarget, settingsSection?: SettingsSection) => void
 }
 
@@ -63,7 +71,7 @@ const decodeBase64 = (data: string) => {
   return bytes
 }
 
-export function LibraryScreen({ onOpen, onNavigate }: Props) {
+export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
   const [books, setBooks] = useState<Book[]>([])
   const [tags, setTags] = useState<Tag[]>([])
   const [shelves, setShelves] = useState<Shelf[]>([])
@@ -87,8 +95,10 @@ export function LibraryScreen({ onOpen, onNavigate }: Props) {
   // Dialog states replacing window.prompt & window.confirm
   const [newShelfOpen, setNewShelfOpen] = useState(false)
   const [newShelfName, setNewShelfName] = useState('')
+  const [pendingShelfBookId, setPendingShelfBookId] = useState<string | null>(null)
   const [newTagOpen, setNewTagOpen] = useState(false)
   const [newTagName, setNewTagName] = useState('')
+  const [pendingTagBookId, setPendingTagBookId] = useState<string | null>(null)
   const [deleteConfirmTarget, setDeleteConfirmTarget] = useState<Book | 'batch' | null>(null)
   const [dragging, setDragging] = useState(false)
   const dragDepth = useRef(0)
@@ -223,11 +233,20 @@ export function LibraryScreen({ onOpen, onNavigate }: Props) {
     const trimmed = newShelfName.trim()
     if (!trimmed) return
     try {
+      const targetBookId = pendingShelfBookId
       await api.createShelf(trimmed)
+      if (targetBookId) {
+        const nextShelves = await api.listShelves()
+        const created = nextShelves.find((item) => item.name === trimmed)
+        if (created) {
+          await api.addBookToShelf(created.id, targetBookId)
+        }
+      }
       setNewShelfName('')
+      setPendingShelfBookId(null)
       setNewShelfOpen(false)
       await reload()
-      toast.success('目录创建成功')
+      toast.success(targetBookId ? `已创建目录「${trimmed}」并加入书籍` : '目录创建成功')
     } catch (e) {
       toast.error(String(e))
     }
@@ -237,15 +256,124 @@ export function LibraryScreen({ onOpen, onNavigate }: Props) {
     const trimmed = newTagName.trim()
     if (!trimmed) return
     try {
+      const targetBookId = pendingTagBookId
       await api.createTag(trimmed, 0x3d4a3c)
+      if (targetBookId) {
+        const nextTags = await api.listTags()
+        const created = nextTags.find((item) => item.name === trimmed)
+        if (created) {
+          await api.setBookTag(targetBookId, created.id, true)
+        }
+      }
       setNewTagName('')
+      setPendingTagBookId(null)
       setNewTagOpen(false)
       await reload()
-      toast.success('标签创建成功')
+      toast.success(targetBookId ? `已创建标签「${trimmed}」并标记书籍` : '标签创建成功')
     } catch (e) {
       toast.error(String(e))
     }
   }
+
+  const handleSelectBook = (book: Book) => {
+    if (!selecting) {
+      setSelecting(true)
+      setSelected(new Set([book.id]))
+      return
+    }
+    toggleSelected(book.id)
+  }
+
+  const handleToggleShelf = async (book: Book, shelfId: string, add: boolean) => {
+    try {
+      if (add) await api.addBookToShelf(shelfId, book.id)
+      else await api.removeBookFromShelf(shelfId, book.id)
+      await reload()
+    } catch (e) {
+      toast.error(String(e))
+    }
+  }
+
+  const handleToggleTag = async (book: Book, tagId: string, on: boolean) => {
+    try {
+      await api.setBookTag(book.id, tagId, on)
+      await reload()
+    } catch (e) {
+      toast.error(String(e))
+    }
+  }
+
+  const handleMarkStatus = async (book: Book, status: 'done' | 'unread') => {
+    try {
+      if (status === 'done') {
+        await api.saveProgress(book.id, book.locator ?? '', 1, book.chapterTitle ?? undefined)
+      } else {
+        await api.saveProgress(book.id, '', 0, undefined)
+      }
+      await reload()
+      toast.success(status === 'done' ? '已标记为已读' : '已标记为未读')
+    } catch (e) {
+      toast.error(String(e))
+    }
+  }
+
+  const handleExportBookNotes = async (book: Book, format: ExcerptExportFormat) => {
+    try {
+      const excerpts = await api.listExcerpts(book.id)
+      if (excerpts.length === 0) {
+        toast.info('这本书还没有书摘可导出')
+        return
+      }
+      const saved = await saveTextExport(
+        safeExportFilename(book.title, format),
+        excerptExportContent(
+          [{ bookId: book.id, title: book.title, author: book.author, excerpts }],
+          format,
+        ),
+      )
+      if (saved) toast.success('书摘已导出')
+    } catch (e) {
+      toast.error(`导出失败：${String(e)}`)
+    }
+  }
+
+  const handleRevealFile = async (book: Book) => {
+    try {
+      await api.revealBook(book.id)
+    } catch (e) {
+      toast.error(String(e))
+    }
+  }
+
+  const bookMenuProps = (book: Book): BookMenuActions => ({
+    book,
+    shelves,
+    tags,
+    desktop,
+    selecting,
+    selected: selected.has(book.id),
+    onOpen,
+    onSelect: handleSelectBook,
+    onToggleShelf: (target, shelfId, add) => void handleToggleShelf(target, shelfId, add),
+    onCreateShelfForBook: (target) => {
+      setPendingShelfBookId(target.id)
+      setNewShelfOpen(true)
+    },
+    onToggleTag: (target, tagId, on) => void handleToggleTag(target, tagId, on),
+    onCreateTagForBook: (target) => {
+      setPendingTagBookId(target.id)
+      setNewTagOpen(true)
+    },
+    onMarkStatus: (target, status) => void handleMarkStatus(target, status),
+    onOpenNotes: (target) => {
+      if (onOpenNotes) onOpenNotes(target.id)
+      else onNavigate?.('notes')
+    },
+    onExportNotes: (target, format) => void handleExportBookNotes(target, format),
+    onRevealFile: (target) => void handleRevealFile(target),
+    onEditDetails: (target) => setEditing(target),
+    onDelete: (target) => setDeleteConfirmTarget(target),
+  })
 
   const handleDeleteConfirmed = async () => {
     if (deleteConfirmTarget === 'batch') {
@@ -566,80 +694,65 @@ export function LibraryScreen({ onOpen, onNavigate }: Props) {
               <ul className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-7">
                 {group.books.map((book) => {
                   const isSelected = selected.has(book.id)
+                  const menuActions = bookMenuProps(book)
                   return (
-                    <li
-                      key={book.id}
-                      className="group relative"
-                      title={`${book.title}${book.author ? ` — ${book.author}` : ''}`}
-                    >
-                      <div className="relative mb-1.5 overflow-hidden rounded-md shadow-xs ring-1 ring-inset ring-black/8 dark:ring-white/10 transition-transform duration-200 group-hover:-translate-y-1 group-hover:shadow-md">
-                        <button
-                          type="button"
-                          className="block w-full text-left"
-                          aria-label={`打开《${book.title}》${book.author ? `，作者 ${book.author}` : ''}`}
-                          onClick={() => {
-                            if (selecting) toggleSelected(book.id)
-                            else onOpen(book)
-                          }}
-                          onContextMenu={(event) => {
-                            event.preventDefault()
-                            setEditing(book)
-                          }}
-                        >
-                          <div className="aspect-[2/3]">
-                            <CoverImage book={book} />
-                          </div>
-                          {book.progress > 0.001 ? (
-                            <span className="absolute inset-x-0 bottom-0 z-20 h-1 bg-black/25">
-                              <span
-                                className="block h-full bg-highlight-gold"
-                                style={{ width: `${Math.round(book.progress * 100)}%` }}
-                              />
-                            </span>
-                          ) : null}
-                          {selecting ? (
-                            <span
-                              className={`absolute top-1.5 right-1.5 z-20 grid size-5 place-items-center rounded-full shadow-sm ${
-                                isSelected ? 'bg-primary text-primary-foreground' : 'bg-black/40 text-white'
-                              }`}
-                            >
-                              {isSelected ? <Check className="size-3" /> : null}
-                            </span>
-                          ) : null}
-                        </button>
-
-                        {/* Card more actions button (moves together with cover on hover) */}
-                        {!selecting ? (
+                    <BookContextMenu key={book.id} {...menuActions}>
+                      <li
+                        className="group relative"
+                        title={`${book.title}${book.author ? ` — ${book.author}` : ''}`}
+                      >
+                        <div className="relative mb-1.5 overflow-hidden rounded-md shadow-xs ring-1 ring-inset ring-black/8 dark:ring-white/10 transition-transform duration-200 group-hover:-translate-y-1 group-hover:shadow-md">
                           <button
                             type="button"
-                            className={`absolute top-1.5 right-1.5 z-20 rounded-md bg-black/45 p-1 text-white backdrop-blur-xs transition-opacity hover:bg-black/65 ${
-                              desktop ? 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100' : 'opacity-85'
-                            }`}
-                            aria-label={`管理《${book.title}》`}
-                            title="管理书籍"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setEditing(book)
+                            className="block w-full text-left"
+                            aria-label={`打开《${book.title}》${book.author ? `，作者 ${book.author}` : ''}`}
+                            onClick={() => {
+                              if (selecting) toggleSelected(book.id)
+                              else onOpen(book)
                             }}
                           >
-                            <MoreVertical className="size-3.5" />
+                            <div className="aspect-[2/3]">
+                              <CoverImage book={book} />
+                            </div>
+                            {book.progress > 0.001 ? (
+                              <span className="absolute inset-x-0 bottom-0 z-20 h-1 bg-black/25">
+                                <span
+                                  className="block h-full bg-highlight-gold"
+                                  style={{ width: `${Math.round(book.progress * 100)}%` }}
+                                />
+                              </span>
+                            ) : null}
+                            {selecting ? (
+                              <span
+                                className={`absolute top-1.5 right-1.5 z-20 grid size-5 place-items-center rounded-full shadow-sm ${
+                                  isSelected ? 'bg-primary text-primary-foreground' : 'bg-black/40 text-white'
+                                }`}
+                              >
+                                {isSelected ? <Check className="size-3" /> : null}
+                              </span>
+                            ) : null}
                           </button>
-                        ) : null}
-                      </div>
 
-                      {/* Minimal reading progress below cover */}
-                      <div className="px-0.5 text-[11px] leading-tight">
-                        <span
-                          className={
-                            book.progress > 0.001
-                              ? 'font-medium text-foreground/75'
-                              : 'text-muted-foreground/80'
-                          }
-                        >
-                          {book.progress > 0.001 ? `已读 ${Math.round(book.progress * 100)}%` : '未读'}
-                        </span>
-                      </div>
-                    </li>
+                          {/* Card more actions menu (moves together with cover on hover) */}
+                          {!selecting ? (
+                            <BookDropdownMenu variant="cover" {...menuActions} />
+                          ) : null}
+                        </div>
+
+                        {/* Minimal reading progress below cover */}
+                        <div className="px-0.5 text-[11px] leading-tight">
+                          <span
+                            className={
+                              book.progress > 0.001
+                                ? 'font-medium text-foreground/75'
+                                : 'text-muted-foreground/80'
+                            }
+                          >
+                            {book.progress > 0.001 ? `已读 ${Math.round(book.progress * 100)}%` : '未读'}
+                          </span>
+                        </div>
+                      </li>
+                    </BookContextMenu>
                   )
                 })}
               </ul>
@@ -648,62 +761,53 @@ export function LibraryScreen({ onOpen, onNavigate }: Props) {
               <div className="divide-y divide-border/60 rounded-lg border border-border/80 bg-card overflow-hidden">
                 {group.books.map((book) => {
                   const isSelected = selected.has(book.id)
+                  const menuActions = bookMenuProps(book)
                   return (
-                    <div
-                      key={book.id}
-                      className="flex items-center justify-between gap-3 p-3 transition-colors hover:bg-muted/40 cursor-pointer"
-                      onClick={() => {
-                        if (selecting) toggleSelected(book.id)
-                        else onOpen(book)
-                      }}
-                    >
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        {selecting ? (
-                          <span
-                            className={`grid size-5 shrink-0 place-items-center rounded-full ${
-                              isSelected ? 'bg-primary text-primary-foreground' : 'border border-border'
-                            }`}
-                          >
-                            {isSelected ? <Check className="size-3" /> : null}
-                          </span>
-                        ) : null}
-                        <div className="w-10 h-14 shrink-0 rounded overflow-hidden shadow-xs ring-1 ring-inset ring-black/8 dark:ring-white/10">
-                          <CoverImage book={book} compact />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <strong className="block text-sm truncate font-medium">{book.title}</strong>
-                          <p className="text-xs text-muted-foreground truncate mt-0.5">
-                            {book.author || '未知作者'}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Progress bar and percentage */}
-                      <div className="flex items-center gap-4 shrink-0">
-                        <div className="w-24 flex flex-col items-end gap-1">
-                          <span className="text-xs text-muted-foreground font-mono">
-                            {book.progress > 0.001 ? `${Math.round(book.progress * 100)}%` : '未读'}
-                          </span>
-                          <Progress
-                            value={Math.round(book.progress * 100)}
-                            className="h-1.5 [&_[data-slot=progress-indicator]]:bg-highlight-gold"
-                          />
+                    <BookContextMenu key={book.id} {...menuActions}>
+                      <div
+                        className="flex items-center justify-between gap-3 p-3 transition-colors hover:bg-muted/40 cursor-pointer"
+                        onClick={() => {
+                          if (selecting) toggleSelected(book.id)
+                          else onOpen(book)
+                        }}
+                      >
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          {selecting ? (
+                            <span
+                              className={`grid size-5 shrink-0 place-items-center rounded-full ${
+                                isSelected ? 'bg-primary text-primary-foreground' : 'border border-border'
+                              }`}
+                            >
+                              {isSelected ? <Check className="size-3" /> : null}
+                            </span>
+                          ) : null}
+                          <div className="w-10 h-14 shrink-0 rounded overflow-hidden shadow-xs ring-1 ring-inset ring-black/8 dark:ring-white/10">
+                            <CoverImage book={book} compact />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <strong className="block text-sm truncate font-medium">{book.title}</strong>
+                            <p className="text-xs text-muted-foreground truncate mt-0.5">
+                              {book.author || '未知作者'}
+                            </p>
+                          </div>
                         </div>
 
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          aria-label={`管理《${book.title}》`}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            setEditing(book)
-                          }}
-                        >
-                          <MoreVertical className="size-4 text-muted-foreground" />
-                        </Button>
+                        {/* Progress bar and percentage */}
+                        <div className="flex items-center gap-4 shrink-0">
+                          <div className="w-24 flex flex-col items-end gap-1">
+                            <span className="text-xs text-muted-foreground font-mono">
+                              {book.progress > 0.001 ? `${Math.round(book.progress * 100)}%` : '未读'}
+                            </span>
+                            <Progress
+                              value={Math.round(book.progress * 100)}
+                              className="h-1.5 [&_[data-slot=progress-indicator]]:bg-highlight-gold"
+                            />
+                          </div>
+
+                          <BookDropdownMenu variant="list" {...menuActions} />
+                        </div>
                       </div>
-                    </div>
+                    </BookContextMenu>
                   )
                 })}
               </div>
@@ -805,7 +909,10 @@ export function LibraryScreen({ onOpen, onNavigate }: Props) {
                     variant="link"
                     size="xs"
                     className="p-0 h-auto"
-                    onClick={() => setNewShelfOpen(true)}
+                    onClick={() => {
+                      setPendingShelfBookId(editing?.id ?? null)
+                      setNewShelfOpen(true)
+                    }}
                   >
                     <FolderPlus className="size-3 mr-1" />
                     新建目录
@@ -816,8 +923,16 @@ export function LibraryScreen({ onOpen, onNavigate }: Props) {
                     {shelves
                       .filter((shelf) => editing.shelfIds.includes(shelf.id))
                       .map((shelf) => (
-                        <Badge key={shelf.id} variant="secondary" className="text-xs">
-                          {shelf.name}
+                        <Badge key={shelf.id} variant="secondary" className="gap-1 pr-1 text-xs">
+                          <span>{shelf.name}</span>
+                          <button
+                            type="button"
+                            className="rounded-full p-0.5 hover:bg-foreground/10 cursor-pointer"
+                            aria-label={`从目录「${shelf.name}」移出`}
+                            onClick={() => void handleToggleShelf(editing, shelf.id, false)}
+                          >
+                            <X className="size-3" />
+                          </button>
                         </Badge>
                       ))}
                   </div>
@@ -847,7 +962,10 @@ export function LibraryScreen({ onOpen, onNavigate }: Props) {
                     variant="link"
                     size="xs"
                     className="p-0 h-auto"
-                    onClick={() => setNewTagOpen(true)}
+                    onClick={() => {
+                      setPendingTagBookId(editing?.id ?? null)
+                      setNewTagOpen(true)
+                    }}
                   >
                     <TagIcon className="size-3 mr-1" />
                     新建标签
@@ -899,7 +1017,13 @@ export function LibraryScreen({ onOpen, onNavigate }: Props) {
       </Dialog>
 
       {/* New Shelf Dialog */}
-      <Dialog open={newShelfOpen} onOpenChange={setNewShelfOpen}>
+      <Dialog
+        open={newShelfOpen}
+        onOpenChange={(open) => {
+          setNewShelfOpen(open)
+          if (!open) setPendingShelfBookId(null)
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>新建目录</DialogTitle>
@@ -917,7 +1041,13 @@ export function LibraryScreen({ onOpen, onNavigate }: Props) {
             />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setNewShelfOpen(false)}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setNewShelfOpen(false)
+                setPendingShelfBookId(null)
+              }}
+            >
               取消
             </Button>
             <Button onClick={() => void handleCreateShelf()}>创建</Button>
@@ -926,7 +1056,13 @@ export function LibraryScreen({ onOpen, onNavigate }: Props) {
       </Dialog>
 
       {/* New Tag Dialog */}
-      <Dialog open={newTagOpen} onOpenChange={setNewTagOpen}>
+      <Dialog
+        open={newTagOpen}
+        onOpenChange={(open) => {
+          setNewTagOpen(open)
+          if (!open) setPendingTagBookId(null)
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>新建标签</DialogTitle>
@@ -944,7 +1080,13 @@ export function LibraryScreen({ onOpen, onNavigate }: Props) {
             />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setNewTagOpen(false)}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setNewTagOpen(false)
+                setPendingTagBookId(null)
+              }}
+            >
               取消
             </Button>
             <Button onClick={() => void handleCreateTag()}>创建</Button>

@@ -133,6 +133,23 @@ fn book_cover(state: State<AppState>, id: String) -> Result<Response, String> {
 }
 
 #[tauri::command]
+fn reveal_book(app: tauri::AppHandle, state: State<AppState>, id: String) -> Result<(), String> {
+    #[cfg(desktop)]
+    {
+        use tauri_plugin_opener::OpenerExt;
+        let path = db::book_file_path(&state, &id)?;
+        app.opener()
+            .reveal_item_in_dir(path)
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = (app, state, id);
+        Err("当前平台不支持在文件管理器中显示".to_string())
+    }
+}
+
+#[tauri::command]
 fn save_progress(
     state: State<AppState>,
     book_id: String,
@@ -614,6 +631,7 @@ pub fn run() {
             update_book,
             book_bytes,
             book_cover,
+            reveal_book,
             save_progress,
             list_excerpts,
             create_excerpt,

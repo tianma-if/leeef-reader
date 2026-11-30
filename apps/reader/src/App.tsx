@@ -42,6 +42,7 @@ const tabs: { id: Tab; label: string; icon: typeof BookOpen }[] = [
 function App() {
   const [tab, setTab] = useState<Tab>('library')
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('reading')
+  const [notesBookId, setNotesBookId] = useState<string | undefined>()
   const [open, setOpen] = useState<Book | null>(null)
   const [openLocator, setOpenLocator] = useState<string | undefined>()
   const [preview, setPreview] = useState<ReadingDestination | null>(null)
@@ -212,6 +213,7 @@ function App() {
                   }
                   onClick={() => {
                     if (item.id === 'settings') setSettingsSection('reading')
+                    if (item.id === 'notes') setNotesBookId(undefined)
                     setTab(item.id)
                   }}
                 >
@@ -231,9 +233,16 @@ function App() {
             {tab === 'library' ? (
               <LibraryScreen
                 onOpen={(book) => openBook(book)}
+                onOpenNotes={(bookId) => {
+                  setNotesBookId(bookId)
+                  setTab('notes')
+                }}
                 onNavigate={(nextTab, nextSettingsSection) => {
                   if (nextTab === 'settings') {
                     setSettingsSection(nextSettingsSection ?? 'reading')
+                  }
+                  if (nextTab === 'notes') {
+                    setNotesBookId(undefined)
                   }
                   setTab(nextTab)
                 }}
@@ -241,6 +250,7 @@ function App() {
             ) : null}
             {tab === 'notes' ? (
               <NotesScreen
+                initialBookId={notesBookId}
                 onOpenBook={(id, locator) => {
                   const book = books.find((item) => item.id === id)
                   if (book) openBook(book, locator)
