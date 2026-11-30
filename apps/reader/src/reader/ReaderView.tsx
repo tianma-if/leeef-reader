@@ -704,7 +704,6 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
       setExcerpts(next)
       if (selectionRef.current?.cfi === selected.cfi) view?.deselect()
       void view?.addAnnotation({ value: selected.cfi, color }).catch(console.error)
-      if (!existing) toast.success('书摘已保存')
       return true
     } catch {
       toast.error('书摘保存失败，请重试')
