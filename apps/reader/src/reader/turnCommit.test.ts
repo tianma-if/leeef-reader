@@ -14,14 +14,27 @@ describe('zoneOf', () => {
 })
 
 describe('shouldCommitTurn', () => {
-  it('commits past halfway', () => {
-    expect(shouldCommitTurn(0.6, 0, 400)).toBe(true)
-    expect(shouldCommitTurn(0.2, 0, 400)).toBe(false)
+  it('commits a relaxed drag past the distance threshold without flick speed', () => {
+    expect(shouldCommitTurn(0.22, 0, 390)).toBe(true)
+    expect(shouldCommitTurn(0.12, 0, 390)).toBe(false)
   })
 
-  it('commits a short flick that would pass halfway', () => {
-    expect(shouldCommitTurn(0.3, 0.5, 400)).toBe(true)
-    expect(shouldCommitTurn(0.2, 0.05, 400)).toBe(false)
+  it('commits a short light flick and ignores tiny jitter', () => {
+    // 32px flick on a 390px phone at 0.25 px/ms
+    expect(shouldCommitTurn(32 / 390, 0.25, 390)).toBe(true)
+    // 14px accidental twitch even with high velocity stays below min distance
+    expect(shouldCommitTurn(14 / 390, 0.5, 390)).toBe(false)
+    // 40px slow hesitant drag without momentum snaps back
+    expect(shouldCommitTurn(40 / 390, 0.05, 390)).toBe(false)
+  })
+
+  it('cancels when the user pulls back before release', () => {
+    expect(shouldCommitTurn(90 / 390, -0.25, 390)).toBe(false)
+  })
+
+  it('caps the pixel threshold on wide screens so tablet swipes stay light', () => {
+    expect(shouldCommitTurn(80 / 800, 0, 800)).toBe(true)
+    expect(shouldCommitTurn(35 / 800, 0.25, 800)).toBe(true)
   })
 })
 

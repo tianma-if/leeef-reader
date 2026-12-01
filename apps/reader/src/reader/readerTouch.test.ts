@@ -163,4 +163,31 @@ describe('reader touch gestures', () => {
     expect(showChrome).toHaveBeenCalledTimes(1)
     expect(addBookmark).not.toHaveBeenCalled()
   })
+
+  it('commits a light short flick even when the first move jumped past claim distance', () => {
+    const { touch, finishTurn } = setup()
+    touch('touchstart', 240, 0)
+    touch('touchmove', 200, 30)
+    touch('touchend', 180, 70)
+    expect(finishTurn).toHaveBeenCalledWith(true, true, true)
+  })
+
+  it('commits an ultra-fast center flick that finishes before a second move sample', () => {
+    const { touch, click, finishTurn } = setup()
+    touch('touchstart', 220, 0)
+    touch('touchmove', 208, 12)
+    touch('touchend', 175, 36)
+    expect(finishTurn).toHaveBeenCalledWith(true, false, true)
+    expect(click()).toBe(false)
+  })
+
+  it('cancels a claimed drag when pulled back toward the starting point', () => {
+    const { touch, finishTurn } = setup()
+    touch('touchstart', 300, 0)
+    touch('touchmove', 240, 30)
+    touch('touchmove', 200, 60)
+    touch('touchmove', 225, 90)
+    touch('touchend', 245, 120)
+    expect(finishTurn).toHaveBeenCalledWith(true, true, false)
+  })
 })

@@ -16,25 +16,87 @@ const debounce = (f, wait, immediate) => {
 
 const lerp = (min, max, x) => x * (max - min) + min
 const easeOutQuad = x => 1 - (1 - x) * (1 - x)
-const animate = (a, b, duration, ease, render) => new Promise(resolve => {
-    let start
-    const step = now => {
-        if (document.hidden) {
-            render(lerp(a, b, 1))
-            return resolve()
-        }
-        start ??= now
-        const fraction = Math.min(1, (now - start) / duration)
-        render(lerp(a, b, ease(fraction)))
-        if (fraction < 1) requestAnimationFrame(step)
-        else resolve()
-    }
-    if (document.hidden) {
+const startAnimation = (a, b, duration, ease, render) => {
+    let rafId = 0
+    let done = false
+    let resolvePromise
+    const finish = () => {
+        if (done) return
+        done = true
+        if (rafId) cancelAnimationFrame(rafId)
         render(lerp(a, b, 1))
-        return resolve()
+        resolvePromise()
     }
-    requestAnimationFrame(step)
-})
+    const promise = new Promise(resolve => {
+        resolvePromise = resolve
+        let start
+        const step = now => {
+            if (done) return
+            if (document.hidden) return finish()
+            start ??= now
+            const fraction = Math.min(1, (now - start) / duration)
+            render(lerp(a, b, ease(fraction)))
+            if (fraction < 1) rafId = requestAnimationFrame(step)
+            else {
+                done = true
+                resolve()
+            }
+        }
+        if (document.hidden) return finish()
+        rafId = requestAnimationFrame(step)
+    })
+    return { promise, finish }
+}
+
+const TOUCH_SLOP_PX = 6
+const TOUCH_START_WINDOW_MS = 350
+const TOUCH_VELOCITY_WINDOW_MS = 90
+const TOUCH_COMMIT_RATIO = 0.18
+const TOUCH_COMMIT_MAX_PX = 76
+const TOUCH_MIN_COMMIT_PX = 24
+const TOUCH_FLICK_PROJECT_MS = 200
+
+export const sampleTouchVelocity = (samples, now, windowMs = TOUCH_VELOCITY_WINDOW_MS) => {
+    const windowed = samples.filter(sample => now - sample.t <= windowMs)
+    if (windowed.length < 2) return { vx: 0, vy: 0 }
+    const first = windowed[0]
+    const last = windowed[windowed.length - 1]
+    const dt = last.t - first.t
+    if (dt <= 0) return { vx: 0, vy: 0 }
+    return {
+        vx: (first.x - last.x) / dt,
+        vy: (first.y - last.y) / dt,
+    }
+}
+
+export const resolveSnapPage = ({
+    start,
+    offset,
+    boundsBefore,
+    boundsAfter,
+    pages,
+    size,
+    velocity = 0,
+    rtl = false,
+}) => {
+    if (!pages || !size) return 0
+    const baseOffset = Math.abs(offset)
+    const basePage = Math.round(baseOffset / size)
+    const delta = start - baseOffset
+    const signedVelocity = (Number.isFinite(velocity) ? velocity : 0) * (rtl ? -1 : 1)
+    const dir = delta === 0 ? Math.sign(signedVelocity) : Math.sign(delta)
+    if (!dir) return Math.max(0, Math.min(pages - 1, basePage))
+    const canTurn = dir > 0 ? boundsAfter > 0 : boundsBefore > 0
+    if (!canTurn) return Math.max(0, Math.min(pages - 1, basePage))
+    const travel = Math.abs(delta)
+    const vel = signedVelocity * dir
+    const minDistance = Math.min(TOUCH_MIN_COMMIT_PX, size * 0.08)
+    const threshold = Math.min(size * TOUCH_COMMIT_RATIO, TOUCH_COMMIT_MAX_PX)
+    const projected = travel + vel * TOUCH_FLICK_PROJECT_MS
+    const shouldTurn = travel >= minDistance && projected > threshold
+    const target = shouldTurn ? basePage + dir : basePage
+    return Math.max(0, Math.min(pages - 1, target))
+}
 
 // collapsed range doesn't return client rects sometimes (or always?)
 // try make get a non-collapsed range or element
@@ -448,6 +510,7 @@ export class Paginator extends HTMLElement {
     #scrollBounds
     #touchState
     #touchScrolled
+    #finishAnimation
     #lastVisibleRange
     constructor() {
         super()
@@ -564,14 +627,17 @@ export class Paginator extends HTMLElement {
             }
         }, 250))
 
-        const opts = { passive: false }
-        this.addEventListener('touchstart', this.#onTouchStart.bind(this), opts)
-        this.addEventListener('touchmove', this.#onTouchMove.bind(this), opts)
+        const moveOpts = { passive: false }
+        const startOpts = { passive: true }
+        this.addEventListener('touchstart', this.#onTouchStart.bind(this), startOpts)
+        this.addEventListener('touchmove', this.#onTouchMove.bind(this), moveOpts)
         this.addEventListener('touchend', this.#onTouchEnd.bind(this))
+        this.addEventListener('touchcancel', this.#onTouchEnd.bind(this))
         this.addEventListener('load', ({ detail: { doc } }) => {
-            doc.addEventListener('touchstart', this.#onTouchStart.bind(this), opts)
-            doc.addEventListener('touchmove', this.#onTouchMove.bind(this), opts)
+            doc.addEventListener('touchstart', this.#onTouchStart.bind(this), startOpts)
+            doc.addEventListener('touchmove', this.#onTouchMove.bind(this), moveOpts)
             doc.addEventListener('touchend', this.#onTouchEnd.bind(this))
+            doc.addEventListener('touchcancel', this.#onTouchEnd.bind(this))
         })
 
         this.addEventListener('relocate', ({ detail }) => {
@@ -805,14 +871,18 @@ export class Paginator extends HTMLElement {
     snap(vx, vy) {
         const velocity = this.#vertical ? vy : vx
         const [offset, a, b] = this.#scrollBounds ?? [this.start, this.size, this.size]
-        const { start, end, pages, size } = this
+        const { start, pages, size } = this
         if (!pages || !size) return
-        const min = Math.abs(offset) - a
-        const max = Math.abs(offset) + b
-        const d = velocity * (this.#rtl ? -size : size)
-        const page = Math.floor(
-            Math.max(min, Math.min(max, (start + end) / 2
-                + (isNaN(d) ? 0 : d))) / size)
+        const page = resolveSnapPage({
+            start,
+            offset,
+            boundsBefore: a,
+            boundsAfter: b,
+            pages,
+            size,
+            velocity,
+            rtl: this.#rtl,
+        })
 
         this.#scrollToPage(page, 'snap').then(() => {
             const dir = page <= 0 ? -1 : page >= pages - 1 ? 1 : null
@@ -822,12 +892,38 @@ export class Paginator extends HTMLElement {
             })
         })
     }
+    #snapToBase() {
+        const [offset] = this.#scrollBounds ?? [this.start]
+        const { pages, size } = this
+        if (!pages || !size) return
+        const basePage = Math.max(0, Math.min(pages - 1, Math.round(Math.abs(offset) / size)))
+        this.#scrollToPage(basePage, 'snap')
+    }
+    #hasNativeSelection() {
+        return !!this.#view?.document?.getSelection()?.toString().trim()
+    }
     #onTouchStart(e) {
+        if (this.#ownsSwipe() || this.scrolled) return
+        if (e.touches.length !== 1) {
+            if (this.#touchState) this.#touchState.pinched = true
+            return
+        }
         const touch = e.changedTouches[0]
+        if (!touch) return
+        this.#finishAnimation?.()
+        const t = e.timeStamp || performance.now()
         this.#touchState = {
-            x: touch?.screenX, y: touch?.screenY,
-            t: e.timeStamp,
-            vx: 0, xy: 0,
+            id: touch.identifier,
+            startX: touch.screenX,
+            startY: touch.screenY,
+            x: touch.screenX,
+            y: touch.screenY,
+            t,
+            startedAt: t,
+            dragging: false,
+            lockedOut: this.#hasNativeSelection(),
+            pinched: (globalThis.visualViewport?.scale ?? 1) > 1.01,
+            samples: [{ x: touch.screenX, y: touch.screenY, t }],
         }
     }
     #ownsSwipe() {
@@ -836,38 +932,81 @@ export class Paginator extends HTMLElement {
     }
     #onTouchMove(e) {
         const state = this.#touchState
-        if (this.#ownsSwipe()) return
-        if (state.pinched) return
-        state.pinched = globalThis.visualViewport.scale > 1
-        if (this.scrolled || state.pinched) return
-        if (e.touches.length > 1) {
-            if (this.#touchScrolled) e.preventDefault()
+        if (!state || this.#ownsSwipe() || this.scrolled) return
+        if (state.pinched || state.lockedOut) return
+        if ((globalThis.visualViewport?.scale ?? 1) > 1.01) {
+            state.pinched = true
             return
         }
-        e.preventDefault()
-        const touch = e.changedTouches[0]
+        if (e.touches.length > 1) {
+            state.pinched = true
+            if (this.#touchScrolled && e.cancelable) e.preventDefault()
+            return
+        }
+        const touch = Array.from(e.changedTouches).find(item => item.identifier === state.id)
+        if (!touch) return
         const x = touch.screenX, y = touch.screenY
+        const t = e.timeStamp || performance.now()
+        if (!state.dragging) {
+            if (this.#hasNativeSelection() || t - state.startedAt >= TOUCH_START_WINDOW_MS) {
+                state.lockedOut = true
+                return
+            }
+            const totalX = x - state.startX
+            const totalY = y - state.startY
+            if (Math.hypot(totalX, totalY) < TOUCH_SLOP_PX) return
+            const absPrimary = this.#vertical ? Math.abs(totalY) : Math.abs(totalX)
+            const absCross = this.#vertical ? Math.abs(totalX) : Math.abs(totalY)
+            if (absCross > absPrimary) {
+                state.lockedOut = true
+                return
+            }
+            state.dragging = true
+        }
+        if (e.cancelable) e.preventDefault()
         const dx = state.x - x, dy = state.y - y
-        const dt = e.timeStamp - state.t
         state.x = x
         state.y = y
-        state.t = e.timeStamp
-        state.vx = dx / dt
-        state.vy = dy / dt
+        state.t = t
+        state.samples.push({ x, y, t })
+        if (state.samples.length > 10) state.samples.shift()
         this.#touchScrolled = true
         this.scrollBy(dx, dy)
     }
-    #onTouchEnd() {
+    #onTouchEnd(e) {
+        const state = this.#touchState
         this.#touchScrolled = false
+        if (!state) return
+        const cancelled = e?.type === 'touchcancel'
+        const touch = Array.from(e?.changedTouches ?? []).find(item => item.identifier === state.id)
+        if (!touch && !cancelled) return
+        this.#touchState = null
         if (this.#ownsSwipe() || this.scrolled) return
-
-        // XXX: Firefox seems to report scale as 1... sometimes...?
-        // at this point I'm basically throwing `requestAnimationFrame` at
-        // anything that doesn't work
-        requestAnimationFrame(() => {
-            if (globalThis.visualViewport.scale === 1)
-                this.snap(this.#touchState.vx, this.#touchState.vy)
-        })
+        if (cancelled || state.pinched) {
+            if (state.dragging) this.#snapToBase()
+            return
+        }
+        const now = e?.timeStamp || performance.now()
+        if (!state.dragging) {
+            if (state.lockedOut || !touch || now - state.startedAt >= TOUCH_START_WINDOW_MS || this.#hasNativeSelection())
+                return
+            const totalX = touch.screenX - state.startX
+            const totalY = touch.screenY - state.startY
+            const absPrimary = this.#vertical ? Math.abs(totalY) : Math.abs(totalX)
+            const absCross = this.#vertical ? Math.abs(totalX) : Math.abs(totalY)
+            if (absPrimary < TOUCH_MIN_COMMIT_PX || absCross >= absPrimary) return
+            state.dragging = true
+        }
+        if (touch) {
+            const dx = state.x - touch.screenX
+            const dy = state.y - touch.screenY
+            if (dx || dy) this.scrollBy(dx, dy)
+            state.samples.push({ x: touch.screenX, y: touch.screenY, t: now })
+        }
+        if ((globalThis.visualViewport?.scale ?? 1) <= 1.01) {
+            const { vx, vy } = sampleTouchVelocity(state.samples, now)
+            this.snap(vx, vy)
+        }
     }
     // allows one to process rects as if they were LTR and horizontal
     #getRectMapper() {
@@ -896,6 +1035,7 @@ export class Paginator extends HTMLElement {
         return this.#scrollToPage(Math.floor(offset / this.size) + (this.#rtl ? -1 : 1), reason)
     }
     async #scrollTo(offset, reason, smooth) {
+        this.#finishAnimation?.()
         const element = this.#container
         const { scrollProp, size } = this
         if (element[scrollProp] === offset) {
@@ -905,13 +1045,30 @@ export class Paginator extends HTMLElement {
         }
         // FIXME: vertical-rl only, not -lr
         if (this.scrolled && this.#vertical) offset = -offset
-        if ((reason === 'snap' || smooth) && this.hasAttribute('animated')) return animate(
-            element[scrollProp], offset, 300, easeOutQuad,
-            x => element[scrollProp] = x,
-        ).then(() => {
-            this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
-            this.#afterScroll(reason)
-        })
+        if ((reason === 'snap' || smooth) && this.hasAttribute('animated')) {
+            const from = element[scrollProp]
+            const duration = reason === 'snap' && size > 0
+                ? Math.max(110, Math.min(260, Math.round(260 * Math.abs(offset - from) / size)))
+                : 260
+            const anim = startAnimation(from, offset, duration, easeOutQuad,
+                x => element[scrollProp] = x)
+            let settled = false
+            const settle = () => {
+                if (settled) return
+                settled = true
+                if (this.#finishAnimation === finish) this.#finishAnimation = null
+                this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
+            }
+            const finish = () => {
+                anim.finish()
+                settle()
+            }
+            this.#finishAnimation = finish
+            return anim.promise.then(() => {
+                settle()
+                this.#afterScroll(reason)
+            })
+        }
         else {
             element[scrollProp] = offset
             this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
@@ -1137,4 +1294,5 @@ export class Paginator extends HTMLElement {
     }
 }
 
-customElements.define('foliate-paginator', Paginator)
+if (typeof customElements !== 'undefined' && !customElements.get?.('foliate-paginator'))
+    customElements.define('foliate-paginator', Paginator)

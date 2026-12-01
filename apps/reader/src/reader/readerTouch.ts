@@ -175,16 +175,30 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
     if (drag.claimed) {
       ignoreClick = true
       const distance = drag.forward ? -dx : dx
-      const progress = progressOf(distance, drag.captured ? drag.visualOrigin : 0, drag.width)
-      if (drag.captured) options.moveTurn(progress)
+      const visualProgress = progressOf(distance, drag.captured ? drag.visualOrigin : 0, drag.width)
+      if (drag.captured) options.moveTurn(visualProgress)
+      drag.samples.push({ distance, time: now })
+      const commitProgress = progressOf(distance, 0, drag.width)
       const velocity = releaseVelocity(drag.samples, now)
-      const commit = !cancelled && !drag.selecting && shouldCommitTurn(progress, velocity, drag.width)
+      const commit = !cancelled && !drag.selecting && shouldCommitTurn(commitProgress, velocity, drag.width)
       options.finishTurn(drag.forward, drag.captured, commit)
       return
     }
     if (cancelled || options.selecting() || now - drag.startedAt >= SWIPE_START_WINDOW_MS) {
       ignoreClick = true
       return
+    }
+    if (!drag.selecting && drag.paginated && capturesTurn()
+      && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      const forward = dx < 0
+      const distance = Math.abs(dx)
+      const samples = [...drag.samples, { distance, time: now }]
+      const velocity = releaseVelocity(samples, now)
+      if (shouldCommitTurn(progressOf(distance, 0, drag.width), velocity, drag.width)) {
+        ignoreClick = true
+        options.finishTurn(forward, false, true)
+        return
+      }
     }
     ignoreClick = Math.hypot(dx, dy) > TAP_SLOP_PX
     if (!drag.selecting && dy < -10 && Math.abs(dy) > 2 * Math.abs(dx) && Math.abs(dx) < drag.width * 0.3) {
