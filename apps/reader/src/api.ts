@@ -1,7 +1,7 @@
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core'
 import type { ThemeName } from './reader/bookStyles'
 
-type AppInfo = {
+export type AppInfo = {
   version: string
   platform: string
   osVersion: string | null

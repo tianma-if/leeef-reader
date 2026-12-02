@@ -1,12 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
-import { api, type EdgeEverStatus } from '../api'
+import { type EdgeEverStatus } from '../api'
+import {
+  fetchEdgeEverNotebooks,
+  fetchEdgeEverStatus,
+  readCachedEdgeEverStatus,
+} from '../lib/runtimeCache'
 import { SettingGroup } from './SettingControls'
 
 const attemptDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
 
 export function EdgeEverStatusCard() {
-  const [status, setStatus] = useState<EdgeEverStatus>()
+  const [status, setStatus] = useState<EdgeEverStatus | undefined>(
+    () => readCachedEdgeEverStatus() ?? undefined,
+  )
   const [unavailable, setUnavailable] = useState(false)
 
   useEffect(() => {
@@ -18,17 +25,17 @@ export function EdgeEverStatusCard() {
       if (stopped) return
       const current = ++revision
       try {
-        const next = await api.edgeEverStatus()
+        const next = await fetchEdgeEverStatus({ force: true })
         if (stopped || current !== revision) return
         setStatus(next)
         setUnavailable(false)
         if (requestedTarget === next.targetKey) return
         requestedTarget = next.targetKey
         if (next.targetKey && next.notebookSelected) {
-          void api.edgeEverNotebooks().then(() => refresh()).catch(() => undefined)
+          void fetchEdgeEverNotebooks().then(() => refresh()).catch(() => undefined)
         }
       } catch {
-        if (!stopped && current === revision) setUnavailable(true)
+        if (!stopped && current === revision && !readCachedEdgeEverStatus()) setUnavailable(true)
       }
     }
     const refreshWhenVisible = () => {

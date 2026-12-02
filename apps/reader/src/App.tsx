@@ -25,6 +25,8 @@ import { SettingsScreen, type SettingsSection } from './settings/SettingsScreen'
 import { StatsScreen } from './stats/StatsScreen'
 import { UpdateCoordinator } from './update/UpdateCoordinator'
 import { AppThemeCoordinator } from './lib/appTheme'
+import { fetchSettings } from './lib/settingsCache'
+import { fetchSyncStatus } from './lib/runtimeCache'
 import './App.css'
 import { useLibraryRefresh } from './lib/useLibraryRefresh'
 
@@ -56,7 +58,7 @@ function App() {
   const macDesktop = isMacOS()
 
   useEffect(() => {
-    void api.getSettings()
+    void fetchSettings()
       .then((settings) => preloadReadingFont(settings.fontFamily))
       .catch(() => preloadReadingFont('noto-serif-sc'))
   }, [])
@@ -175,7 +177,7 @@ function App() {
   useEffect(() => {
     const synchronizeOnResume = () => {
       if (document.visibilityState !== 'visible') return
-      void api.settingsSyncStatus()
+      void fetchSyncStatus({ force: true })
         .then((status) => status.paired && status.autoSync ? api.settingsSyncNow() : undefined)
         .catch(() => undefined)
     }

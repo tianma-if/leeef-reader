@@ -10,10 +10,13 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUp, Bot, ChevronDown, RotateCcw, Sparkles, Square } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
-import { api, isMobile, type Settings } from '../api'
+import { isMobile, type Settings } from '../api'
+import { fetchSettings, readCachedSettings } from '../lib/settingsCache'
+import { readCachedAiMessages, writeCachedAiMessages } from '../lib/runtimeCache'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { createLeeefTransport, type LeeefUIMessage } from './agent'
 import { hasAiCredentials } from './provider'
@@ -30,25 +33,42 @@ type AiScreenProps = {
 }
 
 export function AiScreen({ onNavigateToSettings }: AiScreenProps) {
-  const [settings, setSettings] = useState<Settings | null>(null)
+  const [settings, setSettings] = useState<Settings | null>(() => readCachedSettings())
 
   useEffect(() => {
-    void api.getSettings().then(setSettings)
+    let active = true
+    void fetchSettings()
+      .then((next) => {
+        if (active) setSettings(next)
+      })
+      .catch(() => undefined)
     let stop: (() => void) | undefined
     void listen('settings-synced', () => {
-      void api.getSettings().then(setSettings)
+      void fetchSettings({ force: true })
+        .then((next) => {
+          if (active) setSettings(next)
+        })
+        .catch(() => undefined)
     }).then((unlisten) => {
-      stop = unlisten
+      if (active) stop = unlisten
+      else unlisten()
     })
-    return () => stop?.()
+    return () => {
+      active = false
+      stop?.()
+    }
   }, [])
 
   if (settings == null) {
     return (
-      <main className="mx-auto max-w-3xl space-y-5 px-5 pt-5 pb-6 md:px-8">
-        <div className="h-8 w-28 animate-pulse rounded-lg bg-muted/70" />
-        <div className="h-32 w-full animate-pulse rounded-2xl bg-muted/50" />
-        <div className="h-24 w-4/5 animate-pulse rounded-2xl bg-muted/40" />
+      <main
+        aria-busy="true"
+        aria-label="正在加载 AI 助手"
+        className="mx-auto max-w-3xl space-y-5 px-5 pt-5 pb-6 md:px-8"
+      >
+        <Skeleton className="h-8 w-28 rounded-lg bg-muted/70" />
+        <Skeleton className="h-32 w-full rounded-2xl bg-muted/50" />
+        <Skeleton className="h-24 w-4/5 rounded-2xl bg-muted/40" />
       </main>
     )
   }
@@ -79,6 +99,7 @@ export function AiScreen({ onNavigateToSettings }: AiScreenProps) {
 
 function AiChat({ settings }: { settings: Settings }) {
   const [input, setInput] = useState('')
+  const [initialMessages] = useState(() => readCachedAiMessages())
   const bottomRef = useRef<HTMLDivElement>(null)
   const transport = useMemo(
     () => createLeeefTransport(settings),
@@ -86,10 +107,15 @@ function AiChat({ settings }: { settings: Settings }) {
   )
   const { messages, setMessages, sendMessage, status, stop, error, addToolApprovalResponse } =
     useChat<LeeefUIMessage>({
+      messages: initialMessages,
       transport,
       sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     })
   const busy = status === 'submitted' || status === 'streaming'
+
+  useEffect(() => {
+    writeCachedAiMessages(messages)
+  }, [messages])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' })
@@ -129,7 +155,10 @@ function AiChat({ settings }: { settings: Settings }) {
               variant="ghost"
               className="rounded-full text-xs text-muted-foreground hover:text-foreground"
               disabled={busy}
-              onClick={() => setMessages([])}
+              onClick={() => {
+                setMessages([])
+                writeCachedAiMessages([])
+              }}
               title="开启新对话"
             >
               <RotateCcw className="size-3.5" />

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, type Book } from '../api'
 
 type CoverPalette = {
@@ -29,11 +29,20 @@ function setCachedCover(key: string, value: string | null) {
     const oldestKey = coverCache.keys().next().value
     if (oldestKey !== undefined) {
       const oldestUrl = coverCache.get(oldestKey)
-      if (oldestUrl) URL.revokeObjectURL(oldestUrl)
+      if (oldestUrl && oldestUrl.startsWith('blob:')) URL.revokeObjectURL(oldestUrl)
       coverCache.delete(oldestKey)
     }
   }
   coverCache.set(key, value)
+}
+
+function tryAssetCoverUrl(coverPath: string): string | null {
+  try {
+    const url = api.bookFileUrl(coverPath)
+    return url || null
+  } catch {
+    return null
+  }
 }
 
 function hashString(input: string): number {
@@ -56,17 +65,88 @@ const formatLabel = (mediaType: string) => {
 }
 
 export function CoverImage({ book, compact = false }: { book: Book; compact?: boolean }) {
-  const hasCoverPath = Boolean(book.coverPath)
-  const cacheKey = `${book.id}:${book.coverPath ?? ''}`
+  const coverPath = book.coverPath?.trim() ?? ''
+  const hasCoverPath = Boolean(coverPath)
+  const cacheKey = `${book.id}:${coverPath}`
   const cached = hasCoverPath ? coverCache.get(cacheKey) : null
+  const containerRef = useRef<HTMLDivElement>(null)
+  const mountedRef = useRef(true)
+  const activeKeyRef = useRef(cacheKey)
+  activeKeyRef.current = cacheKey
 
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  const [visible, setVisible] = useState(
+    () => !hasCoverPath || cached !== undefined || typeof IntersectionObserver === 'undefined',
+  )
   const [status, setStatus] = useState<'loading' | 'loaded' | 'empty'>(() => {
     if (!hasCoverPath) return 'empty'
     if (cached === undefined) return 'loading'
     return cached ? 'loaded' : 'empty'
   })
   const [url, setUrl] = useState<string | null>(() => (cached ? cached : null))
+  const [sourceKind, setSourceKind] = useState<'asset' | 'ipc'>(() =>
+    cached && cached.startsWith('blob:') ? 'ipc' : 'asset',
+  )
   const [imageReady, setImageReady] = useState(() => Boolean(cached))
+
+  useEffect(() => {
+    if (visible || !hasCoverPath) return
+    if (typeof IntersectionObserver === 'undefined') {
+      setVisible(true)
+      return
+    }
+    const element = containerRef.current
+    if (!element) {
+      setVisible(true)
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '240px 0px' },
+    )
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [visible, hasCoverPath, cacheKey])
+
+  const loadViaIpc = (targetKey: string, bookId: string, isCancelled: () => boolean) => {
+    setSourceKind('ipc')
+    setStatus('loading')
+    setUrl(null)
+    setImageReady(false)
+
+    void api
+      .bookCover(bookId)
+      .then((bytes) => {
+        if (isCancelled() || activeKeyRef.current !== targetKey) return
+        if (bytes.byteLength === 0) {
+          setCachedCover(targetKey, null)
+          setUrl(null)
+          setStatus('empty')
+          return
+        }
+        const objectUrl = URL.createObjectURL(new Blob([bytes]))
+        setCachedCover(targetKey, objectUrl)
+        setUrl(objectUrl)
+        setStatus('loaded')
+      })
+      .catch(() => {
+        if (isCancelled() || activeKeyRef.current !== targetKey) return
+        setCachedCover(targetKey, null)
+        setUrl(null)
+        setStatus('empty')
+      })
+  }
 
   useEffect(() => {
     if (!hasCoverPath) {
@@ -79,50 +159,61 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
     const hit = coverCache.get(cacheKey)
     if (hit !== undefined) {
       setUrl(hit)
+      setSourceKind(hit && hit.startsWith('blob:') ? 'ipc' : 'asset')
       setImageReady(Boolean(hit))
       setStatus(hit ? 'loaded' : 'empty')
       return
     }
 
+    if (!visible) {
+      setStatus('loading')
+      setUrl(null)
+      setImageReady(false)
+      return
+    }
+
     let cancelled = false
-    setStatus('loading')
-    setUrl(null)
-    setImageReady(false)
+    const assetUrl = tryAssetCoverUrl(coverPath)
+    if (assetUrl) {
+      setSourceKind('asset')
+      setUrl(assetUrl)
+      setImageReady(false)
+      setStatus('loaded')
+      return () => {
+        cancelled = true
+      }
+    }
 
-    void api
-      .bookCover(book.id)
-      .then((bytes) => {
-        if (cancelled) return
-        if (bytes.byteLength === 0) {
-          setCachedCover(cacheKey, null)
-          setUrl(null)
-          setStatus('empty')
-          return
-        }
-        const objectUrl = URL.createObjectURL(new Blob([bytes]))
-        setCachedCover(cacheKey, objectUrl)
-        setUrl(objectUrl)
-        setStatus('loaded')
-      })
-      .catch(() => {
-        if (cancelled) return
-        setCachedCover(cacheKey, null)
-        setUrl(null)
-        setStatus('empty')
-      })
-
+    loadViaIpc(cacheKey, book.id, () => cancelled)
     return () => {
       cancelled = true
     }
-  }, [book.id, cacheKey, hasCoverPath])
+  }, [book.id, cacheKey, coverPath, hasCoverPath, visible])
 
   if (status === 'loaded' && url) {
     return (
-      <div className="relative size-full overflow-hidden bg-muted/70">
+      <div ref={containerRef} className="relative size-full overflow-hidden bg-muted/70">
         <img
           src={url}
           alt=""
-          onLoad={() => setImageReady(true)}
+          decoding="async"
+          onLoad={() => {
+            if (activeKeyRef.current === cacheKey) {
+              setCachedCover(cacheKey, url)
+              setImageReady(true)
+            }
+          }}
+          onError={() => {
+            if (activeKeyRef.current !== cacheKey) return
+            if (sourceKind === 'asset') {
+              loadViaIpc(cacheKey, book.id, () => !mountedRef.current)
+              return
+            }
+            setCachedCover(cacheKey, null)
+            setUrl(null)
+            setImageReady(false)
+            setStatus('empty')
+          }}
           className={`size-full object-cover transition-opacity duration-300 ${
             imageReady ? 'opacity-100' : 'opacity-0'
           }`}
@@ -137,7 +228,7 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
   }
 
   if (status === 'loading') {
-    return <div className="size-full animate-pulse bg-muted/70" />
+    return <div ref={containerRef} className="size-full animate-pulse bg-muted/70" />
   }
 
   const palette = COVER_PALETTES[hashString(`${book.id}:${book.title}`) % COVER_PALETTES.length]

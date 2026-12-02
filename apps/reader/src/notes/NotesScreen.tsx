@@ -42,10 +42,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 import { CoverImage } from '../library/CoverImage'
+import { fetchBooks, readLibrarySnapshot } from '../library/libraryCache'
+import { fetchExcerpts, readCachedExcerpts } from '../lib/runtimeCache'
 import { DEFAULT_HIGHLIGHT_COLOR, HIGHLIGHT_COLORS } from '../lib/highlights'
 import { useLibraryRefresh } from '../lib/useLibraryRefresh'
 import {
@@ -120,8 +123,10 @@ function BookMiniCover({ book, size = 'sm' }: { book?: Book; size?: 'xs' | 'sm' 
 }
 
 export function NotesScreen({ initialBookId, onOpenBook }: Props) {
-  const [items, setItems] = useState<Excerpt[]>([])
-  const [books, setBooks] = useState<Book[]>([])
+  const [initialExcerpts] = useState(() => readCachedExcerpts())
+  const [items, setItems] = useState<Excerpt[]>(() => initialExcerpts ?? [])
+  const [books, setBooks] = useState<Book[]>(() => readLibrarySnapshot()?.books ?? [])
+  const [loaded, setLoaded] = useState(() => initialExcerpts !== null)
   const [query, setQuery] = useState('')
   const [selectedBookId, setSelectedBookId] = useState<string>(initialBookId ?? 'all')
   const [selectedColor, setSelectedColor] = useState<string>('all')
@@ -134,10 +139,14 @@ export function NotesScreen({ initialBookId, onOpenBook }: Props) {
   const [deleteTarget, setDeleteTarget] = useState<Excerpt | null>(null)
   const [sharingQuote, setSharingQuote] = useState<QuoteCardData | null>(null)
 
-  const reload = async () => {
-    const [nextItems, nextBooks] = await Promise.all([api.listExcerpts(), api.listBooks()])
+  const reload = async (forceBooks = true) => {
+    const [nextItems, nextBooks] = await Promise.all([
+      fetchExcerpts({ force: true }),
+      fetchBooks({ force: forceBooks }),
+    ])
     setItems(nextItems)
     setBooks(nextBooks)
+    setLoaded(true)
   }
 
   useEffect(() => {
@@ -145,10 +154,25 @@ export function NotesScreen({ initialBookId, onOpenBook }: Props) {
   }, [initialBookId])
 
   useEffect(() => {
-    void reload().catch((cause) => toast.error(String(cause)))
+    let active = true
+    void Promise.all([fetchExcerpts({ force: true }), fetchBooks()])
+      .then(([nextItems, nextBooks]) => {
+        if (!active) return
+        setItems(nextItems)
+        setBooks(nextBooks)
+      })
+      .catch((cause) => {
+        if (active) toast.error(String(cause))
+      })
+      .finally(() => {
+        if (active) setLoaded(true)
+      })
+    return () => {
+      active = false
+    }
   }, [])
 
-  useLibraryRefresh(reload)
+  useLibraryRefresh(() => reload(true))
 
   const booksById = useMemo(() => new Map(books.map((book) => [book.id, book])), [books])
 
@@ -341,7 +365,7 @@ export function NotesScreen({ initialBookId, onOpenBook }: Props) {
         note: editing.note.trim() || undefined,
         color: editing.color,
       })
-      const next = await api.listExcerpts()
+      const next = await fetchExcerpts({ force: true })
       setItems(next)
       setEditing(null)
       toast.success('已更新')
@@ -356,7 +380,7 @@ export function NotesScreen({ initialBookId, onOpenBook }: Props) {
     if (!deleteTarget) return
     try {
       await api.deleteExcerpt(deleteTarget.id)
-      const next = await api.listExcerpts()
+      const next = await fetchExcerpts({ force: true })
       setItems(next)
       setDeleteTarget(null)
       toast.success('书摘已删除')
@@ -383,6 +407,34 @@ export function NotesScreen({ initialBookId, onOpenBook }: Props) {
     : hasSearchOrFilters
       ? '当前筛选'
       : '全部'
+
+  if (!loaded && items.length === 0 && !activeSummary) {
+    return (
+      <main
+        aria-busy="true"
+        aria-label="正在加载笔记"
+        className="mx-auto max-w-5xl space-y-5 px-5 pt-4 pb-10 md:px-8 md:pt-5"
+      >
+        <header className="mb-4">
+          <h1 className="font-heading text-2xl font-semibold tracking-tight md:text-[1.75rem]">
+            笔记
+          </h1>
+        </header>
+        <div className="grid gap-4 md:grid-cols-[240px_minmax(0,1fr)]">
+          <div className="hidden space-y-2.5 md:block" aria-hidden="true">
+            {Array.from({ length: 4 }, (_, index) => (
+              <Skeleton key={index} className="h-14 w-full rounded-xl bg-muted/65" />
+            ))}
+          </div>
+          <div className="space-y-3" aria-hidden="true">
+            {Array.from({ length: 4 }, (_, index) => (
+              <Skeleton key={index} className="h-28 w-full rounded-2xl bg-muted/65" />
+            ))}
+          </div>
+        </div>
+      </main>
+    )
+  }
 
   if (items.length === 0 && !activeSummary) {
     return (

@@ -31,6 +31,12 @@ import { useReaderChrome } from './useReaderChrome'
 import { createReadingTimer } from './readingTimer'
 import { createWheelTurnState, wheelTurnDirection } from './wheelTurn'
 import { useLibraryRefresh } from '../lib/useLibraryRefresh'
+import { fetchBooks } from '../library/libraryCache'
+import {
+  fetchSettings,
+  readCachedReadingSettings,
+  saveSettingsCached,
+} from '../lib/settingsCache'
 import {
   appThemeForReadingTheme,
   isDarkReadingTheme,
@@ -83,7 +89,8 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
   const viewRef = useRef<FoliateViewElement | null>(null)
   const excerptsRef = useRef<Excerpt[]>([])
   const marksRevision = useRef(0)
-  const settingsRef = useRef<Settings>({})
+  const [settings, setSettings] = useState<Settings>(() => readCachedReadingSettings())
+  const settingsRef = useRef<Settings>(settings)
   const saveTimer = useRef<number>(0)
   const prepareTimer = useRef<number>(0)
   const turner = useRef<CapturedPageTurn | null>(null)
@@ -103,7 +110,6 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
   const [currentToc, setCurrentToc] = useState<TocItem>()
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([])
   const [excerpts, setExcerpts] = useState<Excerpt[]>([])
-  const [settings, setSettings] = useState<Settings>({})
   const [selection, setSelection] = useState<SelectionState | null>(null)
   const selectionRef = useRef<SelectionState | null>(null)
   const savingExcerpt = useRef(false)
@@ -198,7 +204,7 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
       settingsRef.current = next
       window.clearTimeout(saveTimer.current)
       saveTimer.current = window.setTimeout(() => {
-        void api.saveSettings(next)
+        void saveSettingsCached(next)
       }, 280)
       const view = viewRef.current
       if (view) {
@@ -285,7 +291,7 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
   useLibraryRefresh(async () => {
     await reloadMarks()
     if (preview) return
-    const remote = (await api.listBooks()).find((item) => item.id === book.id)
+    const remote = (await fetchBooks({ force: true })).find((item) => item.id === book.id)
     if (remote?.locator && remote.locator !== locator && remote.locator !== lastSuggestedLocator.current) {
       lastSuggestedLocator.current = remote.locator
       toast('阅读位置已有更新', {
@@ -401,7 +407,7 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
     const start = async () => {
       const targetLocator = initialLocator || book.locator
       const [loaded, source] = await Promise.all([
-        api.getSettings(),
+        fetchSettings(),
         openBookSource(book, targetLocator),
         loadFoliate(),
       ])
@@ -635,7 +641,7 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
   useEffect(() => {
     let stop: (() => void) | undefined
     void listen('settings-synced', () => {
-      void api.getSettings().then((next) => {
+      void fetchSettings({ force: true }).then((next) => {
         settingsRef.current = next
         setSettings(next)
         const view = viewRef.current

@@ -3,7 +3,8 @@ import { BookOpen, Copy } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { api } from '../api'
+import { type AppInfo } from '../api'
+import { fetchAppInfo, readCachedAppInfo } from '../lib/runtimeCache'
 import { UpdateStatus } from '../update/UpdateStatus'
 import { SettingGroup } from './SettingControls'
 
@@ -45,13 +46,13 @@ async function writeDiagnostics(text: string) {
 }
 
 export function AboutCard() {
-  const [info, setInfo] = useState<Awaited<ReturnType<typeof api.getAppInfo>> | null>(null)
+  const [info, setInfo] = useState<AppInfo | null>(() => readCachedAppInfo())
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
+    if (info) return
     let disposed = false
-    void api
-      .getAppInfo()
+    void fetchAppInfo()
       .then((result) => {
         if (!disposed) setInfo(result)
       })
@@ -61,7 +62,7 @@ export function AboutCard() {
     return () => {
       disposed = true
     }
-  }, [])
+  }, [info])
 
   const platform = info && platforms[info.platform]
   const fields = info

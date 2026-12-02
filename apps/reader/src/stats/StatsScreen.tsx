@@ -7,9 +7,12 @@ import {
   Flame,
   TrendingUp,
 } from 'lucide-react'
-import { api, type Book, type Session } from '../api'
+import { type Book, type Session } from '../api'
+import { Skeleton } from '@/components/ui/skeleton'
 import { buildReadingHeatmap, countReadingDays } from './readingDays'
 import { useLibraryRefresh } from '../lib/useLibraryRefresh'
+import { fetchBooks, readLibrarySnapshot } from '../library/libraryCache'
+import { fetchSessions, readCachedSessions } from '../lib/runtimeCache'
 import { CoverImage } from '../library/CoverImage'
 import { cn } from '@/lib/utils'
 
@@ -28,22 +31,36 @@ const HEATMAP_LEVEL_CLASS = [
 const WEEKDAY_LABELS = ['一', '', '三', '', '五', '', '日'] as const
 
 export function StatsScreen({ onOpenBook }: Props = {}) {
-  const [sessions, setSessions] = useState<Session[]>([])
-  const [books, setBooks] = useState<Book[]>([])
+  const [initialSessions] = useState(() => readCachedSessions())
+  const [sessions, setSessions] = useState<Session[]>(() => initialSessions ?? [])
+  const [books, setBooks] = useState<Book[]>(() => readLibrarySnapshot()?.books ?? [])
+  const [loaded, setLoaded] = useState(() => initialSessions !== null)
 
   useEffect(() => {
-    void Promise.all([api.listSessions(), api.listBooks()]).then(
-      ([nextSessions, nextBooks]) => {
+    let active = true
+    void Promise.all([fetchSessions({ force: true }), fetchBooks()])
+      .then(([nextSessions, nextBooks]) => {
+        if (!active) return
         setSessions(nextSessions)
         setBooks(nextBooks)
-      },
-    )
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setLoaded(true)
+      })
+    return () => {
+      active = false
+    }
   }, [])
 
   useLibraryRefresh(async () => {
-    const [nextSessions, nextBooks] = await Promise.all([api.listSessions(), api.listBooks()])
+    const [nextSessions, nextBooks] = await Promise.all([
+      fetchSessions({ force: true }),
+      fetchBooks({ force: true }),
+    ])
     setSessions(nextSessions)
     setBooks(nextBooks)
+    setLoaded(true)
   })
 
   const booksById = useMemo(() => new Map(books.map((book) => [book.id, book])), [books])
@@ -151,12 +168,22 @@ export function StatsScreen({ onOpenBook }: Props = {}) {
                 </span>
               </div>
               <div className="flex items-baseline gap-1">
-                <span className="font-heading text-3xl font-semibold tracking-tight tabular-nums text-foreground">
-                  {card.value}
-                </span>
-                <span className="text-xs font-medium text-muted-foreground">{card.unit}</span>
+                {loaded ? (
+                  <>
+                    <span className="font-heading text-3xl font-semibold tracking-tight tabular-nums text-foreground">
+                      {card.value}
+                    </span>
+                    <span className="text-xs font-medium text-muted-foreground">{card.unit}</span>
+                  </>
+                ) : (
+                  <Skeleton className="h-9 w-16 bg-muted/70" />
+                )}
               </div>
-              <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">{card.subtext}</p>
+              {loaded ? (
+                <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">{card.subtext}</p>
+              ) : (
+                <Skeleton className="mt-1.5 h-3 w-20 bg-muted/55" />
+              )}
             </div>
           )
         })}
@@ -235,7 +262,20 @@ export function StatsScreen({ onOpenBook }: Props = {}) {
           ) : null}
         </div>
 
-        {byBook.length === 0 ? (
+        {!loaded ? (
+          <div aria-busy="true" aria-label="正在加载阅读时长排行" className="space-y-3.5">
+            {Array.from({ length: 3 }, (_, index) => (
+              <div key={index} aria-hidden="true" className="flex items-center gap-3.5 p-2 -mx-2">
+                <Skeleton className="h-4 w-4 rounded bg-muted/60" />
+                <Skeleton className="h-11 w-8 shrink-0 rounded-[3px] bg-muted/70" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <Skeleton className="h-4 w-1/3 max-w-44 bg-muted/70" />
+                  <Skeleton className="h-1.5 w-full rounded-full bg-muted/60" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : byBook.length === 0 ? (
           <div className="py-10 text-center text-xs text-muted-foreground">
             暂无阅读时长数据，打开一本书开始阅读吧。
           </div>

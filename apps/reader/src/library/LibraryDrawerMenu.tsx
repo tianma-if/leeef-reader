@@ -22,6 +22,11 @@ import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
 import { api, isMobile, type SettingsSyncStatus } from '../api'
 import { syncReadingThemeWithAppMode } from '../lib/appTheme'
+import {
+  fetchSyncStatus,
+  readCachedSyncStatus,
+  writeCachedSyncStatus,
+} from '../lib/runtimeCache'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -58,7 +63,9 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
   const desktop = !isMobile()
   const { theme = 'system', systemTheme, setTheme } = useTheme()
   const [open, setOpen] = useState(false)
-  const [syncStatus, setSyncStatus] = useState<SettingsSyncStatus | null>(null)
+  const [syncStatus, setSyncStatus] = useState<SettingsSyncStatus | null>(() =>
+    readCachedSyncStatus(),
+  )
   const [syncing, setSyncing] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
   const [alwaysOnTop, setAlwaysOnTop] = useState(false)
@@ -74,8 +81,7 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
     if (!open) return
     let disposed = false
 
-    void api
-      .settingsSyncStatus()
+    void fetchSyncStatus({ force: true })
       .then((status) => {
         if (!disposed) setSyncStatus(status)
       })
@@ -133,6 +139,7 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
     setSyncing(true)
     try {
       const next = await api.settingsSyncNow()
+      writeCachedSyncStatus(next)
       setSyncStatus(next)
       toast.success('多端同步已完成')
     } catch (error) {

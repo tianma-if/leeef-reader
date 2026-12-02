@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useTheme } from 'next-themes'
-import { api, isMobile } from '../api'
+import { isMobile } from '../api'
+import { fetchSettings, saveSettingsCached } from './settingsCache'
 import { THEMES, isThemeName, type ThemeName } from '../reader/bookStyles'
 
 export type AppThemeMode = 'system' | 'light' | 'dark'
@@ -106,11 +107,11 @@ export async function syncReadingThemeWithAppMode(
   systemTheme?: string,
 ): Promise<ThemeName> {
   const resolved = resolveAppThemeMode(mode, systemTheme)
-  const settings = await api.getSettings()
+  const settings = await fetchSettings()
   rememberReadingTheme(settings.theme)
   const target = readingThemeForAppMode(resolved, settings.theme)
   if (settings.theme !== target) {
-    await api.saveSettings({ ...settings, theme: target })
+    await saveSettingsCached({ ...settings, theme: target })
   }
   return target
 }
@@ -135,8 +136,7 @@ export function AppThemeCoordinator() {
   // without an explicit app theme preference yet.
   useEffect(() => {
     let disposed = false
-    void api
-      .getSettings()
+    void fetchSettings()
       .then((settings) => {
         if (disposed || !settings.theme) return
         rememberReadingTheme(settings.theme)
@@ -160,8 +160,7 @@ export function AppThemeCoordinator() {
   useEffect(() => {
     let disposed = false
     const subscription = listen('settings-synced', () => {
-      void api
-        .getSettings()
+      void fetchSettings({ force: true })
         .then((settings) => {
           if (disposed || !settings.theme) return
           rememberReadingTheme(settings.theme)

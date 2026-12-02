@@ -20,6 +20,19 @@ import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
 import { api, isMobile, type EdgeEverNotebook, type Settings, type SettingsSyncStatus } from '../api'
 import { hasAiCredentials } from '../ai/provider'
+import {
+  fetchSettings,
+  readCachedReadingSettings,
+  readCachedSettings,
+  saveSettingsCached,
+} from '../lib/settingsCache'
+import {
+  fetchEdgeEverNotebooks,
+  fetchSyncStatus,
+  readCachedEdgeEverNotebooks,
+  readCachedSyncStatus,
+  writeCachedSyncStatus,
+} from '../lib/runtimeCache'
 import { prepareEdgeEverExcerptChapters } from '../reader/excerptChapters'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -196,37 +209,56 @@ export function SettingsScreen({
   const desktop = !isMobile()
   const { theme: appTheme, systemTheme, setTheme: setAppTheme } = useTheme()
   const [section, setSection] = useState<SettingsSection>(initialSection)
-  const [value, setValue] = useState<Settings>({})
+  const [initialFullSettings] = useState(() => readCachedSettings())
+  const [value, setValue] = useState<Settings>(
+    () => initialFullSettings ?? readCachedReadingSettings(),
+  )
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [syncStatus, setSyncStatus] = useState<SettingsSyncStatus | null>(null)
+  const [syncStatus, setSyncStatusState] = useState<SettingsSyncStatus | null>(() =>
+    readCachedSyncStatus(),
+  )
   const [edgeEverBusy, setEdgeEverBusy] = useState(false)
-  const [edgeEverNotebooks, setEdgeEverNotebooks] = useState<EdgeEverNotebook[]>([])
+  const [edgeEverNotebooks, setEdgeEverNotebooks] = useState<EdgeEverNotebook[]>(
+    () => readCachedEdgeEverNotebooks() ?? [],
+  )
   const autoSaveTimer = useRef<number | undefined>(undefined)
-  const persistedRef = useRef<Settings>({})
+  const persistedRef = useRef<Settings>(initialFullSettings ?? {})
+  const settingsLoadedRef = useRef(initialFullSettings !== null)
+
+  const setSyncStatus = (status: SettingsSyncStatus) => {
+    writeCachedSyncStatus(status)
+    setSyncStatusState(status)
+  }
 
   useEffect(() => {
     setSection(initialSection)
   }, [initialSection])
 
   useEffect(() => {
-    void api
-      .getSettings()
+    let disposed = false
+    void fetchSettings()
       .then((settings) => {
+        if (disposed) return
+        settingsLoadedRef.current = true
         persistedRef.current = settings
         setValue(settings)
         if (desktop && settings.edgeEverEnabled) {
-          void api.edgeEverNotebooks().then(setEdgeEverNotebooks).catch(() => undefined)
+          void fetchEdgeEverNotebooks()
+            .then((notebooks) => {
+              if (!disposed) setEdgeEverNotebooks(notebooks)
+            })
+            .catch(() => undefined)
         }
       })
       .catch(() => undefined)
-    let disposed = false
     let statusEvents = 0
     let unlistenStatus: UnlistenFn | undefined
     let unlistenSettings: UnlistenFn | undefined
     void listen<SettingsSyncStatus>('settings-sync-status', (event) => {
       statusEvents++
-      if (!disposed) setSyncStatus(event.payload)
+      writeCachedSyncStatus(event.payload)
+      if (!disposed) setSyncStatusState(event.payload)
     })
       .then((stop) => {
         if (disposed) {
@@ -235,18 +267,18 @@ export function SettingsScreen({
         }
         unlistenStatus = stop
         const observed = statusEvents
-        void api
-          .settingsSyncStatus()
+        void fetchSyncStatus({ force: true })
           .then((status) => {
-            if (!disposed && observed === statusEvents) setSyncStatus(status)
+            if (!disposed && observed === statusEvents) setSyncStatusState(status)
           })
           .catch((cause) => toast.error(`无法读取同步状态：${String(cause)}`))
       })
       .catch((cause) => toast.error(`无法订阅同步状态：${String(cause)}`))
     void listen('settings-synced', () => {
-      void api
-        .getSettings()
+      void fetchSettings({ force: true })
         .then((settings) => {
+          if (disposed) return
+          settingsLoadedRef.current = true
           persistedRef.current = settings
           setValue(settings)
           setDirty(false)
@@ -274,9 +306,15 @@ export function SettingsScreen({
     persistedRef.current = { ...persistedRef.current, ...next }
     setValue((current) => ({ ...current, ...next }))
     window.clearTimeout(autoSaveTimer.current)
-    const snapshot = persistedRef.current
     autoSaveTimer.current = window.setTimeout(() => {
-      void api.saveSettings(snapshot).catch((cause) => toast.error(String(cause)))
+      const save = async () => {
+        const base = settingsLoadedRef.current ? persistedRef.current : await fetchSettings()
+        settingsLoadedRef.current = true
+        const snapshot = { ...base, ...persistedRef.current }
+        persistedRef.current = snapshot
+        await saveSettingsCached(snapshot)
+      }
+      void save().catch((cause) => toast.error(String(cause)))
     }, 350)
   }
 
@@ -284,13 +322,13 @@ export function SettingsScreen({
     window.clearTimeout(autoSaveTimer.current)
     setSaving(true)
     const nextValue = value
-    void api
-      .saveSettings(nextValue)
+    void saveSettingsCached(nextValue)
       .then(async () => {
+        settingsLoadedRef.current = true
         persistedRef.current = nextValue
         setDirty(false)
-        const status = await api.settingsSyncStatus()
-        setSyncStatus(status)
+        const status = await fetchSyncStatus({ force: true })
+        setSyncStatusState(status)
         toast.success(status.autoSync && status.paired ? '设置已保存，正在同步' : '设置已保存')
       })
       .catch((cause) => toast.error(String(cause)))
@@ -793,7 +831,7 @@ export function SettingsScreen({
                 >
                   <LibraryHistory
                     onRestored={() => {
-                      void api.settingsSyncStatus().then(setSyncStatus).catch(() => undefined)
+                      void fetchSyncStatus({ force: true }).then(setSyncStatusState).catch(() => undefined)
                     }}
                   />
                 </SettingRow>
@@ -941,8 +979,7 @@ export function SettingsScreen({
                       disabled={edgeEverBusy}
                       onClick={() => {
                         setEdgeEverBusy(true)
-                        void api
-                          .edgeEverNotebooks(value)
+                        void fetchEdgeEverNotebooks({ draft: value })
                           .then(setEdgeEverNotebooks)
                           .then(() => api.edgeEverTest(value))
                           .then((result) => toast.success(result.message))
@@ -965,8 +1002,9 @@ export function SettingsScreen({
                         setEdgeEverBusy(true)
                         const nextValue = value
                         void prepareEdgeEverExcerptChapters()
-                          .then(() => api.saveSettings(nextValue))
+                          .then(() => saveSettingsCached(nextValue))
                           .then(() => {
+                            settingsLoadedRef.current = true
                             persistedRef.current = nextValue
                             setDirty(false)
                             return api.edgeEverSyncAll()

@@ -1,0 +1,126 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { api, type Settings } from '../api'
+import {
+  READING_SETTINGS_STORAGE_KEY,
+  extractPersistedReadingSettings,
+  fetchSettings,
+  readCachedReadingSettings,
+  readCachedSettings,
+  resetSettingsCacheForTest,
+  saveSettingsCached,
+  writeCachedSettings,
+} from './settingsCache'
+
+function makeMemoryStorage() {
+  const map = new Map<string, string>()
+  return {
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      map.set(key, value)
+    },
+    removeItem: (key: string) => {
+      map.delete(key)
+    },
+  }
+}
+
+afterEach(() => {
+  resetSettingsCacheForTest()
+  vi.restoreAllMocks()
+})
+
+describe('settingsCache persistence safety', () => {
+  it('persists only non-sensitive reading appearance fields and strips credentials', () => {
+    const storage = makeMemoryStorage()
+    const fullSettings: Settings = {
+      theme: 'night',
+      fontSize: 19,
+      lineHeight: 1.8,
+      fontFamily: 'noto-serif-sc',
+      flow: 'paginated',
+      columns: 2,
+      aiEndpoint: 'https://api.openai.com/v1',
+      aiKey: 'sk-secret-key',
+      aiModel: 'gpt-5',
+      syncPassword: 'secret-password',
+      syncSecretKey: 'secret-s3-key',
+      edgeEverToken: 'secret-edgeever-token',
+    }
+
+    writeCachedSettings(fullSettings, storage)
+
+    const raw = storage.getItem(READING_SETTINGS_STORAGE_KEY)
+    expect(raw).not.toBeNull()
+    expect(raw).not.toContain('sk-secret-key')
+    expect(raw).not.toContain('secret-password')
+    expect(raw).not.toContain('secret-s3-key')
+    expect(raw).not.toContain('secret-edgeever-token')
+    expect(raw).not.toContain('openai.com')
+
+    const restored = readCachedReadingSettings(storage)
+    expect(restored).toEqual({
+      theme: 'night',
+      fontSize: 19,
+      lineHeight: 1.8,
+      fontFamily: 'noto-serif-sc',
+      flow: 'paginated',
+      columns: 2,
+    })
+  })
+
+  it('ignores malformed storage payloads gracefully', () => {
+    const storage = makeMemoryStorage()
+    storage.setItem(READING_SETTINGS_STORAGE_KEY, '{broken')
+    expect(readCachedReadingSettings(storage)).toEqual({})
+
+    storage.setItem(
+      READING_SETTINGS_STORAGE_KEY,
+      JSON.stringify({ version: 99, settings: { theme: 'night' } }),
+    )
+    expect(readCachedReadingSettings(storage)).toEqual({})
+  })
+
+  it('extractPersistedReadingSettings whitelists only display keys', () => {
+    const extracted = extractPersistedReadingSettings({
+      theme: 'sepia',
+      chinese: 'simplified',
+      aiKey: 'should-not-pass',
+      syncAccessKey: 'should-not-pass',
+    })
+    expect(extracted).toEqual({ theme: 'sepia', chinese: 'simplified' })
+  })
+})
+
+describe('settingsCache deduplication and updates', () => {
+  it('deduplicates concurrent getSettings calls and caches full settings in memory', async () => {
+    let resolveSettings!: (value: Settings) => void
+    const spy = vi.spyOn(api, 'getSettings').mockImplementation(
+      () => new Promise<Settings>((resolve) => {
+        resolveSettings = resolve
+      }),
+    )
+
+    const first = fetchSettings()
+    const second = fetchSettings()
+    expect(spy).toHaveBeenCalledTimes(1)
+
+    const expected: Settings = { theme: 'charcoal', aiKey: 'sk-live' }
+    resolveSettings(expected)
+
+    const [a, b] = await Promise.all([first, second])
+    expect(a).toEqual(expected)
+    expect(b).toEqual(expected)
+    expect(readCachedSettings()).toEqual(expected)
+    expect(readCachedReadingSettings()).toEqual(expected)
+  })
+
+  it('updates cached settings after saveSettingsCached', async () => {
+    const saveSpy = vi.spyOn(api, 'saveSettings').mockResolvedValue(undefined)
+    const next: Settings = { theme: 'paper', fontSize: 18 }
+
+    await saveSettingsCached(next)
+
+    expect(saveSpy).toHaveBeenCalledWith(next)
+    expect(readCachedSettings()).toEqual(next)
+  })
+})

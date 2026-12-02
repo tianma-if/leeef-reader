@@ -6,18 +6,35 @@ import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { cn } from '@/lib/utils'
 import { api, type McpStatus } from '../api'
+import {
+  fetchMcpStatus,
+  readCachedMcpStatus,
+  writeCachedMcpStatus,
+} from '../lib/runtimeCache'
 import { SettingGroup, SettingRow } from './SettingControls'
 
 const MCP_SERVER_NAME = import.meta.env.DEV ? 'leeef-reader-dev' : 'leeef-reader'
 
 export function McpSettings() {
-  const [status, setStatus] = useState<McpStatus | null>(null)
+  const [status, setStatus] = useState<McpStatus | null>(() => readCachedMcpStatus())
   const [busy, setBusy] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
   const [configOpen, setConfigOpen] = useState(false)
 
   useEffect(() => {
-    void api.mcpStatus().then(setStatus).catch(() => setLoadFailed(true))
+    let active = true
+    void fetchMcpStatus({ force: true })
+      .then((next) => {
+        if (!active) return
+        setStatus(next)
+        setLoadFailed(false)
+      })
+      .catch(() => {
+        if (active && !readCachedMcpStatus()) setLoadFailed(true)
+      })
+    return () => {
+      active = false
+    }
   }, [])
 
   const config =
@@ -40,7 +57,9 @@ export function McpSettings() {
   const changeService = async (enable: boolean) => {
     setBusy(true)
     try {
-      setStatus(await (enable ? api.mcpStart() : api.mcpStop()))
+      const next = await (enable ? api.mcpStart() : api.mcpStop())
+      writeCachedMcpStatus(next)
+      setStatus(next)
     } catch (cause) {
       toast.error(`${enable ? '无法启动' : '无法停用'} MCP 服务：${String(cause)}`)
     } finally {
