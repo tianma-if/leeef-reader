@@ -80,21 +80,37 @@ const getElementText = el => normalizeWhitespace(el?.textContent)
 const childGetter = (doc, ns) => {
     // ignore the namespace if it doesn't appear in document at all
     const useNS = doc.lookupNamespaceURI(null) === ns || doc.lookupPrefix(ns)
-    const f = useNS
-        ? (el, name) => el => el.namespaceURI === ns && el.localName === name
-        : (el, name) => el => el.localName === name
+    const match = useNS
+        ? (el, name) => el.namespaceURI === ns && el.localName === name
+        : (el, name) => el.localName === name
     return {
-        $: (el, name) => [...el.children].find(f(el, name)),
-        $$: (el, name) => [...el.children].filter(f(el, name)),
+        $: (el, name) => {
+            for (let child = el.firstElementChild; child; child = child.nextElementSibling)
+                if (match(child, name)) return child
+        },
+        $$: (el, name) => {
+            const results = []
+            for (let child = el.firstElementChild; child; child = child.nextElementSibling)
+                if (match(child, name)) results.push(child)
+            return results
+        },
         $$$: useNS
-            ? (el, name) => [...el.getElementsByTagNameNS(ns, name)]
-            : (el, name) => [...el.getElementsByTagName(name)],
+            ? (el, name) => Array.from(el.getElementsByTagNameNS(ns, name))
+            : (el, name) => Array.from(el.getElementsByTagName(name)),
     }
 }
+
+const SIMPLE_REL_PATH = /^[^:?#%/\\][^:?#%\\]*$/
 
 const resolveURL = (url, relativeTo) => {
     try {
         if (relativeTo.includes(':')) return new URL(url, relativeTo)
+        if (url && SIMPLE_REL_PATH.test(url)
+            && !url.startsWith('.') && !url.includes('/.')
+            && !relativeTo.includes('%')) {
+            const slash = relativeTo.lastIndexOf('/')
+            return slash >= 0 ? relativeTo.slice(0, slash + 1) + url : url
+        }
         // the base needs to be a valid URL, so set a base URL and then remove it
         const root = 'https://invalid.invalid/'
         const obj = new URL(url, root + relativeTo)

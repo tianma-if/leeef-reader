@@ -12,7 +12,7 @@ import {
 import { api, isAndroid, isMacOS, type Book, type ReadingDestination } from './api'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { mountReadingFont } from './reader/fontLoader'
+import { preloadReadingFont } from './reader/fontLoader'
 import { LibraryScreen } from './library/LibraryScreen'
 import {
   LAST_OPENED_BOOK_STORAGE_KEY,
@@ -55,7 +55,9 @@ function App() {
   const macDesktop = isMacOS()
 
   useEffect(() => {
-    void mountReadingFont(document, 'noto-serif-sc').catch(() => undefined)
+    void api.getSettings()
+      .then((settings) => preloadReadingFont(settings.fontFamily))
+      .catch(() => preloadReadingFont('noto-serif-sc'))
   }, [])
 
   const openBook = (book: Book, locator?: string) => {
@@ -154,7 +156,11 @@ function App() {
   }, [])
 
   useEffect(() => {
-    const hrefs = ['/vendor/foliate-js/view.js', '/vendor/foliate-js/paginator.js']
+    const hrefs = [
+      '/vendor/foliate-js/view.js',
+      '/vendor/foliate-js/paginator.js',
+      '/vendor/foliate-js/epub.js',
+    ]
     for (const href of hrefs) {
       if (document.querySelector(`link[href="${href}"]`)) continue
       const link = document.createElement('link')

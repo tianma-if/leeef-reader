@@ -3,6 +3,22 @@ import { txtToEpub } from '../lib/txtToEpub'
 
 let foliateLoaded: Promise<void> | undefined
 
+type EpubLoader = {
+  loadText: (name: string) => Promise<string | null>
+  loadBlob: (name: string, type?: string) => Promise<Blob | null>
+  getSize: (name: string) => number
+}
+
+type EpubModule = {
+  EPUB: new (loader: EpubLoader) => { init: () => Promise<FoliateBook> }
+}
+
+const EPUB_MODULE_URL = '/vendor/foliate-js/epub.js'
+let epubModuleLoaded: Promise<EpubModule> | undefined
+
+const loadEpubModule = () =>
+  (epubModuleLoaded ??= import(/* @vite-ignore */ EPUB_MODULE_URL) as Promise<EpubModule>)
+
 export function loadFoliate() {
   if (customElements.get('foliate-view')) return Promise.resolve()
   foliateLoaded ??= new Promise<void>((resolve, reject) => {
@@ -18,6 +34,49 @@ export function loadFoliate() {
     document.head.append(script)
   })
   return foliateLoaded
+}
+
+export async function createNativeEpubLoader(
+  bookId: string,
+  bootstrap: { sizes: Record<string, number>; prefetched: Record<string, string> },
+): Promise<EpubLoader> {
+  const { sizes } = bootstrap
+  const prefetched = new Map(Object.entries(bootstrap.prefetched))
+  const decoder = new TextDecoder()
+  return {
+    loadText: async (name: string) => {
+      if (!(name in sizes)) return null
+      const hit = prefetched.get(name)
+      if (hit !== undefined) return hit
+      const bytes = await api.readEpubEntry(bookId, name)
+      return decoder.decode(bytes)
+    },
+    loadBlob: async (name: string, type?: string) => {
+      if (!(name in sizes)) return null
+      const hit = prefetched.get(name)
+      if (hit !== undefined) return new Blob([hit], { type })
+      const bytes = await api.readEpubEntry(bookId, name)
+      return new Blob([bytes], { type })
+    },
+    getSize: (name: string) => sizes[name] ?? 0,
+  }
+}
+
+export async function openBookSource(book: Book, locator?: string | null): Promise<File | FoliateBook> {
+  const type = book.mediaType || 'application/epub+zip'
+  if (type === 'application/epub+zip' && typeof DOMParser !== 'undefined') {
+    try {
+      const [bootstrap, epubMod] = await Promise.all([
+        api.openEpub(book.id, locator),
+        loadEpubModule(),
+      ])
+      const loader = await createNativeEpubLoader(book.id, bootstrap)
+      return await new epubMod.EPUB(loader).init()
+    } catch {
+      // Fall back to reading the full file if the native EPUB cache path fails.
+    }
+  }
+  return loadBookSource(book)
 }
 
 export async function loadBookSource(book: Book) {

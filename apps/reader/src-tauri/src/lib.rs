@@ -100,7 +100,12 @@ fn import_book(state: State<AppState>, payload: ImportPayload) -> Result<db::Boo
 }
 
 #[tauri::command]
-fn delete_book(state: State<AppState>, id: String) -> Result<(), String> {
+fn delete_book(
+    state: State<AppState>,
+    epub_cache: State<epub::EpubCache>,
+    id: String,
+) -> Result<(), String> {
+    epub_cache.close(&id);
     db::delete_book(&state, &id)
 }
 
@@ -125,6 +130,35 @@ fn update_book(
 #[tauri::command]
 fn book_bytes(state: State<AppState>, id: String) -> Result<Response, String> {
     Ok(Response::new(db::book_bytes(&state, &id)?))
+}
+
+#[tauri::command]
+fn open_epub(
+    state: State<AppState>,
+    epub_cache: State<epub::EpubCache>,
+    id: String,
+    locator: Option<String>,
+) -> Result<Response, String> {
+    let path = db::book_file_path(&state, &id)?;
+    let bootstrap = epub_cache.open(&id, &path, locator.as_deref())?;
+    let bytes = serde_json::to_vec(&bootstrap).map_err(|e| e.to_string())?;
+    Ok(Response::new(bytes))
+}
+
+#[tauri::command]
+fn read_epub_entry(
+    state: State<AppState>,
+    epub_cache: State<epub::EpubCache>,
+    id: String,
+    name: String,
+) -> Result<Response, String> {
+    let bytes = epub_cache.read_entry(&id, || db::book_file_path(&state, &id), &name)?;
+    Ok(Response::new(bytes))
+}
+
+#[tauri::command]
+fn close_epub(epub_cache: State<epub::EpubCache>, id: String) {
+    epub_cache.close(&id);
 }
 
 #[tauri::command]
@@ -618,6 +652,7 @@ pub fn run() {
             app.manage(mcp::McpHandle::restore(&state, Some(app.handle().clone())));
             app.manage(state);
             app.manage(runtime);
+            app.manage(epub::EpubCache::default());
             app.manage(reading_links::PendingReadingLink::default());
             #[cfg(desktop)]
             reading_links::listen(app.handle())?;
@@ -630,6 +665,9 @@ pub fn run() {
             delete_book,
             update_book,
             book_bytes,
+            open_epub,
+            read_epub_entry,
+            close_epub,
             book_cover,
             reveal_book,
             save_progress,

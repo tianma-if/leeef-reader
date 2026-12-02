@@ -228,6 +228,19 @@ export const api = {
     invoke('update_book', { id, title: title ?? null, author: author ?? null, rating: rating ?? null }),
   bookBytes: async (id: string) =>
     asBytes(await invoke<ArrayBuffer | number[]>('book_bytes', { id })),
+  openEpub: async (id: string, locator?: string | null) => {
+    const raw = await invoke<ArrayBuffer | number[]>('open_epub', {
+      id,
+      locator: locator ?? null,
+    })
+    return JSON.parse(new TextDecoder().decode(asBytes(raw))) as {
+      sizes: Record<string, number>
+      prefetched: Record<string, string>
+    }
+  },
+  readEpubEntry: async (id: string, name: string) =>
+    asBytes(await invoke<ArrayBuffer | number[]>('read_epub_entry', { id, name })),
+  closeEpub: (id: string) => invoke<void>('close_epub', { id }),
   bookCover: async (id: string) =>
     asBytes(await invoke<ArrayBuffer | number[]>('book_cover', { id })),
   revealBook: (id: string) => invoke<void>('reveal_book', { id }),

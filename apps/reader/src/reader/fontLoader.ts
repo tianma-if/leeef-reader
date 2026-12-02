@@ -16,6 +16,13 @@ const loadBuffer = (file: string) => {
   return pending
 }
 
+export const preloadReadingFont = (fontFamily?: string) => {
+  const font = resolveFont(fontFamily)
+  for (const file of font.files) {
+    void loadBuffer(file).catch(() => undefined)
+  }
+}
+
 export const mountReadingFont = async (doc: Document, fontFamily?: string) => {
   const font = resolveFont(fontFamily)
   if (!font.files.length || !font.family) return

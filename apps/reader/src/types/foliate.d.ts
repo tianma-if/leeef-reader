@@ -18,8 +18,14 @@ declare global {
     prevSection?: () => void | Promise<void>
   }
 
+  interface FoliateBook {
+    metadata?: { title?: unknown; author?: unknown }
+    toc?: TocItem[]
+    destroy?: () => void | Promise<void>
+  }
+
   interface FoliateViewElement extends HTMLElement {
-    open: (book: File | string) => Promise<void>
+    open: (book: File | string | FoliateBook) => Promise<void>
     close: () => void
     init: (options: {
       lastLocation?: string | null

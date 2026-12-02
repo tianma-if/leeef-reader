@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, startTransition, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { listen } from '@tauri-apps/api/event'
@@ -13,10 +13,10 @@ import {
   type Settings,
 } from '../api'
 import { applyReadingFont, applyViewLayout, highlightDraw, labelOf, themeOf, usesCapturedSlide } from './bookStyles'
-import { loadBookSource, loadFoliate } from './bookSource'
+import { loadFoliate, openBookSource } from './bookSource'
 import { cacheExcerptChapters, excerptChapter } from './excerptChapters'
 import { normalizeSelectedText } from './selectionText'
-import { mountReadingFont } from './fontLoader'
+import { preloadReadingFont } from './fontLoader'
 import { CapturedPageTurn } from './capturedTurn'
 import { TurnQueue } from './turnQueue'
 import { ReaderChrome } from './ReaderChrome'
@@ -399,15 +399,16 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
     const readingInterval = window.setInterval(flushReadingTime, 30_000)
 
     const start = async () => {
+      const targetLocator = initialLocator || book.locator
       const [loaded, source] = await Promise.all([
         api.getSettings(),
-        loadBookSource(book),
+        openBookSource(book, targetLocator),
         loadFoliate(),
       ])
       if (cancelled) return
       settingsRef.current = loaded
       setSettings(loaded)
-      void mountReadingFont(document, loaded.fontFamily).catch(() => undefined)
+      preloadReadingFont(loaded.fontFamily)
       await waitForSize(host)
       if (cancelled) return
       view = document.createElement('foliate-view')
@@ -583,19 +584,19 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
           .catch(console.warn)
       }
       applyViewLayout(view, loaded, mobile)
-      void applyReadingFont(view, loaded)
-      setToc(view.book?.toc ?? [])
       const metaTitle = view.book?.metadata?.title
       if (typeof metaTitle === 'string' && metaTitle.trim()) setTitle(metaTitle)
       await view.init({
-        lastLocation: initialLocator || book.locator,
-        showTextStart: !(initialLocator || book.locator),
+        lastLocation: targetLocator,
+        showTextStart: !targetLocator,
       })
       paintHighlights(view)
       if (!cancelled) {
         setStatus('')
         ready = true
         readingTimer.setActive(!preview && document.visibilityState === 'visible')
+        const tocItems = view.book?.toc ?? []
+        startTransition(() => setToc(tocItems))
       }
     }
 
@@ -624,8 +625,10 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
       getTurner().dispose()
       turner.current = null
       viewRef.current = null
+      void view?.book?.destroy?.()
       view?.close()
       view?.remove()
+      void api.closeEpub(book.id).catch(() => undefined)
     }
   }, [book.id, initialLocator, preview, clearSelection, updateSelection])
 
