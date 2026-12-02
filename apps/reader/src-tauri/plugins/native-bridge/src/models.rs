@@ -71,3 +71,10 @@ pub struct NativeDeviceInfo {
     pub model: Option<String>,
     pub os_version: Option<String>,
 }
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetSystemBarsRequest {
+    pub background: String,
+    pub dark: bool,
+}

@@ -16,6 +16,11 @@ class SaveTextFileArgs: Decodable {
   let content: String
 }
 
+class SetSystemBarsArgs: Decodable {
+  let background: String
+  let dark: Bool
+}
+
 class NativeBridgePlugin: Plugin {
   private weak var webView: WKWebView?
   private var appStoreURL = URL(string: "https://apps.apple.com/app/id6805425493")!
@@ -231,6 +236,29 @@ class NativeBridgePlugin: Plugin {
 
   @objc public func open_mobile_store(_ invoke: Invoke) {
     openAppStore(invoke)
+  }
+
+  @objc public func set_system_bars(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(SetSystemBarsArgs.self) else {
+      return invoke.reject("Invalid system bar arguments")
+    }
+    DispatchQueue.main.async { [weak self] in
+      if let color = Self.parseHexColor(args.background) {
+        self?.webView?.backgroundColor = color
+        self?.webView?.scrollView.backgroundColor = color
+        self?.webView?.window?.backgroundColor = color
+      }
+      invoke.resolve()
+    }
+  }
+
+  private static func parseHexColor(_ raw: String) -> UIColor? {
+    let hex = raw.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+    guard hex.count == 6, let value = UInt64(hex, radix: 16) else { return nil }
+    let r = CGFloat((value >> 16) & 0xff) / 255.0
+    let g = CGFloat((value >> 8) & 0xff) / 255.0
+    let b = CGFloat(value & 0xff) / 255.0
+    return UIColor(red: r, green: g, blue: b, alpha: 1.0)
   }
 
   private func openAppStore(_ invoke: Invoke) {

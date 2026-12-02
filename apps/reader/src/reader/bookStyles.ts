@@ -6,7 +6,7 @@ export const THEMES = {
   paper: { fg: '#292b29', bg: '#fbf8f1', name: '纸张', dark: false },
   snow: { fg: '#1f2328', bg: '#ffffff', name: '素白', dark: false },
   sepia: { fg: '#5b4636', bg: '#f4ecd8', name: '护眼', dark: false },
-  sage: { fg: '#253528', bg: '#e6efe2', name: '豆沙绿', dark: false },
+  sage: { fg: '#232815', bg: '#d6dbbd', name: '豆沙绿', dark: false },
   mist: { fg: '#263238', bg: '#eceff1', name: '冷灰', dark: false },
   blush: { fg: '#3f2c2c', bg: '#f7eceb', name: '浅樱', dark: false },
   charcoal: { fg: '#cfd4dc', bg: '#25272a', name: '深灰', dark: true },
@@ -27,9 +27,21 @@ export const resolveThemeName = (theme: unknown): ThemeName =>
   isThemeName(theme) ? theme : 'paper'
 
 export const DEFAULT_FONT_SIZE = 18
-export const DEFAULT_LINE_HEIGHT = 1.65
+export const DEFAULT_LINE_HEIGHT = 1.7
+export const DEFAULT_PARAGRAPH_SPACING = 0.8
+export const DEFAULT_PAGE_MARGIN = 6
 export const DEFAULT_FONT_FAMILY = 'noto-serif-sc'
-export const PAGE_MARGIN_PX = { mobile: 16, desktop: 44 } as const
+export const PAGE_MARGIN_PX = { mobile: 44, desktop: 48 } as const
+
+export const resolveParagraphSpacing = (value?: number) => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_PARAGRAPH_SPACING
+  return Math.min(2, Math.max(0, Math.round(value * 10) / 10))
+}
+
+export const resolvePageMargin = (value?: number) => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_PAGE_MARGIN
+  return Math.min(12, Math.max(3, Math.round(value)))
+}
 
 export const themeOf = (settings: Settings) => THEMES[resolveThemeName(settings.theme)]
 
@@ -37,6 +49,7 @@ export const bookCss = (settings: Settings) => {
   const theme = themeOf(settings)
   const fontSize = settings.fontSize ?? DEFAULT_FONT_SIZE
   const lineHeight = settings.lineHeight ?? DEFAULT_LINE_HEIGHT
+  const paragraphSpacing = resolveParagraphSpacing(settings.paragraphSpacing)
   const font = resolveFont(settings.fontFamily)
   const night = theme.dark
   const override = shouldOverrideBookFont(font)
@@ -57,6 +70,11 @@ body {
 p {
   text-align: justify;
   text-wrap: pretty;
+  margin-top: 0 !important;
+  margin-bottom: ${paragraphSpacing}em !important;
+}
+li p, td p, th p {
+  margin-bottom: 0 !important;
 }
 hr {
   border: none;
@@ -108,17 +126,22 @@ export const applyViewLayout = (
   const flow = settings.flow ?? 'paginated'
   const paginated = flow === 'paginated'
   const columnCount = mobile ? 1 : (settings.columns ?? 1)
+  const nextMargin = `${mobile ? PAGE_MARGIN_PX.mobile : PAGE_MARGIN_PX.desktop}px`
+  const nextGap = `${resolvePageMargin(settings.pageMargin)}%`
+  const prevMargin = renderer.getAttribute?.('margin')
+  const prevGap = renderer.getAttribute?.('gap')
   renderer.setAttribute('flow', flow)
   renderer.setAttribute('max-column-count', String(columnCount))
-  renderer.setAttribute('margin', `${mobile ? PAGE_MARGIN_PX.mobile : PAGE_MARGIN_PX.desktop}px`)
+  renderer.setAttribute('margin', nextMargin)
+  renderer.setAttribute('gap', nextGap)
   renderer.setAttribute('max-block-size', '10000px')
   if (usesCapturedSlide(settings, mobile)) {
-    renderer.setAttribute('max-inline-size', '10000')
+    renderer.setAttribute('max-inline-size', '10000px')
     view.setAttribute('no-swipe', '')
     renderer.setAttribute('no-swipe', '')
     renderer.removeAttribute('animated')
   } else if (paginated && mobile) {
-    renderer.setAttribute('max-inline-size', '10000')
+    renderer.setAttribute('max-inline-size', '10000px')
     view.removeAttribute('no-swipe')
     renderer.removeAttribute('no-swipe')
     renderer.setAttribute('animated', '')
@@ -128,10 +151,13 @@ export const applyViewLayout = (
     renderer.removeAttribute('no-swipe')
     renderer.setAttribute('animated', '')
   } else {
-    renderer.setAttribute('max-inline-size', mobile ? '10000' : '720px')
+    renderer.setAttribute('max-inline-size', mobile ? '10000px' : '720px')
     view.removeAttribute('no-swipe')
     renderer.removeAttribute('no-swipe')
     renderer.removeAttribute('animated')
+  }
+  if (prevMargin !== nextMargin || prevGap !== nextGap) {
+    renderer.render?.()
   }
   renderer.setStyles?.(bookCss(settings))
 }

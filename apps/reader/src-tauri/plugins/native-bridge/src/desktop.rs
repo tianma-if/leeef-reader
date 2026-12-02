@@ -105,4 +105,11 @@ impl<R: Runtime> NativeBridge<R> {
     pub fn open_mobile_store(&self) -> crate::Result<()> {
         Err(crate::Error::UnsupportedPlatformError)
     }
+
+    pub fn set_system_bars(
+        &self,
+        _payload: crate::models::SetSystemBarsRequest,
+    ) -> crate::Result<()> {
+        Ok(())
+    }
 }

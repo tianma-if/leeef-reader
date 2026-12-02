@@ -2,9 +2,37 @@ import { useEffect, useRef } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useTheme } from 'next-themes'
-import { isMobile } from '../api'
+import { api, isMobile } from '../api'
 import { fetchSettings, saveSettingsCached } from './settingsCache'
 import { THEMES, isThemeName, type ThemeName } from '../reader/bookStyles'
+
+export const APP_SYSTEM_BAR_COLORS = {
+  light: '#f8f5ee',
+  dark: '#1c1d1a',
+} as const
+
+export function syncMobileSystemBars(background: string, dark: boolean): void {
+  if (!isMobile()) return
+  void api.setSystemBars(background, dark).catch(() => undefined)
+}
+
+export function applyViewportTheme(background: string | null, dark?: boolean): void {
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+  if (background) {
+    root.style.setProperty('--leeef-viewport-bg', background)
+    if (dark !== undefined) {
+      syncMobileSystemBars(background, dark)
+    }
+    return
+  }
+  root.style.removeProperty('--leeef-viewport-bg')
+  const appDark = root.classList.contains('dark')
+  syncMobileSystemBars(
+    appDark ? APP_SYSTEM_BAR_COLORS.dark : APP_SYSTEM_BAR_COLORS.light,
+    appDark,
+  )
+}
 
 export type AppThemeMode = 'system' | 'light' | 'dark'
 export type ResolvedAppTheme = 'light' | 'dark'
@@ -125,12 +153,24 @@ export function AppThemeCoordinator() {
   const { theme, resolvedTheme, systemTheme, setTheme } = useTheme()
   const prevResolvedRef = useRef<string | undefined>(undefined)
 
-  // Sync desktop native window chrome (titlebar) with the selected app theme.
+  // Sync desktop native window chrome (titlebar) with the selected app theme,
+  // and sync mobile system bars when no reader viewport background is active.
   useEffect(() => {
-    if (isMobile()) return
+    if (isMobile()) {
+      if (resolvedTheme !== 'dark' && resolvedTheme !== 'light') return
+      if (typeof document !== 'undefined' && document.documentElement.style.getPropertyValue('--leeef-viewport-bg')) {
+        return
+      }
+      const dark = resolvedTheme === 'dark'
+      syncMobileSystemBars(
+        dark ? APP_SYSTEM_BAR_COLORS.dark : APP_SYSTEM_BAR_COLORS.light,
+        dark,
+      )
+      return
+    }
     const nativeTheme = theme === 'dark' ? 'dark' : theme === 'light' ? 'light' : null
     void getCurrentWindow().setTheme(nativeTheme).catch(() => undefined)
-  }, [theme])
+  }, [theme, resolvedTheme])
 
   // On first launch after upgrading, align app theme if user had saved a dark reading theme
   // without an explicit app theme preference yet.

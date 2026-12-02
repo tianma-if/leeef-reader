@@ -39,6 +39,7 @@ import {
 } from '../lib/settingsCache'
 import {
   appThemeForReadingTheme,
+  applyViewportTheme,
   isDarkReadingTheme,
   readingThemeForAppMode,
   rememberReadingTheme,
@@ -138,6 +139,14 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
   const theme = themeOf(settings)
   const bookmarked = bookmarks.some((item) => item.locator === locator)
   const canBookmark = !status && !!locator
+
+  useEffect(() => {
+    applyViewportTheme(theme.bg, theme.dark)
+  }, [theme.bg, theme.dark])
+
+  useEffect(() => {
+    return () => applyViewportTheme(null)
+  }, [])
 
   const updateSelection = useCallback((next: SelectionState | null) => {
     selectionRef.current = next
@@ -857,6 +866,7 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
         progress={progress}
         locationCurrent={location ? location.current + 1 : null}
         locationTotal={location?.total ?? null}
+        pageMargin={settings.pageMargin}
         visible={preview || chrome.visible}
         preview={preview}
         bookmarked={bookmarked}

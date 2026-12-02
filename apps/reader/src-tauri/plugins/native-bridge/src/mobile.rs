@@ -135,4 +135,12 @@ impl<R: Runtime> NativeBridge<R> {
         self.0.run_mobile_plugin::<()>("open_mobile_store", ())?;
         Ok(())
     }
+
+    pub fn set_system_bars(
+        &self,
+        payload: crate::models::SetSystemBarsRequest,
+    ) -> crate::Result<()> {
+        self.0.run_mobile_plugin::<()>("set_system_bars", payload)?;
+        Ok(())
+    }
 }

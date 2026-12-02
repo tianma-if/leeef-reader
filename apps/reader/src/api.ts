@@ -78,6 +78,8 @@ export type Settings = {
   theme?: ThemeName
   fontSize?: number
   lineHeight?: number
+  paragraphSpacing?: number
+  pageMargin?: number
   fontFamily?: string
   flow?: 'paginated' | 'scrolled'
   /** Mobile paginated turn. `push` is the paginator strip; `slide` is the captured sheet. */
@@ -347,6 +349,10 @@ export const api = {
   saveTextFile: (filename: string, content: string) =>
     invoke<{ saved: boolean }>('plugin:native-bridge|save_text_file', {
       payload: { filename, content },
+    }),
+  setSystemBars: (background: string, dark: boolean) =>
+    invoke<void>('plugin:native-bridge|set_system_bars', {
+      payload: { background, dark },
     }),
 }
 

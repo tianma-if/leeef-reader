@@ -1,9 +1,22 @@
-import { describe, expect, it } from 'vitest'
-import { applyViewLayout, bookCss, PAGE_MARGIN_PX, themeOf, usesCapturedSlide } from './bookStyles'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  applyViewLayout,
+  bookCss,
+  DEFAULT_LINE_HEIGHT,
+  DEFAULT_PAGE_MARGIN,
+  DEFAULT_PARAGRAPH_SPACING,
+  PAGE_MARGIN_PX,
+  resolvePageMargin,
+  resolveParagraphSpacing,
+  themeOf,
+  usesCapturedSlide,
+} from './bookStyles'
 
 const fakeView = (isFixedLayout = false) => {
   const attrs = new Map<string, string>()
+  const render = vi.fn()
   const renderer = {
+    getAttribute: (name: string) => attrs.get(name) ?? null,
     setAttribute: (name: string, value: string) => {
       attrs.set(name, value)
     },
@@ -11,6 +24,7 @@ const fakeView = (isFixedLayout = false) => {
       attrs.delete(name)
     },
     setStyles: () => undefined,
+    render,
   }
   const view = {
     renderer,
@@ -22,7 +36,7 @@ const fakeView = (isFixedLayout = false) => {
       attrs.delete(`view:${name}`)
     },
   }
-  return { view: view as unknown as FoliateViewElement, attrs }
+  return { view: view as unknown as FoliateViewElement, attrs, render }
 }
 
 describe('bookCss', () => {
@@ -31,10 +45,20 @@ describe('bookCss', () => {
     expect(css).toContain('#292b29')
     expect(css).toContain('#fbf8f1')
     expect(css).toContain('18px')
-    expect(css).toContain('1.65')
+    expect(css).toContain(String(DEFAULT_LINE_HEIGHT))
+    expect(css).toContain(`margin-bottom: ${DEFAULT_PARAGRAPH_SPACING}em !important`)
     expect(css).toContain('color-scheme: light')
     expect(css).toContain('Noto Serif SC')
     expect(css).toContain('font-family: inherit !important')
+  })
+
+  it('applies custom paragraph spacing and clamps extremes', () => {
+    expect(bookCss({ paragraphSpacing: 0 })).toContain('margin-bottom: 0em !important')
+    expect(bookCss({ paragraphSpacing: 1.2 })).toContain('margin-bottom: 1.2em !important')
+    expect(resolveParagraphSpacing(-1)).toBe(0)
+    expect(resolveParagraphSpacing(5)).toBe(2)
+    expect(resolvePageMargin(1)).toBe(3)
+    expect(resolvePageMargin(30)).toBe(12)
   })
 
   it('keeps publisher faces when 书籍原字体 is selected', () => {
@@ -65,8 +89,8 @@ describe('bookCss', () => {
     expect(charcoalCss).toContain('color-scheme: dark')
 
     const sageCss = bookCss({ theme: 'sage' })
-    expect(sageCss).toContain('#e6efe2')
-    expect(sageCss).toContain('#253528')
+    expect(sageCss).toContain('#d6dbbd')
+    expect(sageCss).toContain('#232815')
     expect(sageCss).toContain('color-scheme: light')
   })
 })
@@ -81,19 +105,27 @@ describe('themeOf', () => {
 })
 
 describe('applyViewLayout', () => {
-  it('uses a compact page margin and paginator push on mobile', () => {
-    const { view, attrs } = fakeView()
+  it('uses comfortable breathing margins and paginator push on mobile', () => {
+    const { view, attrs, render } = fakeView()
     applyViewLayout(view, { flow: 'paginated' }, true)
     expect(attrs.get('margin')).toBe(`${PAGE_MARGIN_PX.mobile}px`)
+    expect(attrs.get('gap')).toBe(`${DEFAULT_PAGE_MARGIN}%`)
+    expect(attrs.get('max-inline-size')).toBe('10000px')
     expect(attrs.get('max-column-count')).toBe('1')
     expect(attrs.has('animated')).toBe(true)
     expect(attrs.has('view:no-swipe')).toBe(false)
+    expect(render).toHaveBeenCalledTimes(1)
     expect(usesCapturedSlide({ flow: 'paginated' }, true)).toBe(false)
+
+    applyViewLayout(view, { flow: 'paginated', pageMargin: 8 }, true)
+    expect(attrs.get('gap')).toBe('8%')
+    expect(render).toHaveBeenCalledTimes(2)
   })
 
   it('keeps the captured sheet only for the slide style', () => {
     const { view, attrs } = fakeView()
     applyViewLayout(view, { flow: 'paginated', pageTurn: 'slide' }, true)
+    expect(attrs.get('max-inline-size')).toBe('10000px')
     expect(attrs.has('view:no-swipe')).toBe(true)
     expect(attrs.has('animated')).toBe(false)
     expect(usesCapturedSlide({ pageTurn: 'slide' }, true)).toBe(true)
@@ -103,6 +135,7 @@ describe('applyViewLayout', () => {
     const { view, attrs } = fakeView()
     applyViewLayout(view, { flow: 'paginated', columns: 2 }, false)
     expect(attrs.get('margin')).toBe(`${PAGE_MARGIN_PX.desktop}px`)
+    expect(attrs.get('gap')).toBe(`${DEFAULT_PAGE_MARGIN}%`)
     expect(attrs.get('max-column-count')).toBe('2')
     expect(attrs.has('animated')).toBe(true)
   })

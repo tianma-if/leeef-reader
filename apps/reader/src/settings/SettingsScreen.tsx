@@ -52,8 +52,12 @@ import {
   DEFAULT_FONT_FAMILY,
   DEFAULT_FONT_SIZE,
   DEFAULT_LINE_HEIGHT,
+  DEFAULT_PAGE_MARGIN,
+  DEFAULT_PARAGRAPH_SPACING,
   LIGHT_THEME_NAMES,
   THEMES,
+  resolvePageMargin,
+  resolveParagraphSpacing,
   resolveThemeName,
   themeOf,
   type ThemeName,
@@ -133,6 +137,8 @@ const INSTANT_KEYS: readonly (keyof Settings)[] = [
   'fontFamily',
   'fontSize',
   'lineHeight',
+  'paragraphSpacing',
+  'pageMargin',
   'flow',
   'columns',
   'chinese',
@@ -151,16 +157,26 @@ function ReadingPreview({
   const font = resolveFont(value.fontFamily)
   const fontSize = value.fontSize ?? DEFAULT_FONT_SIZE
   const lineHeight = value.lineHeight ?? DEFAULT_LINE_HEIGHT
+  const paragraphSpacing = resolveParagraphSpacing(value.paragraphSpacing)
+  const pageMargin = resolvePageMargin(value.pageMargin)
   const isTraditional = value.chinese === 'traditional'
   const customized =
     themeKey !== 'paper' ||
     (value.fontFamily ?? DEFAULT_FONT_FAMILY) !== DEFAULT_FONT_FAMILY ||
     fontSize !== DEFAULT_FONT_SIZE ||
-    Math.abs(lineHeight - DEFAULT_LINE_HEIGHT) > 1e-6
+    Math.abs(lineHeight - DEFAULT_LINE_HEIGHT) > 1e-6 ||
+    Math.abs(paragraphSpacing - DEFAULT_PARAGRAPH_SPACING) > 1e-6 ||
+    pageMargin !== DEFAULT_PAGE_MARGIN
 
-  const sampleText = isTraditional
-    ? '讀書之法，在循序而漸進，熟讀而精思。字求其訓，句索其旨，未得乎前，則不敢求其後。'
-    : '读书之法，在循序而渐进，熟读而精思。字求其训，句索其旨，未得乎前，则不敢求其后。'
+  const sampleParagraphs = isTraditional
+    ? [
+        '讀書之法，在循序而漸進，熟讀而精思。字求其訓，句索其旨，未得乎前，則不敢求其後。',
+        '心既在此，則眼口必專，久而自然與紙墨相安。',
+      ]
+    : [
+        '读书之法，在循序而渐进，熟读而精思。字求其训，句索其旨，未得乎前，则不敢求其后。',
+        '心既在此，则眼口必专，久而自然与纸墨相安。',
+      ]
 
   return (
     <div
@@ -185,17 +201,21 @@ function ReadingPreview({
           </button>
         )}
       </div>
-      <div className="px-5 py-4">
-        <p
-          className="transition-[font-size,line-height] duration-150"
-          style={{
-            fontFamily: font.family ? `"${font.family}", ${font.stack}` : font.stack,
-            fontSize: `${fontSize}px`,
-            lineHeight,
-          }}
-        >
-          {sampleText}
-        </p>
+      <div className="py-4" style={{ paddingInline: `${pageMargin}%` }}>
+        {sampleParagraphs.map((paragraph, index) => (
+          <p
+            key={index}
+            className="transition-[font-size,line-height,margin-bottom] duration-150"
+            style={{
+              fontFamily: font.family ? `"${font.family}", ${font.stack}` : font.stack,
+              fontSize: `${fontSize}px`,
+              lineHeight,
+              marginBottom: index === sampleParagraphs.length - 1 ? 0 : `${paragraphSpacing}em`,
+            }}
+          >
+            {paragraph}
+          </p>
+        ))}
       </div>
     </div>
   )
@@ -464,6 +484,8 @@ export function SettingsScreen({
                     fontFamily: DEFAULT_FONT_FAMILY,
                     fontSize: DEFAULT_FONT_SIZE,
                     lineHeight: DEFAULT_LINE_HEIGHT,
+                    paragraphSpacing: DEFAULT_PARAGRAPH_SPACING,
+                    pageMargin: DEFAULT_PAGE_MARGIN,
                   })
                 }}
               />
@@ -584,6 +606,28 @@ export function SettingsScreen({
                   step={0.05}
                   defaultValue={DEFAULT_LINE_HEIGHT}
                   onChange={(lineHeight) => patchInstant({ lineHeight })}
+                />
+
+                <SettingSliderRow
+                  title="段距"
+                  value={resolveParagraphSpacing(value.paragraphSpacing)}
+                  valueLabel={`${resolveParagraphSpacing(value.paragraphSpacing).toFixed(1)} em`}
+                  min={0}
+                  max={2}
+                  step={0.1}
+                  defaultValue={DEFAULT_PARAGRAPH_SPACING}
+                  onChange={(paragraphSpacing) => patchInstant({ paragraphSpacing })}
+                />
+
+                <SettingSliderRow
+                  title="页边距"
+                  value={resolvePageMargin(value.pageMargin)}
+                  valueLabel={`${resolvePageMargin(value.pageMargin)}%`}
+                  min={3}
+                  max={12}
+                  step={1}
+                  defaultValue={DEFAULT_PAGE_MARGIN}
+                  onChange={(pageMargin) => patchInstant({ pageMargin })}
                 />
               </SettingGroup>
 

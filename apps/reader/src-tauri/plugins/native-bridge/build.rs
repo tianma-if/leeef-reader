@@ -9,6 +9,7 @@ const COMMANDS: &[&str] = &[
     "start_mobile_update",
     "complete_mobile_update",
     "open_mobile_store",
+    "set_system_bars",
 ];
 
 fn main() {

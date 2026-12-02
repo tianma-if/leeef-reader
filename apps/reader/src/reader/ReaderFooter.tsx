@@ -21,8 +21,12 @@ import { cn } from '@/lib/utils'
 import type { Settings } from '../api'
 import {
   DARK_THEME_NAMES,
+  DEFAULT_FONT_SIZE,
+  DEFAULT_LINE_HEIGHT,
   LIGHT_THEME_NAMES,
   THEMES,
+  resolvePageMargin,
+  resolveParagraphSpacing,
   resolveThemeName,
   type ThemeName,
 } from './bookStyles'
@@ -177,8 +181,10 @@ export function ReaderFooter({
   onRequestHide,
 }: Props) {
   const theme = resolveThemeName(settings.theme)
-  const fontSize = settings.fontSize ?? 18
-  const lineHeight = settings.lineHeight ?? 1.65
+  const fontSize = settings.fontSize ?? DEFAULT_FONT_SIZE
+  const lineHeight = settings.lineHeight ?? DEFAULT_LINE_HEIGHT
+  const paragraphSpacing = resolveParagraphSpacing(settings.paragraphSpacing)
+  const pageMargin = resolvePageMargin(settings.pageMargin)
   const flow = settings.flow ?? 'paginated'
   const columns = settings.columns ?? 1
   const pageTurn = settings.pageTurn ?? 'push'
@@ -238,6 +244,32 @@ export function ReaderFooter({
                       step={0.05}
                       value={[lineHeight]}
                       onValueChange={([value]) => onPatch({ lineHeight: value })}
+                    />
+                  </label>
+                  <label className="grid gap-2 text-sm">
+                    <span className="flex items-center justify-between text-xs">
+                      <span>段距</span>
+                      <span className="font-mono opacity-75">{paragraphSpacing.toFixed(1)} em</span>
+                    </span>
+                    <Slider
+                      min={0}
+                      max={2}
+                      step={0.1}
+                      value={[paragraphSpacing]}
+                      onValueChange={([value]) => onPatch({ paragraphSpacing: value })}
+                    />
+                  </label>
+                  <label className="grid gap-2 text-sm">
+                    <span className="flex items-center justify-between text-xs">
+                      <span>页边距</span>
+                      <span className="font-mono opacity-75">{pageMargin}%</span>
+                    </span>
+                    <Slider
+                      min={3}
+                      max={12}
+                      step={1}
+                      value={[pageMargin]}
+                      onValueChange={([value]) => onPatch({ pageMargin: value })}
                     />
                   </label>
                   <div className="flex flex-wrap items-center gap-2">
@@ -462,6 +494,32 @@ export function ReaderFooter({
                       step={0.05}
                       value={[lineHeight]}
                       onValueChange={([value]) => onPatch({ lineHeight: value })}
+                    />
+                  </label>
+                  <label className="grid gap-2 text-sm">
+                    <span className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">段距</span>
+                      <span className="font-mono">{paragraphSpacing.toFixed(1)} em</span>
+                    </span>
+                    <Slider
+                      min={0}
+                      max={2}
+                      step={0.1}
+                      value={[paragraphSpacing]}
+                      onValueChange={([value]) => onPatch({ paragraphSpacing: value })}
+                    />
+                  </label>
+                  <label className="grid gap-2 text-sm">
+                    <span className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">页边距</span>
+                      <span className="font-mono">{pageMargin}%</span>
+                    </span>
+                    <Slider
+                      min={3}
+                      max={12}
+                      step={1}
+                      value={[pageMargin]}
+                      onValueChange={([value]) => onPatch({ pageMargin: value })}
                     />
                   </label>
                   <div className="flex flex-wrap items-center justify-between gap-2">

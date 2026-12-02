@@ -44,7 +44,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::check_mobile_update,
             commands::start_mobile_update,
             commands::complete_mobile_update,
-            commands::open_mobile_store
+            commands::open_mobile_store,
+            commands::set_system_bars
         ])
         .setup(|app, api| {
             #[cfg(mobile)]

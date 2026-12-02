@@ -2,6 +2,7 @@ import { Bookmark, ChevronLeft, PanelRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { isMacOS } from '../api'
+import { resolvePageMargin } from './bookStyles'
 import type { BookmarkPull } from './readerTouch'
 
 type Props = {
@@ -10,6 +11,7 @@ type Props = {
   progress: number
   locationCurrent?: number | null
   locationTotal?: number | null
+  pageMargin?: number
   visible: boolean
   preview: boolean
   bookmarked: boolean
@@ -29,6 +31,7 @@ export function ReaderChrome({
   progress,
   locationCurrent,
   locationTotal,
+  pageMargin,
   visible,
   preview,
   bookmarked,
@@ -42,31 +45,34 @@ export function ReaderChrome({
   onRequestHide,
 }: Props) {
   const macDesktop = !mobile && isMacOS()
+  const horizontalMargin = resolvePageMargin(pageMargin)
 
   return (
     <>
       <p
         className={cn(
-          'reader-band pointer-events-none absolute z-3 max-w-[70%] truncate tracking-wide opacity-45',
+          'reader-band pointer-events-none absolute z-3 max-w-[75%] truncate tracking-wide opacity-50',
           mobile
-            ? 'top-[max(env(safe-area-inset-top,0px),0.25rem)] left-[max(env(safe-area-inset-left,0px),0.75rem)] h-4 text-[0.65rem] leading-4'
+            ? 'top-2.5 h-4 text-[0.7rem] leading-4'
             : macDesktop
-              ? 'top-2.5 left-1/2 max-w-[55%] -translate-x-1/2 text-[0.7rem]'
-              : 'top-2.5 left-5 text-[0.7rem]',
+              ? 'top-3 left-1/2 max-w-[55%] -translate-x-1/2 text-[0.7rem]'
+              : 'top-3 left-5 text-[0.7rem]',
         )}
+        style={mobile ? { left: `max(env(safe-area-inset-left, 0px), ${horizontalMargin}%)` } : undefined}
       >
         {chapter || title}
       </p>
       <p
         className={cn(
-          'reader-band pointer-events-none absolute z-3 max-w-[70%] truncate tabular-nums tracking-wide opacity-45',
+          'reader-band pointer-events-none absolute z-3 max-w-[70%] truncate tabular-nums tracking-wide opacity-50',
           mobile
-            ? 'right-[max(env(safe-area-inset-right,0px),0.75rem)] bottom-[max(env(safe-area-inset-bottom,0px),0.25rem)] h-4 text-[0.65rem] leading-4'
-            : 'right-5 bottom-2.5 text-[0.7rem]',
+            ? 'bottom-2.5 h-4 text-[0.7rem] leading-4'
+            : 'right-5 bottom-3 text-[0.7rem]',
         )}
+        style={mobile ? { right: `max(env(safe-area-inset-right, 0px), ${horizontalMargin}%)` } : undefined}
       >
         {locationCurrent && locationTotal
-          ? `${locationCurrent} / ${locationTotal} · ${(progress * 100).toFixed(1)}%`
+          ? `${locationCurrent} / ${locationTotal}`
           : `${(progress * 100).toFixed(1)}%`}
       </p>
       {bookmarked || bookmarkPull ? (

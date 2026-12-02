@@ -14,6 +14,7 @@ Native capture used by mobile slide turns
 - `allow-start-mobile-update`
 - `allow-complete-mobile-update`
 - `allow-open-mobile-store`
+- `allow-set-system-bars`
 
 ## Permission Table
 
@@ -228,6 +229,32 @@ Enables the set_cover_progress command without any pre-configured scope.
 <td>
 
 Denies the set_cover_progress command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:allow-set-system-bars`
+
+</td>
+<td>
+
+Enables the set_system_bars command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:deny-set-system-bars`
+
+</td>
+<td>
+
+Denies the set_system_bars command without any pre-configured scope.
 
 </td>
 </tr>

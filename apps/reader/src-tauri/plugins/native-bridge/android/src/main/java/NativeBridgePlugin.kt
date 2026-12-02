@@ -24,11 +24,13 @@ import android.view.SurfaceView
 import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.webkit.WebView
 import android.widget.ImageView
 import android.widget.PopupWindow
 import androidx.activity.result.ActivityResult
+import androidx.core.view.WindowInsetsControllerCompat
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -70,6 +72,12 @@ class CoverProgressArgs {
 class SaveTextFileArgs {
     var filename: String = "书摘.txt"
     var content: String = ""
+}
+
+@InvokeArg
+class SetSystemBarsArgs {
+    var background: String = "#fbf8f1"
+    var dark: Boolean = false
 }
 
 /**
@@ -216,6 +224,36 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
             activity.startActivity(web)
         }
         invoke.resolve()
+    }
+
+    @Command
+    fun set_system_bars(invoke: Invoke) {
+        val args = invoke.parseArgs(SetSystemBarsArgs::class.java)
+        activity.runOnUiThread {
+            try {
+                val window = activity.window
+                val parsedColor = Color.parseColor(args.background)
+                window.decorView.setBackgroundColor(parsedColor)
+                webViewRef?.setBackgroundColor(parsedColor)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    @Suppress("DEPRECATION")
+                    window.isStatusBarContrastEnforced = false
+                    window.isNavigationBarContrastEnforced = false
+                }
+                @Suppress("DEPRECATION")
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+                    window.statusBarColor = Color.TRANSPARENT
+                    window.navigationBarColor = parsedColor
+                }
+                val controller = WindowInsetsControllerCompat(window, window.decorView)
+                controller.isAppearanceLightStatusBars = !args.dark
+                controller.isAppearanceLightNavigationBars = !args.dark
+                invoke.resolve()
+            } catch (error: Exception) {
+                invoke.reject("无法更新系统栏样式：${error.message}")
+            }
+        }
     }
 
     private fun updatePayload(info: AppUpdateInfo): JSObject {

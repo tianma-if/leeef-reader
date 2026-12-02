@@ -15,6 +15,8 @@ const READING_SETTING_KEYS = [
   'theme',
   'fontSize',
   'lineHeight',
+  'paragraphSpacing',
+  'pageMargin',
   'fontFamily',
   'flow',
   'pageTurn',

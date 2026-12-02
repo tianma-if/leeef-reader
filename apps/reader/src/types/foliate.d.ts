@@ -7,6 +7,7 @@ declare global {
     readonly page?: number
     readonly pages?: number
     setStyles?: (css: string | [string, string]) => void
+    render?: () => void
     getContents?: () => {
       doc?: Document
       index?: number

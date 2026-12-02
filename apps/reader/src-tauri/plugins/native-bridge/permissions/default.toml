@@ -11,4 +11,5 @@ permissions = [
   "allow-start-mobile-update",
   "allow-complete-mobile-update",
   "allow-open-mobile-store",
+  "allow-set-system-bars",
 ]

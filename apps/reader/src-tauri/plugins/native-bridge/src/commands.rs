@@ -2,7 +2,7 @@ use tauri::{command, AppHandle, Runtime};
 
 use crate::models::{
     CaptureWebviewRegionRequest, CoverProgressRequest, ProbeReadyResponse, SaveTextFileRequest,
-    SaveTextFileResponse,
+    SaveTextFileResponse, SetSystemBarsRequest,
 };
 use crate::{NativeBridgeExt, Result};
 
@@ -89,4 +89,12 @@ pub(crate) async fn complete_mobile_update<R: Runtime>(app: AppHandle<R>) -> Res
 #[command]
 pub(crate) async fn open_mobile_store<R: Runtime>(app: AppHandle<R>) -> Result<()> {
     app.native_bridge().open_mobile_store()
+}
+
+#[command]
+pub(crate) async fn set_system_bars<R: Runtime>(
+    app: AppHandle<R>,
+    payload: SetSystemBarsRequest,
+) -> Result<()> {
+    app.native_bridge().set_system_bars(payload)
 }
