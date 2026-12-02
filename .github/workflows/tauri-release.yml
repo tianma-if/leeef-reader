@@ -77,6 +77,9 @@ jobs:
           set -euo pipefail
           commit="$(git rev-parse HEAD)"
           passed="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$commit" --limit 100 --json conclusion,event --jq 'any(.[]; .conclusion == "success" and .event != "pull_request")')"
+          if [ "$passed" != true ]; then
+            passed="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --limit 100 --json headSha,conclusion,event | jq -r --arg commit "$commit" 'any(.[]; .headSha == $commit and .conclusion == "success" and .event != "pull_request")')"
+          fi
           test "$passed" = true
 
   macos:
