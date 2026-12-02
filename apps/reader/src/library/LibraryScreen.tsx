@@ -39,10 +39,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { CoverImage } from './CoverImage'
 import { BookContextMenu, BookDropdownMenu, type BookMenuActions } from './BookActionMenu'
 import { LibraryDrawerMenu, type LibraryNavTarget } from './LibraryDrawerMenu'
+import {
+  fetchLibrarySnapshot,
+  readLibrarySnapshot,
+  resolveLibraryViewState,
+} from './libraryCache'
 import { useLibraryRefresh } from '../lib/useLibraryRefresh'
 import { importBatch, type ImportFailure } from './importBatch'
 import {
@@ -73,9 +79,11 @@ const decodeBase64 = (data: string) => {
 }
 
 export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
-  const [books, setBooks] = useState<Book[]>([])
-  const [tags, setTags] = useState<Tag[]>([])
-  const [shelves, setShelves] = useState<Shelf[]>([])
+  const [initialSnapshot] = useState(() => readLibrarySnapshot())
+  const [books, setBooks] = useState<Book[]>(() => initialSnapshot?.books ?? [])
+  const [tags, setTags] = useState<Tag[]>(() => initialSnapshot?.tags ?? [])
+  const [shelves, setShelves] = useState<Shelf[]>(() => initialSnapshot?.shelves ?? [])
+  const [loaded, setLoaded] = useState(false)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortKey>('updated')
   const [filter, setFilter] = useState<FilterKey>('all')
@@ -111,12 +119,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
     localStorage.setItem('leeef_library_view', mode)
   }
 
-  const reload = async () => {
-    const [nextBooks, nextTags, nextShelves] = await Promise.all([
-      api.listBooks(),
-      api.listTags(),
-      api.listShelves(),
-    ])
+  const applySnapshot = (nextBooks: Book[], nextTags: Tag[], nextShelves: Shelf[]) => {
     setBooks(nextBooks)
     setTags(nextTags)
     setShelves(nextShelves)
@@ -126,8 +129,29 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
     })
   }
 
+  const reload = async () => {
+    const { books: nextBooks, tags: nextTags, shelves: nextShelves } =
+      await fetchLibrarySnapshot({ force: true })
+    applySnapshot(nextBooks, nextTags, nextShelves)
+    setLoaded(true)
+  }
+
   useEffect(() => {
-    void reload().catch((cause) => toast.error(String(cause)))
+    let active = true
+    void fetchLibrarySnapshot()
+      .then(({ books: nextBooks, tags: nextTags, shelves: nextShelves }) => {
+        if (!active) return
+        applySnapshot(nextBooks, nextTags, nextShelves)
+      })
+      .catch((cause) => {
+        if (active) toast.error(String(cause))
+      })
+      .finally(() => {
+        if (active) setLoaded(true)
+      })
+    return () => {
+      active = false
+    }
   }, [])
 
   useLibraryRefresh(reload)
@@ -470,6 +494,13 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
     </Button>
   )
 
+  const viewState = resolveLibraryViewState({
+    loaded,
+    hasSnapshot: initialSnapshot !== null,
+    bookCount: books.length,
+    visibleCount: visible.length,
+  })
+
   return (
     <main
       className="relative mx-auto min-h-full max-w-6xl px-5 pt-4 pb-10 md:px-8 md:pt-5"
@@ -730,42 +761,81 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
         ) : null}
       </div>
 
-      {/* Empty State */}
-      {visible.length === 0 ? (
-        books.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/70 bg-card/40 px-4 py-20 text-center">
-            <div className="mb-4 flex size-16 items-center justify-center rounded-2xl bg-muted/70 text-muted-foreground shadow-inner">
-              <BookOpen className="size-8 stroke-[1.4]" />
-            </div>
-            <h3 className="font-heading mb-1.5 text-lg font-semibold">书架还是空的</h3>
-            <p className="mb-6 max-w-sm text-xs leading-relaxed text-muted-foreground">
-              支持导入 EPUB、TXT、MOBI、AZW3、FB2、PDF 电子书
-              {desktop ? '，也可以直接将文件拖拽到此窗口。' : '。'}
-            </p>
-            {importButton}
-          </div>
+      {/* Loading / Empty / Bookshelf States */}
+      {viewState === 'loading' ? (
+        viewMode === 'grid' ? (
+          <ul
+            aria-busy="true"
+            aria-label="正在加载书架"
+            className="grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7"
+          >
+            {Array.from({ length: 12 }, (_, index) => (
+              <li key={index} aria-hidden="true">
+                <Skeleton className="aspect-[2/3] w-full rounded-[6px] bg-muted/70" />
+                <Skeleton className="mt-2 h-2.5 w-10 rounded-full bg-muted/60" />
+              </li>
+            ))}
+          </ul>
         ) : (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/70 bg-card/40 px-4 py-16 text-center">
-            <h3 className="font-heading mb-1 text-base font-semibold">没有匹配的书</h3>
-            <p className="mb-4 max-w-sm text-xs leading-relaxed text-muted-foreground">
-              换个书名或作者，或调整筛选条件。
-            </p>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="rounded-full"
-              onClick={() => {
-                setQuery('')
-                setFilter('all')
-                setTag('all')
-                setSort('updated')
-              }}
-            >
-              重置筛选
-            </Button>
+          <div
+            aria-busy="true"
+            aria-label="正在加载书架"
+            className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/60 bg-card/85 shadow-2xs"
+          >
+            {Array.from({ length: 6 }, (_, index) => (
+              <div
+                key={index}
+                aria-hidden="true"
+                className="flex items-center justify-between gap-3 px-4 py-3.5"
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                  <Skeleton className="h-14 w-10 shrink-0 rounded-[4px] bg-muted/70" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <Skeleton className="h-4 w-2/5 max-w-48 bg-muted/70" />
+                    <Skeleton className="h-3 w-1/4 max-w-32 bg-muted/55" />
+                  </div>
+                </div>
+                <div className="flex w-24 shrink-0 flex-col items-end gap-1.5">
+                  <Skeleton className="h-3 w-8 bg-muted/55" />
+                  <Skeleton className="h-1.5 w-full rounded-full bg-muted/65" />
+                </div>
+              </div>
+            ))}
           </div>
         )
+      ) : viewState === 'empty' ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/70 bg-card/40 px-4 py-20 text-center">
+          <div className="mb-4 flex size-16 items-center justify-center rounded-2xl bg-muted/70 text-muted-foreground shadow-inner">
+            <BookOpen className="size-8 stroke-[1.4]" />
+          </div>
+          <h3 className="font-heading mb-1.5 text-lg font-semibold">书架还是空的</h3>
+          <p className="mb-6 max-w-sm text-xs leading-relaxed text-muted-foreground">
+            支持导入 EPUB、TXT、MOBI、AZW3、FB2、PDF 电子书
+            {desktop ? '，也可以直接将文件拖拽到此窗口。' : '。'}
+          </p>
+          {importButton}
+        </div>
+      ) : viewState === 'no-matches' ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/70 bg-card/40 px-4 py-16 text-center">
+          <h3 className="font-heading mb-1 text-base font-semibold">没有匹配的书</h3>
+          <p className="mb-4 max-w-sm text-xs leading-relaxed text-muted-foreground">
+            换个书名或作者，或调整筛选条件。
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="rounded-full"
+            onClick={() => {
+              setQuery('')
+              setFilter('all')
+              setTag('all')
+              setSort('updated')
+            }}
+          >
+            重置筛选
+          </Button>
+        </div>
       ) : (
         groups.map((group) => (
           <section key={group.id} className="mb-9">

@@ -61,8 +61,11 @@ async fn get_app_info(app: tauri::AppHandle) -> Result<AppInfo, String> {
 }
 
 #[tauri::command]
-fn list_books(state: State<AppState>) -> Result<Vec<db::Book>, String> {
-    db::list_books(&state)
+async fn list_books(state: State<'_, AppState>) -> Result<Vec<db::Book>, String> {
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || db::list_books(&state))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -162,8 +165,12 @@ fn close_epub(epub_cache: State<epub::EpubCache>, id: String) {
 }
 
 #[tauri::command]
-fn book_cover(state: State<AppState>, id: String) -> Result<Response, String> {
-    Ok(Response::new(db::book_cover(&state, &id)?))
+async fn book_cover(state: State<'_, AppState>, id: String) -> Result<Response, String> {
+    let state = state.inner().clone();
+    let bytes = tauri::async_runtime::spawn_blocking(move || db::book_cover(&state, &id))
+        .await
+        .map_err(|e| e.to_string())??;
+    Ok(Response::new(bytes))
 }
 
 #[tauri::command]
@@ -307,8 +314,11 @@ fn delete_bookmark(state: State<AppState>, id: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn list_shelves(state: State<AppState>) -> Result<Vec<db::Shelf>, String> {
-    db::list_shelves(&state)
+async fn list_shelves(state: State<'_, AppState>) -> Result<Vec<db::Shelf>, String> {
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || db::list_shelves(&state))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -340,8 +350,11 @@ fn remove_book_from_shelf(
 }
 
 #[tauri::command]
-fn list_tags(state: State<AppState>) -> Result<Vec<db::Tag>, String> {
-    db::list_tags(&state)
+async fn list_tags(state: State<'_, AppState>) -> Result<Vec<db::Tag>, String> {
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || db::list_tags(&state))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

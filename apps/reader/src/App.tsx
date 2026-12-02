@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { preloadReadingFont } from './reader/fontLoader'
 import { LibraryScreen } from './library/LibraryScreen'
+import { fetchBooks, readLibrarySnapshot } from './library/libraryCache'
 import {
   LAST_OPENED_BOOK_STORAGE_KEY,
   OPEN_LAST_BOOK_STORAGE_KEY,
@@ -49,7 +50,7 @@ function App() {
   const [openLocator, setOpenLocator] = useState<string | undefined>()
   const [preview, setPreview] = useState<ReadingDestination | null>(null)
   const [readerVersion, setReaderVersion] = useState(0)
-  const [books, setBooks] = useState<Book[]>([])
+  const [books, setBooks] = useState<Book[]>(() => readLibrarySnapshot()?.books ?? [])
   const autoOpenedLastBook = useRef(false)
   const readerOpen = open !== null || preview !== null
   const macDesktop = isMacOS()
@@ -76,7 +77,7 @@ function App() {
         setPreview(null)
         return
       }
-      void api.listBooks().catch(() => [] as Book[]).then((updated) => {
+      void fetchBooks({ force: true }).catch(() => [] as Book[]).then((updated) => {
         setOpen((current) => current === open
           ? updated.find((book) => book.id === open.id) ?? null
           : current)
@@ -105,10 +106,11 @@ function App() {
     }
   }, [readerOpen])
 
-  useLibraryRefresh(() => api.listBooks().then(setBooks))
+  useLibraryRefresh(() => fetchBooks({ force: true }).then(setBooks))
 
   useEffect(() => {
-    void api.listBooks().then((list) => {
+    const force = autoOpenedLastBook.current
+    void fetchBooks({ force }).then((list) => {
       setBooks(list)
       if (autoOpenedLastBook.current) return
       autoOpenedLastBook.current = true

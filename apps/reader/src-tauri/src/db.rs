@@ -372,42 +372,66 @@ pub fn list_books(state: &AppState) -> Result<Vec<Book>, String> {
     for row in rows {
         books.push(row.map_err(|e| e.to_string())?);
     }
-    for book in &mut books {
+    let mut tags_by_book: std::collections::HashMap<String, Vec<String>> =
+        std::collections::HashMap::new();
+    {
         let mut tag_stmt = db
             .prepare(
-                "SELECT t.name FROM tags t
-                 JOIN book_tag_entries e ON e.tag_id = t.id
-                 WHERE e.book_id = ?1 AND t.is_deleted = 0",
+                "SELECT e.book_id, t.name
+                 FROM book_tag_entries e
+                 JOIN tags t ON t.id = e.tag_id
+                 WHERE t.is_deleted = 0",
             )
             .map_err(|e| e.to_string())?;
-        book.tags = tag_stmt
-            .query_map(params![book.id], |row| row.get(0))
-            .map_err(|e| e.to_string())?
-            .filter_map(|r| r.ok())
-            .collect();
-        let mut shelf_stmt = db
-            .prepare("SELECT bookshelf_id FROM bookshelf_entries WHERE book_id = ?1")
+        let tag_rows = tag_stmt
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })
             .map_err(|e| e.to_string())?;
-        book.shelf_ids = shelf_stmt
-            .query_map(params![book.id], |row| row.get(0))
-            .map_err(|e| e.to_string())?
-            .filter_map(|r| r.ok())
-            .collect();
+        for row in tag_rows {
+            let (book_id, name) = row.map_err(|e| e.to_string())?;
+            tags_by_book.entry(book_id).or_default().push(name);
+        }
+    }
+    let mut shelves_by_book: std::collections::HashMap<String, Vec<String>> =
+        std::collections::HashMap::new();
+    {
+        let mut shelf_stmt = db
+            .prepare("SELECT book_id, bookshelf_id FROM bookshelf_entries")
+            .map_err(|e| e.to_string())?;
+        let shelf_rows = shelf_stmt
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })
+            .map_err(|e| e.to_string())?;
+        for row in shelf_rows {
+            let (book_id, shelf_id) = row.map_err(|e| e.to_string())?;
+            shelves_by_book.entry(book_id).or_default().push(shelf_id);
+        }
+    }
+    for book in &mut books {
+        if let Some(tags) = tags_by_book.remove(&book.id) {
+            book.tags = tags;
+        }
+        if let Some(shelf_ids) = shelves_by_book.remove(&book.id) {
+            book.shelf_ids = shelf_ids;
+        }
     }
     Ok(books)
 }
 
 pub fn book_cover(state: &AppState, id: &str) -> Result<Vec<u8>, String> {
-    let db = state.db.lock().map_err(|e| e.to_string())?;
-    let path: Option<String> = db
-        .query_row(
+    let path: Option<String> = {
+        let db = state.db.lock().map_err(|e| e.to_string())?;
+        db.query_row(
             "SELECT cover_path FROM books WHERE id = ?1 AND is_deleted = 0",
             params![id],
             |row| row.get(0),
         )
         .optional()
         .map_err(|e| e.to_string())?
-        .flatten();
+        .flatten()
+    };
     let Some(path) = path.filter(|value| !value.is_empty()) else {
         return Ok(Vec::new());
     };
