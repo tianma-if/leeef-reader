@@ -31,6 +31,12 @@ import { classifyReadingTarget, resolveFootnoteText } from './readingTarget'
 import { DEFAULT_HIGHLIGHT_COLOR, SelectionPopup, type SelectionState } from './SelectionPopup'
 import { zoneOf } from './turnCommit'
 import { bindReaderTouch, type BookmarkPull } from './readerTouch'
+import {
+  canPullFixedLayoutBookmark,
+  canSwipeFixedLayout,
+  FixedLayoutSwipeFeedback,
+  hasFixedLayoutTarget,
+} from './fixedLayoutSwipe'
 import { useReaderChrome } from './useReaderChrome'
 import { createReadingTimer } from './readingTimer'
 import { createWheelTurnState, wheelTurnDirection } from './wheelTurn'
@@ -340,6 +346,7 @@ export function ReaderView({
     let unlistenHistory: (() => void) | undefined
     const events = new AbortController()
     const { signal } = events
+    const fixedSwipe = new FixedLayoutSwipeFeedback()
     const isPaginated = () =>
       !!viewRef.current?.isFixedLayout || (settingsRef.current.flow ?? 'paginated') === 'paginated'
     const wheelState = createWheelTurnState()
@@ -361,19 +368,48 @@ export function ReaderView({
         frame,
         paginated: () => isPaginated() && !chromeRef.current.visible && !chromeRef.current.sidebar,
         selecting,
-        captureTurns: () => usesCapturedSlide(settingsRef.current, mobile, !!view?.isFixedLayout),
-        prepareTurn: () => { void getTurner().prepare() },
+        captureTurns: () =>
+          usesCapturedSlide(settingsRef.current, mobile, !!view?.isFixedLayout) || !!view?.isFixedLayout,
+        canTurn: (forward) =>
+          !view?.isFixedLayout || canSwipeFixedLayout(view.renderer, forward, window.visualViewport?.scale ?? 1),
+        prepareTurn: () => {
+          if (usesCapturedSlide(settingsRef.current, mobile, !!view?.isFixedLayout)) {
+            void getTurner().prepare()
+          }
+        },
         startTurn: (forward) => {
           if (turnQueue.current?.busy || selectionRef.current) return false
+          if (view?.isFixedLayout) {
+            const renderer = view.renderer
+            if (!renderer) return false
+            const hasTarget = hasFixedLayoutTarget(renderer.index, view.book?.sections?.length, forward)
+            return fixedSwipe.start(renderer, host.getBoundingClientRect().width, forward, hasTarget)
+          }
           const { page, pages } = view?.renderer ?? {}
           // A chapter turn replaces the iframe and ends its touch sequence.
           if (frame && (page == null || pages == null || (forward ? page >= pages - 2 : page <= 1))) return false
           return getTurner().startDrag(forward)
         },
-        moveTurn: (progress) => getTurner().setProgress(progress),
+        moveTurn: (progress) => {
+          if (view?.isFixedLayout) fixedSwipe.move(progress)
+          else getTurner().setProgress(progress)
+        },
         finishTurn: (forward, captured, commit) => {
           if (!captured) {
             if (commit && !selectionRef.current) turnRef.current(forward)
+            return
+          }
+          if (view?.isFixedLayout) {
+            if (!commit || selectionRef.current) {
+              fixedSwipe.settleBack()
+              return
+            }
+            turnQueue.current!.run(async () => {
+              await fixedSwipe.commit(async () => {
+                if (viewRef.current !== view || !view) return
+                await (forward ? view.next() : view.prev())
+              })
+            })
             return
           }
           const activeTurner = getTurner()
@@ -385,7 +421,8 @@ export function ReaderView({
           })
         },
         canPullBookmark: () => !!view?.lastLocation?.cfi && !savingBookmark.current
-          && !turnQueue.current?.busy && !selectionRef.current && (window.visualViewport?.scale ?? 1) <= 1,
+          && !turnQueue.current?.busy && !selectionRef.current && (window.visualViewport?.scale ?? 1) <= 1
+          && (!view?.isFixedLayout || canPullFixedLayoutBookmark(view.renderer)),
         previewBookmark: setBookmarkPull,
         addBookmark: () => addPageBookmarkRef.current(),
         showChrome: () => chromeRef.current.toggle(),
@@ -657,6 +694,7 @@ export function ReaderView({
       window.removeEventListener('pageshow', onVisibility)
       readingTimer.setActive(false)
       flushReadingTime()
+      fixedSwipe.dispose()
       getTurner().dispose()
       turner.current = null
       viewRef.current = null

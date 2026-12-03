@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bindReaderTouch } from './readerTouch'
 
-const setup = (selecting = () => false, paginated = () => true, captureTurns = () => true) => {
+const setup = (
+  selecting = () => false,
+  paginated = () => true,
+  captureTurns = () => true,
+  canTurn?: (forward: boolean) => boolean,
+) => {
   const target = new EventTarget()
   const controller = new AbortController()
   let now = 0
@@ -19,6 +24,7 @@ const setup = (selecting = () => false, paginated = () => true, captureTurns = (
     selecting,
     prepareTurn: vi.fn(),
     captureTurns,
+    canTurn,
     startTurn,
     moveTurn,
     finishTurn,
@@ -189,5 +195,39 @@ describe('reader touch gestures', () => {
     touch('touchmove', 225, 90)
     touch('touchend', 245, 120)
     expect(finishTurn).toHaveBeenCalledWith(true, true, false)
+  })
+
+  it('leaves horizontal panning to the viewport when canTurn blocks that direction', () => {
+    const { touch, startTurn, finishTurn } = setup(
+      () => false,
+      () => true,
+      () => true,
+      (forward) => !forward,
+    )
+    touch('touchstart', 300, 0)
+    expect(touch('touchmove', 240, 30)).toBe(true)
+    expect(touch('touchmove', 340, 60)).toBe(true)
+    touch('touchend', 340, 90)
+    expect(startTurn).not.toHaveBeenCalled()
+    expect(finishTurn).not.toHaveBeenCalled()
+
+    touch('touchstart', 100, 200)
+    expect(touch('touchmove', 160, 230)).toBe(false)
+    touch('touchend', 220, 260)
+    expect(startTurn).toHaveBeenCalledWith(false)
+    expect(finishTurn).toHaveBeenCalledWith(false, true, true)
+  })
+
+  it('does not trigger an unclaimed fast flick when canTurn blocks that direction', () => {
+    const { touch, finishTurn } = setup(
+      () => false,
+      () => true,
+      () => true,
+      () => false,
+    )
+    touch('touchstart', 220, 0)
+    touch('touchmove', 208, 12)
+    touch('touchend', 175, 36)
+    expect(finishTurn).not.toHaveBeenCalled()
   })
 })

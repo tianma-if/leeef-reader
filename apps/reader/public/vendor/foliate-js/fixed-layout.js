@@ -179,12 +179,16 @@ export class FixedLayout extends HTMLElement {
                 : this.#right.blank ? 'left' : side
             this.#render()
         }
+        this.scrollLeft = 0
+        this.scrollTop = 0
     }
     #goLeft() {
         if (this.#center || this.#left?.blank) return
         if (this.#portrait && this.#left?.element?.style?.display === 'none') {
             this.#side = 'left'
             this.#render()
+            this.scrollLeft = 0
+            this.scrollTop = 0
             this.#reportLocation('page')
             return true
         }
@@ -194,6 +198,8 @@ export class FixedLayout extends HTMLElement {
         if (this.#portrait && this.#right?.element?.style?.display === 'none') {
             this.#side = 'right'
             this.#render()
+            this.scrollLeft = 0
+            this.scrollTop = 0
             this.#reportLocation('page')
             return true
         }

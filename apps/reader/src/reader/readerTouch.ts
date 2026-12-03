@@ -23,6 +23,8 @@ type TouchOptions = {
   prepareTurn: () => void
   /** When false, horizontal drags stay with the paginator push instead of the captured sheet. */
   captureTurns?: () => boolean
+  /** Optional per-direction guard evaluated on touchstart (e.g. zoomed PDF panning). */
+  canTurn?: (forward: boolean) => boolean
   startTurn: (forward: boolean) => boolean
   moveTurn: (progress: number) => void
   finishTurn: (forward: boolean, captured: boolean, commit: boolean) => void
@@ -47,6 +49,9 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
     claimed: boolean
     captured: boolean
     forward: boolean
+    canTurnForward: boolean
+    canTurnBackward: boolean
+    turnBlocked: boolean
     visualOrigin: number
     intent: ReturnType<typeof createTurnGestureIntent>
     samples: { distance: number; time: number }[]
@@ -59,8 +64,9 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
   const progressOf = (distance: number, origin: number, width: number) =>
     Math.min(1, Math.max(0, (distance - origin) / width))
   const capturesTurn = () => options.captureTurns?.() !== false
+  const canTurn = (forward: boolean) => options.canTurn ? options.canTurn(forward) : true
   const own = (event: Event) => {
-    event.preventDefault()
+    if (event.cancelable) event.preventDefault()
     event.stopImmediatePropagation()
   }
 
@@ -83,6 +89,7 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
     const scaleY = frameRect && frame?.clientHeight ? frameRect.height / frame.clientHeight : 1
     const y = (frameRect?.top ?? 0) + touch.clientY * scaleY
     const now = performance.now()
+    const zoomed = (globalThis.visualViewport?.scale ?? 1) > 1.01
     gesture = {
       id: touch.identifier,
       x: touch.screenX,
@@ -96,11 +103,17 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
       claimed: false,
       captured: false,
       forward: true,
+      canTurnForward: !zoomed && canTurn(true),
+      canTurnBackward: !zoomed && canTurn(false),
+      turnBlocked: false,
       visualOrigin: 0,
       intent: createTurnGestureIntent(edgeDirectionOf(x, bounds.width), now),
       samples: [{ distance: 0, time: now }],
     }
-    if (gesture.paginated && !gesture.selecting && capturesTurn()) options.prepareTurn()
+    if (gesture.paginated && !gesture.selecting && capturesTurn()
+      && (gesture.canTurnForward || gesture.canTurnBackward)) {
+      options.prepareTurn()
+    }
   }, { passive: true, capture: true })
 
   listen('touchmove', (event) => {
@@ -137,11 +150,16 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
         options.previewBookmark(drag.bookmarkPull)
         return
       }
-      if (!capturesTurn()) return
+      if (!capturesTurn() || drag.turnBlocked) return
       const wantsTurn = shouldClaimTurnGesture(drag.intent, { deltaX: dx, deltaY: dy, deltaT: now })
       if (!wantsTurn || Math.abs(dx) < TURN_FAST_CLAIM_DISTANCE_PX) return
+      const forward = dx < 0
+      if (!(forward ? drag.canTurnForward : drag.canTurnBackward)) {
+        drag.turnBlocked = true
+        return
+      }
       drag.claimed = true
-      drag.forward = dx < 0
+      drag.forward = forward
       drag.visualOrigin = Math.abs(dx)
       drag.captured = options.startTurn(drag.forward)
     }
@@ -188,16 +206,18 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
       ignoreClick = true
       return
     }
-    if (!drag.selecting && drag.paginated && capturesTurn()
+    if (!drag.selecting && !drag.turnBlocked && drag.paginated && capturesTurn()
       && Math.abs(dx) > Math.abs(dy) * 1.5) {
       const forward = dx < 0
-      const distance = Math.abs(dx)
-      const samples = [...drag.samples, { distance, time: now }]
-      const velocity = releaseVelocity(samples, now)
-      if (shouldCommitTurn(progressOf(distance, 0, drag.width), velocity, drag.width)) {
-        ignoreClick = true
-        options.finishTurn(forward, false, true)
-        return
+      if (forward ? drag.canTurnForward : drag.canTurnBackward) {
+        const distance = Math.abs(dx)
+        const samples = [...drag.samples, { distance, time: now }]
+        const velocity = releaseVelocity(samples, now)
+        if (shouldCommitTurn(progressOf(distance, 0, drag.width), velocity, drag.width)) {
+          ignoreClick = true
+          options.finishTurn(forward, false, true)
+          return
+        }
       }
     }
     ignoreClick = Math.hypot(dx, dy) > TAP_SLOP_PX

@@ -4,6 +4,7 @@ declare global {
   interface FoliateRendererElement extends HTMLElement {
     atStart: boolean
     atEnd: boolean
+    readonly index?: number
     readonly page?: number
     readonly pages?: number
     setStyles?: (css: string | [string, string]) => void
@@ -48,6 +49,7 @@ declare global {
     book?: {
       metadata?: { title?: unknown; author?: unknown }
       toc?: TocItem[]
+      sections?: readonly unknown[]
       destroy?: () => void | Promise<void>
     }
     lastLocation?: {
