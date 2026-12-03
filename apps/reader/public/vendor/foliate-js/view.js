@@ -382,18 +382,22 @@ export class View extends HTMLElement {
             }
             return
         }
-        const { index, anchor } = await this.resolveNavigation(value)
+        const resolved = await this.resolveNavigation(value)
+        if (!resolved) return
+        const { index, anchor } = resolved
         const obj = this.#getOverlayer(index)
         if (obj) {
             const { overlayer, doc } = obj
             overlayer.remove(value)
             if (!remove) {
-                const range = doc ? anchor(doc) : anchor
-                const draw = (func, opts) => overlayer.add(value, range, func, opts)
-                this.#emit('draw-annotation', { draw, annotation, doc, range })
+                const range = doc ? anchor?.(doc) : anchor
+                if (range) {
+                    const draw = (func, opts) => overlayer.add(value, range, func, opts)
+                    this.#emit('draw-annotation', { draw, annotation, doc, range })
+                }
             }
         }
-        const label = this.#tocProgress.getProgress(index)?.label ?? ''
+        const label = this.#tocProgress?.getProgress(index)?.label ?? ''
         return { index, label }
     }
     deleteAnnotation(annotation) {
@@ -485,7 +489,7 @@ export class View extends HTMLElement {
     }
     deselect() {
         for (const { doc } of this.renderer.getContents())
-            doc.defaultView.getSelection().removeAllRanges()
+            doc?.defaultView?.getSelection()?.removeAllRanges()
     }
     getSectionFractions() {
         return (this.#sectionProgress?.sectionFractions ?? [])

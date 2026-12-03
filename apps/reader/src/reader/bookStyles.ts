@@ -206,6 +206,7 @@ export const highlightDraw = (
   group.style.opacity = options.dark ? '0.42' : '0.32'
   group.style.mixBlendMode = options.dark ? 'screen' : 'multiply'
   for (const rect of Array.from(rects)) {
+    if (rect.width <= 0 || rect.height <= 0) continue
     const el = document.createElementNS(ns, 'rect')
     el.setAttribute('x', String(rect.left - 1))
     el.setAttribute('y', String(rect.top - 1))

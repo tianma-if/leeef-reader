@@ -19,6 +19,7 @@ import { loadFoliate, openBookSource } from './bookSource'
 import { cacheExcerptChapters, excerptChapter } from './excerptChapters'
 import { createExcerptNav, reconcileExcerptNav, stepExcerptNav, type ExcerptNavState } from './excerptNav'
 import { resolveReaderBackAction } from './readerBack'
+import { normalizeSelectionRange } from './selectionRange'
 import { normalizeSelectedText } from './selectionText'
 import { preloadReadingFont } from './fontLoader'
 import { CapturedPageTurn } from './capturedTurn'
@@ -205,6 +206,16 @@ export function ReaderView({
     return turner.current
   }
 
+  const paintHighlights = useCallback((view: FoliateViewElement) => {
+    const painted = new Set<string>()
+    for (const item of excerptsRef.current) {
+      if (painted.has(item.locator)) continue
+      painted.add(item.locator)
+      void view.addAnnotation({ value: item.locator, color: item.color || DEFAULT_HIGHLIGHT_COLOR })
+        .catch(console.warn)
+    }
+  }, [])
+
   const reloadMarks = useCallback(async () => {
     const revision = ++marksRevision.current
     const previousExcerpts = excerptsRef.current
@@ -218,16 +229,8 @@ export function ReaderView({
     setExcerpts(nextExcerpts)
     excerptsRef.current = nextExcerpts
     setExcerptNav((current) => reconcileExcerptNav(current, nextExcerpts))
-  }, [book.id])
-
-  const paintHighlights = useCallback((view: FoliateViewElement) => {
-    const painted = new Set<string>()
-    for (const item of excerptsRef.current) {
-      if (painted.has(item.locator)) continue
-      painted.add(item.locator)
-      void view.addAnnotation({ value: item.locator, color: item.color || DEFAULT_HIGHLIGHT_COLOR })
-    }
-  }, [])
+    if (viewRef.current) paintHighlights(viewRef.current)
+  }, [book.id, paintHighlights])
 
   const patchSettings = (partial: Partial<Settings>) => {
     if (partial.theme) {
@@ -531,7 +534,7 @@ export function ReaderView({
         }
         detail.draw(highlightDraw, {
           color: detail.annotation.color ?? DEFAULT_HIGHLIGHT_COLOR,
-          dark: isDarkReadingTheme(settingsRef.current.theme),
+          dark: !view?.isFixedLayout && isDarkReadingTheme(settingsRef.current.theme),
         })
       }) as EventListener)
       view.addEventListener('create-overlay', (() => {
@@ -559,7 +562,7 @@ export function ReaderView({
             return
           }
           pressedWhileSelected = false
-          const range = native.getRangeAt(0)
+          const range = normalizeSelectionRange(native.getRangeAt(0))
           const anchor = selectionAtRange(frame, range, currentView.getCFI(index, range), text)
           if (anchor) {
             const { tocItem } = currentView.getProgressOf(index, range)
@@ -873,7 +876,7 @@ export function ReaderView({
       excerptsRef.current = next
       setExcerpts(next)
       if (selectionRef.current?.cfi === selected.cfi) view?.deselect()
-      void view?.addAnnotation({ value: selected.cfi, color }).catch(console.error)
+      await view?.addAnnotation({ value: selected.cfi, color }).catch(console.error)
       return true
     } catch {
       toast.error('书摘保存失败，请重试')

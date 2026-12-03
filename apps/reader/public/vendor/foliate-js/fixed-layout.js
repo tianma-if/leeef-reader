@@ -94,14 +94,49 @@ export class FixedLayout extends HTMLElement {
                 this.dispatchEvent(new CustomEvent('load', { detail: { doc, index } }))
                 const { width, height } = getViewport(doc, this.defaultViewport)
                 resolve({
+                    index,
                     element, iframe,
                     width: parseFloat(width),
                     height: parseFloat(height),
                     onZoom,
+                    overlayer: null,
+                    zoomSeq: 0,
                 })
             }, { once: true })
             iframe.src = src
         })
+    }
+    #syncOverlayerStyle(frame) {
+        const { overlayer, iframe, blank } = frame
+        if (!overlayer || !iframe) return
+        Object.assign(overlayer.element.style, {
+            width: iframe.style.width,
+            height: iframe.style.height,
+            transform: iframe.style.transform,
+            transformOrigin: 'top left',
+            display: blank ? 'none' : 'block',
+        })
+    }
+    #ensureOverlayer(frame) {
+        if (!frame || frame.blank || !frame.iframe?.isConnected) return
+        const doc = frame.iframe.contentDocument
+        if (!doc) return
+        if (!frame.overlayer) {
+            this.dispatchEvent(new CustomEvent('create-overlayer', {
+                detail: {
+                    doc,
+                    index: frame.index,
+                    attach: overlayer => {
+                        frame.overlayer = overlayer
+                        frame.element.append(overlayer.element)
+                        this.#syncOverlayerStyle(frame)
+                    },
+                },
+            }))
+        } else {
+            this.#syncOverlayerStyle(frame)
+            frame.overlayer.redraw()
+        }
     }
     #render(side = this.#side) {
         if (!side) return
@@ -135,7 +170,6 @@ export class FixedLayout extends HTMLElement {
         const transform = frame => {
             let { element, iframe, width, height, blank, onZoom } = frame
             if (!iframe) return
-            if (onZoom) onZoom({ doc: frame.iframe.contentDocument, scale })
             const iframeScale = onZoom ? scale : 1
             Object.assign(iframe.style, {
                 width: `${width * iframeScale}px`,
@@ -145,6 +179,7 @@ export class FixedLayout extends HTMLElement {
                 display: blank ? 'none' : 'block',
             })
             Object.assign(element.style, {
+                position: 'relative',
                 width: `${(width ?? blankWidth) * scale}px`,
                 height: `${(height ?? blankHeight) * scale}px`,
                 overflow: 'hidden',
@@ -152,8 +187,23 @@ export class FixedLayout extends HTMLElement {
                 flexShrink: '0',
                 marginBlock: 'auto',
             })
-            if (portrait && frame !== target) {
+            const hidden = portrait && frame !== target
+            if (hidden) {
                 element.style.display = 'none'
+            }
+            if (frame.overlayer) this.#syncOverlayerStyle(frame)
+            if (blank || hidden) return
+            if (onZoom) {
+                const seq = (frame.zoomSeq = (frame.zoomSeq ?? 0) + 1)
+                Promise.resolve(onZoom({ doc: frame.iframe.contentDocument, scale }))
+                    .then(rendered => {
+                        if (rendered === false || frame.zoomSeq !== seq || !frame.iframe.isConnected) return
+                        if (frame.element.style.display === 'none') return
+                        this.#ensureOverlayer(frame)
+                    })
+                    .catch(e => console.error(e))
+            } else {
+                this.#ensureOverlayer(frame)
             }
         }
         if (this.#center) {
@@ -271,6 +321,7 @@ export class FixedLayout extends HTMLElement {
     async goToSpread(index, side, reason) {
         if (index < 0 || index > this.#spreads.length - 1) return
         if (index === this.#index) {
+            if (side) this.#side = side
             this.#render(side)
             return
         }
@@ -312,10 +363,13 @@ export class FixedLayout extends HTMLElement {
         if (!s) return this.goToSpread(this.#index - 1, this.rtl ? 'left' : 'right', 'page')
     }
     getContents() {
-        return Array.from(this.#root.querySelectorAll('iframe'), frame => ({
-            doc: frame.contentDocument,
-            // TODO: index, overlayer
-        }))
+        return [this.#center, this.#left, this.#right]
+            .filter(frame => frame && !frame.blank && frame.iframe?.contentDocument)
+            .map(frame => ({
+                index: frame.index,
+                overlayer: frame.overlayer,
+                doc: frame.iframe.contentDocument,
+            }))
     }
     destroy() {
         this.#observer.unobserve(this)

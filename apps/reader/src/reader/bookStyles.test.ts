@@ -7,6 +7,7 @@ import {
   DEFAULT_LINE_HEIGHT,
   DEFAULT_PAGE_MARGIN,
   DEFAULT_PARAGRAPH_SPACING,
+  highlightDraw,
   PAGE_MARGIN_PX,
   resolveFontWeight,
   resolvePageMargin,
@@ -165,5 +166,32 @@ describe('applyViewLayout', () => {
 
     applyViewLayout(view, { pdfZoom: 1.5 }, false)
     expect(attrs.get('zoom')).toBe('1.5')
+  })
+})
+
+describe('highlightDraw', () => {
+  it('skips zero-sized rects produced by PDF line breaks', () => {
+    const prevDocument = (globalThis as Record<string, unknown>).document
+    ;(globalThis as Record<string, unknown>).document = {
+      createElementNS: (_ns: string, tag: string) => ({
+        tag,
+        attrs: {} as Record<string, string>,
+        children: [] as unknown[],
+        style: {} as Record<string, string>,
+        setAttribute(k: string, v: string) { this.attrs[k] = v },
+        append(child: unknown) { this.children.push(child) },
+      }),
+    }
+    try {
+      const group = highlightDraw([
+        { left: 10, top: 20, width: 80, height: 14 } as DOMRect,
+        { left: 0, top: 0, width: 0, height: 14 } as DOMRect,
+        { left: 0, top: 0, width: 10, height: 0 } as DOMRect,
+      ], { color: '#c4a35a', dark: false }) as unknown as { children: unknown[]; style: Record<string, string> }
+      expect(group.children).toHaveLength(1)
+      expect(group.style.mixBlendMode).toBe('multiply')
+    } finally {
+      ;(globalThis as Record<string, unknown>).document = prevDocument
+    }
   })
 })

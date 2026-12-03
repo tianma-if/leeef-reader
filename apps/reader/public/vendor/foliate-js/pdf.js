@@ -12,30 +12,10 @@ const textLayerBuilderCSS = await fetchText(pdfjsPath('text_layer_builder.css'))
 // https://raw.githubusercontent.com/mozilla/pdf.js/refs/tags/v5.5.207/web/annotation_layer_builder.css
 const annotationLayerBuilderCSS = await fetchText(pdfjsPath('annotation_layer_builder.css'))
 
-const render = async (page, doc, zoom) => {
-    const scale = zoom * devicePixelRatio
-    doc.documentElement.style.transform = `scale(${1 / devicePixelRatio})`
-    doc.documentElement.style.transformOrigin = 'top left'
-    doc.documentElement.style.setProperty('--scale-factor', scale)
-    const viewport = page.getViewport({ scale })
+const renderStates = new WeakMap()
 
-    // the canvas must be in the `PDFDocument`'s `ownerDocument`
-    // (`globalThis.document` by default); that's where the fonts are loaded
-    const canvas = document.createElement('canvas')
-    canvas.height = viewport.height
-    canvas.width = viewport.width
-    const canvasContext = canvas.getContext('2d')
-    await page.render({ canvasContext, viewport }).promise
-    doc.querySelector('#canvas').replaceChildren(doc.adoptNode(canvas))
-
-    const container = doc.querySelector('.textLayer')
-    const textLayer = new pdfjsLib.TextLayer({
-        textContentSource: await page.streamTextContent(),
-        container, viewport,
-    })
-    await textLayer.render()
-
-    // hide "offscreen" canvases appended to docuemnt when rendering text layer
+const hideOffscreenCanvases = () => {
+    // hide "offscreen" canvases appended to document when rendering text layer
     // https://github.com/mozilla/pdf.js/blob/642b9a5ae67ef642b9a8808fd9efd447e8c350e2/web/pdf_viewer.css#L51-L58
     for (const canvas of document.querySelectorAll('.hiddenCanvasElement'))
         Object.assign(canvas.style, {
@@ -46,24 +26,126 @@ const render = async (page, doc, zoom) => {
             height: '0',
             display: 'none',
         })
+}
 
-    // fix text selection
-    // https://github.com/mozilla/pdf.js/blob/642b9a5ae67ef642b9a8808fd9efd447e8c350e2/web/text_layer_builder.js#L105-L107
-    const endOfContent = document.createElement('div')
-    endOfContent.className = 'endOfContent'
-    container.append(endOfContent)
-    // TODO: this only works in Firefox; see https://github.com/mozilla/pdf.js/pull/17923
-    container.onpointerdown = () => container.classList.add('selecting')
-    container.onpointerup = () => container.classList.remove('selecting')
+const isCancelledError = error =>
+    error?.name === 'RenderingCancelledException' || error?.name === 'AbortException'
 
-    const div = doc.querySelector('.annotationLayer')
-    const linkService = {
-        goToDestination: () => {},
-        getDestinationHash: dest => JSON.stringify(dest),
-        addLinkAttributes: (link, url) => link.href = url,
+const isDetached = doc => {
+    const frame = doc.defaultView?.frameElement
+    return Boolean(frame && !frame.isConnected)
+}
+
+const render = async (page, doc, zoom) => {
+    const dpr = devicePixelRatio || 1
+    let state = renderStates.get(doc)
+    if (!state) {
+        state = {
+            seq: 0,
+            zoom: null,
+            dpr: null,
+            renderTask: null,
+            textLayer: null,
+            textReady: false,
+            promise: null,
+        }
+        renderStates.set(doc, state)
     }
-    await new pdfjsLib.AnnotationLayer({ page, viewport, div, linkService })
-        .render({ annotations: await page.getAnnotations() })
+    if (state.promise && state.dpr === dpr && state.zoom !== null && Math.abs(state.zoom - zoom) < 1e-4) {
+        return state.promise
+    }
+
+    const seq = ++state.seq
+    state.zoom = zoom
+    state.dpr = dpr
+    state.renderTask?.cancel?.()
+    if (!state.textReady) state.textLayer?.cancel?.()
+
+    const run = (async () => {
+        const scale = zoom * dpr
+        doc.documentElement.style.transform = `scale(${1 / dpr})`
+        doc.documentElement.style.transformOrigin = 'top left'
+        doc.documentElement.style.setProperty('--scale-factor', scale)
+        const viewport = page.getViewport({ scale })
+
+        // the canvas must be in the `PDFDocument`'s `ownerDocument`
+        // (`globalThis.document` by default); that's where the fonts are loaded
+        const canvas = document.createElement('canvas')
+        canvas.height = viewport.height
+        canvas.width = viewport.width
+        const canvasContext = canvas.getContext('2d')
+        const renderTask = page.render({ canvasContext, viewport })
+        state.renderTask = renderTask
+        try {
+            await renderTask.promise
+        } catch (error) {
+            if (isCancelledError(error)) return false
+            throw error
+        } finally {
+            if (state.renderTask === renderTask) state.renderTask = null
+        }
+        if (state.seq !== seq || isDetached(doc)) return false
+        doc.querySelector('#canvas')?.replaceChildren(doc.adoptNode(canvas))
+
+        const container = doc.querySelector('.textLayer')
+        if (container) {
+            if (state.textReady && state.textLayer && container.childElementCount > 0) {
+                state.textLayer.update({ viewport })
+                hideOffscreenCanvases()
+            } else {
+                const textContentSource = await page.streamTextContent()
+                if (state.seq !== seq || isDetached(doc)) return false
+                container.replaceChildren()
+                const textLayer = new pdfjsLib.TextLayer({
+                    textContentSource,
+                    container, viewport,
+                })
+                state.textLayer = textLayer
+                try {
+                    await textLayer.render()
+                } catch (error) {
+                    if (isCancelledError(error)) return false
+                    throw error
+                }
+                if (state.seq !== seq || isDetached(doc)) return false
+                hideOffscreenCanvases()
+
+                // fix text selection
+                // https://github.com/mozilla/pdf.js/blob/642b9a5ae67ef642b9a8808fd9efd447e8c350e2/web/text_layer_builder.js#L105-L107
+                const endOfContent = doc.createElement('div')
+                endOfContent.className = 'endOfContent'
+                container.append(endOfContent)
+                // TODO: this only works in Firefox; see https://github.com/mozilla/pdf.js/pull/17923
+                container.onpointerdown = () => container.classList.add('selecting')
+                container.onpointerup = () => container.classList.remove('selecting')
+                state.textReady = true
+            }
+        }
+
+        const div = doc.querySelector('.annotationLayer')
+        if (div) {
+            const annotations = await page.getAnnotations()
+            if (state.seq !== seq || isDetached(doc)) return false
+            div.replaceChildren()
+            const linkService = {
+                goToDestination: () => {},
+                getDestinationHash: dest => JSON.stringify(dest),
+                addLinkAttributes: (link, url) => link.href = url,
+            }
+            await new pdfjsLib.AnnotationLayer({ page, viewport, div, linkService })
+                .render({ annotations })
+        }
+        return state.seq === seq && !isDetached(doc)
+    })()
+
+    state.promise = run.catch(error => {
+        if (state.seq === seq) {
+            state.zoom = null
+            state.promise = null
+        }
+        throw error
+    })
+    return state.promise
 }
 
 const renderPage = async (page, getImageBlob) => {
