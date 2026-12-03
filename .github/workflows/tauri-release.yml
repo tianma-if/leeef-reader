@@ -584,7 +584,8 @@ jobs:
                 platform: platform
               ).first
               UI.user_error!("Build #{ENV.fetch("IOS_BUNDLE_VERSION")} for #{ENV.fetch("APP_VERSION")} was not found") unless build
-              UI.important("build #{build.app_version} (#{build.version}) state=#{build.processing_state} encryption=#{build.uses_non_exempt_encryption.inspect} expired=#{build.expired} missing_compliance=#{build.missing_export_compliance?}")
+              missing_compliance = build.build_beta_detail ? build.missing_export_compliance? : "unavailable"
+              UI.important("build #{build.app_version} (#{build.version}) state=#{build.processing_state} encryption=#{build.uses_non_exempt_encryption.inspect} expired=#{build.expired} missing_compliance=#{missing_compliance}")
               if build.uses_non_exempt_encryption.nil?
                 build.update(attributes: { usesNonExemptEncryption: false })
                 UI.success("Set usesNonExemptEncryption=false before selecting the build")
