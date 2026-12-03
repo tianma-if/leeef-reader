@@ -33,6 +33,11 @@ on:
         type: choice
         options: [all, macos, windows, android, ios, appstore-submit]
         default: all
+      publish_draft:
+        description: Audit all attached Draft assets, generate latest.json, and publish the release after selected jobs succeed
+        required: false
+        type: boolean
+        default: false
 
   release:
     types: [published]
@@ -486,7 +491,7 @@ jobs:
             const match = body.match(new RegExp(`${start}\\s*\\n([\\s\\S]*?)(?=${end})`))
             if (!match) throw new Error(`Missing release-note section: ${start}`)
             const notes = match[1]
-              .split(/\\r?\\n/)
+              .split(/\r?\n/)
               .filter((line) => /^-\s+/.test(line))
               .join('\n')
               .trim()
@@ -521,8 +526,8 @@ jobs:
               throw new Error(`Missing App Store description: ${locale}`)
             }
 
-            fs.writeFileSync(path.join(localeDir, 'description.txt'), `${description[1].trim()}\\n`)
-            fs.writeFileSync(path.join(localeDir, 'keywords.txt'), `${field(keywordsLabel)}\\n`)
+            fs.writeFileSync(path.join(localeDir, 'description.txt'), `${description[1].trim()}\n`)
+            fs.writeFileSync(path.join(localeDir, 'keywords.txt'), `${field(keywordsLabel)}\n`)
             // App Store Connect carries supportUrl forward from the prior version.
             // Its public API currently rejects otherwise valid supportUrl PATCH requests.
           }
@@ -586,20 +591,31 @@ jobs:
               end
               edit_version = app.get_edit_app_store_version(platform: platform)
               UI.important("editable version=#{edit_version&.version_string} state=#{edit_version&.app_version_state}")
-              if edit_version&.app_version_state == "WAITING_FOR_REVIEW"
-                submission = app.get_in_progress_review_submission(platform: platform, includes: "items")
-                UI.user_error!("#{edit_version.version_string} is waiting for review but has no cancelable submission") unless submission
-                UI.important("Canceling submission #{submission.id} state=#{submission.state} so build #{build.version} can be attached")
-                submission.cancel_submission
-                editable = %w[PREPARE_FOR_SUBMISSION DEVELOPER_REJECTED]
-                20.times do
-                  sleep(10)
-                  edit_version = app.get_edit_app_store_version(platform: platform)
-                  UI.important("version state after cancel=#{edit_version&.app_version_state}")
-                  break if editable.include?(edit_version&.app_version_state)
-                end
-                unless editable.include?(edit_version&.app_version_state)
-                  UI.user_error!("Version stayed #{edit_version&.app_version_state} after canceling review")
+              submission = app.get_in_progress_review_submission(platform: platform, includes: "items")
+              if submission
+                items_summary = Array(submission.items).map { |item| "#{item.id}:#{item.state}" }.join(",")
+                UI.important("Found in-progress submission #{submission.id} state=#{submission.state} items=[#{items_summary}]")
+                cancelable_states = %w[WAITING_FOR_REVIEW READY_FOR_REVIEW UNRESOLVED_ISSUES]
+                if cancelable_states.include?(submission.state)
+                  UI.important("Canceling submission #{submission.id} state=#{submission.state} so build #{build.version} can be submitted")
+                  submission.cancel_submission
+                  editable = %w[PREPARE_FOR_SUBMISSION DEVELOPER_REJECTED REJECTED METADATA_REJECTED]
+                  20.times do
+                    sleep(10)
+                    edit_version = app.get_edit_app_store_version(platform: platform)
+                    current_submission = app.get_in_progress_review_submission(platform: platform)
+                    UI.important("after cancel: version_state=#{edit_version&.app_version_state} submission=#{current_submission&.id}:#{current_submission&.state}")
+                    break if current_submission.nil? && editable.include?(edit_version&.app_version_state)
+                  end
+                  remaining = app.get_in_progress_review_submission(platform: platform)
+                  if remaining
+                    UI.user_error!("Review submission #{remaining.id} stayed #{remaining.state} after canceling")
+                  end
+                  unless editable.include?(edit_version&.app_version_state)
+                    UI.user_error!("Version stayed #{edit_version&.app_version_state} after canceling review")
+                  end
+                else
+                  UI.user_error!("In-progress review submission #{submission.id} is in non-cancelable state #{submission.state}")
                 end
               end
 
@@ -796,10 +812,10 @@ jobs:
           }
           NODE
       - name: Generate and audit combined desktop update manifest
-        if: inputs.platforms == 'all' || inputs.platforms == 'macos' || inputs.platforms == 'windows'
+        if: inputs.platforms == 'all' || inputs.platforms == 'macos' || inputs.platforms == 'windows' || inputs.publish_draft
         env:
           GH_TOKEN: ${{ github.token }}
-          REQUIRED_DESKTOP: ${{ inputs.platforms }}
+          REQUIRED_DESKTOP: ${{ (inputs.platforms == 'all' || inputs.publish_draft) && 'all' || inputs.platforms }}
         run: |
           set -euo pipefail
           directory="$RUNNER_TEMP/release-assets"
@@ -810,7 +826,7 @@ jobs:
           node apps/reader/scripts/release-assets.mjs audit "$directory" "$REQUIRED_DESKTOP"
           gh release upload "$RELEASE_TAG" "$directory/latest.json" --repo "$GITHUB_REPOSITORY" --clobber
       - name: Audit all declared assets before publishing
-        if: inputs.platforms == 'all'
+        if: inputs.platforms == 'all' || inputs.publish_draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -822,7 +838,7 @@ jobs:
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern latest.json --dir "$RUNNER_TEMP/release-assets" --clobber
           node apps/reader/scripts/release-assets.mjs audit "$RUNNER_TEMP/release-assets" all
       - name: Publish complete release
-        if: inputs.platforms == 'all'
+        if: inputs.platforms == 'all' || inputs.publish_draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false --latest
