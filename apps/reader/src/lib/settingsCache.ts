@@ -14,6 +14,7 @@ type PersistedReadingSettings = {
 const READING_SETTING_KEYS = [
   'theme',
   'fontSize',
+  'fontWeight',
   'lineHeight',
   'paragraphSpacing',
   'pageMargin',

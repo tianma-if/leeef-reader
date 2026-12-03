@@ -1,4 +1,4 @@
-import { resolveFont } from './fonts'
+import { facesForWeight, resolveFont } from './fonts'
 
 const buffers = new Map<string, Promise<ArrayBuffer>>()
 const mounted = new WeakMap<Document, Set<string>>()
@@ -16,48 +16,57 @@ const loadBuffer = (file: string) => {
   return pending
 }
 
-export const preloadReadingFont = (fontFamily?: string) => {
+export const preloadReadingFont = (fontFamily?: string, fontWeight = 500) => {
   const font = resolveFont(fontFamily)
-  for (const file of font.files) {
-    void loadBuffer(file).catch(() => undefined)
+  for (const face of facesForWeight(font, fontWeight)) {
+    void loadBuffer(face.file).catch(() => undefined)
   }
 }
 
-export const mountReadingFont = async (doc: Document, fontFamily?: string) => {
+export const mountReadingFont = async (
+  doc: Document,
+  fontFamily?: string,
+  fontWeight = 500,
+) => {
   const font = resolveFont(fontFamily)
-  if (!font.files.length || !font.family) return
+  const faces = facesForWeight(font, fontWeight)
+  if (!faces.length || !font.family) return
   const win = doc.defaultView
   if (!win?.FontFace) return
-  let ids = mounted.get(doc)
-  if (!ids) {
-    ids = new Set()
-    mounted.set(doc, ids)
+  let keys = mounted.get(doc)
+  if (!keys) {
+    keys = new Set()
+    mounted.set(doc, keys)
   }
-  if (ids.has(font.id)) {
+  const weightKey = `${font.id}:${faces[0].weight}`
+  if (keys.has(weightKey)) {
     await doc.fonts.ready.catch(() => undefined)
     return
   }
-  for (const file of font.files) {
-    const buffer = await loadBuffer(file)
+  for (const entry of faces) {
+    const buffer = await loadBuffer(entry.file)
     const face = new win.FontFace(font.family, buffer, {
       style: 'normal',
-      weight: '400',
+      weight: entry.weight,
       display: 'swap',
     })
     await face.load()
     doc.fonts.add(face)
   }
-  ids.add(font.id)
+  keys.add(weightKey)
   await doc.fonts.ready.catch(() => undefined)
 }
 
 export const mountReadingFontOnView = async (
   view: FoliateViewElement | null | undefined,
   fontFamily?: string,
+  fontWeight = 500,
 ) => {
   if (!view) return
   const docs = (view.renderer?.getContents?.() ?? [])
     .map((item) => item.doc)
     .filter((doc): doc is Document => Boolean(doc))
-  await Promise.all(docs.map((doc) => mountReadingFont(doc, fontFamily).catch(() => undefined)))
+  await Promise.all(
+    docs.map((doc) => mountReadingFont(doc, fontFamily, fontWeight).catch(() => undefined)),
+  )
 }

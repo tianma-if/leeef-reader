@@ -23,6 +23,18 @@ const files = [
     url: `${cdn}/@fontsource/noto-serif-sc@5.3.0/files/noto-serif-sc-latin-ext-400-normal.woff2`,
   },
   {
+    dest: 'noto-serif-sc/chinese-simplified-500.woff2',
+    url: `${cdn}/@fontsource/noto-serif-sc@5.3.0/files/noto-serif-sc-chinese-simplified-500-normal.woff2`,
+  },
+  {
+    dest: 'noto-serif-sc/latin-500.woff2',
+    url: `${cdn}/@fontsource/noto-serif-sc@5.3.0/files/noto-serif-sc-latin-500-normal.woff2`,
+  },
+  {
+    dest: 'noto-serif-sc/latin-ext-500.woff2',
+    url: `${cdn}/@fontsource/noto-serif-sc@5.3.0/files/noto-serif-sc-latin-ext-500-normal.woff2`,
+  },
+  {
     dest: 'noto-sans-sc/chinese-simplified.woff2',
     url: `${cdn}/@fontsource/noto-sans-sc@5.3.0/files/noto-sans-sc-chinese-simplified-400-normal.woff2`,
   },
@@ -35,8 +47,20 @@ const files = [
     url: `${cdn}/@fontsource/noto-sans-sc@5.3.0/files/noto-sans-sc-latin-ext-400-normal.woff2`,
   },
   {
+    dest: 'noto-sans-sc/chinese-simplified-500.woff2',
+    url: `${cdn}/@fontsource/noto-sans-sc@5.3.0/files/noto-sans-sc-chinese-simplified-500-normal.woff2`,
+  },
+  {
+    dest: 'noto-sans-sc/latin-500.woff2',
+    url: `${cdn}/@fontsource/noto-sans-sc@5.3.0/files/noto-sans-sc-latin-500-normal.woff2`,
+  },
+  {
+    dest: 'noto-sans-sc/latin-ext-500.woff2',
+    url: `${cdn}/@fontsource/noto-sans-sc@5.3.0/files/noto-sans-sc-latin-ext-500-normal.woff2`,
+  },
+  {
     dest: 'lxgw-wenkai/regular.woff2',
-    url: `${cdn}/@fontsource/lxgw-wenkai@5.3.0/files/lxgw-wenkai-latin-500-normal.woff2`,
+    url: 'https://github.com/lxgw/LxgwWenKai/releases/download/v1.530/LXGWWenKai-Regular.ttf',
   },
   {
     dest: 'zhuque-fangsong/regular.ttf',
@@ -49,6 +73,14 @@ const files = [
   {
     dest: 'literata/latin-ext.woff2',
     url: `${cdn}/@fontsource/literata@5.3.0/files/literata-latin-ext-400-normal.woff2`,
+  },
+  {
+    dest: 'literata/latin-500.woff2',
+    url: `${cdn}/@fontsource/literata@5.3.0/files/literata-latin-500-normal.woff2`,
+  },
+  {
+    dest: 'literata/latin-ext-500.woff2',
+    url: `${cdn}/@fontsource/literata@5.3.0/files/literata-latin-ext-500-normal.woff2`,
   },
   {
     dest: 'licenses/OFL-noto-serif-sc.txt',

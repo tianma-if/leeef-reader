@@ -6,11 +6,12 @@ import { mountReadingFont } from './fontLoader'
 
 type Props = {
   value?: string
+  fontWeight?: number
   onChange: (fontFamily: string) => void
   className?: string
 }
 
-export function FontPicker({ value, onChange, className }: Props) {
+export function FontPicker({ value, fontWeight = 500, onChange, className }: Props) {
   const current = resolveFont(value).id
 
   useEffect(() => {
@@ -18,17 +19,17 @@ export function FontPicker({ value, onChange, className }: Props) {
     const bundled = READING_FONTS.filter((font) => font.files.length)
     const rest = bundled.filter((font) => font.id !== current)
     const load = async () => {
-      await mountReadingFont(document, current).catch(() => undefined)
+      await mountReadingFont(document, current, fontWeight).catch(() => undefined)
       for (const font of rest) {
         if (cancelled) return
-        await mountReadingFont(document, font.id).catch(() => undefined)
+        await mountReadingFont(document, font.id, fontWeight).catch(() => undefined)
       }
     }
     void load()
     return () => {
       cancelled = true
     }
-  }, [current])
+  }, [current, fontWeight])
 
   return (
     <div className={cn('grid grid-cols-2 gap-2', className)}>
@@ -56,7 +57,10 @@ export function FontPicker({ value, onChange, className }: Props) {
                 <Check className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
               )}
             </div>
-            <span className="mt-1 block truncate text-xs text-muted-foreground">
+            <span
+              className="mt-1 block truncate text-xs text-muted-foreground"
+              style={{ fontWeight }}
+            >
               {font.sample}
             </span>
           </button>

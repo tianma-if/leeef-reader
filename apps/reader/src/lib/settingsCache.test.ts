@@ -35,6 +35,7 @@ describe('settingsCache persistence safety', () => {
     const fullSettings: Settings = {
       theme: 'night',
       fontSize: 19,
+      fontWeight: 500,
       lineHeight: 1.8,
       paragraphSpacing: 0.9,
       pageMargin: 7,
@@ -63,6 +64,7 @@ describe('settingsCache persistence safety', () => {
     expect(restored).toEqual({
       theme: 'night',
       fontSize: 19,
+      fontWeight: 500,
       lineHeight: 1.8,
       paragraphSpacing: 0.9,
       pageMargin: 7,

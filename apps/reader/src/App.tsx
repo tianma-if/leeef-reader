@@ -13,6 +13,7 @@ import { api, isAndroid, isMacOS, type Book, type ReadingDestination } from './a
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { preloadReadingFont } from './reader/fontLoader'
+import { DEFAULT_FONT_ID } from './reader/fonts'
 import { LibraryScreen } from './library/LibraryScreen'
 import { fetchBooks, readLibrarySnapshot } from './library/libraryCache'
 import {
@@ -59,8 +60,8 @@ function App() {
 
   useEffect(() => {
     void fetchSettings()
-      .then((settings) => preloadReadingFont(settings.fontFamily))
-      .catch(() => preloadReadingFont('noto-serif-sc'))
+      .then((settings) => preloadReadingFont(settings.fontFamily, settings.fontWeight))
+      .catch(() => preloadReadingFont(DEFAULT_FONT_ID))
   }, [])
 
   const openBook = (book: Book, locator?: string) => {

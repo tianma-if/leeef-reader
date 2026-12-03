@@ -77,6 +77,7 @@ export type Session = {
 export type Settings = {
   theme?: ThemeName
   fontSize?: number
+  fontWeight?: 400 | 500 | 600
   lineHeight?: number
   paragraphSpacing?: number
   pageMargin?: number

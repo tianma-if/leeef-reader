@@ -51,11 +51,14 @@ import {
   DARK_THEME_NAMES,
   DEFAULT_FONT_FAMILY,
   DEFAULT_FONT_SIZE,
+  DEFAULT_FONT_WEIGHT,
   DEFAULT_LINE_HEIGHT,
   DEFAULT_PAGE_MARGIN,
   DEFAULT_PARAGRAPH_SPACING,
+  FONT_WEIGHT_OPTIONS,
   LIGHT_THEME_NAMES,
   THEMES,
+  resolveFontWeight,
   resolvePageMargin,
   resolveParagraphSpacing,
   resolveThemeName,
@@ -136,6 +139,7 @@ const INSTANT_KEYS: readonly (keyof Settings)[] = [
   'theme',
   'fontFamily',
   'fontSize',
+  'fontWeight',
   'lineHeight',
   'paragraphSpacing',
   'pageMargin',
@@ -156,6 +160,7 @@ function ReadingPreview({
   const palette = themeOf(value)
   const font = resolveFont(value.fontFamily)
   const fontSize = value.fontSize ?? DEFAULT_FONT_SIZE
+  const fontWeight = resolveFontWeight(value.fontWeight)
   const lineHeight = value.lineHeight ?? DEFAULT_LINE_HEIGHT
   const paragraphSpacing = resolveParagraphSpacing(value.paragraphSpacing)
   const pageMargin = resolvePageMargin(value.pageMargin)
@@ -164,6 +169,7 @@ function ReadingPreview({
     themeKey !== 'paper' ||
     (value.fontFamily ?? DEFAULT_FONT_FAMILY) !== DEFAULT_FONT_FAMILY ||
     fontSize !== DEFAULT_FONT_SIZE ||
+    fontWeight !== DEFAULT_FONT_WEIGHT ||
     Math.abs(lineHeight - DEFAULT_LINE_HEIGHT) > 1e-6 ||
     Math.abs(paragraphSpacing - DEFAULT_PARAGRAPH_SPACING) > 1e-6 ||
     pageMargin !== DEFAULT_PAGE_MARGIN
@@ -209,6 +215,7 @@ function ReadingPreview({
             style={{
               fontFamily: font.family ? `"${font.family}", ${font.stack}` : font.stack,
               fontSize: `${fontSize}px`,
+              fontWeight,
               lineHeight,
               marginBottom: index === sampleParagraphs.length - 1 ? 0 : `${paragraphSpacing}em`,
             }}
@@ -483,6 +490,7 @@ export function SettingsScreen({
                     theme: 'paper',
                     fontFamily: DEFAULT_FONT_FAMILY,
                     fontSize: DEFAULT_FONT_SIZE,
+                    fontWeight: DEFAULT_FONT_WEIGHT,
                     lineHeight: DEFAULT_LINE_HEIGHT,
                     paragraphSpacing: DEFAULT_PARAGRAPH_SPACING,
                     pageMargin: DEFAULT_PAGE_MARGIN,
@@ -582,8 +590,18 @@ export function SettingsScreen({
                 <SettingRow title="阅读字体" description="内置中英文字体或保留书籍原始字体。" vertical>
                   <FontPicker
                     value={value.fontFamily}
+                    fontWeight={resolveFontWeight(value.fontWeight)}
                     onChange={(fontFamily) => patchInstant({ fontFamily })}
                     className="sm:grid-cols-3"
+                  />
+                </SettingRow>
+
+                <SettingRow title="字重" description="调节正文笔画粗细，适中字重在手机屏幕上更清晰扎实。">
+                  <SettingSegmented
+                    ariaLabel="字重"
+                    value={resolveFontWeight(value.fontWeight)}
+                    onChange={(fontWeight) => patchInstant({ fontWeight })}
+                    options={FONT_WEIGHT_OPTIONS}
                   />
                 </SettingRow>
 

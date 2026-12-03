@@ -23,8 +23,10 @@ import {
   DARK_THEME_NAMES,
   DEFAULT_FONT_SIZE,
   DEFAULT_LINE_HEIGHT,
+  FONT_WEIGHT_OPTIONS,
   LIGHT_THEME_NAMES,
   THEMES,
+  resolveFontWeight,
   resolvePageMargin,
   resolveParagraphSpacing,
   resolveThemeName,
@@ -182,6 +184,7 @@ export function ReaderFooter({
 }: Props) {
   const theme = resolveThemeName(settings.theme)
   const fontSize = settings.fontSize ?? DEFAULT_FONT_SIZE
+  const fontWeight = resolveFontWeight(settings.fontWeight)
   const lineHeight = settings.lineHeight ?? DEFAULT_LINE_HEIGHT
   const paragraphSpacing = resolveParagraphSpacing(settings.paragraphSpacing)
   const pageMargin = resolvePageMargin(settings.pageMargin)
@@ -219,8 +222,30 @@ export function ReaderFooter({
                 <>
                   <FontPicker
                     value={settings.fontFamily}
+                    fontWeight={fontWeight}
                     onChange={(fontFamily) => onPatch({ fontFamily })}
                   />
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span>字重</span>
+                    <ToggleGroup
+                      type="single"
+                      variant="outline"
+                      size="sm"
+                      value={String(fontWeight)}
+                      onValueChange={(value) => {
+                        const next = Number(value)
+                        if (next === 400 || next === 500 || next === 600) {
+                          onPatch({ fontWeight: next })
+                        }
+                      }}
+                    >
+                      {FONT_WEIGHT_OPTIONS.map((option) => (
+                        <ToggleGroupItem key={option.value} value={String(option.value)}>
+                          {option.label}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  </div>
                   <label className="grid gap-2 text-sm">
                     <span className="flex items-center justify-between text-xs">
                       <span>字号</span>
@@ -468,8 +493,30 @@ export function ReaderFooter({
                     <span className="text-xs font-medium text-muted-foreground">阅读字体</span>
                     <FontPicker
                       value={settings.fontFamily}
+                      fontWeight={fontWeight}
                       onChange={(fontFamily) => onPatch({ fontFamily })}
                     />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-muted-foreground">字重</span>
+                    <ToggleGroup
+                      type="single"
+                      variant="outline"
+                      size="sm"
+                      value={String(fontWeight)}
+                      onValueChange={(value) => {
+                        const next = Number(value)
+                        if (next === 400 || next === 500 || next === 600) {
+                          onPatch({ fontWeight: next })
+                        }
+                      }}
+                    >
+                      {FONT_WEIGHT_OPTIONS.map((option) => (
+                        <ToggleGroupItem key={option.value} value={String(option.value)}>
+                          {option.label}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
                   </div>
                   <label className="grid gap-2 text-sm">
                     <span className="flex items-center justify-between text-xs">

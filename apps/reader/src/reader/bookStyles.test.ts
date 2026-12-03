@@ -2,10 +2,13 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   applyViewLayout,
   bookCss,
+  DEFAULT_FONT_SIZE,
+  DEFAULT_FONT_WEIGHT,
   DEFAULT_LINE_HEIGHT,
   DEFAULT_PAGE_MARGIN,
   DEFAULT_PARAGRAPH_SPACING,
   PAGE_MARGIN_PX,
+  resolveFontWeight,
   resolvePageMargin,
   resolveParagraphSpacing,
   themeOf,
@@ -44,12 +47,22 @@ describe('bookCss', () => {
     const css = bookCss({})
     expect(css).toContain('#292b29')
     expect(css).toContain('#fbf8f1')
-    expect(css).toContain('18px')
+    expect(css).toContain(`${DEFAULT_FONT_SIZE}px`)
+    expect(css).toContain(`font-weight: ${DEFAULT_FONT_WEIGHT} !important`)
     expect(css).toContain(String(DEFAULT_LINE_HEIGHT))
     expect(css).toContain(`margin-bottom: ${DEFAULT_PARAGRAPH_SPACING}em !important`)
     expect(css).toContain('color-scheme: light')
-    expect(css).toContain('Noto Serif SC')
+    expect(css).toContain('LXGW WenKai')
+    expect(css).toContain('orphans: 1 !important')
+    expect(css).toContain('widows: 1 !important')
     expect(css).toContain('font-family: inherit !important')
+    expect(css).not.toContain('-webkit-font-smoothing: antialiased')
+  })
+
+  it('applies custom font weights and falls back for unsupported weights', () => {
+    expect(bookCss({ fontWeight: 400 })).toContain('font-weight: 400 !important')
+    expect(bookCss({ fontWeight: 600 })).toContain('font-weight: 600 !important')
+    expect(resolveFontWeight(300)).toBe(DEFAULT_FONT_WEIGHT)
   })
 
   it('applies custom paragraph spacing and clamps extremes', () => {
@@ -70,6 +83,8 @@ describe('bookCss', () => {
   it('applies a bundled reading face', () => {
     const css = bookCss({ fontFamily: 'lxgw-wenkai' })
     expect(css).toContain('LXGW WenKai')
+    expect(css).toContain('orphans: 1 !important')
+    expect(css).toContain('widows: 1 !important')
     expect(css).toContain('font-family: inherit !important')
   })
 

@@ -53,7 +53,7 @@ export function ReaderChrome({
         className={cn(
           'reader-band pointer-events-none absolute z-3 max-w-[75%] truncate tracking-wide opacity-50',
           mobile
-            ? 'top-2.5 h-4 text-[0.7rem] leading-4'
+            ? 'top-1.5 h-4 text-[0.7rem] leading-4'
             : macDesktop
               ? 'top-3 left-1/2 max-w-[55%] -translate-x-1/2 text-[0.7rem]'
               : 'top-3 left-5 text-[0.7rem]',
@@ -66,7 +66,7 @@ export function ReaderChrome({
         className={cn(
           'reader-band pointer-events-none absolute z-3 max-w-[70%] truncate tabular-nums tracking-wide opacity-50',
           mobile
-            ? 'bottom-2.5 h-4 text-[0.7rem] leading-4'
+            ? 'bottom-1 h-4 text-[0.7rem] leading-4'
             : 'right-5 bottom-3 text-[0.7rem]',
         )}
         style={mobile ? { right: `max(env(safe-area-inset-right, 0px), ${horizontalMargin}%)` } : undefined}

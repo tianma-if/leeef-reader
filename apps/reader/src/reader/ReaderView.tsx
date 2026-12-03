@@ -423,7 +423,7 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
       if (cancelled) return
       settingsRef.current = loaded
       setSettings(loaded)
-      preloadReadingFont(loaded.fontFamily)
+      preloadReadingFont(loaded.fontFamily, loaded.fontWeight)
       await waitForSize(host)
       if (cancelled) return
       view = document.createElement('foliate-view')
@@ -826,7 +826,7 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
     && !fixedLayout
     && (settings.flow ?? 'paginated') === 'paginated'
     && (settings.columns ?? 1) === 2
-  const warmPaperAtmosphere = theme.bg === '#fbf8f1' || theme.bg === '#f4ecd8'
+  const warmPaperAtmosphere = !mobile && (theme.bg === '#fbf8f1' || theme.bg === '#f4ecd8')
 
   return (
     <div

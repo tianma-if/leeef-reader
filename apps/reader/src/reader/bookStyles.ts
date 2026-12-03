@@ -1,6 +1,6 @@
 import type { Settings } from '../api'
 import { mountReadingFontOnView } from './fontLoader'
-import { resolveFont, shouldOverrideBookFont } from './fonts'
+import { DEFAULT_FONT_ID, resolveFont, shouldOverrideBookFont } from './fonts'
 
 export const THEMES = {
   paper: { fg: '#292b29', bg: '#fbf8f1', name: '纸张', dark: false },
@@ -26,12 +26,26 @@ export const isThemeName = (value: unknown): value is ThemeName =>
 export const resolveThemeName = (theme: unknown): ThemeName =>
   isThemeName(theme) ? theme : 'paper'
 
-export const DEFAULT_FONT_SIZE = 18
+export type ReadingFontWeight = 400 | 500 | 600
+
+export const DEFAULT_FONT_SIZE = 20
+export const DEFAULT_FONT_WEIGHT: ReadingFontWeight = 500
 export const DEFAULT_LINE_HEIGHT = 1.7
-export const DEFAULT_PARAGRAPH_SPACING = 0.8
+export const DEFAULT_PARAGRAPH_SPACING = 1.0
 export const DEFAULT_PAGE_MARGIN = 6
-export const DEFAULT_FONT_FAMILY = 'noto-serif-sc'
-export const PAGE_MARGIN_PX = { mobile: 44, desktop: 48 } as const
+export const DEFAULT_FONT_FAMILY = DEFAULT_FONT_ID
+export const PAGE_MARGIN_PX = { mobile: 30, desktop: 48 } as const
+
+export const FONT_WEIGHT_OPTIONS: ReadonlyArray<{ value: ReadingFontWeight; label: string }> = [
+  { value: 400, label: '常规' },
+  { value: 500, label: '适中' },
+  { value: 600, label: '偏粗' },
+]
+
+export const resolveFontWeight = (value?: number): ReadingFontWeight => {
+  if (value === 400 || value === 500 || value === 600) return value
+  return DEFAULT_FONT_WEIGHT
+}
 
 export const resolveParagraphSpacing = (value?: number) => {
   if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_PARAGRAPH_SPACING
@@ -48,6 +62,7 @@ export const themeOf = (settings: Settings) => THEMES[resolveThemeName(settings.
 export const bookCss = (settings: Settings) => {
   const theme = themeOf(settings)
   const fontSize = settings.fontSize ?? DEFAULT_FONT_SIZE
+  const fontWeight = resolveFontWeight(settings.fontWeight)
   const lineHeight = settings.lineHeight ?? DEFAULT_LINE_HEIGHT
   const paragraphSpacing = resolveParagraphSpacing(settings.paragraphSpacing)
   const font = resolveFont(settings.fontFamily)
@@ -57,21 +72,31 @@ export const bookCss = (settings: Settings) => {
 html {
   color-scheme: ${night ? 'dark' : 'light'};
   text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
   hanging-punctuation: allow-end;
 }
 body {
   color: ${theme.fg} !important;
   background: ${theme.bg} !important;
   font-size: ${fontSize}px !important;
+  font-weight: ${fontWeight} !important;
   line-height: ${lineHeight} !important;
   font-family: ${font.stack} !important;
+  orphans: 1 !important;
+  widows: 1 !important;
+}
+p, div, blockquote, li {
+  orphans: 1 !important;
+  widows: 1 !important;
 }
 p {
   text-align: justify;
   text-wrap: pretty;
+  font-weight: ${fontWeight} !important;
   margin-top: 0 !important;
   margin-bottom: ${paragraphSpacing}em !important;
+}
+b, strong {
+  font-weight: 700 !important;
 }
 li p, td p, th p {
   margin-bottom: 0 !important;
@@ -167,7 +192,7 @@ export const applyReadingFont = async (
   settings: Settings,
 ) => {
   if (view?.isFixedLayout) return
-  await mountReadingFontOnView(view, settings.fontFamily)
+  await mountReadingFontOnView(view, settings.fontFamily, resolveFontWeight(settings.fontWeight))
   view?.renderer?.setStyles?.(bookCss(settings))
 }
 
