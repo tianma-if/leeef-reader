@@ -1,11 +1,13 @@
-import { lazy, startTransition, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { lazy, startTransition, Suspense, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, NotebookPen, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { onBackButtonPress } from '@tauri-apps/api/app'
 import { listen } from '@tauri-apps/api/event'
 import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
 import {
   api,
+  isAndroid,
   isMobile,
   type Book,
   type Bookmark,
@@ -15,6 +17,8 @@ import {
 import { applyReadingFont, applyViewLayout, highlightDraw, labelOf, themeOf, usesCapturedSlide } from './bookStyles'
 import { loadFoliate, openBookSource } from './bookSource'
 import { cacheExcerptChapters, excerptChapter } from './excerptChapters'
+import { createExcerptNav, reconcileExcerptNav, stepExcerptNav, type ExcerptNavState } from './excerptNav'
+import { resolveReaderBackAction } from './readerBack'
 import { normalizeSelectedText } from './selectionText'
 import { preloadReadingFont } from './fontLoader'
 import { CapturedPageTurn } from './capturedTurn'
@@ -52,6 +56,8 @@ type Props = {
   book: Book
   onClose: () => void
   initialLocator?: string
+  initialExcerptNav?: ExcerptNavState | null
+  backLabel?: string
   preview?: boolean
 }
 
@@ -85,7 +91,14 @@ function selectionAtRange(frame: HTMLElement, range: Range, cfi: string, text: s
   }
 }
 
-export function ReaderView({ book, onClose, initialLocator, preview = false }: Props) {
+export function ReaderView({
+  book,
+  onClose,
+  initialLocator,
+  initialExcerptNav = null,
+  backLabel = '书架',
+  preview = false,
+}: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<FoliateViewElement | null>(null)
   const excerptsRef = useRef<Excerpt[]>([])
@@ -130,6 +143,12 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
   const [searchNav, setSearchNav] = useState<{ hits: SearchHit[]; index: number } | null>(null)
   const searchNavRef = useRef(searchNav)
   searchNavRef.current = searchNav
+  const [excerptNav, setExcerptNav] = useState<ExcerptNavState | null>(() => initialExcerptNav ?? null)
+  const excerptNavRef = useRef(excerptNav)
+  excerptNavRef.current = excerptNav
+  const [lastExcerptId, setLastExcerptId] = useState<string | null>(
+    () => initialExcerptNav?.items[initialExcerptNav.index]?.id ?? null,
+  )
   const mobile = isMobile()
   const { theme: appTheme, resolvedTheme, setTheme: setAppTheme } = useTheme()
   const prevResolvedThemeRef = useRef<string | undefined>(undefined)
@@ -192,6 +211,7 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
     if (excerptsRef.current !== previousExcerpts) return
     setExcerpts(nextExcerpts)
     excerptsRef.current = nextExcerpts
+    setExcerptNav((current) => reconcileExcerptNav(current, nextExcerpts))
   }, [book.id])
 
   const paintHighlights = useCallback((view: FoliateViewElement) => {
@@ -663,6 +683,108 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
     return () => stop?.()
   }, [mobile])
 
+  const pickExcerpt = (picked: Excerpt[], index: number) => {
+    const next = createExcerptNav(picked, index, 'sidebar')
+    if (!next) return
+    const target = next.items[next.index]
+    searchNavRef.current = null
+    setSearchNav(null)
+    viewRef.current?.clearSearch()
+    excerptNavRef.current = next
+    setExcerptNav(next)
+    setLastExcerptId(target.id)
+    goTo(target.locator)
+    chrome.hide()
+  }
+
+  const stepExcerpt = (delta: -1 | 1) => {
+    const stepped = stepExcerptNav(excerptNavRef.current, delta)
+    if (!stepped) return
+    excerptNavRef.current = stepped.next
+    setExcerptNav(stepped.next)
+    setLastExcerptId(stepped.target.id)
+    clearSelection()
+    void viewRef.current?.goTo(stepped.target.locator)
+  }
+
+  const returnToExcerptList = () => {
+    const current = excerptNavRef.current
+    if (!current) return
+    const currentId = current.items[current.index]?.id ?? null
+    if (currentId) setLastExcerptId(currentId)
+    excerptNavRef.current = null
+    setExcerptNav(null)
+    clearSelection()
+    if (current.returnTo === 'close') {
+      onClose()
+      return
+    }
+    chrome.openSidebar('excerpts')
+  }
+
+  const handleBackAction = () => {
+    const action = resolveReaderBackAction({
+      hasOverlay: footnote !== null || picture !== null || table !== null || externalHref !== null,
+      hasAiPanel: aiSource !== null,
+      hasSelection: selectionRef.current !== null,
+      sidebarOpen: chromeRef.current.sidebar,
+      hasFooterPanel: mobile && chromeRef.current.footerTab !== 'none'
+        && chromeRef.current.footerTab !== 'toc'
+        && chromeRef.current.footerTab !== 'excerpts',
+      excerptReturn: excerptNavRef.current?.returnTo ?? null,
+      hasSearchNav: searchNavRef.current !== null,
+      chromeVisible: chromeRef.current.visible,
+    })
+    switch (action) {
+      case 'close-overlay':
+        setFootnote(null)
+        setPicture(null)
+        setTable(null)
+        setExternalHref(null)
+        return
+      case 'close-ai':
+        setAiSource(null)
+        return
+      case 'clear-selection':
+        clearSelection()
+        return
+      case 'close-sidebar':
+        closeNavigation()
+        return
+      case 'close-footer-panel':
+        chromeRef.current.setFooterTab('none')
+        return
+      case 'return-to-excerpts-sidebar':
+        returnToExcerptList()
+        return
+      case 'clear-search-nav':
+        searchNavRef.current = null
+        setSearchNav(null)
+        viewRef.current?.clearSearch()
+        return
+      case 'hide-chrome':
+        chromeRef.current.hide()
+        return
+      case 'close-reader':
+        onClose()
+        return
+    }
+  }
+
+  const handleAndroidBack = useEffectEvent(handleBackAction)
+  useEffect(() => {
+    if (!isAndroid()) return
+    let disposed = false
+    const subscription = onBackButtonPress(() => {
+      if (!disposed) handleAndroidBack()
+    })
+    void subscription.catch((error) => console.error('Failed to register Android back handler', error))
+    return () => {
+      disposed = true
+      void subscription.then((listener) => listener.unregister()).catch(() => undefined)
+    }
+  }, [])
+
   keyRef.current = (event: KeyboardEvent) => {
     if (chrome.sidebar || event.defaultPrevented) return
     const target = event.target as HTMLElement | null
@@ -670,15 +792,7 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
       return
     }
     if (event.key === 'Escape') {
-      if (selectionRef.current) {
-        clearSelection()
-        return
-      }
-      if (chrome.visible) {
-        chrome.hide()
-        return
-      }
-      onClose()
+      handleBackAction()
       return
     }
     if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return
@@ -741,6 +855,7 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
       const remaining = excerptsRef.current.filter((item) => item.id !== excerpt.id)
       excerptsRef.current = remaining
       setExcerpts(remaining)
+      setExcerptNav((current) => reconcileExcerptNav(current, remaining))
       if (selectionRef.current?.cfi === excerpt.locator) clearSelection()
       const previous = remaining.find((item) => item.locator === excerpt.locator)
       if (previous) await view?.addAnnotation({ value: previous.locator, color: previous.color })
@@ -869,13 +984,15 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
         pageMargin={settings.pageMargin}
         visible={preview || chrome.visible}
         preview={preview}
+        backLabel={backLabel}
         bookmarked={bookmarked}
         bookmarkPull={bookmarkPull}
         canBookmark={canBookmark}
         mobile={mobile}
         onBack={onClose}
         onToggleBookmark={toggleBookmark}
-        onOpenSidebar={chrome.openSidebar}
+        onOpenExcerpts={() => chrome.openSidebar('excerpts')}
+        onOpenSidebar={() => chrome.openSidebar()}
         onKeepVisible={chrome.show}
         onRequestHide={chrome.hide}
       />
@@ -906,6 +1023,8 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
       />
       <ReaderSidebar
         open={chrome.sidebar}
+        tab={chrome.sidebarTab}
+        onTabChange={chrome.setSidebarTab}
         mobile={mobile}
         title={title}
         author={book.author}
@@ -915,6 +1034,7 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
         progress={progress}
         bookmarks={bookmarks}
         excerpts={excerpts}
+        activeExcerptId={excerptNav?.items[excerptNav.index]?.id ?? lastExcerptId}
         settings={settings}
         canBookmark={canBookmark}
         onPatch={patchSettings}
@@ -922,13 +1042,18 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
         onClearSearch={clearBookSearch}
         searchSeed={searchSeed}
         onPickSearch={(hits, index) => {
+          excerptNavRef.current = null
+          setExcerptNav(null)
           const next = { hits, index }
           searchNavRef.current = next
           setSearchNav(next)
           goTo(hits[index]?.cfi ?? '')
           if (mobile) chrome.hide()
         }}
+        onPickExcerpt={pickExcerpt}
         onGo={(target) => {
+          excerptNavRef.current = null
+          setExcerptNav(null)
           goTo(target)
           if (mobile) chrome.hide()
         }}
@@ -1004,7 +1129,7 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
             onGo={(target) => { goTo(target); setAiSource(null) }} />
         </Suspense>
       ) : null}
-      {searchNav && !chrome.sidebar ? (
+      {searchNav && !chrome.sidebar && !(mobile && chrome.footerTab !== 'none') ? (
         <div
           className="reader-search-nav reader-chrome-surface absolute left-1/2 z-11 flex -translate-x-1/2 items-center gap-1 rounded-full border px-1.5 py-1 shadow-lg"
           role="navigation"
@@ -1022,6 +1147,64 @@ export function ReaderView({ book, onClose, initialLocator, preview = false }: P
             setSearchNav(null)
             viewRef.current?.clearSearch()
           }}>
+            <X />
+          </Button>
+        </div>
+      ) : null}
+      {excerptNav && !chrome.sidebar && !searchNav && !(mobile && chrome.footerTab !== 'none') ? (
+        <div
+          className="reader-search-nav reader-chrome-surface absolute left-1/2 z-11 flex -translate-x-1/2 items-center gap-0.5 rounded-full border px-1.5 py-1 shadow-lg"
+          role="navigation"
+          aria-label="书摘导航"
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="rounded-full text-current hover:bg-current/10 hover:text-current"
+            aria-label="上一条书摘"
+            title="上一条书摘"
+            disabled={excerptNav.index <= 0}
+            onClick={() => stepExcerpt(-1)}
+          >
+            <ChevronLeft />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1.5 rounded-full px-2 text-xs tabular-nums text-current hover:bg-current/10 hover:text-current"
+            aria-label="返回书摘列表"
+            title="返回书摘列表"
+            onClick={returnToExcerptList}
+          >
+            <NotebookPen className="size-3.5" />
+            <span>{excerptNav.index + 1} / {excerptNav.items.length}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="rounded-full text-current hover:bg-current/10 hover:text-current"
+            aria-label="下一条书摘"
+            title="下一条书摘"
+            disabled={excerptNav.index >= excerptNav.items.length - 1}
+            onClick={() => stepExcerpt(1)}
+          >
+            <ChevronRight />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="rounded-full text-current hover:bg-current/10 hover:text-current"
+            aria-label="关闭书摘导航"
+            title="关闭书摘导航"
+            onClick={() => {
+              excerptNavRef.current = null
+              setExcerptNav(null)
+            }}
+          >
             <X />
           </Button>
         </div>

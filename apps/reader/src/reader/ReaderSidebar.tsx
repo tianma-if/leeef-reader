@@ -8,12 +8,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 import type { Bookmark, Excerpt, Settings } from '../api'
 import { labelOf } from './bookStyles'
+import type { SidebarTab } from './useReaderChrome'
 
-type SidebarTab = 'toc' | 'excerpts' | 'bookmarks'
 export type SearchHit = { cfi: string; excerpt: FoliateSearchExcerpt; chapter?: string }
 
 type Props = {
   open: boolean
+  tab: SidebarTab
+  onTabChange: (tab: SidebarTab) => void
   mobile: boolean
   title: string
   author?: string | null
@@ -23,6 +25,7 @@ type Props = {
   progress: number
   bookmarks: Bookmark[]
   excerpts: Excerpt[]
+  activeExcerptId?: string | null
   settings?: Settings
   canBookmark: boolean
   onPatch?: (partial: Partial<Settings>) => void
@@ -30,6 +33,7 @@ type Props = {
   onClearSearch: () => void
   searchSeed?: { id: number; query: string } | null
   onPickSearch?: (hits: SearchHit[], index: number) => void
+  onPickExcerpt?: (excerpts: Excerpt[], index: number) => void
   onGo: (locator: string) => void
   onAddBookmark: () => void
   onDeleteBookmark: (id: string) => void
@@ -172,9 +176,72 @@ function SearchResults({ hits, searching, onGo, onPick }: { hits: SearchHit[] | 
   )
 }
 
+function ExcerptsList({
+  excerpts,
+  activeExcerptId,
+  term,
+  onGo,
+  onPick,
+}: {
+  excerpts: Excerpt[]
+  activeExcerptId?: string | null
+  term: string
+  onGo: Props['onGo']
+  onPick?: Props['onPickExcerpt']
+}) {
+  const activeRow = useRef<HTMLButtonElement>(null)
+
+  useLayoutEffect(() => {
+    activeRow.current?.scrollIntoView({ block: 'center' })
+  }, [activeExcerptId])
+
+  if (!excerpts.length) {
+    return (
+      <p className="grid min-h-full content-center justify-items-center p-4 text-center text-sm text-muted-foreground">
+        {term ? '未找到匹配的书摘' : '还没有书摘，选中文字后点「存书摘」'}
+      </p>
+    )
+  }
+
+  return (
+    <ul className="grid gap-2">
+      {excerpts.map((item, index) => {
+        const active = Boolean(activeExcerptId && item.id === activeExcerptId)
+        return (
+          <li
+            key={item.id}
+            className={cn(
+              'flex min-w-0 items-start rounded-lg transition-colors',
+              active ? 'bg-accent text-primary' : 'bg-background hover:bg-muted',
+            )}
+          >
+            <button
+              ref={active ? activeRow : undefined}
+              type="button"
+              aria-current={active ? 'location' : undefined}
+              className="grid min-h-11 min-w-0 flex-1 cursor-pointer content-center gap-1 rounded-[inherit] px-3 py-2.5 text-start text-sm [overflow-wrap:anywhere]"
+              onClick={() => onPick ? onPick(excerpts, index) : onGo(item.locator)}
+            >
+              {item.chapter?.title ? (
+                <span className="truncate text-xs text-muted-foreground">{item.chapter.title}</span>
+              ) : null}
+              <span
+                className="border-s-2 border-primary ps-2.5 whitespace-pre-wrap"
+                style={{ borderInlineStartColor: item.color || undefined }}
+              >
+                {item.quote}
+              </span>
+              {item.note ? <span className="text-[13px] whitespace-pre-wrap text-muted-foreground">{item.note}</span> : null}
+            </button>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 function ReaderSidebarBody(props: Props) {
-  const { onClearSearch } = props
-  const [tab, setTab] = useState<SidebarTab>('toc')
+  const { onClearSearch, onTabChange, tab } = props
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<SearchHit[] | null>(null)
@@ -204,7 +271,7 @@ function ReaderSidebarBody(props: Props) {
     searchRequest.current?.abort()
     const request = new AbortController()
     searchRequest.current = request
-    setTab('toc')
+    onTabChange('toc')
     setSearchOpen(true)
     setQuery(seed.query)
     setHits(null)
@@ -220,7 +287,7 @@ function ReaderSidebarBody(props: Props) {
       if (!request.signal.aborted) setSearching(false)
     })
     return () => request.abort()
-  }, [props.searchSeed])
+  }, [props.searchSeed, onTabChange])
 
   const closeSearch = () => {
     searchRequest.current?.abort()
@@ -234,7 +301,7 @@ function ReaderSidebarBody(props: Props) {
 
   const changeTab = (value: string) => {
     closeSearch()
-    setTab(value as SidebarTab)
+    onTabChange(value as SidebarTab)
   }
 
   const searchBook = async () => {
@@ -319,31 +386,13 @@ function ReaderSidebarBody(props: Props) {
           )}
         </TabsContent>
         <TabsContent value="excerpts" className="min-h-0 overflow-y-auto overscroll-contain px-3 py-2">
-          {shownExcerpts.length ? (
-            <ul className="grid gap-2">
-              {shownExcerpts.map((item) => (
-                <li key={item.id} className="flex min-w-0 items-start rounded-lg bg-background transition-colors hover:bg-muted">
-                  <button
-                    type="button"
-                    className="grid min-h-11 min-w-0 flex-1 cursor-pointer content-center gap-1 rounded-[inherit] px-3 py-2.5 text-start text-sm [overflow-wrap:anywhere]"
-                    onClick={() => props.onGo(item.locator)}
-                  >
-                    <span
-                      className="border-s-2 border-primary ps-2.5 whitespace-pre-wrap"
-                      style={{ borderInlineStartColor: item.color || undefined }}
-                    >
-                      {item.quote}
-                    </span>
-                    {item.note ? <span className="text-[13px] whitespace-pre-wrap text-muted-foreground">{item.note}</span> : null}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="grid min-h-full content-center justify-items-center p-4 text-center text-sm text-muted-foreground">
-              {term ? '未找到匹配的书摘' : '还没有书摘，选中文字后点「存书摘」'}
-            </p>
-          )}
+          <ExcerptsList
+            excerpts={shownExcerpts}
+            activeExcerptId={props.activeExcerptId}
+            term={term}
+            onGo={props.onGo}
+            onPick={props.onPickExcerpt}
+          />
         </TabsContent>
         <TabsContent value="bookmarks" className="min-h-0 overflow-y-auto overscroll-contain px-3 py-2">
           {searchInBook ? <SearchResults hits={hits} searching={searching} onGo={props.onGo} onPick={props.onPickSearch} /> : props.bookmarks.length ? (

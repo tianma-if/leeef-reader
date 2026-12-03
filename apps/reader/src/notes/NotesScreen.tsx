@@ -61,10 +61,12 @@ import {
 } from './exportExcerpts'
 import { saveTextExport } from './saveExport'
 import { QuoteShareDialog, type QuoteCardData } from './QuoteShareDialog'
+import { createExcerptNav, type ExcerptNavState } from '../reader/excerptNav'
 
 type Props = {
   initialBookId?: string
-  onOpenBook: (bookId: string, locator?: string) => void
+  onSelectedBookChange?: (bookId: string | undefined) => void
+  onOpenBook: (bookId: string, locator?: string, excerptNav?: ExcerptNavState | null) => void
 }
 
 type SortOrder = 'newest' | 'oldest'
@@ -122,13 +124,17 @@ function BookMiniCover({ book, size = 'sm' }: { book?: Book; size?: 'xs' | 'sm' 
   )
 }
 
-export function NotesScreen({ initialBookId, onOpenBook }: Props) {
+export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }: Props) {
   const [initialExcerpts] = useState(() => readCachedExcerpts())
   const [items, setItems] = useState<Excerpt[]>(() => initialExcerpts ?? [])
   const [books, setBooks] = useState<Book[]>(() => readLibrarySnapshot()?.books ?? [])
   const [loaded, setLoaded] = useState(() => initialExcerpts !== null)
   const [query, setQuery] = useState('')
-  const [selectedBookId, setSelectedBookId] = useState<string>(initialBookId ?? 'all')
+  const [selectedBookId, setSelectedBookIdState] = useState<string>(initialBookId ?? 'all')
+  const setSelectedBookId = (next: string) => {
+    setSelectedBookIdState(next)
+    onSelectedBookChange?.(next === 'all' ? undefined : next)
+  }
   const [selectedColor, setSelectedColor] = useState<string>('all')
   const [noteFilter, setNoteFilter] = useState<NoteFilter>('all')
   const [sortOrder, setSortOrder] = useState<SortOrder>('newest')
@@ -150,7 +156,7 @@ export function NotesScreen({ initialBookId, onOpenBook }: Props) {
   }
 
   useEffect(() => {
-    setSelectedBookId(initialBookId ?? 'all')
+    setSelectedBookIdState(initialBookId ?? 'all')
   }, [initialBookId])
 
   useEffect(() => {
@@ -900,7 +906,7 @@ export function NotesScreen({ initialBookId, onOpenBook }: Props) {
                     ) : null}
 
                     <div className="divide-y divide-border/45 overflow-hidden rounded-2xl border border-border/55 bg-card/85 shadow-2xs">
-                      {document.excerpts.map((item) => (
+                      {document.excerpts.map((item, index) => (
                         <article
                           key={item.id}
                           className="group px-5 py-5 transition-colors hover:bg-muted/25 sm:px-6"
@@ -942,7 +948,11 @@ export function NotesScreen({ initialBookId, onOpenBook }: Props) {
                                   size="xs"
                                   variant="ghost"
                                   className="text-muted-foreground hover:text-foreground"
-                                  onClick={() => onOpenBook(item.bookId, item.locator)}
+                                  onClick={() => onOpenBook(
+                                    item.bookId,
+                                    item.locator,
+                                    createExcerptNav(document.excerpts, index, 'close'),
+                                  )}
                                 >
                                   <BookOpen className="size-3" />
                                   定位
@@ -986,7 +996,11 @@ export function NotesScreen({ initialBookId, onOpenBook }: Props) {
                                   </DropdownMenuItem>
                                   {hasBook ? (
                                     <DropdownMenuItem
-                                      onSelect={() => onOpenBook(item.bookId, item.locator)}
+                                      onSelect={() => onOpenBook(
+                                        item.bookId,
+                                        item.locator,
+                                        createExcerptNav(document.excerpts, index, 'close'),
+                                      )}
                                     >
                                       <BookOpen />
                                       定位阅读

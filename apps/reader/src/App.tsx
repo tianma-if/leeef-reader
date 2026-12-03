@@ -1,5 +1,4 @@
-import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react'
-import { onBackButtonPress } from '@tauri-apps/api/app'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { toast } from 'sonner'
 import {
@@ -9,11 +8,12 @@ import {
   Settings,
   StickyNote,
 } from 'lucide-react'
-import { api, isAndroid, isMacOS, type Book, type ReadingDestination } from './api'
+import { api, isMacOS, type Book, type ReadingDestination } from './api'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { preloadReadingFont } from './reader/fontLoader'
 import { DEFAULT_FONT_ID } from './reader/fonts'
+import type { ExcerptNavState } from './reader/excerptNav'
 import { LibraryScreen } from './library/LibraryScreen'
 import { fetchBooks, readLibrarySnapshot } from './library/libraryCache'
 import {
@@ -51,11 +51,11 @@ function App() {
   const [notesBookId, setNotesBookId] = useState<string | undefined>()
   const [open, setOpen] = useState<Book | null>(null)
   const [openLocator, setOpenLocator] = useState<string | undefined>()
+  const [openExcerptNav, setOpenExcerptNav] = useState<ExcerptNavState | null>(null)
   const [preview, setPreview] = useState<ReadingDestination | null>(null)
   const [readerVersion, setReaderVersion] = useState(0)
   const [books, setBooks] = useState<Book[]>(() => readLibrarySnapshot()?.books ?? [])
   const autoOpenedLastBook = useRef(false)
-  const readerOpen = open !== null || preview !== null
   const macDesktop = isMacOS()
 
   useEffect(() => {
@@ -64,8 +64,9 @@ function App() {
       .catch(() => preloadReadingFont(DEFAULT_FONT_ID))
   }, [])
 
-  const openBook = (book: Book, locator?: string) => {
+  const openBook = (book: Book, locator?: string, excerptNav: ExcerptNavState | null = null) => {
     setOpenLocator(locator)
+    setOpenExcerptNav(excerptNav)
     setOpen(book)
     try {
       localStorage.setItem(LAST_OPENED_BOOK_STORAGE_KEY, book.id)
@@ -85,6 +86,7 @@ function App() {
           ? updated.find((book) => book.id === open.id) ?? null
           : current)
         setOpenLocator(undefined)
+        setOpenExcerptNav(null)
         setPreview((current) => current === preview ? null : current)
       })
       return
@@ -92,22 +94,8 @@ function App() {
     if (!open) return
     setOpen(null)
     setOpenLocator(undefined)
-    setTab('library')
+    setOpenExcerptNav(null)
   }
-
-  const handleAndroidBack = useEffectEvent(closeReader)
-  useEffect(() => {
-    if (!readerOpen || !isAndroid()) return
-    let disposed = false
-    const subscription = onBackButtonPress(() => {
-      if (!disposed) handleAndroidBack()
-    })
-    void subscription.catch((error) => console.error('Failed to register Android back handler', error))
-    return () => {
-      disposed = true
-      void subscription.then((listener) => listener.unregister()).catch(() => undefined)
-    }
-  }, [readerOpen])
 
   useLibraryRefresh(() => fetchBooks({ force: true }).then(setBooks))
 
@@ -143,6 +131,7 @@ function App() {
         } else {
           setPreview(null)
           setOpenLocator(undefined)
+          setOpenExcerptNav(null)
           setOpen(destination.book)
           setReaderVersion((version) => version + 1)
         }
@@ -207,6 +196,8 @@ function App() {
           key={`reading:${open.id}:${readerVersion}`}
           book={open}
           initialLocator={openLocator}
+          initialExcerptNav={openExcerptNav}
+          backLabel={tab === 'notes' ? '笔记' : tab === 'stats' ? '统计' : '书架'}
           onClose={closeReader}
         />
       ) : (
@@ -276,9 +267,10 @@ function App() {
               {tab === 'notes' ? (
                 <NotesScreen
                   initialBookId={notesBookId}
-                  onOpenBook={(id, locator) => {
+                  onSelectedBookChange={setNotesBookId}
+                  onOpenBook={(id, locator, excerptNav) => {
                     const book = books.find((item) => item.id === id)
-                    if (book) openBook(book, locator)
+                    if (book) openBook(book, locator, excerptNav)
                   }}
                 />
               ) : null}

@@ -4,6 +4,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   List,
+  NotebookPen,
   Palette,
   Redo2,
   SlidersHorizontal,
@@ -350,7 +351,7 @@ export function ReaderFooter({
               />
             </div>
           ) : null}
-          <div className="flex items-center justify-around gap-2 px-3 py-1.5">
+          <div className="flex items-center justify-around gap-1 px-2 py-1.5">
             <Button
               type="button"
               variant="ghost"
@@ -360,6 +361,16 @@ export function ReaderFooter({
               onClick={() => onOpenTab('toc')}
             >
               <List />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label="书摘"
+              aria-haspopup="dialog"
+              className="size-11 text-current hover:bg-current/10 hover:text-current"
+              onClick={() => onOpenTab('excerpts')}
+            >
+              <NotebookPen />
             </Button>
             <Button
               type="button"
