@@ -35,7 +35,7 @@ dart run tool/release.dart \
 
 仅有发布流程、测试或文档调整且仍需发版时，使用 `--bump patch --maintenance`，不提供 `--change-*`，并用 `--ignore-commit` 为基线后的每个提交注明排除原因。工具仍执行完整提交覆盖审计；公开说明明确本次无用户可感知的功能变化，不虚构功能更新。
 
-当前 Tauri 发版：确认 `main` 与 `origin/main` 一致并复用已通过的 CI；创建跟踪 Issue、同步 `apps/reader/package.json` 与 `apps/reader/src-tauri/tauri.conf.json` 版本、推送正式 Tag、创建 Draft Release，以该 Tag 调度 `tauri-release.yml`（默认 `platforms: all`、`upload_play: true`、`upload_appstore: true`、`submit_appstore: true`）。macOS 的 DMG/ZIP、Tauri Updater `.app.tar.gz`、`.sig`、Windows 安装包及 `.sig` 与 Android 资产上传到 Draft 后，由 finalize 合并 `latest.json`、验签并审计；`platforms: all` 的选中任务全部成功后自动公开 GitHub Release。单平台运行只准备 Draft 资产，不自动公开；可以在准备完成后运行完整流程。Google Play production（`completed`）以及 App Store Connect 上传、版本关联和送审由该工作流直接执行，不依赖 `published` 事件，也不走旧的 Flutter Job。
+当前 Tauri 发版：确认 `main` 与 `origin/main` 一致并复用已通过的 CI；创建跟踪 Issue、同步 `apps/reader/package.json` 与 `apps/reader/src-tauri/tauri.conf.json` 版本、推送正式 Tag、创建 Draft Release，以该 Tag 调度 `tauri-release.yml`（默认 `platforms: all`、`upload_play: true`、`upload_appstore: true`、`submit_appstore: true`）。macOS 的 DMG/ZIP、Tauri Updater `.app.tar.gz`、`.sig`、Windows 安装包及 `.sig` 与 Android 资产上传到 Draft 后，由 finalize 合并 `latest.json`、验签并审计；`platforms: all` 的选中任务全部成功后自动公开 GitHub Release，并自动关闭本次关联的跟踪 Issue 以及更早的旧版未关闭 Release 跟踪 Issue。单平台运行只准备 Draft 资产，不自动公开或关单；可以在准备完成后运行完整流程。Google Play production（`completed`）以及 App Store Connect 上传、版本关联和送审由该工作流直接执行，不依赖 `published` 事件，也不走旧的 Flutter Job。
 
 若版本文件已因未公开的 Draft 递增，显式添加 `--pending-draft vX.Y.Z`。
 工具会验证该 Draft 的 Tag、构建号与当前版本一致，并且位于上一正式 Release 与当前提交之间；
@@ -156,4 +156,4 @@ node --test scripts/release-assets.test.mjs
 4. 创建 `vX.Y.Z` Draft Release，使用同一 Tag 运行 `Tauri signed release`（默认 `platforms: all`），确认 macOS DMG/ZIP/`.app.tar.gz`/`.sig`、Windows x64 安装器/`.sig`/`SHA256SUMS-windows.txt`、合并的 `latest.json` 与 Android APK/AAB 已上传且工作流成功。Windows 没有 Authenticode 证书时，安装包保持未签名预览版。
 5. 完整流程审计成功后由 finalize 立即公开 GitHub Release。Google Play production 与 App Store Connect 上传由 `tauri-release.yml` 直接执行，无需先经过测试渠道，也不得为此询问用户。建议检查真机导入、阅读、分享导入、后台音频、同步和 Android 更新流程；如未执行，如实记录，不阻塞正式上架或送审，也不得将其标记为通过。
 6. 在 Intel 与 Apple Silicon Mac 上验证 DMG 可挂载、拖入 Applications，并运行 `spctl --assess --type execute --verbose "Leeef Reader.app"`；从前一正式版本启动应用，确认新版 `.app.tar.gz` 静默下载并验签后出现“重启以更新”，重启后版本号已更新。该 macOS 验收仍按发布后行为执行，默认不覆盖安装开发者机器上的现有应用。
-7. 确认 `tauri-release.yml` 的 macOS、Windows、Android、iOS、finalize job 已成功；分别核验 Play 生产轨道、App Store Connect 处理/送审和正式上架状态，不将上传成功等同于上架成功。
+7. 确认 `tauri-release.yml` 的 macOS、Windows、Android、iOS、finalize job 已成功，且本次发布跟踪 Issue 已由工作流自动关闭（若因历史原因仍为 Open 则手动关闭）；分别核验 Play 生产轨道、App Store Connect 处理/送审和正式上架状态并记录在跟踪 Issue 评论中，不将上传成功等同于上架成功。

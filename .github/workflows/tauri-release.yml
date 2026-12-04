@@ -795,6 +795,10 @@ jobs:
     name: Audit assets and publish complete release
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+      issues: write
     steps:
       - uses: actions/checkout@v5
         with:
@@ -848,6 +852,28 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft
+      - name: Close release tracking issues
+        if: success() && (inputs.platforms == 'all' || inputs.publish_draft)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          export RELEASE_NOTES="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)"
+          gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json number,title,body > "$RUNNER_TEMP/open-issues.json"
+          actions="$(node apps/reader/scripts/release-assets.mjs close-issues "$RUNNER_TEMP/open-issues.json")"
+          echo "$actions" | jq -c '.[]' | while read -r item; do
+            number="$(echo "$item" | jq -r '.number')"
+            reason="$(echo "$item" | jq -r '.reason')"
+            kind="$(echo "$item" | jq -r '.kind')"
+            release_url="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}"
+            if [ "$kind" = "current" ]; then
+              comment="GitHub Release [${RELEASE_TAG}](${release_url}) 已通过正式发布工作流（[Tauri signed release](${RUN_URL})）审计并公开，自动关闭本跟踪 Issue。后续商店审核与上架复核结果可继续记录在本 Issue 评论中。"
+            else
+              comment="更新的正式版本 [${RELEASE_TAG}](${release_url}) 已公开，自动关闭本旧版发布跟踪 Issue。"
+            fi
+            gh issue close "$number" --repo "$GITHUB_REPOSITORY" --reason "$reason" --comment "$comment"
+          done
 
   audit-published:
     if: github.repository == 'tianma-if/leeef-reader' && github.event_name == 'release'

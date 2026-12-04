@@ -86,6 +86,53 @@ export function auditManifest(actual, expected) {
   assert.deepEqual(actual.platforms, expected.platforms, 'Updater URLs and signatures must match release assets')
 }
 
+function parseSemver(version) {
+  const match = version?.match(/^(\d+)\.(\d+)\.(\d+)$/)
+  return match ? match.slice(1).map(Number) : null
+}
+
+function compareSemver(a, b) {
+  for (let i = 0; i < 3; i += 1) {
+    if (a[i] !== b[i]) return a[i] - b[i]
+  }
+  return 0
+}
+
+function issueReleaseVersion(issue) {
+  const titleMatch = issue.title?.trim().match(/^Release Leeef Reader (\d+\.\d+\.\d+)$/i)
+  if (titleMatch) return titleMatch[1]
+  const bodyMatch = issue.body?.match(/<!--\s*leeef-release:v(\d+\.\d+\.\d+)\s*-->/i)
+  return bodyMatch?.[1] ?? null
+}
+
+export function releaseIssuesToClose({ tag, releaseNotes = '', openIssues = [] }) {
+  assert.match(tag, /^v\d+\.\d+\.\d+$/, 'Release tag must be vX.Y.Z')
+  const currentVersion = tag.slice(1)
+  const currentSemver = parseSemver(currentVersion)
+  const referenced = new Set()
+  for (const match of releaseNotes.matchAll(/(?:关联\s*Issue\s*[：:]|Related\s+Issue\s*:)\s*#(\d+)/gi)) {
+    referenced.add(Number(match[1]))
+  }
+  const actions = []
+  const seen = new Set()
+  for (const issue of openIssues) {
+    const number = Number(issue.number)
+    if (!Number.isInteger(number) || number <= 0 || seen.has(number)) continue
+    const version = issueReleaseVersion(issue)
+    if (referenced.has(number) || version === currentVersion) {
+      seen.add(number)
+      actions.push({ number, reason: 'completed', kind: 'current', version: version ?? currentVersion })
+      continue
+    }
+    const semver = parseSemver(version)
+    if (semver && compareSemver(semver, currentSemver) < 0) {
+      seen.add(number)
+      actions.push({ number, reason: 'completed', kind: 'superseded', version })
+    }
+  }
+  return actions.sort((a, b) => a.number - b.number)
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [command, directory, required = 'all'] = process.argv.slice(2)
   const version = releaseVersion(process.env.RELEASE_TAG)
@@ -98,6 +145,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
     assert.equal(release.prerelease, false)
     console.log(`Validated Draft ${release.tag_name}`)
+  } else if (command === 'close-issues') {
+    const openIssues = JSON.parse(readFileSync(directory, 'utf8'))
+    const actions = releaseIssuesToClose({
+      tag: process.env.RELEASE_TAG,
+      releaseNotes: process.env.RELEASE_NOTES ?? '',
+      openIssues,
+    })
+    console.log(JSON.stringify(actions))
   } else {
     assert(['generate', 'audit'].includes(command))
     const manifest = manifestForAssets({

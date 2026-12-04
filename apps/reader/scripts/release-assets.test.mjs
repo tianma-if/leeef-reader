@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { generateKeyPairSync, randomBytes, sign, createHash } from 'node:crypto'
-import { manifestForAssets, auditManifest, verifyUpdaterSignature } from './release-assets.mjs'
+import { manifestForAssets, auditManifest, verifyUpdaterSignature, releaseIssuesToClose } from './release-assets.mjs'
 
 const { privateKey, publicKey } = generateKeyPairSync('ed25519')
 const keyId = randomBytes(8)
@@ -119,4 +119,41 @@ test('preflight validates versions, Draft state and release title', t => {
   assert.notEqual(run({ ...draft, name: 'informal title' }), 0)
   assert.notEqual(run(draft, 'all', 'v0.0.0'), 0)
   assert.equal(run({ ...draft, draft: false }, 'appstore-submit'), 0)
+})
+
+test('releaseIssuesToClose selects current and older release issues only', t => {
+  const openIssues = [
+    { number: 36, title: 'Release Leeef Reader 2.15.0', body: '<!-- leeef-release:v2.15.0 -->' },
+    { number: 42, title: 'Release Leeef Reader 2.20.0', body: '' },
+    { number: 43, title: 'Release Leeef Reader 2.21.0', body: '' },
+    { number: 44, title: 'Release Leeef Reader 2.22.0', body: '' },
+    { number: 45, title: 'Support custom fonts', body: 'Feature request' },
+    { number: 46, title: 'Custom release tracker', body: '<!-- leeef-release:v2.19.0 -->' },
+  ]
+  const notes = '## 主要更新\n\n- 更新\n\n关联 Issue：#43\n\n## Key Changes\n\n- Update\n\nRelated Issue: #43\n'
+  const actions = releaseIssuesToClose({ tag: 'v2.21.0', releaseNotes: notes, openIssues })
+  assert.deepEqual(actions, [
+    { number: 36, reason: 'completed', kind: 'superseded', version: '2.15.0' },
+    { number: 42, reason: 'completed', kind: 'superseded', version: '2.20.0' },
+    { number: 43, reason: 'completed', kind: 'current', version: '2.21.0' },
+    { number: 46, reason: 'completed', kind: 'superseded', version: '2.19.0' },
+  ])
+
+  const options = fixture(t, [])
+  const issuesPath = join(options.directory, 'open-issues.json')
+  const script = new URL('./release-assets.mjs', import.meta.url)
+  const appVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version
+  const tag = `v${appVersion}`
+  writeFileSync(issuesPath, JSON.stringify([
+    { number: 99, title: `Release Leeef Reader ${appVersion}`, body: '' },
+    { number: 100, title: 'Unrelated bug', body: '' },
+  ]))
+  const result = spawnSync(process.execPath, [fileURLToPath(script), 'close-issues', issuesPath], {
+    env: { ...process.env, RELEASE_TAG: tag, RELEASE_NOTES: `关联 Issue：#99\nRelated Issue: #99` },
+    encoding: 'utf8',
+  })
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(JSON.parse(result.stdout), [
+    { number: 99, reason: 'completed', kind: 'current', version: appVersion },
+  ])
 })
