@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.util.Base64
@@ -365,6 +366,102 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
             }
         }
         return uri.lastPathSegment ?: "book"
+    }
+
+    @Command
+    fun pick_book_folder(invoke: Invoke) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        startActivityForResult(invoke, intent, "onPickBookFolder")
+    }
+
+    @ActivityCallback
+    private fun onPickBookFolder(invoke: Invoke, result: ActivityResult) {
+        val treeUri = if (result.resultCode == Activity.RESULT_OK) result.data?.data else null
+        if (treeUri == null) {
+            invoke.resolve(JSObject().put("folderName", null).put("files", JSArray()))
+            return
+        }
+        Thread {
+            try {
+                val treeDocId = DocumentsContract.getTreeDocumentId(treeUri)
+                val rootDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeDocId)
+                val folderName = queryDocumentDisplayName(rootDocUri)
+                    ?: treeDocId.substringAfterLast('/').substringAfterLast(':').ifBlank { null }
+                val files = JSArray()
+                collectDocumentTreeBooks(treeUri, treeDocId, 0, files)
+                invoke.resolve(
+                    JSObject()
+                        .put("folderName", folderName)
+                        .put("files", files),
+                )
+            } catch (error: Exception) {
+                invoke.reject("读取目录失败：${error.message}")
+            }
+        }.start()
+    }
+
+    private fun collectDocumentTreeBooks(
+        treeUri: Uri,
+        parentDocId: String,
+        depth: Int,
+        out: JSArray,
+    ) {
+        if (depth > 16) return
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+        )
+        val cursor = activity.contentResolver.query(childrenUri, projection, null, null, null) ?: return
+        cursor.use {
+            val idIdx = it.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameIdx = it.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeIdx = it.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            while (it.moveToNext()) {
+                val docId = if (idIdx >= 0) it.getString(idIdx) else null
+                val name = if (nameIdx >= 0) it.getString(nameIdx) else null
+                val mime = if (mimeIdx >= 0) it.getString(mimeIdx) else null
+                if (docId.isNullOrBlank() || name.isNullOrBlank() || name.startsWith(".")) continue
+                if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    collectDocumentTreeBooks(treeUri, docId, depth + 1, out)
+                } else if (isSupportedBookFilename(name)) {
+                    val fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+                    val stream = activity.contentResolver.openInputStream(fileUri) ?: continue
+                    val bytes = stream.use { input -> input.readBytes() }
+                    out.put(
+                        JSObject()
+                            .put("name", name)
+                            .put("data", Base64.encodeToString(bytes, Base64.NO_WRAP)),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun queryDocumentDisplayName(uri: Uri): String? {
+        val cursor = activity.contentResolver.query(
+            uri,
+            arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )
+        cursor?.use {
+            if (it.moveToFirst()) {
+                val index = it.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                if (index >= 0) {
+                    val value = it.getString(index)?.trim()
+                    if (!value.isNullOrEmpty()) return value
+                }
+            }
+        }
+        return null
+    }
+
+    private fun isSupportedBookFilename(name: String): Boolean {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return ext == "epub" || ext == "txt" || ext == "mobi" || ext == "azw3" || ext == "fb2" || ext == "pdf"
     }
 
     @Command

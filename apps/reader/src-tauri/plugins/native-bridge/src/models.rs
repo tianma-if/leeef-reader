@@ -43,6 +43,30 @@ pub struct PickBooksResponse {
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct PickedFolderFile {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PickedBookFolder {
+    pub folder_name: Option<String>,
+    pub files: Vec<PickedFolderFile>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DroppedImportGroup {
+    pub folder_name: Option<String>,
+    pub files: Vec<PickedFolderFile>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SaveTextFileRequest {
     pub filename: String,
     pub content: String,

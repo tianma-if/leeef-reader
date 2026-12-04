@@ -53,6 +53,29 @@ pub(crate) async fn pick_books<R: Runtime>(
 }
 
 #[command]
+pub(crate) async fn pick_book_folder<R: Runtime>(
+    app: AppHandle<R>,
+) -> Result<crate::models::PickedBookFolder> {
+    #[cfg(desktop)]
+    {
+        app.native_bridge().pick_book_folder().await
+    }
+    #[cfg(mobile)]
+    {
+        app.native_bridge().pick_book_folder().await
+    }
+}
+
+#[command]
+pub(crate) async fn read_staged_import_file<R: Runtime>(
+    app: AppHandle<R>,
+    token: String,
+) -> Result<tauri::ipc::Response> {
+    let bytes = app.native_bridge().read_staged_import_file(&token)?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+#[command]
 pub(crate) async fn save_text_file<R: Runtime>(
     app: AppHandle<R>,
     payload: SaveTextFileRequest,

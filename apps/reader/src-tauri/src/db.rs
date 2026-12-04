@@ -397,7 +397,13 @@ pub fn list_books(state: &AppState) -> Result<Vec<Book>, String> {
         std::collections::HashMap::new();
     {
         let mut shelf_stmt = db
-            .prepare("SELECT book_id, bookshelf_id FROM bookshelf_entries")
+            .prepare(
+                "SELECT e.book_id, e.bookshelf_id
+                 FROM bookshelf_entries e
+                 JOIN bookshelves s ON s.id = e.bookshelf_id
+                 WHERE s.is_deleted = 0
+                 ORDER BY s.sort_order, s.name, e.bookshelf_id",
+            )
             .map_err(|e| e.to_string())?;
         let shelf_rows = shelf_stmt
             .query_map([], |row| {
@@ -1091,13 +1097,17 @@ pub fn create_shelf(
     parent_id: Option<&str>,
     sort_order: i64,
 ) -> Result<String, String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return Err("bookshelf name cannot be empty".into());
+    }
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let id = Uuid::new_v4().to_string();
     let ts = now();
     db.execute(
         "INSERT INTO bookshelves(id, parent_id, name, sort_order, is_deleted, created_at, updated_at)
          VALUES (?1, ?2, ?3, ?4, 0, ?5, ?5)",
-        params![id, parent_id, name, sort_order, ts],
+        params![id, parent_id, trimmed, sort_order, ts],
     )
     .map_err(|e| e.to_string())?;
     log_op(
@@ -1106,24 +1116,28 @@ pub fn create_shelf(
         "bookshelf",
         &id,
         "upsert",
-        &serde_json::json!({"id": id, "name": name, "parentId": parent_id, "sortOrder": sort_order})
+        &serde_json::json!({"id": id, "name": trimmed, "parentId": parent_id, "sortOrder": sort_order})
             .to_string(),
     );
     Ok(id)
 }
 
 pub fn rename_shelf(state: &AppState, id: &str, name: &str) -> Result<(), String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return Err("bookshelf name cannot be empty".into());
+    }
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let changed = db
         .execute(
             "UPDATE bookshelves SET name = ?2, updated_at = ?3 WHERE id = ?1 AND is_deleted = 0",
-            params![id, name, now()],
+            params![id, trimmed, now()],
         )
         .map_err(|e| e.to_string())?;
     if changed == 0 {
         return Err("bookshelf does not exist".into());
     }
-    log_op(&db, &state.device_id, "bookshelf", id, "upsert", name);
+    log_op(&db, &state.device_id, "bookshelf", id, "upsert", trimmed);
     Ok(())
 }
 
@@ -1189,7 +1203,52 @@ pub fn delete_shelf(state: &AppState, id: &str) -> Result<(), String> {
         params![id, ts],
     )
     .map_err(|e| e.to_string())?;
+    let member_book_ids = {
+        let mut stmt = db
+            .prepare("SELECT book_id FROM bookshelf_entries WHERE bookshelf_id = ?1")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![id], |row| row.get::<_, String>(0))
+            .map_err(|e| e.to_string())?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
+        rows
+    };
+    db.execute(
+        "DELETE FROM bookshelf_entries WHERE bookshelf_id = ?1",
+        params![id],
+    )
+    .map_err(|e| e.to_string())?;
+    for book_id in member_book_ids {
+        log_op(
+            &db,
+            &state.device_id,
+            "bookshelfEntry",
+            &format!("{id}--{book_id}"),
+            "delete",
+            &serde_json::json!({"bookshelfId": id, "bookId": book_id}).to_string(),
+        );
+    }
     log_op(&db, &state.device_id, "bookshelf", id, "delete", "{}");
+    Ok(())
+}
+
+pub fn remove_book_from_all_shelves(state: &AppState, book_id: &str) -> Result<(), String> {
+    let shelf_ids = {
+        let db = state.db.lock().map_err(|e| e.to_string())?;
+        let mut stmt = db
+            .prepare("SELECT bookshelf_id FROM bookshelf_entries WHERE book_id = ?1")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![book_id], |row| row.get::<_, String>(0))
+            .map_err(|e| e.to_string())?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
+        rows
+    };
+    for shelf_id in shelf_ids {
+        remove_book_from_shelf(state, &shelf_id, book_id)?;
+    }
     Ok(())
 }
 
@@ -1531,5 +1590,44 @@ mod tests {
 
         fs::remove_file(&path).expect("remove local book file");
         assert!(book_file_path(&state, &book.id).is_err());
+    }
+
+    #[test]
+    fn shelf_folder_lifecycle_moves_renames_and_dissolves_without_deleting_books() {
+        let root = tempfile::tempdir().expect("temporary app data directory");
+        let state = open(root.path().to_path_buf()).expect("open database");
+        let book = import_book(
+            &state,
+            "folder.txt",
+            b"hello",
+            "Folder Book",
+            None,
+            "text/plain",
+            None,
+        )
+        .expect("import book");
+
+        assert!(create_shelf(&state, "   ", None, 0).is_err());
+        let fiction = create_shelf(&state, "小说", None, 0).expect("create first shelf");
+        let history = create_shelf(&state, "历史", None, 0).expect("create second shelf");
+
+        move_book_to_shelf(&state, &book.id, &fiction, 0).expect("move into first shelf");
+        assert_eq!(list_books(&state).unwrap()[0].shelf_ids, vec![fiction.clone()]);
+
+        move_book_to_shelf(&state, &book.id, &history, 0).expect("move into second shelf");
+        assert_eq!(list_books(&state).unwrap()[0].shelf_ids, vec![history.clone()]);
+
+        rename_shelf(&state, &history, "世界史").expect("rename shelf");
+        let shelves = list_shelves(&state).unwrap();
+        assert!(shelves.iter().any(|s| s.id == history && s.name == "世界史"));
+
+        delete_shelf(&state, &history).expect("dissolve shelf");
+        let books = list_books(&state).unwrap();
+        assert_eq!(books.len(), 1);
+        assert!(books[0].shelf_ids.is_empty());
+
+        move_book_to_shelf(&state, &book.id, &fiction, 0).expect("move back to first shelf");
+        remove_book_from_all_shelves(&state, &book.id).expect("remove from all shelves");
+        assert!(list_books(&state).unwrap()[0].shelf_ids.is_empty());
     }
 }

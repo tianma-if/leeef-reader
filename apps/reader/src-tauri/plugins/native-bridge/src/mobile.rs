@@ -110,6 +110,14 @@ impl<R: Runtime> NativeBridge<R> {
         Ok(response.files)
     }
 
+    pub async fn pick_book_folder(&self) -> crate::Result<crate::models::PickedBookFolder> {
+        Ok(self.0.run_mobile_plugin_async("pick_book_folder", ()).await?)
+    }
+
+    pub fn read_staged_import_file(&self, _token: &str) -> crate::Result<Vec<u8>> {
+        Err(crate::Error::UnsupportedPlatformError)
+    }
+
     pub fn save_text_file(
         &self,
         payload: SaveTextFileRequest,

@@ -40,6 +40,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::uncover_webview,
             commands::probe_webview_ready,
             commands::pick_books,
+            commands::pick_book_folder,
+            commands::read_staged_import_file,
             commands::save_text_file,
             commands::check_mobile_update,
             commands::start_mobile_update,

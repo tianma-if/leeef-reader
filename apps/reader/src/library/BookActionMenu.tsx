@@ -5,18 +5,17 @@ import {
   Download,
   Folder,
   FolderOpen,
+  FolderOutput,
   FolderPlus,
   Info,
   MoreVertical,
-  Plus,
   RotateCcw,
   Square,
   SquareCheck,
   StickyNote,
-  Tag as TagIcon,
   Trash2,
 } from 'lucide-react'
-import type { Book, Shelf, Tag } from '../api'
+import type { Book, Shelf } from '../api'
 import type { ExcerptExportFormat } from '../notes/exportExcerpts'
 import { Button } from '@/components/ui/button'
 import {
@@ -65,16 +64,14 @@ export function revealFileLabel(
 export type BookMenuActions = {
   book: Book
   shelves: Shelf[]
-  tags: Tag[]
+  currentShelfId: string | null
   desktop: boolean
   selecting: boolean
   selected: boolean
   onOpen: (book: Book) => void
   onSelect: (book: Book) => void
-  onToggleShelf: (book: Book, shelfId: string, add: boolean) => void
+  onMoveToShelf: (book: Book, shelfId: string | null) => void
   onCreateShelfForBook: (book: Book) => void
-  onToggleTag: (book: Book, tagId: string, on: boolean) => void
-  onCreateTagForBook: (book: Book) => void
   onMarkStatus: (book: Book, status: 'done' | 'unread') => void
   onOpenNotes: (book: Book) => void
   onExportNotes: (book: Book, format: ExcerptExportFormat) => void
@@ -120,16 +117,14 @@ function BookMenuItems({
   primitives: M,
   book,
   shelves,
-  tags,
+  currentShelfId,
   desktop,
   selecting,
   selected,
   onOpen,
   onSelect,
-  onToggleShelf,
+  onMoveToShelf,
   onCreateShelfForBook,
-  onToggleTag,
-  onCreateTagForBook,
   onMarkStatus,
   onOpenNotes,
   onExportNotes,
@@ -169,19 +164,20 @@ function BookMenuItems({
         <M.Sub>
           <M.SubTrigger className="gap-2 px-2 py-1.5">
             <Folder className="size-4 text-muted-foreground" />
-            <span>目录</span>
+            <span>移入目录</span>
           </M.SubTrigger>
           <M.SubContent className="max-h-64 min-w-44 overflow-y-auto p-1">
             {shelves.length > 0 ? (
               shelves.map((shelf) => {
-                const inShelf = book.shelfIds.includes(shelf.id)
+                const inShelf = currentShelfId === shelf.id
                 return (
                   <M.CheckboxItem
                     key={shelf.id}
                     className="py-1.5 pr-8 pl-2"
                     checked={inShelf}
-                    onSelect={(event) => event.preventDefault()}
-                    onCheckedChange={(checked) => onToggleShelf(book, shelf.id, Boolean(checked))}
+                    onCheckedChange={(checked) =>
+                      onMoveToShelf(book, checked ? shelf.id : null)
+                    }
                   >
                     <span className="truncate">{shelf.name}</span>
                   </M.CheckboxItem>
@@ -192,44 +188,22 @@ function BookMenuItems({
                 暂无目录
               </M.Item>
             )}
+            {currentShelfId ? (
+              <>
+                <M.Separator />
+                <M.Item
+                  className="gap-2 px-2 py-1.5"
+                  onSelect={() => onMoveToShelf(book, null)}
+                >
+                  <FolderOutput className="size-4 text-muted-foreground" />
+                  <span>移出目录</span>
+                </M.Item>
+              </>
+            ) : null}
             <M.Separator />
             <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onCreateShelfForBook(book)}>
               <FolderPlus className="size-4 text-muted-foreground" />
-              <span>新建目录…</span>
-            </M.Item>
-          </M.SubContent>
-        </M.Sub>
-
-        <M.Sub>
-          <M.SubTrigger className="gap-2 px-2 py-1.5">
-            <TagIcon className="size-4 text-muted-foreground" />
-            <span>标签</span>
-          </M.SubTrigger>
-          <M.SubContent className="max-h-64 min-w-44 overflow-y-auto p-1">
-            {tags.length > 0 ? (
-              tags.map((item) => {
-                const tagged = book.tags.includes(item.name)
-                return (
-                  <M.CheckboxItem
-                    key={item.id}
-                    className="py-1.5 pr-8 pl-2"
-                    checked={tagged}
-                    onSelect={(event) => event.preventDefault()}
-                    onCheckedChange={(checked) => onToggleTag(book, item.id, Boolean(checked))}
-                  >
-                    <span className="truncate">{item.name}</span>
-                  </M.CheckboxItem>
-                )
-              })
-            ) : (
-              <M.Item disabled className="px-2 py-1.5 text-xs text-muted-foreground">
-                暂无标签
-              </M.Item>
-            )}
-            <M.Separator />
-            <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onCreateTagForBook(book)}>
-              <Plus className="size-4 text-muted-foreground" />
-              <span>新建标签…</span>
+              <span>新建目录并移入…</span>
             </M.Item>
           </M.SubContent>
         </M.Sub>
@@ -333,6 +307,7 @@ export function BookDropdownMenu({
         {variant === 'cover' ? (
           <button
             type="button"
+            data-no-drag="true"
             className={`absolute top-1.5 right-1.5 z-20 cursor-pointer rounded-md bg-black/55 p-1 text-white transition-opacity duration-150 group-data-[scrolling=true]/library:transition-none hover:bg-black/75 data-[state=open]:opacity-100 ${
               actions.desktop
                 ? 'opacity-0 group-data-[scrolling=false]/library:group-hover:opacity-100 focus-visible:opacity-100'
@@ -347,6 +322,7 @@ export function BookDropdownMenu({
         ) : (
           <Button
             type="button"
+            data-no-drag="true"
             variant="ghost"
             size="icon-xs"
             aria-label={`《${actions.book.title}》更多操作`}

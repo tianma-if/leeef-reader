@@ -343,6 +343,18 @@
           "markdownDescription": "Denies the open_mobile_store command without any pre-configured scope."
         },
         {
+          "description": "Enables the pick_book_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-pick-book-folder",
+          "markdownDescription": "Enables the pick_book_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the pick_book_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-pick-book-folder",
+          "markdownDescription": "Denies the pick_book_folder command without any pre-configured scope."
+        },
+        {
           "description": "Enables the pick_books command without any pre-configured scope.",
           "type": "string",
           "const": "allow-pick-books",
@@ -365,6 +377,18 @@
           "type": "string",
           "const": "deny-probe-webview-ready",
           "markdownDescription": "Denies the probe_webview_ready command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the read_staged_import_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-read-staged-import-file",
+          "markdownDescription": "Enables the read_staged_import_file command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the read_staged_import_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-read-staged-import-file",
+          "markdownDescription": "Denies the read_staged_import_file command without any pre-configured scope."
         },
         {
           "description": "Enables the save_text_file command without any pre-configured scope.",
@@ -427,10 +451,10 @@
           "markdownDescription": "Denies the uncover_webview command without any pre-configured scope."
         },
         {
-          "description": "Native capture used by mobile slide turns\n#### This default permission set includes:\n\n- `allow-capture-webview-region`\n- `allow-set-cover-progress`\n- `allow-uncover-webview`\n- `allow-probe-webview-ready`\n- `allow-pick-books`\n- `allow-save-text-file`\n- `allow-check-mobile-update`\n- `allow-start-mobile-update`\n- `allow-complete-mobile-update`\n- `allow-open-mobile-store`\n- `allow-set-system-bars`",
+          "description": "Native capture used by mobile slide turns\n#### This default permission set includes:\n\n- `allow-capture-webview-region`\n- `allow-set-cover-progress`\n- `allow-uncover-webview`\n- `allow-probe-webview-ready`\n- `allow-pick-books`\n- `allow-pick-book-folder`\n- `allow-read-staged-import-file`\n- `allow-save-text-file`\n- `allow-check-mobile-update`\n- `allow-start-mobile-update`\n- `allow-complete-mobile-update`\n- `allow-open-mobile-store`\n- `allow-set-system-bars`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Native capture used by mobile slide turns\n#### This default permission set includes:\n\n- `allow-capture-webview-region`\n- `allow-set-cover-progress`\n- `allow-uncover-webview`\n- `allow-probe-webview-ready`\n- `allow-pick-books`\n- `allow-save-text-file`\n- `allow-check-mobile-update`\n- `allow-start-mobile-update`\n- `allow-complete-mobile-update`\n- `allow-open-mobile-store`\n- `allow-set-system-bars`"
+          "markdownDescription": "Native capture used by mobile slide turns\n#### This default permission set includes:\n\n- `allow-capture-webview-region`\n- `allow-set-cover-progress`\n- `allow-uncover-webview`\n- `allow-probe-webview-ready`\n- `allow-pick-books`\n- `allow-pick-book-folder`\n- `allow-read-staged-import-file`\n- `allow-save-text-file`\n- `allow-check-mobile-update`\n- `allow-start-mobile-update`\n- `allow-complete-mobile-update`\n- `allow-open-mobile-store`\n- `allow-set-system-bars`"
         }
       ]
     }

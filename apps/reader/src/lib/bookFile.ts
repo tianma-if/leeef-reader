@@ -1,6 +1,6 @@
 import { isTxtFilename, txtToEpub } from './txtToEpub'
 
-export const prepareBookFile = (file: File, source: Uint8Array) => {
+export const prepareBookFile = (file: Pick<File, 'name'>, source: Uint8Array) => {
   if (isTxtFilename(file.name)) {
     return {
       name: file.name.replace(/\.txt$/i, '.epub'),

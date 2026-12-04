@@ -326,9 +326,30 @@ fn create_shelf(
     state: State<AppState>,
     name: String,
     parent_id: Option<String>,
+) -> Result<String, String> {
+    db::create_shelf(&state, &name, parent_id.as_deref(), 0)
+}
+
+#[tauri::command]
+fn rename_shelf(state: State<AppState>, id: String, name: String) -> Result<(), String> {
+    db::rename_shelf(&state, &id, &name)
+}
+
+#[tauri::command]
+fn delete_shelf(state: State<AppState>, id: String) -> Result<(), String> {
+    db::delete_shelf(&state, &id)
+}
+
+#[tauri::command]
+fn move_book_to_shelf(
+    state: State<AppState>,
+    book_id: String,
+    shelf_id: Option<String>,
 ) -> Result<(), String> {
-    db::create_shelf(&state, &name, parent_id.as_deref(), 0)?;
-    Ok(())
+    match shelf_id.as_deref() {
+        Some(target_id) => db::move_book_to_shelf(&state, &book_id, target_id, 0),
+        None => db::remove_book_from_all_shelves(&state, &book_id),
+    }
 }
 
 #[tauri::command]
@@ -671,6 +692,35 @@ pub fn run() {
             reading_links::listen(app.handle())?;
             Ok(())
         })
+        .on_window_event(|_window, _event| {
+            #[cfg(desktop)]
+            if let tauri::WindowEvent::DragDrop(drag_event) = _event {
+                use tauri_plugin_native_bridge::NativeBridgeExt;
+                match drag_event {
+                    tauri::DragDropEvent::Enter { .. } => {
+                        let _ = _window.emit("library-drag-state", true);
+                    }
+                    tauri::DragDropEvent::Leave => {
+                        let _ = _window.emit("library-drag-state", false);
+                    }
+                    tauri::DragDropEvent::Drop { paths, .. } => {
+                        let _ = _window.emit("library-drag-state", false);
+                        let paths = paths.clone();
+                        let window = _window.clone();
+                        tauri::async_runtime::spawn_blocking(move || {
+                            let groups = window
+                                .app_handle()
+                                .native_bridge()
+                                .stage_dropped_paths(paths);
+                            if !groups.is_empty() {
+                                let _ = window.emit("library-paths-dropped", groups);
+                            }
+                        });
+                    }
+                    _ => {}
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             get_app_info,
             list_books,
@@ -694,6 +744,9 @@ pub fn run() {
             delete_bookmark,
             list_shelves,
             create_shelf,
+            rename_shelf,
+            delete_shelf,
+            move_book_to_shelf,
             add_book_to_shelf,
             remove_book_from_shelf,
             list_tags,

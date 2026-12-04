@@ -171,6 +171,22 @@ export type LibraryHistoryEntry = {
 
 export type BackupPreview = { books: number; excerpts: number; bookmarks: number; bytes: number; matchingBooks: number }
 
+export type PickedFolderFile = {
+  name: string
+  data?: string
+  token?: string
+}
+
+export type PickedBookFolder = {
+  folderName: string | null
+  files: PickedFolderFile[]
+}
+
+export type DroppedImportGroup = {
+  folderName: string | null
+  files: PickedFolderFile[]
+}
+
 export type PairingOffer = {
   sessionId: string
   code: string
@@ -292,7 +308,11 @@ export const api = {
   deleteBookmark: (id: string) => invoke('delete_bookmark', { id }),
   listShelves: () => invoke<Shelf[]>('list_shelves'),
   createShelf: (name: string, parentId?: string) =>
-    invoke('create_shelf', { name, parentId: parentId ?? null }),
+    invoke<string>('create_shelf', { name, parentId: parentId ?? null }),
+  renameShelf: (id: string, name: string) => invoke<void>('rename_shelf', { id, name }),
+  deleteShelf: (id: string) => invoke<void>('delete_shelf', { id }),
+  moveBookToShelf: (bookId: string, shelfId: string | null) =>
+    invoke<void>('move_book_to_shelf', { bookId, shelfId }),
   addBookToShelf: (shelfId: string, bookId: string) =>
     invoke('add_book_to_shelf', { shelfId, bookId }),
   removeBookFromShelf: (shelfId: string, bookId: string) =>
@@ -347,6 +367,14 @@ export const api = {
     invoke<BackupPreview>('library_backup_preview', { package: packageText, password }),
   libraryBackupRestore: (packageText: string, password: string, preferBackup: boolean) =>
     invoke<number>('library_backup_restore', { package: packageText, password, preferBackup }),
+  pickBookFolder: () =>
+    invoke<PickedBookFolder>('plugin:native-bridge|pick_book_folder'),
+  readStagedImportFile: async (token: string) =>
+    asBytes(
+      await invoke<ArrayBuffer | number[]>('plugin:native-bridge|read_staged_import_file', {
+        token,
+      }),
+    ),
   saveTextFile: (filename: string, content: string) =>
     invoke<{ saved: boolean }>('plugin:native-bridge|save_text_file', {
       payload: { filename, content },

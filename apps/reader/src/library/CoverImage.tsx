@@ -196,6 +196,7 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
         <img
           src={url}
           alt=""
+          draggable={false}
           decoding="async"
           onLoad={() => {
             if (activeKeyRef.current === cacheKey) {

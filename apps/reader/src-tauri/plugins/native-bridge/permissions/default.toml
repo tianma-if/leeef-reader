@@ -6,6 +6,8 @@ permissions = [
   "allow-uncover-webview",
   "allow-probe-webview-ready",
   "allow-pick-books",
+  "allow-pick-book-folder",
+  "allow-read-staged-import-file",
   "allow-save-text-file",
   "allow-check-mobile-update",
   "allow-start-mobile-update",

@@ -2,6 +2,7 @@ import AVFoundation
 import Network
 import Tauri
 import UIKit
+import UniformTypeIdentifiers
 import WebKit
 
 class CaptureWebviewRegionArgs: Decodable {
@@ -24,6 +25,7 @@ class SetSystemBarsArgs: Decodable {
 class NativeBridgePlugin: Plugin {
   private weak var webView: WKWebView?
   private var appStoreURL = URL(string: "https://apps.apple.com/app/id6805425493")!
+  private var activeFolderPickerDelegate: FolderPickerDelegate?
 
   @objc public override func load(webview: WKWebView) {
     self.webView = webview
@@ -119,6 +121,58 @@ class NativeBridgePlugin: Plugin {
 
   @objc public func pick_books(_ invoke: Invoke) {
     invoke.resolve(["files": [] as [Any]])
+  }
+
+  @objc public func pick_book_folder(_ invoke: Invoke) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self, var presenter = self.webView?.window?.rootViewController else {
+        return invoke.reject("无法打开目录选择器。")
+      }
+      while let presented = presenter.presentedViewController { presenter = presented }
+      let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
+      picker.allowsMultipleSelection = false
+      let delegate = FolderPickerDelegate { [weak self] folderURL in
+        self?.activeFolderPickerDelegate = nil
+        guard let folderURL else {
+          invoke.resolve(["folderName": NSNull(), "files": [] as [Any]])
+          return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+          let granted = folderURL.startAccessingSecurityScopedResource()
+          defer {
+            if granted { folderURL.stopAccessingSecurityScopedResource() }
+          }
+          let folderName = folderURL.lastPathComponent
+          let supportedExtensions: Set<String> = ["epub", "txt", "mobi", "azw3", "fb2", "pdf"]
+          var collected: [[String: Any]] = []
+          if let enumerator = FileManager.default.enumerator(
+            at: folderURL,
+            includingPropertiesForKeys: [.isRegularFileKey],
+            options: [.skipsHiddenFiles]
+          ) {
+            for case let fileURL as URL in enumerator {
+              guard supportedExtensions.contains(fileURL.pathExtension.lowercased()) else { continue }
+              if let values = try? fileURL.resourceValues(forKeys: [.isRegularFileKey]),
+                 values.isRegularFile == true,
+                 let data = try? Data(contentsOf: fileURL)
+              {
+                collected.append([
+                  "name": fileURL.lastPathComponent,
+                  "data": data.base64EncodedString(),
+                ])
+              }
+            }
+          }
+          invoke.resolve([
+            "folderName": folderName,
+            "files": collected,
+          ])
+        }
+      }
+      self.activeFolderPickerDelegate = delegate
+      picker.delegate = delegate
+      presenter.present(picker, animated: true)
+    }
   }
 
   @objc public func save_text_file(_ invoke: Invoke) {
@@ -289,6 +343,29 @@ class NativeBridgePlugin: Plugin {
       payload["availableVersion"] = availableVersion
     }
     return payload
+  }
+}
+
+private final class FolderPickerDelegate: NSObject, UIDocumentPickerDelegate {
+  private let completion: (URL?) -> Void
+  private var completed = false
+
+  init(completion: @escaping (URL?) -> Void) {
+    self.completion = completion
+  }
+
+  private func finish(_ url: URL?) {
+    guard !completed else { return }
+    completed = true
+    completion(url)
+  }
+
+  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    finish(urls.first)
+  }
+
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    finish(nil)
   }
 }
 

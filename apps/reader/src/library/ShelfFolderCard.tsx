@@ -1,0 +1,356 @@
+import { ChevronRight, Folder, FolderOpen, MoreVertical, Pencil, Trash2 } from 'lucide-react'
+import type { Shelf } from '../api'
+import { Button } from '@/components/ui/button'
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuGroup,
+  ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from '@/components/ui/context-menu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { CoverImage } from './CoverImage'
+import type { FolderSummary } from './libraryFolders'
+
+export type ShelfFolderActions = {
+  folder: FolderSummary
+  desktop: boolean
+  disabled?: boolean
+  isDropTarget?: boolean
+  onOpen: (shelf: Shelf) => void
+  onRename: (shelf: Shelf) => void
+  onDelete: (shelf: Shelf, bookCount: number) => void
+}
+
+type FolderMenuPrimitives = {
+  Group: typeof ContextMenuGroup | typeof DropdownMenuGroup
+  Label: typeof ContextMenuLabel | typeof DropdownMenuLabel
+  Item: typeof ContextMenuItem | typeof DropdownMenuItem
+  Separator: typeof ContextMenuSeparator | typeof DropdownMenuSeparator
+}
+
+const CONTEXT_PRIMITIVES: FolderMenuPrimitives = {
+  Group: ContextMenuGroup,
+  Label: ContextMenuLabel,
+  Item: ContextMenuItem,
+  Separator: ContextMenuSeparator,
+}
+
+const DROPDOWN_PRIMITIVES: FolderMenuPrimitives = {
+  Group: DropdownMenuGroup,
+  Label: DropdownMenuLabel,
+  Item: DropdownMenuItem,
+  Separator: DropdownMenuSeparator,
+}
+
+function ShelfMenuItems({
+  primitives: M,
+  folder,
+  onOpen,
+  onRename,
+  onDelete,
+}: Omit<ShelfFolderActions, 'desktop' | 'disabled'> & { primitives: FolderMenuPrimitives }) {
+  return (
+    <>
+      <M.Label className="max-w-52 truncate px-2 py-1.5 text-xs font-medium text-muted-foreground">
+        {folder.shelf.name}
+      </M.Label>
+      <M.Separator />
+      <M.Group>
+        <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onOpen(folder.shelf)}>
+          <FolderOpen className="size-4 text-muted-foreground" />
+          <span>打开目录</span>
+        </M.Item>
+        <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onRename(folder.shelf)}>
+          <Pencil className="size-4 text-muted-foreground" />
+          <span>重命名目录…</span>
+        </M.Item>
+      </M.Group>
+      <M.Separator />
+      <M.Group>
+        <M.Item
+          variant="destructive"
+          className="gap-2 px-2 py-1.5"
+          onSelect={() => onDelete(folder.shelf, folder.books.length)}
+        >
+          <Trash2 className="size-4" />
+          <span>解散目录…</span>
+        </M.Item>
+      </M.Group>
+    </>
+  )
+}
+
+function FolderThumbnailGrid({
+  folder,
+  compact = false,
+}: {
+  folder: FolderSummary
+  compact?: boolean
+}) {
+  if (folder.previewBooks.length === 0) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-muted-foreground/65">
+        <Folder className={compact ? 'size-5 stroke-[1.6]' : 'size-9 stroke-[1.35]'} />
+        {!compact ? <span className="text-[11px] font-medium">空目录</span> : null}
+      </div>
+    )
+  }
+
+  return (
+    <div
+      className={`grid h-full w-full grid-cols-2 grid-rows-2 ${
+        compact ? 'gap-0.5 p-0.5' : 'gap-1.5 p-2'
+      }`}
+    >
+      {Array.from({ length: 4 }, (_, index) => {
+        const preview = folder.previewBooks[index]
+        return preview ? (
+          <div
+            key={preview.id}
+            className={`overflow-hidden bg-muted shadow-2xs ring-1 ring-black/6 dark:ring-white/10 ${
+              compact ? 'rounded-[2px]' : 'rounded-[3px]'
+            }`}
+          >
+            <CoverImage book={preview} compact />
+          </div>
+        ) : (
+          <div
+            key={index}
+            aria-hidden="true"
+            className={`bg-background/45 ring-1 ring-border/35 ${
+              compact ? 'rounded-[2px]' : 'rounded-[3px]'
+            }`}
+          />
+        )
+      })}
+    </div>
+  )
+}
+
+export function ShelfFolderGridCard({
+  folder,
+  desktop,
+  disabled = false,
+  isDropTarget = false,
+  onOpen,
+  onRename,
+  onDelete,
+}: ShelfFolderActions) {
+  const count = folder.books.length
+  const card = (
+    <li
+      className={`group relative transition-transform duration-150 ${
+        disabled ? 'opacity-55' : ''
+      } ${isDropTarget ? 'z-20 scale-[1.04]' : ''}`}
+      title={`${folder.shelf.name}（${count} 本）`}
+    >
+      <div
+        data-drop-shelf-id={folder.shelf.id}
+        data-drop-label={folder.shelf.name}
+        className={`relative overflow-hidden rounded-[8px] bg-muted/60 shadow-[0_10px_24px_-12px_rgba(30,24,16,0.22),0_2px_6px_-2px_rgba(30,24,16,0.1)] transition-all duration-150 ease-out group-data-[scrolling=true]/library:transition-none dark:bg-muted/40 dark:shadow-[0_12px_28px_-10px_rgba(0,0,0,0.55)] ${
+          isDropTarget
+            ? 'ring-[2.5px] ring-primary ring-offset-2 ring-offset-background'
+            : 'ring-1 ring-border/75 group-data-[scrolling=false]/library:group-hover:ring-2 group-data-[scrolling=false]/library:group-hover:ring-primary/45'
+        }`}
+      >
+        <button
+          type="button"
+          disabled={disabled}
+          className="block w-full cursor-pointer text-left disabled:cursor-default"
+          aria-label={`打开目录「${folder.shelf.name}」，共 ${count} 本书`}
+          onClick={() => onOpen(folder.shelf)}
+        >
+          <div className="aspect-[2/3]">
+            <FolderThumbnailGrid folder={folder} />
+          </div>
+          {isDropTarget ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-1.5 bg-primary/15 backdrop-blur-[1px]"
+            >
+              <span className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground shadow-md">
+                <FolderOpen className="size-5" />
+              </span>
+              <span className="rounded-full bg-background/90 px-2 py-0.5 text-[11px] font-medium text-foreground shadow-xs">
+                松开移入
+              </span>
+            </div>
+          ) : null}
+        </button>
+
+        {!disabled ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className={`absolute top-1.5 right-1.5 z-20 cursor-pointer rounded-md bg-black/55 p-1 text-white transition-opacity duration-150 group-data-[scrolling=true]/library:transition-none hover:bg-black/75 data-[state=open]:opacity-100 ${
+                  desktop
+                    ? 'opacity-0 group-data-[scrolling=false]/library:group-hover:opacity-100 focus-visible:opacity-100'
+                    : 'opacity-85'
+                }`}
+                aria-label={`目录「${folder.shelf.name}」更多操作`}
+                title="目录操作"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <MoreVertical className="size-3.5" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              sideOffset={6}
+              className="w-48 p-1.5"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <ShelfMenuItems
+                primitives={DROPDOWN_PRIMITIVES}
+                folder={folder}
+                onOpen={onOpen}
+                onRename={onRename}
+                onDelete={onDelete}
+              />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+      </div>
+
+      <div className="mt-2 flex items-center justify-between gap-1.5 px-0.5 text-[11px] leading-none">
+        <span className="flex min-w-0 items-center gap-1 font-medium text-foreground/90">
+          <Folder className="size-3 shrink-0 text-muted-foreground" />
+          <span className="truncate">{folder.shelf.name}</span>
+        </span>
+        <span className="shrink-0 text-muted-foreground tabular-nums">{count} 本</span>
+      </div>
+    </li>
+  )
+
+  if (disabled) return card
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
+      <ContextMenuContent className="w-48 p-1.5" onClick={(event) => event.stopPropagation()}>
+        <ShelfMenuItems
+          primitives={CONTEXT_PRIMITIVES}
+          folder={folder}
+          onOpen={onOpen}
+          onRename={onRename}
+          onDelete={onDelete}
+        />
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+}
+
+export function ShelfFolderListRow({
+  folder,
+  disabled = false,
+  isDropTarget = false,
+  onOpen,
+  onRename,
+  onDelete,
+}: ShelfFolderActions) {
+  const count = folder.books.length
+  const row = (
+    <div
+      role="button"
+      tabIndex={disabled ? -1 : 0}
+      aria-disabled={disabled || undefined}
+      data-drop-shelf-id={folder.shelf.id}
+      data-drop-label={folder.shelf.name}
+      className={`flex items-center justify-between gap-3 px-4 py-3.5 transition-colors group-data-[scrolling=true]/library:transition-none ${
+        isDropTarget
+          ? 'bg-primary/12 ring-2 ring-inset ring-primary/70'
+          : disabled
+            ? 'opacity-55'
+            : 'cursor-pointer group-data-[scrolling=false]/library:hover:bg-muted/40'
+      }`}
+      onClick={() => {
+        if (!disabled) onOpen(folder.shelf)
+      }}
+      onKeyDown={(event) => {
+        if (disabled) return
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          onOpen(folder.shelf)
+        }
+      }}
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-3.5">
+        <div className="h-14 w-10 shrink-0 overflow-hidden rounded-[5px] bg-muted/65 ring-1 ring-border/75">
+          <FolderThumbnailGrid folder={folder} compact />
+        </div>
+        <div className="min-w-0 flex-1">
+          <strong className="font-heading flex items-center gap-1.5 truncate text-[15px] font-semibold leading-snug">
+            <Folder className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="truncate">{folder.shelf.name}</span>
+          </strong>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums">
+            {count > 0 ? `${count} 本书` : '空目录'}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-1">
+        <ChevronRight className="size-4 text-muted-foreground/70" />
+        {!disabled ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`目录「${folder.shelf.name}」更多操作`}
+                title="目录操作"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <MoreVertical className="size-4 text-muted-foreground" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              sideOffset={6}
+              className="w-48 p-1.5"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <ShelfMenuItems
+                primitives={DROPDOWN_PRIMITIVES}
+                folder={folder}
+                onOpen={onOpen}
+                onRename={onRename}
+                onDelete={onDelete}
+              />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+      </div>
+    </div>
+  )
+
+  if (disabled) return row
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
+      <ContextMenuContent className="w-48 p-1.5" onClick={(event) => event.stopPropagation()}>
+        <ShelfMenuItems
+          primitives={CONTEXT_PRIMITIVES}
+          folder={folder}
+          onOpen={onOpen}
+          onRename={onRename}
+          onDelete={onDelete}
+        />
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+}

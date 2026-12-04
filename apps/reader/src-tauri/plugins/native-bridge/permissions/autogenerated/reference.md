@@ -9,6 +9,8 @@ Native capture used by mobile slide turns
 - `allow-uncover-webview`
 - `allow-probe-webview-ready`
 - `allow-pick-books`
+- `allow-pick-book-folder`
+- `allow-read-staged-import-file`
 - `allow-save-text-file`
 - `allow-check-mobile-update`
 - `allow-start-mobile-update`
@@ -132,6 +134,32 @@ Denies the open_mobile_store command without any pre-configured scope.
 <tr>
 <td>
 
+`native-bridge:allow-pick-book-folder`
+
+</td>
+<td>
+
+Enables the pick_book_folder command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:deny-pick-book-folder`
+
+</td>
+<td>
+
+Denies the pick_book_folder command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `native-bridge:allow-pick-books`
 
 </td>
@@ -177,6 +205,32 @@ Enables the probe_webview_ready command without any pre-configured scope.
 <td>
 
 Denies the probe_webview_ready command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:allow-read-staged-import-file`
+
+</td>
+<td>
+
+Enables the read_staged_import_file command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:deny-read-staged-import-file`
+
+</td>
+<td>
+
+Denies the read_staged_import_file command without any pre-configured scope.
 
 </td>
 </tr>
