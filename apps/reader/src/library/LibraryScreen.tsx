@@ -149,6 +149,26 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
     }
   }, [desktop])
 
+  useEffect(() => {
+    if (!selecting) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
+      if (editing || newShelfOpen || newTagOpen || deleteConfirmTarget) return
+      if (
+        document.querySelector(
+          '[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"]',
+        )
+      ) {
+        return
+      }
+      event.preventDefault()
+      setSelecting(false)
+      setSelected(new Set())
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [selecting, editing, newShelfOpen, newTagOpen, deleteConfirmTarget])
+
   const setViewModeAndSave = (mode: ViewMode) => {
     setViewMode(mode)
     localStorage.setItem('leeef_library_view', mode)
