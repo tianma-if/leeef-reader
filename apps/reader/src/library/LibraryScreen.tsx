@@ -68,7 +68,6 @@ type Props = {
 const ACCEPT = '.epub,.txt,.mobi,.azw3,.fb2,.pdf,application/epub+zip,text/plain,application/pdf'
 
 type SortKey = 'updated' | 'title' | 'author' | 'progress' | 'created'
-type FilterKey = 'all' | 'unread' | 'reading' | 'done'
 type ViewMode = 'grid' | 'list'
 
 const decodeBase64 = (data: string) => {
@@ -98,7 +97,6 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
   const [loaded, setLoaded] = useState(false)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortKey>('updated')
-  const [filter, setFilter] = useState<FilterKey>('all')
   const [tag, setTag] = useState('all')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const filtersActive = sort !== 'updated' || tag !== 'all'
@@ -247,9 +245,6 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
       const hay = `${book.title} ${book.author ?? ''}`.toLowerCase()
       if (query && !hay.includes(query.toLowerCase())) return false
       if (tag !== 'all' && !book.tags.includes(tag)) return false
-      if (filter === 'unread') return book.progress < 0.01
-      if (filter === 'reading') return book.progress >= 0.01 && book.progress < 0.999
-      if (filter === 'done') return book.progress >= 0.999
       return true
     })
     next = [...next].sort((a, b) => {
@@ -260,7 +255,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
       return 0
     })
     return next
-  }, [books, query, sort, filter, tag])
+  }, [books, query, sort, tag])
 
   const groups = useMemo(() => {
     if (shelves.length === 0) {
@@ -671,79 +666,45 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
         </div>
       </header>
 
-      {/* Search & Warm Pill Filters */}
+      {/* Search & Filters */}
       <div className="mb-6 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex min-w-0 flex-1 items-center gap-2 sm:max-w-sm">
-            <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground/80" />
-              <Input
-                className="h-9 rounded-full border-border/60 bg-card/85 pr-8 pl-8.5 text-sm shadow-2xs"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="搜索书名或作者…"
-                aria-label="搜索书名或作者"
-              />
-              {query ? (
-                <button
-                  type="button"
-                  aria-label="清空搜索"
-                  onClick={() => setQuery('')}
-                  className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:text-foreground"
-                >
-                  <X className="size-3.5" />
-                </button>
-              ) : null}
-            </div>
-            <Button
-              type="button"
-              size="icon"
-              variant={filtersOpen || filtersActive ? 'secondary' : 'outline'}
-              className="relative size-9 shrink-0 rounded-full border-border/60 bg-card/85 shadow-2xs"
-              aria-expanded={filtersOpen}
-              aria-controls="library-filters"
-              title="排序与标签"
-              onClick={() => setFiltersOpen((open) => !open)}
-            >
-              <SlidersHorizontal className="size-3.5" />
-              <span className="sr-only">{filtersOpen ? '收起筛选' : '排序与标签'}</span>
-              {filtersActive ? (
-                <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-highlight-gold" aria-hidden />
-              ) : null}
-            </Button>
+        <div className="flex min-w-0 items-center gap-2 sm:max-w-sm">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground/80" />
+            <Input
+              className="h-9 rounded-full border-border/60 bg-card/85 pr-8 pl-8.5 text-sm shadow-2xs"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="搜索书名或作者…"
+              aria-label="搜索书名或作者"
+            />
+            {query ? (
+              <button
+                type="button"
+                aria-label="清空搜索"
+                onClick={() => setQuery('')}
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </button>
+            ) : null}
           </div>
-
-          <div
-            role="group"
-            aria-label="阅读状态筛选"
-            className="flex items-center gap-1 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          <Button
+            type="button"
+            size="icon"
+            variant={filtersOpen || filtersActive ? 'secondary' : 'outline'}
+            className="relative size-9 shrink-0 rounded-full border-border/60 bg-card/85 shadow-2xs"
+            aria-expanded={filtersOpen}
+            aria-controls="library-filters"
+            title="排序与标签"
+            onClick={() => setFiltersOpen((open) => !open)}
           >
-            {(
-              [
-                { value: 'all', label: '全部' },
-                { value: 'reading', label: '在读' },
-                { value: 'unread', label: '未读' },
-                { value: 'done', label: '已读完' },
-              ] as const
-            ).map((item) => {
-              const active = filter === item.value
-              return (
-                <button
-                  key={item.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setFilter(item.value)}
-                  className={`shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs transition-all duration-150 ${
-                    active
-                      ? 'bg-primary font-medium text-primary-foreground shadow-2xs'
-                      : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              )
-            })}
-          </div>
+            <SlidersHorizontal className="size-3.5" />
+            <span className="sr-only">{filtersOpen ? '收起筛选' : '排序与标签'}</span>
+            {filtersActive ? (
+              <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-highlight-gold" aria-hidden />
+            ) : null}
+          </Button>
         </div>
 
         {filtersOpen ? (
@@ -867,7 +828,6 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
             className="rounded-full"
             onClick={() => {
               setQuery('')
-              setFilter('all')
               setTag('all')
               setSort('updated')
             }}
@@ -904,11 +864,22 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                         className="group relative"
                         title={`${book.title}${book.author ? ` — ${book.author}` : ''}`}
                       >
-                        <div className="relative overflow-hidden rounded-[6px] shadow-[0_10px_24px_-12px_rgba(30,24,16,0.34),0_2px_6px_-2px_rgba(30,24,16,0.14)] ring-1 ring-black/8 transition-shadow duration-150 ease-out group-data-[scrolling=true]/library:transition-none group-data-[scrolling=false]/library:group-hover:ring-2 group-data-[scrolling=false]/library:group-hover:ring-primary/45 group-data-[scrolling=false]/library:group-hover:shadow-[0_12px_26px_-12px_rgba(30,24,16,0.40),0_4px_10px_-3px_rgba(30,24,16,0.16)] dark:ring-white/10 dark:shadow-[0_12px_28px_-10px_rgba(0,0,0,0.65)] dark:group-data-[scrolling=false]/library:group-hover:ring-primary/55">
+                        <div
+                          className={`relative overflow-hidden rounded-[6px] shadow-[0_10px_24px_-12px_rgba(30,24,16,0.34),0_2px_6px_-2px_rgba(30,24,16,0.14)] transition-all duration-150 ease-out group-data-[scrolling=true]/library:transition-none dark:shadow-[0_12px_28px_-10px_rgba(0,0,0,0.65)] ${
+                            selecting && isSelected
+                              ? 'ring-[2.5px] ring-primary ring-offset-2 ring-offset-background'
+                              : 'ring-1 ring-black/8 group-data-[scrolling=false]/library:group-hover:ring-2 group-data-[scrolling=false]/library:group-hover:ring-primary/45 group-data-[scrolling=false]/library:group-hover:shadow-[0_12px_26px_-12px_rgba(30,24,16,0.40),0_4px_10px_-3px_rgba(30,24,16,0.16)] dark:ring-white/10 dark:group-data-[scrolling=false]/library:group-hover:ring-primary/55'
+                          }`}
+                        >
                           <button
                             type="button"
                             className="block w-full cursor-pointer text-left"
-                            aria-label={`打开《${book.title}》${book.author ? `，作者 ${book.author}` : ''}`}
+                            aria-label={
+                              selecting
+                                ? `${isSelected ? '取消选择' : '选择'}《${book.title}》`
+                                : `打开《${book.title}》${book.author ? `，作者 ${book.author}` : ''}`
+                            }
+                            aria-pressed={selecting ? isSelected : undefined}
                             onClick={() => {
                               if (selecting) toggleSelected(book.id)
                               else onOpen(book)
@@ -917,13 +888,22 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                             <div className="aspect-[2/3]">
                               <CoverImage book={book} />
                             </div>
+                            {selecting && isSelected ? (
+                              <span
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-0 z-10 bg-primary/15 transition-colors"
+                              />
+                            ) : null}
                             {selecting ? (
                               <span
-                                className={`absolute top-1.5 right-1.5 z-20 grid size-5 place-items-center rounded-full shadow-sm ${
-                                  isSelected ? 'bg-primary text-primary-foreground' : 'bg-black/45 text-white backdrop-blur-xs'
+                                aria-hidden="true"
+                                className={`absolute top-2 right-2 z-20 grid size-6 place-items-center rounded-full border-2 transition-all duration-150 ${
+                                  isSelected
+                                    ? 'scale-105 border-white bg-primary text-primary-foreground shadow-[0_2px_8px_rgba(0,0,0,0.35)] dark:border-background'
+                                    : 'border-foreground/45 bg-white/90 shadow-[0_1px_4px_rgba(0,0,0,0.28)] dark:border-white/75 dark:bg-neutral-900/75'
                                 }`}
                               >
-                                {isSelected ? <Check className="size-3" /> : null}
+                                {isSelected ? <Check className="size-3.5 stroke-[3]" /> : null}
                               </span>
                             ) : null}
                           </button>
@@ -966,7 +946,11 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                   return (
                     <BookContextMenu key={book.id} {...menuActions}>
                       <div
-                        className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors group-data-[scrolling=true]/library:transition-none group-data-[scrolling=false]/library:hover:bg-muted/40"
+                        className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors group-data-[scrolling=true]/library:transition-none ${
+                          selecting && isSelected
+                            ? 'bg-primary/10 group-data-[scrolling=false]/library:hover:bg-primary/15'
+                            : 'group-data-[scrolling=false]/library:hover:bg-muted/40'
+                        }`}
                         onClick={() => {
                           if (selecting) toggleSelected(book.id)
                           else onOpen(book)
@@ -975,11 +959,14 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                         <div className="flex min-w-0 flex-1 items-center gap-3.5">
                           {selecting ? (
                             <span
-                              className={`grid size-5 shrink-0 place-items-center rounded-full ${
-                                isSelected ? 'bg-primary text-primary-foreground' : 'border border-border'
+                              aria-hidden="true"
+                              className={`grid size-5.5 shrink-0 place-items-center rounded-full border-2 transition-all duration-150 ${
+                                isSelected
+                                  ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                                  : 'border-muted-foreground/45 bg-background'
                               }`}
                             >
-                              {isSelected ? <Check className="size-3" /> : null}
+                              {isSelected ? <Check className="size-3.5 stroke-[3]" /> : null}
                             </span>
                           ) : null}
                           <div className="h-14 w-10 shrink-0 overflow-hidden rounded-[4px] shadow-sm ring-1 ring-inset ring-black/8 dark:ring-white/10">
@@ -1026,7 +1013,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
 
       {/* Floating Batch Actions Bar */}
       {selecting ? (
-        <div className="bg-card/95 backdrop-blur-md sticky bottom-3 flex flex-wrap items-center gap-3 rounded-xl border border-border px-4 py-2.5 shadow-lg">
+        <div className="bg-card/95 backdrop-blur-md sticky bottom-3 z-30 flex flex-wrap items-center gap-3 rounded-xl border border-border px-4 py-2.5 shadow-lg">
           <span className="text-sm font-medium">已选 {selected.size} 本书</span>
           <Button
             type="button"
