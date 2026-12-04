@@ -21,6 +21,7 @@
     <a href="#reading">📖 Reading Experience</a> &nbsp;|&nbsp;
     <a href="#sync">🔄 Multi-Device Sync</a> &nbsp;|&nbsp;
     <a href="#ai">🤖 AI Integration</a> &nbsp;|&nbsp;
+    <a href="#setup">⚡ Quick Setup</a> &nbsp;|&nbsp;
     <a href="#developer-guide">🛠️ Developer Guide</a> &nbsp;|&nbsp;
     <a href="#community">💬 Community</a>
   </p>
@@ -63,8 +64,32 @@
 <a id="ai"></a>
 ## 3. AI Integration
 
-- **Built-in MCP**: Enable in Settings to connect Claude Code, Codex, Antigravity, and other agents—import local ebooks, search highlights across books, recap progress, and review reading periods (mutations require confirmation).
-- **Bring-your-own model**: Connect any OpenAI-compatible model on desktop for library Q&A and in-reader passage explanation, translation, and summarization.
+- **Built-in MCP**: Enable in Settings to connect Claude Code, Codex, Antigravity, and other agents—manage your bookshelves and bulk-import books, or let agents read your library metadata, book text, and highlights on demand as a personal external knowledge base (mutations require confirmation).
+- **Bring-your-own model**: Configure any OpenAI-compatible model once on desktop (auto-synced to mobile after pairing) for cross-book Q&A and in-reader passage explanation, translation, and summarization.
+
+---
+
+<a id="setup"></a>
+## Quick Setup & Desktop–Mobile Sync
+
+Leeef Reader is designed around **"configure once on desktop, auto-sync to mobile"**—no official account to register, and no typing long API keys on a phone screen. In about two minutes, you can unlock the complete multi-device reading and AI workflow:
+
+1. **Configure once on desktop** (macOS / Windows):
+   - **Local MCP Server (recommended first)**: Open `Settings → AI & Integrations → Local MCP Service`, click **Enable MCP**, and click **Copy Connection Config** to hand it straight to Claude Code, Codex, Antigravity, or any MCP-compatible AI agent. Once connected, your agent can take over tedious chores—bulk-importing/migrating local ebooks, managing bookshelves, and cleaning up metadata (all writes require confirmation)—and query your books, text, and highlights on demand as an external knowledge base. Your agent can also help provision and configure Cloudflare R2 / S3 or WebDAV if you're new to them.
+   - **Cloud Sync**: Open `Settings → Multi-Device Sync`, connect your own S3-compatible storage (such as Cloudflare R2, AWS S3, or MinIO) or WebDAV server, and set the sync scope to **Settings & Library**.
+   - **AI & Knowledge Base (optional)**: Open `Settings → AI & Integrations` to add any OpenAI-compatible API (OpenAI, DeepSeek, OpenRouter, etc.) for the built-in AI assistant, and optionally connect [EdgeEver](https://github.com/tianma-if/edgeever) for automatic excerpt sync.
+2. **Pair your phone with desktop**:
+   - On the same Wi-Fi, open `Settings → Multi-Device Sync → Pair New Device` on both devices, select your computer from nearby devices or scan its QR code, and confirm the verification code (if LAN discovery is restricted, you can transfer via an encrypted `.leeef-recovery` file instead).
+3. **Automatic ongoing config sync after pairing**:
+   - As soon as pairing completes, your cloud storage credentials, AI model settings, EdgeEver integration, and reading preferences arrive on your phone encrypted—ready to use with zero manual entry.
+   - **No re-pairing ever needed**: Whenever you later switch AI models, rotate an API key, change your EdgeEver notebook, or adjust sync options on desktop, the changes are end-to-end encrypted and written to your cloud storage. Your phone **automatically pulls and applies them** on launch, foreground, reconnect, or periodic sync—even when your computer is offline or on another network (see [Trusted Device & Settings Sync](docs/trusted-device-sync.md)).
+
+**Why it's worth setting up:**
+
+- **Delegate chores to your AI Agent & turn your bookshelf into an external knowledge base (MCP)**: Drop the MCP config into your AI agent to hand off bulk book imports/migrations, bookshelf management, metadata cleanup, and even S3 / WebDAV setup help (with confirmation before any write). Whenever you're researching, writing, or asking questions, your agent can read your bookshelf metadata, book text, and saved highlights on demand—plus generate spoiler-safe progress recaps and periodic reading reviews.
+- **Seamless cross-device reading**: Books, covers, highlights, notes, bookmarks, and reading progress stay end-to-end encrypted and synced automatically—import on desktop, pick up on your phone right where you left off, with zero subscription fees or vendor lock-in.
+- **Effortless AI & note-taking on every device**: Configure your keys once on desktop and enjoy cross-book Q&A plus in-reader explanation, translation, and summarization on mobile too—while every highlight and note flows into EdgeEver organized by book and chapter.
+- **Full data ownership & peace of mind**: Every book and credential is encrypted on-device before reaching your own S3 / WebDAV storage, backed by local version history for accidental edits or deletes and encrypted offline recovery packages when switching devices.
 
 ---
 
