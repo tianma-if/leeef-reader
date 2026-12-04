@@ -90,7 +90,7 @@ export function McpSettings() {
   return (
     <SettingGroup
       title="本机 MCP 服务"
-      description="允许本机 AI 客户端（如 Claude Code）通过 Streamable HTTP 读取和整理书库；启用后随应用自动启动。"
+      description="桌面端默认随应用自动启动，允许本机 AI Agent（如 Claude Code、Codex、Antigravity）通过 Streamable HTTP 管理书架并按需读取书籍与书摘。"
       action={
         <Badge variant={statusBadge.variant} className="text-[11px] font-normal">
           {statusBadge.text}

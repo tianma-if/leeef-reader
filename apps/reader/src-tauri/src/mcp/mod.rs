@@ -11,14 +11,45 @@ use uuid::Uuid;
 
 use crate::db::{self, AppState};
 
-// Keep the opt-in and credentials on this device, outside synced settings.
-// Isolate debug builds from release builds so `tauri dev` can run alongside an
-// installed Leeef Reader without contending for the same port or clobbering its
-// saved MCP opt-in and token in the shared SQLite database.
+// Keep the enabled preference and credentials on this device, outside synced
+// settings. Isolate debug builds from release builds so `tauri dev` can run
+// alongside an installed Leeef Reader without contending for the same port or
+// clobbering its saved MCP state and token in the shared SQLite database.
 #[cfg(debug_assertions)]
 const CONNECTION_KEY: &str = "mcp_connection_dev";
 #[cfg(not(debug_assertions))]
 const CONNECTION_KEY: &str = "mcp_connection";
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+const AUTO_START_DEFAULT: bool = true;
+#[cfg(any(target_os = "android", target_os = "ios"))]
+const AUTO_START_DEFAULT: bool = false;
+
+fn default_enabled() -> bool {
+    true
+}
+
+#[derive(Deserialize, Serialize)]
+struct StoredConnection {
+    #[serde(default = "default_enabled")]
+    enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    port: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    token: Option<String>,
+}
+
+impl StoredConnection {
+    fn active_connection(self) -> Option<Connection> {
+        if !self.enabled {
+            return None;
+        }
+        Some(Connection {
+            port: self.port?,
+            token: self.token?,
+        })
+    }
+}
 
 #[derive(Deserialize, Serialize)]
 struct Connection {
@@ -60,12 +91,22 @@ pub struct McpStatus {
 
 impl McpHandle {
     pub fn restore(state: &AppState, app: Option<AppHandle>) -> Self {
+        Self::restore_with_default(state, app, AUTO_START_DEFAULT)
+    }
+
+    fn restore_with_default(
+        state: &AppState,
+        app: Option<AppHandle>,
+        auto_start_default: bool,
+    ) -> Self {
         let mut runtime = McpRuntime::default();
-        match load_connection(state).and_then(|connection| {
-            connection
-                .map(|connection| launch(state, Some(connection), app.clone()))
-                .transpose()
-        }) {
+        let outcome = load_stored_connection(state).and_then(|stored| match stored {
+            Some(stored) if !stored.enabled => Ok(None),
+            Some(stored) => launch(state, stored.active_connection(), app.clone()).map(Some),
+            None if auto_start_default => launch(state, None, app.clone()).map(Some),
+            None => Ok(None),
+        });
+        match outcome {
             Ok(server) => runtime.server = server,
             Err(error) => runtime.error = Some(error),
         }
@@ -78,7 +119,8 @@ impl McpHandle {
     pub fn start(&self, state: &AppState) -> Result<McpStatus, String> {
         let mut runtime = self.runtime.lock().map_err(|e| e.to_string())?;
         if runtime.running_server().is_none() {
-            let saved = load_connection(state)?;
+            let saved =
+                load_stored_connection(state)?.and_then(StoredConnection::active_connection);
             runtime.server = Some(launch(state, saved, self.app.clone())?);
         }
         runtime.error = None;
@@ -87,10 +129,14 @@ impl McpHandle {
 
     pub fn stop(&self, state: &AppState) -> Result<McpStatus, String> {
         let mut runtime = self.runtime.lock().map_err(|e| e.to_string())?;
-        {
-            let db = state.db.lock().map_err(|e| e.to_string())?;
-            db::kv_delete_on(&db, CONNECTION_KEY)?;
-        }
+        save_stored_connection(
+            state,
+            &StoredConnection {
+                enabled: false,
+                port: None,
+                token: None,
+            },
+        )?;
         runtime.server = None;
         runtime.error = None;
         Ok(runtime.status(state))
@@ -125,10 +171,20 @@ impl McpRuntime {
     }
 }
 
-fn load_connection(state: &AppState) -> Result<Option<Connection>, String> {
+fn load_stored_connection(state: &AppState) -> Result<Option<StoredConnection>, String> {
     db::kv_get(state, CONNECTION_KEY)?
         .map(|stored| serde_json::from_str(&stored).map_err(|e| e.to_string()))
         .transpose()
+}
+
+fn save_stored_connection(state: &AppState, stored: &StoredConnection) -> Result<(), String> {
+    let json = serde_json::to_string(stored).map_err(|e| e.to_string())?;
+    db::kv_set(state, CONNECTION_KEY, &json)
+}
+
+#[cfg(test)]
+fn load_connection(state: &AppState) -> Result<Option<Connection>, String> {
+    Ok(load_stored_connection(state)?.and_then(StoredConnection::active_connection))
 }
 
 fn launch(
@@ -145,8 +201,14 @@ fn launch(
                     port: listener.local_addr().map_err(|e| e.to_string())?.port(),
                     token: format!("leeef-{}", Uuid::new_v4()),
                 };
-                let json = serde_json::to_string(&connection).map_err(|e| e.to_string())?;
-                db::kv_set(state, CONNECTION_KEY, &json)?;
+                save_stored_connection(
+                    state,
+                    &StoredConnection {
+                        enabled: true,
+                        port: Some(connection.port),
+                        token: Some(connection.token.clone()),
+                    },
+                )?;
                 connection
             }
         };
@@ -266,16 +328,17 @@ mod tests {
     }
 
     #[test]
-    fn connection_is_opt_in_and_survives_restart_until_disabled() {
+    fn desktop_auto_starts_and_respects_manual_disable_across_restarts() {
         let root = tempfile::tempdir().unwrap();
         let state = db::open(root.path().to_owned()).unwrap();
-        let first = McpHandle::restore(&state, None);
-        assert!(!first.status(&state).unwrap().running);
-        let original = first.start(&state).unwrap();
+        let first = McpHandle::restore_with_default(&state, None, true);
+        let original = first.status(&state).unwrap();
         assert!(original.running);
         assert_eq!(first.start(&state).unwrap().token, original.token);
 
-        let occupied = McpHandle::restore(&state, None).status(&state).unwrap();
+        let occupied = McpHandle::restore_with_default(&state, None, true)
+            .status(&state)
+            .unwrap();
         assert!(!occupied.running);
         assert!(occupied.error.is_some());
 
@@ -290,7 +353,7 @@ mod tests {
             .await
             .expect("MCP listener should release its port on shutdown");
         });
-        let restarted = McpHandle::restore(&state, None);
+        let restarted = McpHandle::restore_with_default(&state, None, true);
         let status = restarted.status(&state).unwrap();
         assert!(status.running);
         assert_eq!(status.endpoint, original.endpoint);
@@ -299,13 +362,39 @@ mod tests {
         assert!(!restarted.stop(&state).unwrap().running);
         assert!(load_connection(&state).unwrap().is_none());
         assert!(
-            !McpHandle::restore(&state, None)
+            !McpHandle::restore_with_default(&state, None, true)
                 .status(&state)
                 .unwrap()
                 .running
         );
         assert_ne!(restarted.start(&state).unwrap().token, original.token);
         restarted.stop(&state).unwrap();
+    }
+
+    #[test]
+    fn mobile_remains_opt_in_by_default_and_legacy_records_still_restore() {
+        let root = tempfile::tempdir().unwrap();
+        let state = db::open(root.path().to_owned()).unwrap();
+        let mobile = McpHandle::restore_with_default(&state, None, false);
+        assert!(!mobile.status(&state).unwrap().running);
+        assert!(load_connection(&state).unwrap().is_none());
+
+        // Legacy stored JSON without an `enabled` field remains enabled on restore.
+        let listener = tauri::async_runtime::block_on(server::bind(0)).unwrap();
+        let free_port = listener.local_addr().unwrap().port();
+        drop(listener);
+        let legacy = format!(r#"{{"port":{free_port},"token":"leeef-legacy-token"}}"#);
+        db::kv_set(&state, super::CONNECTION_KEY, &legacy).unwrap();
+
+        let restored = McpHandle::restore_with_default(&state, None, false);
+        let status = restored.status(&state).unwrap();
+        assert!(status.running);
+        assert_eq!(
+            status.endpoint.as_deref(),
+            Some(format!("http://127.0.0.1:{free_port}/mcp").as_str())
+        );
+        assert_eq!(status.token.as_deref(), Some("leeef-legacy-token"));
+        restored.stop(&state).unwrap();
     }
 
     #[cfg(debug_assertions)]
@@ -316,12 +405,10 @@ mod tests {
         let release_value = r#"{"port":50467,"token":"leeef-release-token"}"#;
         db::kv_set(&state, "mcp_connection", release_value).unwrap();
 
-        let dev = McpHandle::restore(&state, None);
-        assert!(!dev.status(&state).unwrap().running);
-        assert!(dev.status(&state).unwrap().error.is_none());
-
-        let started = dev.start(&state).unwrap();
+        let dev = McpHandle::restore_with_default(&state, None, true);
+        let started = dev.status(&state).unwrap();
         assert!(started.running);
+        assert!(started.error.is_none());
         assert_ne!(started.token.as_deref(), Some("leeef-release-token"));
         assert_eq!(
             db::kv_get(&state, "mcp_connection").unwrap().as_deref(),

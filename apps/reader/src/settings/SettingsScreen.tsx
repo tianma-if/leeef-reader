@@ -376,6 +376,10 @@ export function SettingsScreen({
   }
 
   const currentMeta = SECTIONS.find((item) => item.id === section) ?? SECTIONS[0]
+  const currentDescription =
+    !desktop && currentMeta.id === 'integrations'
+      ? '查看从桌面端同步的 AI 助手模型与 EdgeEver 书摘同步状态。'
+      : currentMeta.description
   const aiConfigured = hasAiCredentials(value)
   const edgeEverConfigured = Boolean(
     value.edgeEverEnabled && value.edgeEverEndpoint?.trim() && value.edgeEverToken?.trim(),
@@ -475,7 +479,7 @@ export function SettingsScreen({
               {currentMeta.title}
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-              {currentMeta.description}
+              {currentDescription}
             </p>
           </div>
 
@@ -1088,7 +1092,7 @@ export function SettingsScreen({
                 <EdgeEverStatusCard />
               )}
 
-              <McpSettings />
+              {desktop && <McpSettings />}
             </div>
           )}
 
