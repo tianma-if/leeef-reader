@@ -16,8 +16,13 @@ type EpubModule = {
 const EPUB_MODULE_URL = '/vendor/foliate-js/epub.js'
 let epubModuleLoaded: Promise<EpubModule> | undefined
 
+const resolveEpubModuleUrl = () =>
+  typeof window !== 'undefined' && window.location?.href
+    ? new URL(EPUB_MODULE_URL, window.location.href).href
+    : EPUB_MODULE_URL
+
 const loadEpubModule = () =>
-  (epubModuleLoaded ??= import(/* @vite-ignore */ EPUB_MODULE_URL) as Promise<EpubModule>)
+  (epubModuleLoaded ??= import(/* @vite-ignore */ resolveEpubModuleUrl()) as Promise<EpubModule>)
 
 export function loadFoliate() {
   if (customElements.get('foliate-view')) return Promise.resolve()
