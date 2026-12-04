@@ -12,6 +12,8 @@ const COMMANDS: &[&str] = &[
     "complete_mobile_update",
     "open_mobile_store",
     "set_system_bars",
+    "get_screen_brightness",
+    "set_screen_brightness",
 ];
 
 fn main() {

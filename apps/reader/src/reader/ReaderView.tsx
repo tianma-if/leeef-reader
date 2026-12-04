@@ -40,6 +40,16 @@ import {
   hasFixedLayoutTarget,
 } from './fixedLayoutSwipe'
 import { useReaderChrome } from './useReaderChrome'
+import {
+  brightnessLevelToNative,
+  clampBrightness,
+  desktopDimOpacity,
+  minBrightnessFor,
+  nativeToBrightnessLevel,
+  readReadingBrightnessPreference,
+  writeReadingBrightnessPreference,
+  type ReadingBrightnessPreference,
+} from './readingBrightness'
 import { createReadingTimer } from './readingTimer'
 import { createWheelTurnState, wheelTurnDirection } from './wheelTurn'
 import { useLibraryRefresh } from '../lib/useLibraryRefresh'
@@ -52,6 +62,8 @@ import {
 import {
   appThemeForReadingTheme,
   applyViewportTheme,
+  getPreferredDarkReadingTheme,
+  getPreferredLightReadingTheme,
   isDarkReadingTheme,
   readingThemeForAppMode,
   rememberReadingTheme,
@@ -163,9 +175,128 @@ export function ReaderView({
   const chrome = useReaderChrome()
   const chromeRef = useRef(chrome)
   chromeRef.current = chrome
+  const [supportsNativeBrightness, setSupportsNativeBrightness] = useState(mobile)
+  const [brightnessPref, setBrightnessPref] = useState<ReadingBrightnessPreference>(() =>
+    readReadingBrightnessPreference(mobile),
+  )
+  const [systemBrightnessLevel, setSystemBrightnessLevel] = useState<number | null>(null)
+  const brightnessPrefRef = useRef(brightnessPref)
+  brightnessPrefRef.current = brightnessPref
+  const nativeBrightnessAppliedRef = useRef(false)
   const theme = themeOf(settings)
   const bookmarked = bookmarks.some((item) => item.locator === locator)
   const canBookmark = !status && !!locator
+
+  useEffect(() => {
+    if (!mobile) {
+      setSupportsNativeBrightness(false)
+      return
+    }
+    let cancelled = false
+    const initial = brightnessPrefRef.current
+    if (!initial.followSystem) {
+      nativeBrightnessAppliedRef.current = true
+      void api.setScreenBrightness(brightnessLevelToNative(initial.level)).catch(() => undefined)
+    }
+    void api
+      .getScreenBrightness()
+      .then((state) => {
+        if (cancelled) return
+        if (!state.supported) {
+          setSupportsNativeBrightness(false)
+          setBrightnessPref(readReadingBrightnessPreference(false))
+          return
+        }
+        setSupportsNativeBrightness(true)
+        if (brightnessPrefRef.current.followSystem) {
+          setSystemBrightnessLevel(nativeToBrightnessLevel(state.brightness))
+        }
+      })
+      .catch(() => {
+        if (cancelled) return
+        setSupportsNativeBrightness(false)
+        setBrightnessPref(readReadingBrightnessPreference(false))
+      })
+    return () => {
+      cancelled = true
+      if (nativeBrightnessAppliedRef.current) {
+        nativeBrightnessAppliedRef.current = false
+        void api.setScreenBrightness(null).catch(() => undefined)
+      }
+    }
+  }, [mobile])
+
+  useEffect(() => {
+    if (!supportsNativeBrightness || !brightnessPref.followSystem) return
+    if (chrome.footerTab !== 'theme' && chrome.footerTab !== 'brightness') return
+    let cancelled = false
+    void api
+      .getScreenBrightness()
+      .then((state) => {
+        if (!cancelled && state.supported) {
+          setSystemBrightnessLevel(nativeToBrightnessLevel(state.brightness))
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [supportsNativeBrightness, brightnessPref.followSystem, chrome.footerTab])
+
+  const brightnessMin = minBrightnessFor(supportsNativeBrightness)
+  const displayedBrightness =
+    supportsNativeBrightness && brightnessPref.followSystem
+      ? (systemBrightnessLevel ?? brightnessPref.level)
+      : clampBrightness(brightnessPref.level, supportsNativeBrightness)
+  const dimmerOpacity = supportsNativeBrightness ? 0 : desktopDimOpacity(displayedBrightness)
+
+  const handleBrightnessChange = (rawLevel: number) => {
+    const level = clampBrightness(rawLevel, supportsNativeBrightness)
+    const next: ReadingBrightnessPreference = { followSystem: false, level }
+    brightnessPrefRef.current = next
+    setBrightnessPref(next)
+    writeReadingBrightnessPreference(next, supportsNativeBrightness)
+    if (supportsNativeBrightness) {
+      nativeBrightnessAppliedRef.current = true
+      void api.setScreenBrightness(brightnessLevelToNative(level)).catch(() => undefined)
+    }
+  }
+
+  const handleToggleDarkReadingTheme = () => {
+    const currentTheme = settingsRef.current.theme
+    rememberReadingTheme(currentTheme)
+    const nextTheme = isDarkReadingTheme(currentTheme)
+      ? getPreferredLightReadingTheme()
+      : getPreferredDarkReadingTheme()
+    patchSettings({ theme: nextTheme })
+  }
+
+  const handleFollowSystemBrightnessChange = (followSystem: boolean) => {
+    if (!supportsNativeBrightness) return
+    const level = clampBrightness(
+      followSystem ? brightnessPrefRef.current.level : displayedBrightness,
+      true,
+    )
+    const next: ReadingBrightnessPreference = { followSystem, level }
+    brightnessPrefRef.current = next
+    setBrightnessPref(next)
+    writeReadingBrightnessPreference(next, true)
+    if (followSystem) {
+      nativeBrightnessAppliedRef.current = false
+      void api
+        .setScreenBrightness(null)
+        .then(() => api.getScreenBrightness())
+        .then((state) => {
+          if (state.supported) {
+            setSystemBrightnessLevel(nativeToBrightnessLevel(state.brightness))
+          }
+        })
+        .catch(() => undefined)
+    } else {
+      nativeBrightnessAppliedRef.current = true
+      void api.setScreenBrightness(brightnessLevelToNative(level)).catch(() => undefined)
+    }
+  }
 
   useEffect(() => {
     applyViewportTheme(theme.bg, theme.dark)
@@ -782,7 +913,7 @@ export function ReaderView({
       hasAiPanel: aiSource !== null,
       hasSelection: selectionRef.current !== null,
       sidebarOpen: chromeRef.current.sidebar,
-      hasFooterPanel: mobile && chromeRef.current.footerTab !== 'none'
+      hasFooterPanel: chromeRef.current.footerTab !== 'none'
         && chromeRef.current.footerTab !== 'toc'
         && chromeRef.current.footerTab !== 'excerpts',
       excerptReturn: excerptNavRef.current?.returnTo ?? null,
@@ -1057,9 +1188,10 @@ export function ReaderView({
         onBack={onClose}
         onToggleBookmark={toggleBookmark}
         onOpenExcerpts={() => chrome.openSidebar('excerpts')}
-        onOpenSidebar={() => chrome.openSidebar()}
         onKeepVisible={chrome.show}
-        onRequestHide={chrome.hide}
+        onRequestHide={() => {
+          if (chromeRef.current.footerTab === 'none') chrome.hide()
+        }}
       />
       <ReaderFooter
         mobile={mobile}
@@ -1067,6 +1199,10 @@ export function ReaderView({
         visible={chrome.visible}
         footerTab={chrome.footerTab}
         settings={settings}
+        brightness={displayedBrightness}
+        brightnessMin={brightnessMin}
+        followSystemBrightness={supportsNativeBrightness && brightnessPref.followSystem}
+        supportsSystemBrightness={supportsNativeBrightness}
         progress={progress}
         chapter={chapter}
         canGoBack={historyNav.back}
@@ -1075,6 +1211,9 @@ export function ReaderView({
         locationTotal={location?.total ?? null}
         onOpenTab={chrome.openTab}
         onPatch={patchSettings}
+        onToggleDark={handleToggleDarkReadingTheme}
+        onBrightnessChange={handleBrightnessChange}
+        onFollowSystemBrightnessChange={handleFollowSystemBrightnessChange}
         onGoToFraction={(value) => {
           clearSelection()
           void viewRef.current?.goToFraction(value)
@@ -1084,7 +1223,9 @@ export function ReaderView({
         onSection={turnSection}
         onTurn={turn}
         onKeepVisible={chrome.show}
-        onRequestHide={chrome.hide}
+        onRequestHide={() => {
+          if (chromeRef.current.footerTab === 'none') chrome.hide()
+        }}
       />
       <ReaderSidebar
         open={chrome.sidebar}
@@ -1194,7 +1335,7 @@ export function ReaderView({
             onGo={(target) => { goTo(target); setAiSource(null) }} />
         </Suspense>
       ) : null}
-      {searchNav && !chrome.sidebar && !(mobile && chrome.footerTab !== 'none') ? (
+      {searchNav && !chrome.sidebar && chrome.footerTab === 'none' ? (
         <div
           className="reader-search-nav reader-chrome-surface absolute left-1/2 z-11 flex -translate-x-1/2 items-center gap-1 rounded-full border px-1.5 py-1 shadow-lg"
           role="navigation"
@@ -1216,7 +1357,7 @@ export function ReaderView({
           </Button>
         </div>
       ) : null}
-      {excerptNav && !chrome.sidebar && !searchNav && !(mobile && chrome.footerTab !== 'none') ? (
+      {excerptNav && !chrome.sidebar && !searchNav && chrome.footerTab === 'none' ? (
         <div
           className="reader-search-nav reader-chrome-surface absolute left-1/2 z-11 flex -translate-x-1/2 items-center gap-0.5 rounded-full border px-1.5 py-1 shadow-lg"
           role="navigation"
@@ -1292,6 +1433,14 @@ export function ReaderView({
         <p role="alert" className="absolute right-4 bottom-4 left-4 z-20 rounded-lg border border-destructive/30 bg-background/95 px-3 py-2 text-sm text-destructive shadow-md">
           {error}
         </p>
+      ) : null}
+      {dimmerOpacity > 0 ? (
+        <div
+          aria-hidden="true"
+          data-reader-dimmer=""
+          className="pointer-events-none absolute inset-0 z-10 bg-black transition-opacity duration-100"
+          style={{ opacity: dimmerOpacity }}
+        />
       ) : null}
     </div>
   )

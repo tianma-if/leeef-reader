@@ -1,15 +1,15 @@
 import {
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
   List,
-  NotebookPen,
-  Palette,
+  Moon,
   Redo2,
-  SlidersHorizontal,
-  Type,
+  Settings as SettingsIcon,
+  Sun,
+  SunDim,
+  SunMedium,
   Undo2,
   ZoomIn,
 } from 'lucide-react'
@@ -17,7 +17,9 @@ import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Separator } from '@/components/ui/separator'
 import { Slider } from '@/components/ui/slider'
+import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 import type { Settings } from '../api'
@@ -27,14 +29,19 @@ import {
   DEFAULT_LINE_HEIGHT,
   FONT_WEIGHT_OPTIONS,
   LIGHT_THEME_NAMES,
+  QUICK_THEME_NAMES,
+  SPACING_PRESETS,
   THEMES,
+  matchSpacingPreset,
   resolveFontWeight,
   resolvePageMargin,
   resolveParagraphSpacing,
   resolveThemeName,
+  type SpacingPresetId,
   type ThemeName,
 } from './bookStyles'
 import { FontPicker } from './FontPicker'
+import { resolveFont } from './fonts'
 import type { FooterTab } from './useReaderChrome'
 
 type Props = {
@@ -43,6 +50,10 @@ type Props = {
   visible: boolean
   footerTab: FooterTab
   settings: Settings
+  brightness: number
+  brightnessMin: number
+  followSystemBrightness: boolean
+  supportsSystemBrightness: boolean
   progress: number
   chapter: string
   canGoBack: boolean
@@ -51,6 +62,9 @@ type Props = {
   locationTotal: number | null
   onOpenTab: (tab: FooterTab) => void
   onPatch: (partial: Partial<Settings>) => void
+  onToggleDark: () => void
+  onBrightnessChange: (value: number) => void
+  onFollowSystemBrightnessChange: (follow: boolean) => void
   onGoToFraction: (value: number) => void
   onGoToLocation: (page: number) => void
   onHistory: (forward: boolean) => void
@@ -60,10 +74,128 @@ type Props = {
   onRequestHide: () => void
 }
 
+type SettingsDetail = 'none' | 'font' | 'spacing' | 'themes'
+
+const MIN_FONT_SIZE = 14
+const MAX_FONT_SIZE = 28
+
 const THEME_GROUPS: ReadonlyArray<{ label: string; names: readonly ThemeName[] }> = [
   { label: '浅色', names: LIGHT_THEME_NAMES },
   { label: '深色', names: DARK_THEME_NAMES },
 ]
+
+function SpacingPresetIcon({ id }: { id: SpacingPresetId }) {
+  const ys =
+    id === 'compact'
+      ? [4.5, 8, 11.5, 15]
+      : id === 'balanced'
+        ? [5, 10, 15]
+        : id === 'relaxed'
+          ? [4, 10, 16]
+          : [6.5, 13.5]
+  return (
+    <svg className="size-4" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      {ys.map((y) => (
+        <line
+          key={y}
+          x1="3.5"
+          y1={y}
+          x2="16.5"
+          y2={y}
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+      ))}
+    </svg>
+  )
+}
+
+function BrightnessControl({
+  brightness,
+  min,
+  followSystem,
+  showFollowSystem,
+  onChange,
+  onFollowSystemChange,
+}: {
+  brightness: number
+  min: number
+  followSystem: boolean
+  showFollowSystem: boolean
+  onChange: (value: number) => void
+  onFollowSystemChange: (follow: boolean) => void
+}) {
+  const stepDown = () => onChange(Math.max(min, brightness - 10))
+  const stepUp = () => onChange(Math.min(100, brightness + 10))
+
+  return (
+    <div className="grid gap-2.5">
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="flex items-center gap-2">
+          <span className="font-medium opacity-65">亮度</span>
+          <span className="font-mono tabular-nums opacity-75">
+            {followSystem ? '跟随系统' : `${brightness}%`}
+          </span>
+        </span>
+        {showFollowSystem ? (
+          <label className="flex cursor-pointer items-center gap-2 select-none">
+            <span className="opacity-65">跟随系统</span>
+            <Switch
+              size="sm"
+              checked={followSystem}
+              aria-label="跟随系统亮度"
+              onCheckedChange={onFollowSystemChange}
+            />
+          </label>
+        ) : brightness < 100 ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            className="h-6 rounded-full px-2 text-xs text-current opacity-75 hover:bg-current/10 hover:text-current hover:opacity-100"
+            onClick={() => onChange(100)}
+          >
+            恢复默认
+          </Button>
+        ) : null}
+      </div>
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="size-7 shrink-0 rounded-full text-current opacity-70 hover:bg-current/10 hover:text-current hover:opacity-100"
+          aria-label="降低亮度"
+          disabled={!followSystem && brightness <= min}
+          onClick={stepDown}
+        >
+          <SunDim className="size-4" />
+        </Button>
+        <Slider
+          className="flex-1"
+          min={min}
+          max={100}
+          step={1}
+          thumbLabel="阅读亮度"
+          value={[brightness]}
+          onValueChange={([value]) => onChange(value)}
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="size-7 shrink-0 rounded-full text-current opacity-70 hover:bg-current/10 hover:text-current hover:opacity-100"
+          aria-label="提高亮度"
+          disabled={!followSystem && brightness >= 100}
+          onClick={stepUp}
+        >
+          <Sun className="size-4" />
+        </Button>
+      </div>
+    </div>
+  )
+}
 
 function ThemeSwatches({
   theme,
@@ -89,9 +221,9 @@ function ThemeSwatches({
                   aria-checked={active}
                   style={{ backgroundColor: swatch.bg, color: swatch.fg }}
                   className={cn(
-                    'flex h-9 cursor-pointer items-center justify-center gap-1 rounded-lg border px-2 font-serif text-xs font-medium transition-all',
+                    'flex h-8 cursor-pointer items-center justify-center gap-1 rounded-full border px-2 font-serif text-xs font-medium transition-all',
                     active
-                      ? 'border-primary ring-2 ring-primary/25'
+                      ? 'border-primary ring-2 ring-primary/30'
                       : swatch.dark
                         ? 'border-white/15 hover:border-white/35'
                         : 'border-black/10 hover:border-black/30',
@@ -110,6 +242,67 @@ function ThemeSwatches({
   )
 }
 
+function QuickThemeRow({
+  theme,
+  moreOpen,
+  pillClass,
+  activePillClass,
+  onSelect,
+  onToggleMore,
+}: {
+  theme: ThemeName
+  moreOpen: boolean
+  pillClass: string
+  activePillClass: string
+  onSelect: (name: ThemeName) => void
+  onToggleMore: () => void
+}) {
+  const isExtraThemeActive = !QUICK_THEME_NAMES.includes(theme)
+  return (
+    <div className="flex items-center gap-2" role="radiogroup" aria-label="快捷阅读底色">
+      <div className="grid flex-1 grid-cols-5 gap-2">
+        {QUICK_THEME_NAMES.map((name) => {
+          const swatch = THEMES[name]
+          const active = theme === name
+          return (
+            <button
+              key={name}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              aria-label={swatch.name}
+              title={swatch.name}
+              style={{ backgroundColor: swatch.bg, color: swatch.fg }}
+              className={cn(
+                'flex h-8 cursor-pointer items-center justify-center rounded-full border transition-all',
+                active
+                  ? 'border-current ring-2 ring-current/35'
+                  : swatch.dark
+                    ? 'border-white/18 hover:border-white/40'
+                    : 'border-black/12 hover:border-black/30',
+              )}
+              onClick={() => onSelect(name)}
+            >
+              {active && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
+            </button>
+          )
+        })}
+      </div>
+      <button
+        type="button"
+        aria-expanded={moreOpen}
+        className={cn(
+          'flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-3 text-xs font-medium transition-colors',
+          moreOpen || isExtraThemeActive ? activePillClass : pillClass,
+        )}
+        onClick={onToggleMore}
+      >
+        <span>更多底色</span>
+      </button>
+    </div>
+  )
+}
+
 function PdfZoomControls({
   zoom,
   onChange,
@@ -122,7 +315,7 @@ function PdfZoomControls({
   return (
     <div className="grid gap-3">
       <div className="grid gap-2">
-        <span className="text-xs font-medium text-muted-foreground">页面适配</span>
+        <span className="text-xs font-medium opacity-65">页面适配</span>
         <ToggleGroup
           type="single"
           variant="outline"
@@ -140,7 +333,7 @@ function PdfZoomControls({
       </div>
       <label className="grid gap-2 text-sm">
         <span className="flex items-center justify-between text-xs">
-          <span className="text-muted-foreground">缩放比例</span>
+          <span className="opacity-65">缩放比例</span>
           <span className="font-mono opacity-75">
             {typeof zoom === 'number' ? `${scalePercent}%` : mode === 'fit-width' ? '适配宽度' : '适配页面'}
           </span>
@@ -157,28 +350,18 @@ function PdfZoomControls({
   )
 }
 
-export function ReaderFooter({
+function ReaderSettingsPanel({
   mobile,
-  fixedLayout = false,
-  visible,
-  footerTab,
+  fixedLayout,
   settings,
-  progress,
-  chapter,
-  canGoBack,
-  canGoForward,
-  locationCurrent,
-  locationTotal,
-  onOpenTab,
   onPatch,
-  onGoToFraction,
-  onGoToLocation,
-  onHistory,
-  onSection,
-  onTurn,
-  onKeepVisible,
-  onRequestHide,
-}: Props) {
+}: {
+  mobile: boolean
+  fixedLayout: boolean
+  settings: Settings
+  onPatch: (partial: Partial<Settings>) => void
+}) {
+  const [detail, setDetail] = useState<SettingsDetail>('none')
   const theme = resolveThemeName(settings.theme)
   const fontSize = settings.fontSize ?? DEFAULT_FONT_SIZE
   const fontWeight = resolveFontWeight(settings.fontWeight)
@@ -189,8 +372,309 @@ export function ReaderFooter({
   const columns = settings.columns ?? 1
   const pageTurn = settings.pageTurn ?? 'push'
   const pdfZoom = settings.pdfZoom ?? 'fit-page'
+  const currentFont = resolveFont(settings.fontFamily)
+  const activeSpacingPreset = matchSpacingPreset(lineHeight, paragraphSpacing, pageMargin)
 
-  const desktopIconBtn = 'rounded-full text-current hover:bg-current/10 hover:text-current'
+  const toggleDetail = (next: Exclude<SettingsDetail, 'none'>) =>
+    setDetail((current) => (current === next ? 'none' : next))
+
+  const pillClass = 'border-transparent bg-current/7 text-current hover:bg-current/12'
+  const activePillClass = 'border-current/45 bg-current/14 text-current'
+
+  if (fixedLayout) {
+    return (
+      <div className="grid gap-3.5">
+        <PdfZoomControls zoom={pdfZoom} onChange={(next) => onPatch({ pdfZoom: next })} />
+        <QuickThemeRow
+          theme={theme}
+          moreOpen={detail === 'themes'}
+          pillClass={pillClass}
+          activePillClass={activePillClass}
+          onSelect={(name) => onPatch({ theme: name })}
+          onToggleMore={() => toggleDetail('themes')}
+        />
+        {detail === 'themes' ? (
+          <div className="pt-1">
+            <ThemeSwatches theme={theme} onSelect={(name) => onPatch({ theme: name })} />
+          </div>
+        ) : null}
+      </div>
+    )
+  }
+
+  return (
+    <div className="grid gap-3">
+      {/* Row 1: A- / size / A+ + Font picker trigger */}
+      <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            aria-label="减小字号"
+            disabled={fontSize <= MIN_FONT_SIZE}
+            className={cn(
+              'flex h-8 w-11 cursor-pointer items-center justify-center rounded-full border text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+              pillClass,
+            )}
+            onClick={() => onPatch({ fontSize: Math.max(MIN_FONT_SIZE, fontSize - 1) })}
+          >
+            A-
+          </button>
+          <span className="w-7 text-center font-mono text-xs font-medium tabular-nums">
+            {fontSize}
+          </span>
+          <button
+            type="button"
+            aria-label="增大字号"
+            disabled={fontSize >= MAX_FONT_SIZE}
+            className={cn(
+              'flex h-8 w-11 cursor-pointer items-center justify-center rounded-full border text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+              pillClass,
+            )}
+            onClick={() => onPatch({ fontSize: Math.min(MAX_FONT_SIZE, fontSize + 1) })}
+          >
+            A+
+          </button>
+        </div>
+        <button
+          type="button"
+          aria-expanded={detail === 'font'}
+          className={cn(
+            'flex h-8 min-w-0 flex-1 cursor-pointer items-center justify-between gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors',
+            detail === 'font' ? activePillClass : pillClass,
+          )}
+          onClick={() => toggleDetail('font')}
+        >
+          <span className="truncate">{currentFont.label}</span>
+          <ChevronDown
+            className={cn('size-3.5 shrink-0 opacity-65 transition-transform', detail === 'font' && 'rotate-180')}
+          />
+        </button>
+      </div>
+
+      {/* Row 2: Spacing density presets + More spacing */}
+      <div className="flex items-center gap-2">
+        <div className="grid flex-1 grid-cols-4 gap-1.5" role="radiogroup" aria-label="间距预设">
+          {SPACING_PRESETS.map((preset) => {
+            const active = activeSpacingPreset === preset.id
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                aria-label={`${preset.label}间距`}
+                title={`${preset.label}间距`}
+                className={cn(
+                  'flex h-8 cursor-pointer items-center justify-center rounded-full border transition-colors',
+                  active ? activePillClass : pillClass,
+                )}
+                onClick={() =>
+                  onPatch({
+                    lineHeight: preset.lineHeight,
+                    paragraphSpacing: preset.paragraphSpacing,
+                    pageMargin: preset.pageMargin,
+                  })
+                }
+              >
+                <SpacingPresetIcon id={preset.id} />
+              </button>
+            )
+          })}
+        </div>
+        <button
+          type="button"
+          aria-expanded={detail === 'spacing'}
+          className={cn(
+            'flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-3 text-xs font-medium transition-colors',
+            detail === 'spacing' || activeSpacingPreset === null ? activePillClass : pillClass,
+          )}
+          onClick={() => toggleDetail('spacing')}
+        >
+          <span>更多间距</span>
+        </button>
+      </div>
+
+      {/* Row 3: Quick color pills + More themes */}
+      <QuickThemeRow
+        theme={theme}
+        moreOpen={detail === 'themes'}
+        pillClass={pillClass}
+        activePillClass={activePillClass}
+        onSelect={(name) => onPatch({ theme: name })}
+        onToggleMore={() => toggleDetail('themes')}
+      />
+
+      {/* Expandable detail drawer (mutually exclusive) */}
+      {detail === 'font' ? (
+        <div className="grid gap-3 pt-1">
+          <Separator className="bg-current/10" />
+          <FontPicker
+            value={settings.fontFamily}
+            fontWeight={fontWeight}
+            onChange={(fontFamily) => onPatch({ fontFamily })}
+          />
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="opacity-65">字重</span>
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              size="sm"
+              value={String(fontWeight)}
+              onValueChange={(value) => {
+                const next = Number(value)
+                if (next === 400 || next === 500 || next === 600) {
+                  onPatch({ fontWeight: next })
+                }
+              }}
+            >
+              {FONT_WEIGHT_OPTIONS.map((option) => (
+                <ToggleGroupItem key={option.value} value={String(option.value)}>
+                  {option.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
+        </div>
+      ) : null}
+
+      {detail === 'spacing' ? (
+        <div className="grid gap-3 pt-1">
+          <Separator className="bg-current/10" />
+          <label className="grid gap-2 text-sm">
+            <span className="flex items-center justify-between text-xs">
+              <span className="opacity-65">行距</span>
+              <span className="font-mono opacity-75">{lineHeight.toFixed(2)}</span>
+            </span>
+            <Slider
+              min={1.3}
+              max={2.2}
+              step={0.05}
+              value={[lineHeight]}
+              onValueChange={([value]) => onPatch({ lineHeight: value })}
+            />
+          </label>
+          <label className="grid gap-2 text-sm">
+            <span className="flex items-center justify-between text-xs">
+              <span className="opacity-65">段距</span>
+              <span className="font-mono opacity-75">{paragraphSpacing.toFixed(1)} em</span>
+            </span>
+            <Slider
+              min={0}
+              max={2}
+              step={0.1}
+              value={[paragraphSpacing]}
+              onValueChange={([value]) => onPatch({ paragraphSpacing: value })}
+            />
+          </label>
+          <label className="grid gap-2 text-sm">
+            <span className="flex items-center justify-between text-xs">
+              <span className="opacity-65">页边距</span>
+              <span className="font-mono opacity-75">{pageMargin}%</span>
+            </span>
+            <Slider
+              min={3}
+              max={12}
+              step={1}
+              value={[pageMargin]}
+              onValueChange={([value]) => onPatch({ pageMargin: value })}
+            />
+          </label>
+        </div>
+      ) : null}
+
+      {detail === 'themes' ? (
+        <div className="grid gap-2 pt-1">
+          <Separator className="bg-current/10" />
+          <ThemeSwatches theme={theme} onSelect={(name) => onPatch({ theme: name })} />
+        </div>
+      ) : null}
+
+      {/* Row 4: Flow & pagination / column controls */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          value={flow}
+          onValueChange={(value) => {
+            if (value === 'paginated' || value === 'scrolled') onPatch({ flow: value })
+          }}
+        >
+          <ToggleGroupItem value="paginated">分页</ToggleGroupItem>
+          <ToggleGroupItem value="scrolled">滚动</ToggleGroupItem>
+        </ToggleGroup>
+        {mobile ? (
+          flow === 'paginated' ? (
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              size="sm"
+              value={pageTurn}
+              onValueChange={(value) => {
+                if (value === 'push' || value === 'slide') onPatch({ pageTurn: value })
+              }}
+            >
+              <ToggleGroupItem value="push">推移翻页</ToggleGroupItem>
+              <ToggleGroupItem value="slide">滑动翻页</ToggleGroupItem>
+            </ToggleGroup>
+          ) : null
+        ) : (
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            value={String(columns)}
+            onValueChange={(value) => {
+              if (value === '1' || value === '2') onPatch({ columns: Number(value) as 1 | 2 })
+            }}
+          >
+            <ToggleGroupItem value="1">单栏</ToggleGroupItem>
+            <ToggleGroupItem value="2">双栏</ToggleGroupItem>
+          </ToggleGroup>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function ReaderFooter({
+  mobile,
+  fixedLayout = false,
+  visible,
+  footerTab,
+  settings,
+  brightness,
+  brightnessMin,
+  followSystemBrightness,
+  supportsSystemBrightness,
+  progress,
+  chapter,
+  canGoBack,
+  canGoForward,
+  locationCurrent,
+  locationTotal,
+  onOpenTab,
+  onPatch,
+  onToggleDark,
+  onBrightnessChange,
+  onFollowSystemBrightnessChange,
+  onGoToFraction,
+  onGoToLocation,
+  onHistory,
+  onSection,
+  onTurn,
+  onKeepVisible,
+  onRequestHide,
+}: Props) {
+  const theme = resolveThemeName(settings.theme)
+  const dark = THEMES[theme].dark
+
+  const tabClass = (active: boolean) =>
+    cn(
+      'flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium text-current transition-colors hover:bg-current/8 hover:text-current',
+      mobile ? 'h-13' : 'h-12',
+      active ? 'bg-current/10 opacity-100' : 'opacity-80',
+    )
 
   return (
     <footer
@@ -198,416 +682,194 @@ export function ReaderFooter({
         'reader-footer reader-chrome-surface absolute z-12 transition-[opacity,transform] duration-200 ease-out',
         mobile
           ? 'inset-x-0 bottom-0 rounded-t-2xl border-t pb-[max(env(safe-area-inset-bottom,0px),0px)] shadow-[0_-8px_30px_-12px_rgba(20,16,10,0.18)]'
-          : 'bottom-4 left-1/2 w-[min(42rem,calc(100%-2.5rem))] -translate-x-1/2 rounded-full border shadow-[0_14px_38px_-12px_rgba(20,16,10,0.28)]',
+          : 'bottom-4 left-1/2 w-[min(36rem,calc(100%-2.5rem))] -translate-x-1/2 rounded-2xl border shadow-[0_16px_42px_-12px_rgba(20,16,10,0.28)]',
         !visible && 'is-hidden pointer-events-none translate-y-2 opacity-0',
       )}
       onMouseEnter={!mobile ? onKeepVisible : undefined}
-      onMouseLeave={!mobile ? onRequestHide : undefined}
+      onMouseLeave={!mobile && footerTab === 'none' ? onRequestHide : undefined}
     >
-      {mobile ? (
-        <>
-          {footerTab === 'theme' ? (
-            <div className="max-h-[46vh] overflow-auto px-4 pt-3 pb-1">
-              <ThemeSwatches theme={theme} onSelect={(name) => onPatch({ theme: name })} />
-            </div>
-          ) : null}
-          {footerTab === 'font' ? (
-            <div className="grid max-h-[46vh] gap-3 overflow-auto px-4 pt-3 pb-1">
-              {fixedLayout ? (
-                <PdfZoomControls zoom={pdfZoom} onChange={(next) => onPatch({ pdfZoom: next })} />
-              ) : (
-                <>
-                  <FontPicker
-                    value={settings.fontFamily}
-                    fontWeight={fontWeight}
-                    onChange={(fontFamily) => onPatch({ fontFamily })}
-                  />
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span>字重</span>
-                    <ToggleGroup
-                      type="single"
-                      variant="outline"
-                      size="sm"
-                      value={String(fontWeight)}
-                      onValueChange={(value) => {
-                        const next = Number(value)
-                        if (next === 400 || next === 500 || next === 600) {
-                          onPatch({ fontWeight: next })
-                        }
-                      }}
-                    >
-                      {FONT_WEIGHT_OPTIONS.map((option) => (
-                        <ToggleGroupItem key={option.value} value={String(option.value)}>
-                          {option.label}
-                        </ToggleGroupItem>
-                      ))}
-                    </ToggleGroup>
-                  </div>
-                  <label className="grid gap-2 text-sm">
-                    <span className="flex items-center justify-between text-xs">
-                      <span>字号</span>
-                      <span className="font-mono opacity-75">{fontSize} px</span>
-                    </span>
-                    <Slider
-                      min={14}
-                      max={28}
-                      value={[fontSize]}
-                      onValueChange={([value]) => onPatch({ fontSize: value })}
-                    />
-                  </label>
-                  <label className="grid gap-2 text-sm">
-                    <span className="flex items-center justify-between text-xs">
-                      <span>行距</span>
-                      <span className="font-mono opacity-75">{lineHeight.toFixed(2)}</span>
-                    </span>
-                    <Slider
-                      min={1.3}
-                      max={2.2}
-                      step={0.05}
-                      value={[lineHeight]}
-                      onValueChange={([value]) => onPatch({ lineHeight: value })}
-                    />
-                  </label>
-                  <label className="grid gap-2 text-sm">
-                    <span className="flex items-center justify-between text-xs">
-                      <span>段距</span>
-                      <span className="font-mono opacity-75">{paragraphSpacing.toFixed(1)} em</span>
-                    </span>
-                    <Slider
-                      min={0}
-                      max={2}
-                      step={0.1}
-                      value={[paragraphSpacing]}
-                      onValueChange={([value]) => onPatch({ paragraphSpacing: value })}
-                    />
-                  </label>
-                  <label className="grid gap-2 text-sm">
-                    <span className="flex items-center justify-between text-xs">
-                      <span>页边距</span>
-                      <span className="font-mono opacity-75">{pageMargin}%</span>
-                    </span>
-                    <Slider
-                      min={3}
-                      max={12}
-                      step={1}
-                      value={[pageMargin]}
-                      onValueChange={([value]) => onPatch({ pageMargin: value })}
-                    />
-                  </label>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <ToggleGroup
-                      type="single"
-                      variant="outline"
-                      size="sm"
-                      value={flow}
-                      onValueChange={(value) => {
-                        if (value === 'paginated' || value === 'scrolled') onPatch({ flow: value })
-                      }}
-                    >
-                      <ToggleGroupItem value="paginated">分页</ToggleGroupItem>
-                      <ToggleGroupItem value="scrolled">滚动</ToggleGroupItem>
-                    </ToggleGroup>
-                    {flow === 'paginated' ? (
-                      <ToggleGroup
-                        type="single"
-                        variant="outline"
-                        size="sm"
-                        value={pageTurn}
-                        onValueChange={(value) => {
-                          if (value === 'push' || value === 'slide') onPatch({ pageTurn: value })
-                        }}
-                      >
-                        <ToggleGroupItem value="push">推移</ToggleGroupItem>
-                        <ToggleGroupItem value="slide">滑动</ToggleGroupItem>
-                      </ToggleGroup>
-                    ) : null}
-                  </div>
-                </>
-              )}
-            </div>
-          ) : null}
-          {footerTab === 'progress' ? (
-            <div className="grid max-h-[46vh] gap-3 overflow-auto px-4 pt-3 pb-1">
-              <p className="truncate text-sm opacity-75">{chapter}</p>
-              <Slider
-                min={0}
-                max={1000}
-                value={[Math.round(progress * 1000)]}
-                onValueChange={([value]) => onGoToFraction(value / 1000)}
-              />
-              <ReadingNavigation
-                canGoBack={canGoBack}
-                canGoForward={canGoForward}
-                locationCurrent={locationCurrent}
-                locationTotal={locationTotal}
-                onGoToLocation={onGoToLocation}
-                onHistory={onHistory}
-                onSection={onSection}
-                onTurn={onTurn}
-              />
-            </div>
-          ) : null}
-          <div className="flex items-center justify-around gap-1 px-2 py-1.5">
-            <Button
-              type="button"
-              variant="ghost"
-              aria-label="目录"
-              aria-haspopup="dialog"
-              className="size-11 text-current hover:bg-current/10 hover:text-current"
-              onClick={() => onOpenTab('toc')}
-            >
-              <List />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              aria-label="书摘"
-              aria-haspopup="dialog"
-              className="size-11 text-current hover:bg-current/10 hover:text-current"
-              onClick={() => onOpenTab('excerpts')}
-            >
-              <NotebookPen />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              aria-label="主题"
-              aria-pressed={footerTab === 'theme'}
-              className={cn(
-                'size-11 text-current hover:bg-current/10 hover:text-current',
-                footerTab === 'theme' && 'bg-current/12',
-              )}
-              onClick={() => onOpenTab('theme')}
-            >
-              <Palette />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              aria-label="进度"
-              aria-pressed={footerTab === 'progress'}
-              className={cn(
-                'size-11 text-current hover:bg-current/10 hover:text-current',
-                footerTab === 'progress' && 'bg-current/12',
-              )}
-              onClick={() => onOpenTab('progress')}
-            >
-              <SlidersHorizontal />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              aria-label={fixedLayout ? '缩放与视图' : '字体排版'}
-              aria-pressed={footerTab === 'font'}
-              className={cn(
-                'size-11 text-current hover:bg-current/10 hover:text-current',
-                footerTab === 'font' && 'bg-current/12',
-              )}
-              onClick={() => onOpenTab('font')}
-            >
-              {fixedLayout ? <ZoomIn /> : <Type />}
-            </Button>
-          </div>
-        </>
-      ) : (
-        <div className="flex items-center gap-1 px-2.5 py-1.5">
-          <Button type="button" variant="ghost" size="icon-sm" className={desktopIconBtn} aria-label="上一章" onClick={() => onSection(false)}>
-            <ChevronsLeft />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" className={desktopIconBtn} aria-label="上一页" onClick={() => onTurn(false)}>
-            <ChevronLeft />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" className={desktopIconBtn} aria-label="返回上一位置" disabled={!canGoBack} onClick={() => onHistory(false)}>
-            <Undo2 />
-          </Button>
-          <Slider
-            className="mx-1 flex-1"
-            min={0}
-            max={1000}
-            value={[Math.round(progress * 1000)]}
-            onValueChange={([value]) => onGoToFraction(value / 1000)}
+      {footerTab === 'brightness' ? (
+        <div className="px-4 pt-3.5 pb-2.5">
+          <BrightnessControl
+            brightness={brightness}
+            min={brightnessMin}
+            followSystem={followSystemBrightness}
+            showFollowSystem={supportsSystemBrightness}
+            onChange={onBrightnessChange}
+            onFollowSystemChange={onFollowSystemBrightnessChange}
           />
-          {locationTotal ? (
-            <Popover>
-              <PopoverTrigger asChild>
+        </div>
+      ) : footerTab === 'font' ? (
+        <div className="max-h-[58vh] overflow-auto px-4 pt-3.5 pb-2.5">
+          <ReaderSettingsPanel
+            mobile={mobile}
+            fixedLayout={fixedLayout}
+            settings={settings}
+            onPatch={onPatch}
+          />
+        </div>
+      ) : (
+        <div className="grid gap-2 px-4 pt-3 pb-2">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="min-w-0 flex-1 truncate opacity-75">{chapter || '阅读进度'}</span>
+            <div className="flex shrink-0 items-center gap-0.5">
+              {canGoBack ? (
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
-                  className={cn(desktopIconBtn, 'h-7 px-2 font-mono text-xs tabular-nums')}
-                  title="点击输入页码跳转"
+                  size="icon-xs"
+                  className="rounded-full text-current hover:bg-current/10 hover:text-current"
+                  aria-label="返回上一位置"
+                  title="返回上一位置"
+                  onClick={() => onHistory(false)}
                 >
-                  {(progress * 100).toFixed(1)}%
+                  <Undo2 />
                 </Button>
-              </PopoverTrigger>
-              <PopoverContent side="top" align="center" className="w-52 p-3">
-                <LocationJumpForm
-                  locationCurrent={locationCurrent}
-                  locationTotal={locationTotal}
-                  onGoToLocation={onGoToLocation}
-                />
-              </PopoverContent>
-            </Popover>
-          ) : (
-            <span className="w-14 text-right font-mono text-xs tabular-nums opacity-75">
-              {(progress * 100).toFixed(1)}%
-            </span>
-          )}
-          <Button type="button" variant="ghost" size="icon-sm" className={desktopIconBtn} aria-label="前进到下一位置" disabled={!canGoForward} onClick={() => onHistory(true)}>
-            <Redo2 />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" className={desktopIconBtn} aria-label="下一页" onClick={() => onTurn(true)}>
-            <ChevronRight />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" className={desktopIconBtn} aria-label="下一章" onClick={() => onSection(true)}>
-            <ChevronsRight />
-          </Button>
-          <Popover
-            open={footerTab === 'font'}
-            onOpenChange={(open) => {
-              if (open && footerTab !== 'font') onOpenTab('font')
-              else if (!open && footerTab === 'font') onOpenTab('font')
-            }}
-          >
-            <PopoverTrigger asChild>
+              ) : null}
+              {canGoForward ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="rounded-full text-current hover:bg-current/10 hover:text-current"
+                  aria-label="前进到下一位置"
+                  title="前进到下一位置"
+                  onClick={() => onHistory(true)}
+                >
+                  <Redo2 />
+                </Button>
+              ) : null}
+              {locationTotal ? (
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      className="h-6 rounded-full px-2 font-mono text-xs tabular-nums text-current opacity-80 hover:bg-current/10 hover:text-current"
+                      title="点击输入页码跳转"
+                    >
+                      {locationCurrent ? `${locationCurrent} / ${locationTotal}` : `${(progress * 100).toFixed(1)}%`}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent side="top" align="end" className="w-52 p-3" onMouseEnter={!mobile ? onKeepVisible : undefined}>
+                    <LocationJumpForm
+                      locationCurrent={locationCurrent}
+                      locationTotal={locationTotal}
+                      onGoToLocation={onGoToLocation}
+                    />
+                  </PopoverContent>
+                </Popover>
+              ) : (
+                <span className="font-mono text-xs tabular-nums opacity-75">
+                  {(progress * 100).toFixed(1)}%
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="shrink-0 rounded-full px-2 text-xs text-current opacity-80 hover:bg-current/10 hover:text-current"
+              onClick={() => onSection(false)}
+            >
+              上一章
+            </Button>
+            {!mobile ? (
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
-                className={cn(desktopIconBtn, footerTab === 'font' && 'bg-current/12')}
-                aria-label={fixedLayout ? '外观与缩放' : '外观与排版'}
-                title={fixedLayout ? '外观与缩放' : '外观与排版'}
+                size="icon-xs"
+                className="shrink-0 rounded-full text-current opacity-75 hover:bg-current/10 hover:text-current"
+                aria-label="上一页"
+                title="上一页"
+                onClick={() => onTurn(false)}
               >
-                {fixedLayout ? <ZoomIn /> : <Type />}
+                <ChevronLeft />
               </Button>
-            </PopoverTrigger>
-            <PopoverContent
-              side="top"
-              align="end"
-              sideOffset={10}
-              className="grid max-h-[75vh] w-80 gap-4 overflow-y-auto p-4"
-              onMouseEnter={onKeepVisible}
+            ) : null}
+            <Slider
+              className="mx-1 flex-1"
+              min={0}
+              max={1000}
+              thumbLabel="阅读进度"
+              value={[Math.round(progress * 1000)]}
+              onValueChange={([value]) => onGoToFraction(value / 1000)}
+            />
+            {!mobile ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="shrink-0 rounded-full text-current opacity-75 hover:bg-current/10 hover:text-current"
+                aria-label="下一页"
+                title="下一页"
+                onClick={() => onTurn(true)}
+              >
+                <ChevronRight />
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="shrink-0 rounded-full px-2 text-xs text-current opacity-80 hover:bg-current/10 hover:text-current"
+              onClick={() => onSection(true)}
             >
-              <div className="grid gap-2">
-                <span className="text-xs font-medium text-muted-foreground">阅读底色</span>
-                <ThemeSwatches theme={theme} onSelect={(name) => onPatch({ theme: name })} />
-              </div>
-              {fixedLayout ? (
-                <PdfZoomControls zoom={pdfZoom} onChange={(next) => onPatch({ pdfZoom: next })} />
-              ) : (
-                <>
-                  <div className="grid gap-2">
-                    <span className="text-xs font-medium text-muted-foreground">阅读字体</span>
-                    <FontPicker
-                      value={settings.fontFamily}
-                      fontWeight={fontWeight}
-                      onChange={(fontFamily) => onPatch({ fontFamily })}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="text-muted-foreground">字重</span>
-                    <ToggleGroup
-                      type="single"
-                      variant="outline"
-                      size="sm"
-                      value={String(fontWeight)}
-                      onValueChange={(value) => {
-                        const next = Number(value)
-                        if (next === 400 || next === 500 || next === 600) {
-                          onPatch({ fontWeight: next })
-                        }
-                      }}
-                    >
-                      {FONT_WEIGHT_OPTIONS.map((option) => (
-                        <ToggleGroupItem key={option.value} value={String(option.value)}>
-                          {option.label}
-                        </ToggleGroupItem>
-                      ))}
-                    </ToggleGroup>
-                  </div>
-                  <label className="grid gap-2 text-sm">
-                    <span className="flex items-center justify-between text-xs">
-                      <span className="text-muted-foreground">字号</span>
-                      <span className="font-mono">{fontSize} px</span>
-                    </span>
-                    <Slider
-                      min={14}
-                      max={28}
-                      value={[fontSize]}
-                      onValueChange={([value]) => onPatch({ fontSize: value })}
-                    />
-                  </label>
-                  <label className="grid gap-2 text-sm">
-                    <span className="flex items-center justify-between text-xs">
-                      <span className="text-muted-foreground">行距</span>
-                      <span className="font-mono">{lineHeight.toFixed(2)}</span>
-                    </span>
-                    <Slider
-                      min={1.3}
-                      max={2.2}
-                      step={0.05}
-                      value={[lineHeight]}
-                      onValueChange={([value]) => onPatch({ lineHeight: value })}
-                    />
-                  </label>
-                  <label className="grid gap-2 text-sm">
-                    <span className="flex items-center justify-between text-xs">
-                      <span className="text-muted-foreground">段距</span>
-                      <span className="font-mono">{paragraphSpacing.toFixed(1)} em</span>
-                    </span>
-                    <Slider
-                      min={0}
-                      max={2}
-                      step={0.1}
-                      value={[paragraphSpacing]}
-                      onValueChange={([value]) => onPatch({ paragraphSpacing: value })}
-                    />
-                  </label>
-                  <label className="grid gap-2 text-sm">
-                    <span className="flex items-center justify-between text-xs">
-                      <span className="text-muted-foreground">页边距</span>
-                      <span className="font-mono">{pageMargin}%</span>
-                    </span>
-                    <Slider
-                      min={3}
-                      max={12}
-                      step={1}
-                      value={[pageMargin]}
-                      onValueChange={([value]) => onPatch({ pageMargin: value })}
-                    />
-                  </label>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <ToggleGroup
-                      type="single"
-                      variant="outline"
-                      size="sm"
-                      value={flow}
-                      onValueChange={(value) => {
-                        if (value === 'paginated' || value === 'scrolled') onPatch({ flow: value })
-                      }}
-                    >
-                      <ToggleGroupItem value="paginated">分页</ToggleGroupItem>
-                      <ToggleGroupItem value="scrolled">滚动</ToggleGroupItem>
-                    </ToggleGroup>
-                    <ToggleGroup
-                      type="single"
-                      variant="outline"
-                      size="sm"
-                      value={String(columns)}
-                      onValueChange={(value) => {
-                        if (value === '1' || value === '2') onPatch({ columns: Number(value) as 1 | 2 })
-                      }}
-                    >
-                      <ToggleGroupItem value="1">单栏</ToggleGroupItem>
-                      <ToggleGroupItem value="2">双栏</ToggleGroupItem>
-                    </ToggleGroup>
-                  </div>
-                </>
-              )}
-            </PopoverContent>
-          </Popover>
+              下一章
+            </Button>
+          </div>
         </div>
       )}
+      <Separator className="bg-current/10" />
+      <div className="grid grid-cols-4 gap-1 px-2 py-1">
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label="目录"
+          aria-haspopup="dialog"
+          className={tabClass(false)}
+          onClick={() => onOpenTab('toc')}
+        >
+          <List className="size-[18px]" />
+          <span>目录</span>
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label="亮度"
+          aria-pressed={footerTab === 'brightness'}
+          className={tabClass(footerTab === 'brightness')}
+          onClick={() => onOpenTab('brightness')}
+        >
+          <SunMedium className="size-[18px]" />
+          <span>亮度</span>
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label={dark ? '切换到日间模式' : '切换到夜间模式'}
+          aria-pressed={dark}
+          className={tabClass(false)}
+          onClick={onToggleDark}
+        >
+          {dark ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
+          <span>{dark ? '日间' : '夜间'}</span>
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label="设置"
+          aria-pressed={footerTab === 'font'}
+          className={tabClass(footerTab === 'font')}
+          onClick={() => onOpenTab('font')}
+        >
+          {fixedLayout ? <ZoomIn className="size-[18px]" /> : <SettingsIcon className="size-[18px]" />}
+          <span>设置</span>
+        </Button>
+      </div>
     </footer>
   )
 }
@@ -647,58 +909,5 @@ function LocationJumpForm({
       />
       <span className="text-muted-foreground">/ {locationTotal}</span>
     </form>
-  )
-}
-
-function ReadingNavigation({
-  canGoBack,
-  canGoForward,
-  locationCurrent,
-  locationTotal,
-  onGoToLocation,
-  onHistory,
-  onSection,
-  onTurn,
-}: {
-  canGoBack: boolean
-  canGoForward: boolean
-  locationCurrent: number | null
-  locationTotal: number | null
-  onGoToLocation: (page: number) => void
-  onHistory: (forward: boolean) => void
-  onSection: (forward: boolean) => void
-  onTurn: (forward: boolean) => void
-}) {
-  const iconBtn = 'text-current hover:bg-current/10 hover:text-current'
-  return (
-    <div className="grid gap-3">
-      {locationTotal ? (
-        <LocationJumpForm
-          locationCurrent={locationCurrent}
-          locationTotal={locationTotal}
-          onGoToLocation={onGoToLocation}
-        />
-      ) : null}
-      <div className="flex items-center justify-between gap-1">
-        <Button type="button" variant="ghost" size="icon" className={iconBtn} aria-label="上一章" onClick={() => onSection(false)}>
-          <ChevronsLeft />
-        </Button>
-        <Button type="button" variant="ghost" size="icon" className={iconBtn} aria-label="上一页" onClick={() => onTurn(false)}>
-          <ChevronLeft />
-        </Button>
-        <Button type="button" variant="ghost" size="icon" className={iconBtn} aria-label="返回上一位置" disabled={!canGoBack} onClick={() => onHistory(false)}>
-          <Undo2 />
-        </Button>
-        <Button type="button" variant="ghost" size="icon" className={iconBtn} aria-label="前进到下一位置" disabled={!canGoForward} onClick={() => onHistory(true)}>
-          <Redo2 />
-        </Button>
-        <Button type="button" variant="ghost" size="icon" className={iconBtn} aria-label="下一页" onClick={() => onTurn(true)}>
-          <ChevronRight />
-        </Button>
-        <Button type="button" variant="ghost" size="icon" className={iconBtn} aria-label="下一章" onClick={() => onSection(true)}>
-          <ChevronsRight />
-        </Button>
-      </div>
-    </div>
   )
 }

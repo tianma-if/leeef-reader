@@ -151,4 +151,17 @@ impl<R: Runtime> NativeBridge<R> {
         self.0.run_mobile_plugin::<()>("set_system_bars", payload)?;
         Ok(())
     }
+
+    pub fn get_screen_brightness(&self) -> crate::Result<crate::models::ScreenBrightnessState> {
+        Ok(self.0.run_mobile_plugin("get_screen_brightness", ())?)
+    }
+
+    pub fn set_screen_brightness(
+        &self,
+        payload: crate::models::SetScreenBrightnessRequest,
+    ) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin::<()>("set_screen_brightness", payload)?;
+        Ok(())
+    }
 }

@@ -102,3 +102,16 @@ pub struct SetSystemBarsRequest {
     pub background: String,
     pub dark: bool,
 }
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreenBrightnessState {
+    pub brightness: f64,
+    pub supported: bool,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetScreenBrightnessRequest {
+    pub brightness: Option<f64>,
+}

@@ -17,6 +17,8 @@ Native capture used by mobile slide turns
 - `allow-complete-mobile-update`
 - `allow-open-mobile-store`
 - `allow-set-system-bars`
+- `allow-get-screen-brightness`
+- `allow-set-screen-brightness`
 
 ## Permission Table
 
@@ -101,6 +103,32 @@ Enables the complete_mobile_update command without any pre-configured scope.
 <td>
 
 Denies the complete_mobile_update command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:allow-get-screen-brightness`
+
+</td>
+<td>
+
+Enables the get_screen_brightness command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:deny-get-screen-brightness`
+
+</td>
+<td>
+
+Denies the get_screen_brightness command without any pre-configured scope.
 
 </td>
 </tr>
@@ -283,6 +311,32 @@ Enables the set_cover_progress command without any pre-configured scope.
 <td>
 
 Denies the set_cover_progress command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:allow-set-screen-brightness`
+
+</td>
+<td>
+
+Enables the set_screen_brightness command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:deny-set-screen-brightness`
+
+</td>
+<td>
+
+Denies the set_screen_brightness command without any pre-configured scope.
 
 </td>
 </tr>

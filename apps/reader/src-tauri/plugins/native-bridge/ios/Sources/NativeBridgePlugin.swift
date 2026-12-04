@@ -22,13 +22,58 @@ class SetSystemBarsArgs: Decodable {
   let dark: Bool
 }
 
+class SetScreenBrightnessArgs: Decodable {
+  let brightness: Double?
+}
+
 class NativeBridgePlugin: Plugin {
   private weak var webView: WKWebView?
   private var appStoreURL = URL(string: "https://apps.apple.com/app/id6805425493")!
   private var activeFolderPickerDelegate: FolderPickerDelegate?
+  private var savedSystemBrightness: CGFloat?
+  private var activeCustomBrightness: CGFloat?
+  private var brightnessObservers: [NSObjectProtocol] = []
+
+  deinit {
+    let center = NotificationCenter.default
+    for observer in brightnessObservers {
+      center.removeObserver(observer)
+    }
+  }
 
   @objc public override func load(webview: WKWebView) {
     self.webView = webview
+    registerBrightnessLifecycleObservers()
+  }
+
+  private func currentScreen() -> UIScreen {
+    webView?.window?.windowScene?.screen ?? UIScreen.main
+  }
+
+  private func registerBrightnessLifecycleObservers() {
+    guard brightnessObservers.isEmpty else { return }
+    let center = NotificationCenter.default
+    let resign = center.addObserver(
+      forName: UIApplication.willResignActiveNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      guard let self, self.activeCustomBrightness != nil, let saved = self.savedSystemBrightness else {
+        return
+      }
+      self.currentScreen().brightness = saved
+    }
+    let active = center.addObserver(
+      forName: UIApplication.didBecomeActiveNotification,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      guard let self, let custom = self.activeCustomBrightness else { return }
+      let screen = self.currentScreen()
+      self.savedSystemBrightness = screen.brightness
+      screen.brightness = custom
+    }
+    brightnessObservers = [resign, active]
   }
 
   @objc public func device_info(_ invoke: Invoke) {
@@ -301,6 +346,46 @@ class NativeBridgePlugin: Plugin {
         self?.webView?.backgroundColor = color
         self?.webView?.scrollView.backgroundColor = color
         self?.webView?.window?.backgroundColor = color
+      }
+      invoke.resolve()
+    }
+  }
+
+  @objc public func get_screen_brightness(_ invoke: Invoke) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self else {
+        return invoke.resolve(["brightness": 0.5, "supported": false])
+      }
+      let effective = max(0.01, min(1.0, Double(self.currentScreen().brightness)))
+      invoke.resolve([
+        "brightness": effective,
+        "supported": true,
+      ])
+    }
+  }
+
+  @objc public func set_screen_brightness(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(SetScreenBrightnessArgs.self) else {
+      return invoke.reject("Invalid brightness arguments")
+    }
+    DispatchQueue.main.async { [weak self] in
+      guard let self else {
+        return invoke.resolve()
+      }
+      let screen = self.currentScreen()
+      if let target = args.brightness, target.isFinite, target >= 0 {
+        if self.activeCustomBrightness == nil {
+          self.savedSystemBrightness = screen.brightness
+        }
+        let clamped = CGFloat(max(0.01, min(1.0, target)))
+        self.activeCustomBrightness = clamped
+        screen.brightness = clamped
+      } else {
+        self.activeCustomBrightness = nil
+        if let saved = self.savedSystemBrightness {
+          screen.brightness = saved
+          self.savedSystemBrightness = nil
+        }
       }
       invoke.resolve()
     }

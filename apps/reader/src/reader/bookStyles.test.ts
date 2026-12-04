@@ -8,10 +8,12 @@ import {
   DEFAULT_PAGE_MARGIN,
   DEFAULT_PARAGRAPH_SPACING,
   highlightDraw,
+  matchSpacingPreset,
   PAGE_MARGIN_PX,
   resolveFontWeight,
   resolvePageMargin,
   resolveParagraphSpacing,
+  SPACING_PRESETS,
   themeOf,
   usesCapturedSlide,
 } from './bookStyles'
@@ -193,5 +195,13 @@ describe('highlightDraw', () => {
     } finally {
       ;(globalThis as Record<string, unknown>).document = prevDocument
     }
+  })
+
+  it('matches default and custom spacing presets accurately', () => {
+    expect(matchSpacingPreset(DEFAULT_LINE_HEIGHT, DEFAULT_PARAGRAPH_SPACING, DEFAULT_PAGE_MARGIN)).toBe('balanced')
+    for (const preset of SPACING_PRESETS) {
+      expect(matchSpacingPreset(preset.lineHeight, preset.paragraphSpacing, preset.pageMargin)).toBe(preset.id)
+    }
+    expect(matchSpacingPreset(1.85, 0.7, 5)).toBeNull()
   })
 })

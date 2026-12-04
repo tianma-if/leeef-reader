@@ -294,6 +294,20 @@ impl<R: Runtime> NativeBridge<R> {
     ) -> crate::Result<()> {
         Ok(())
     }
+
+    pub fn get_screen_brightness(&self) -> crate::Result<crate::models::ScreenBrightnessState> {
+        Ok(crate::models::ScreenBrightnessState {
+            brightness: 1.0,
+            supported: false,
+        })
+    }
+
+    pub fn set_screen_brightness(
+        &self,
+        _payload: crate::models::SetScreenBrightnessRequest,
+    ) -> crate::Result<()> {
+        Ok(())
+    }
 }
 
 #[cfg(test)]

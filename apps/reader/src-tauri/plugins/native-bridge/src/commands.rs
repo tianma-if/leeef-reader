@@ -2,7 +2,7 @@ use tauri::{command, AppHandle, Runtime};
 
 use crate::models::{
     CaptureWebviewRegionRequest, CoverProgressRequest, ProbeReadyResponse, SaveTextFileRequest,
-    SaveTextFileResponse, SetSystemBarsRequest,
+    SaveTextFileResponse, ScreenBrightnessState, SetScreenBrightnessRequest, SetSystemBarsRequest,
 };
 use crate::{NativeBridgeExt, Result};
 
@@ -120,4 +120,19 @@ pub(crate) async fn set_system_bars<R: Runtime>(
     payload: SetSystemBarsRequest,
 ) -> Result<()> {
     app.native_bridge().set_system_bars(payload)
+}
+
+#[command]
+pub(crate) async fn get_screen_brightness<R: Runtime>(
+    app: AppHandle<R>,
+) -> Result<ScreenBrightnessState> {
+    app.native_bridge().get_screen_brightness()
+}
+
+#[command]
+pub(crate) async fn set_screen_brightness<R: Runtime>(
+    app: AppHandle<R>,
+    payload: SetScreenBrightnessRequest,
+) -> Result<()> {
+    app.native_bridge().set_screen_brightness(payload)
 }

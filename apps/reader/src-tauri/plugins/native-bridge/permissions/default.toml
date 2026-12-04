@@ -14,4 +14,6 @@ permissions = [
   "allow-complete-mobile-update",
   "allow-open-mobile-store",
   "allow-set-system-bars",
+  "allow-get-screen-brightness",
+  "allow-set-screen-brightness",
 ]

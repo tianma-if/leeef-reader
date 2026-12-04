@@ -391,6 +391,12 @@ export const api = {
     invoke<void>('plugin:native-bridge|set_system_bars', {
       payload: { background, dark },
     }),
+  getScreenBrightness: () =>
+    invoke<{ brightness: number; supported: boolean }>('plugin:native-bridge|get_screen_brightness'),
+  setScreenBrightness: (brightness: number | null) =>
+    invoke<void>('plugin:native-bridge|set_screen_brightness', {
+      payload: { brightness },
+    }),
 }
 
 export const isAndroid = () => /Android/i.test(navigator.userAgent)

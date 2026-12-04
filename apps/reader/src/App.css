@@ -33,7 +33,7 @@
 }
 
 .reader-shell:not(:has(.reader-footer.is-hidden)) .reader-search-nav {
-  bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px));
 }
 
 .reader-nav-sheet {

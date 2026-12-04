@@ -7,7 +7,7 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 import { excerptChapterGroupKey, excerptChapterTitle, sortExcerptsByBookOrder } from '../lib/excerptOrder'
-import type { Bookmark, Excerpt, Settings } from '../api'
+import { isMacOS, type Bookmark, type Excerpt, type Settings } from '../api'
 import { labelOf } from './bookStyles'
 import type { SidebarTab } from './useReaderChrome'
 
@@ -487,16 +487,17 @@ function ReaderSidebarBody(props: Props) {
 export function ReaderSidebar(props: Props) {
   const dragStart = useRef<number | null>(null)
   const [dragOffset, setDragOffset] = useState(0)
+  const macDesktop = !props.mobile && isMacOS()
 
   return (
     <Sheet open={props.open} onOpenChange={(open) => !open && props.onClose()}>
       <SheetContent
-        side={props.mobile ? 'bottom' : 'right'}
+        side={props.mobile ? 'bottom' : 'left'}
         className={cn(
           'reader-nav-sheet gap-0 overflow-hidden',
           props.mobile
             ? 'reader-nav-sheet-mobile rounded-t-2xl'
-            : 'data-[side=right]:w-[min(22rem,86vw)] data-[side=right]:max-w-none',
+            : 'data-[side=left]:w-[min(22rem,86vw)] data-[side=left]:max-w-none',
         )}
         style={{ translate: dragOffset ? `0 ${dragOffset}px` : undefined }}
         showCloseButton={false}
@@ -513,6 +514,9 @@ export function ReaderSidebar(props: Props) {
         }}
       >
         <SheetTitle className="sr-only">目录、书摘与书签</SheetTitle>
+        {macDesktop ? (
+          <div data-tauri-drag-region="" className="h-7 shrink-0 select-none" aria-hidden="true" />
+        ) : null}
         {props.mobile ? (
           <div
             className="grid min-h-6 flex-none cursor-grab touch-none place-items-center"

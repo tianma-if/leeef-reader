@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 
 export type SidebarTab = 'toc' | 'excerpts' | 'bookmarks'
-export type FooterTab = 'none' | 'toc' | 'excerpts' | 'theme' | 'progress' | 'font'
+export type FooterTab = 'none' | 'toc' | 'excerpts' | 'brightness' | 'theme' | 'progress' | 'font'
 
 export function useReaderChrome() {
   const [visible, setVisible] = useState(false)

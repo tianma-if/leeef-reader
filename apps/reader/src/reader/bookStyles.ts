@@ -19,6 +19,38 @@ export type ThemeName = keyof typeof THEMES
 export const THEME_NAMES = Object.keys(THEMES) as ThemeName[]
 export const LIGHT_THEME_NAMES = THEME_NAMES.filter((name) => !THEMES[name].dark)
 export const DARK_THEME_NAMES = THEME_NAMES.filter((name) => THEMES[name].dark)
+export const QUICK_THEME_NAMES: readonly ThemeName[] = ['paper', 'sepia', 'blush', 'sage', 'night']
+
+export type SpacingPresetId = 'compact' | 'balanced' | 'relaxed' | 'airy'
+
+export type SpacingPreset = {
+  id: SpacingPresetId
+  label: string
+  lineHeight: number
+  paragraphSpacing: number
+  pageMargin: number
+}
+
+export const SPACING_PRESETS: readonly SpacingPreset[] = [
+  { id: 'compact', label: '紧凑', lineHeight: 1.45, paragraphSpacing: 0.5, pageMargin: 4 },
+  { id: 'balanced', label: '适中', lineHeight: 1.7, paragraphSpacing: 1.0, pageMargin: 6 },
+  { id: 'relaxed', label: '宽松', lineHeight: 1.9, paragraphSpacing: 1.3, pageMargin: 8 },
+  { id: 'airy', label: '舒展', lineHeight: 2.1, paragraphSpacing: 1.6, pageMargin: 10 },
+]
+
+export const matchSpacingPreset = (
+  lineHeight: number,
+  paragraphSpacing: number,
+  pageMargin: number,
+): SpacingPresetId | null => {
+  const matched = SPACING_PRESETS.find(
+    (preset) =>
+      Math.abs(preset.lineHeight - lineHeight) < 0.015
+      && Math.abs(preset.paragraphSpacing - paragraphSpacing) < 0.05
+      && preset.pageMargin === pageMargin,
+  )
+  return matched?.id ?? null
+}
 
 export const isThemeName = (value: unknown): value is ThemeName =>
   typeof value === 'string' && Object.prototype.hasOwnProperty.call(THEMES, value)

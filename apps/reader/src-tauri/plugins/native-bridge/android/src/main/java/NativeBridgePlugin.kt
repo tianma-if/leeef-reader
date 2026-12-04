@@ -81,6 +81,11 @@ class SetSystemBarsArgs {
     var dark: Boolean = false
 }
 
+@InvokeArg
+class SetScreenBrightnessArgs {
+    var brightness: Double? = null
+}
+
 /**
  * Window PixelCopy for the captured slide pipeline.
  *
@@ -253,6 +258,72 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
                 invoke.resolve()
             } catch (error: Exception) {
                 invoke.reject("无法更新系统栏样式：${error.message}")
+            }
+        }
+    }
+
+    private fun readSystemBrightness(): Double {
+        val resolver = activity.contentResolver
+        try {
+            val rawFloat = Settings.System.getFloat(resolver, "screen_brightness_float")
+            if (rawFloat.isFinite() && rawFloat in 0f..1f) {
+                return rawFloat.toDouble().coerceIn(0.01, 1.0)
+            }
+        } catch (_: Exception) {
+            // Fall back to integer SCREEN_BRIGHTNESS on older Android builds or restricted ROMs.
+        }
+        return try {
+            val raw = Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS, 128)
+            val maxId = activity.resources.getIdentifier(
+                "config_screenBrightnessSettingMaximum",
+                "integer",
+                "android",
+            )
+            val configuredMax = if (maxId != 0) activity.resources.getInteger(maxId) else 255
+            val max = when {
+                configuredMax > 0 && raw <= configuredMax -> configuredMax
+                raw > 255 -> 4095
+                else -> 255
+            }
+            (raw.toDouble() / max.toDouble()).coerceIn(0.01, 1.0)
+        } catch (_: Exception) {
+            0.5
+        }
+    }
+
+    @Command
+    fun get_screen_brightness(invoke: Invoke) {
+        activity.runOnUiThread {
+            val windowBrightness = activity.window.attributes.screenBrightness
+            val effective = if (windowBrightness >= 0f) {
+                windowBrightness.toDouble().coerceIn(0.01, 1.0)
+            } else {
+                readSystemBrightness()
+            }
+            val ret = JSObject()
+            ret.put("brightness", effective)
+            ret.put("supported", true)
+            invoke.resolve(ret)
+        }
+    }
+
+    @Command
+    fun set_screen_brightness(invoke: Invoke) {
+        val args = invoke.parseArgs(SetScreenBrightnessArgs::class.java)
+        activity.runOnUiThread {
+            try {
+                val window = activity.window
+                val params = window.attributes
+                val target = args.brightness
+                params.screenBrightness = if (target == null || !target.isFinite() || target < 0.0) {
+                    WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                } else {
+                    target.toFloat().coerceIn(0.01f, 1.0f)
+                }
+                window.attributes = params
+                invoke.resolve()
+            } catch (error: Exception) {
+                invoke.reject("无法调节屏幕亮度：${error.message}")
             }
         }
     }

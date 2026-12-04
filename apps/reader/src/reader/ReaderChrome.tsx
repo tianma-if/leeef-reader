@@ -1,4 +1,4 @@
-import { Bookmark, ChevronLeft, NotebookPen, PanelRight } from 'lucide-react'
+import { Bookmark, ChevronLeft, NotebookPen } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { isMacOS } from '../api'
@@ -22,7 +22,6 @@ type Props = {
   onBack: () => void
   onToggleBookmark: () => void
   onOpenExcerpts: () => void
-  onOpenSidebar: () => void
   onKeepVisible: () => void
   onRequestHide: () => void
 }
@@ -44,7 +43,6 @@ export function ReaderChrome({
   onBack,
   onToggleBookmark,
   onOpenExcerpts,
-  onOpenSidebar,
   onKeepVisible,
   onRequestHide,
 }: Props) {
@@ -135,40 +133,24 @@ export function ReaderChrome({
             variant="ghost"
             size="icon-sm"
             className="rounded-full text-current hover:bg-current/10 hover:text-current"
+            aria-label="书摘"
+            title="书摘"
+            aria-haspopup="dialog"
+            onClick={onOpenExcerpts}
+          >
+            <NotebookPen />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="rounded-full text-current hover:bg-current/10 hover:text-current"
             disabled={!canBookmark}
             aria-label={bookmarked ? '取消书签' : '添加书签'}
             onClick={onToggleBookmark}
           >
             <Bookmark className={bookmarked ? 'fill-highlight-gold text-highlight-gold' : undefined} />
           </Button>
-          {!mobile ? (
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="rounded-full text-current hover:bg-current/10 hover:text-current"
-                aria-label="书摘"
-                title="书摘"
-                aria-haspopup="dialog"
-                onClick={onOpenExcerpts}
-              >
-                <NotebookPen />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="rounded-full text-current hover:bg-current/10 hover:text-current"
-                aria-label="目录、书摘与书签"
-                title="目录、书摘与书签"
-                aria-haspopup="dialog"
-                onClick={onOpenSidebar}
-              >
-                <PanelRight />
-              </Button>
-            </>
-          ) : null}
         </div>
       </header>
     </>
