@@ -555,32 +555,29 @@ export function SettingsScreen({
                                   setAppTheme(appThemeForReadingTheme(key))
                                   patchInstant({ theme: key })
                                 }}
+                                style={{ backgroundColor: swatch.bg, color: swatch.fg }}
                                 className={cn(
-                                  'group relative flex cursor-pointer flex-col overflow-hidden rounded-lg border text-left transition-all',
+                                  'group relative flex h-16 cursor-pointer flex-col justify-between overflow-hidden rounded-lg border px-3 py-2.5 text-left transition-all',
                                   selected
                                     ? 'border-primary ring-2 ring-primary/25'
-                                    : 'border-border/80 hover:border-foreground/30',
+                                    : swatch.dark
+                                      ? 'border-white/15 hover:border-white/35'
+                                      : 'border-black/10 hover:border-black/30',
                                 )}
                               >
-                                <div
-                                  className="flex h-14 flex-col justify-between p-2.5"
-                                  style={{ backgroundColor: swatch.bg, color: swatch.fg }}
-                                >
-                                  <div className="flex items-center justify-between">
-                                    <span className="font-serif text-sm font-medium">Aa 字</span>
-                                    {selected && (
-                                      <span className="grid size-4 place-items-center rounded-full bg-primary text-primary-foreground">
-                                        <Check className="size-2.5 stroke-[2.5]" />
-                                      </span>
-                                    )}
-                                  </div>
-                                  <div className="space-y-1 opacity-35">
-                                    <div className="h-1 w-4/5 rounded-full bg-current" />
-                                    <div className="h-1 w-3/5 rounded-full bg-current" />
-                                  </div>
+                                <div className="flex items-center justify-between gap-1.5">
+                                  <span className="truncate font-serif text-sm font-medium">
+                                    {swatch.name}
+                                  </span>
+                                  {selected && (
+                                    <span className="grid size-4 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
+                                      <Check className="size-2.5 stroke-[2.5]" />
+                                    </span>
+                                  )}
                                 </div>
-                                <div className="border-t border-border/60 bg-card px-2.5 py-1.5 text-center text-xs font-medium text-foreground">
-                                  {swatch.name}
+                                <div className="space-y-1 opacity-35">
+                                  <div className="h-1 w-4/5 rounded-full bg-current" />
+                                  <div className="h-1 w-3/5 rounded-full bg-current" />
                                 </div>
                               </button>
                             )

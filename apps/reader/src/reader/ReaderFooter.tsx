@@ -1,4 +1,5 @@
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
@@ -86,24 +87,19 @@ function ThemeSwatches({
                   type="button"
                   role="radio"
                   aria-checked={active}
+                  style={{ backgroundColor: swatch.bg, color: swatch.fg }}
                   className={cn(
-                    'flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border p-1.5 text-xs transition-colors',
+                    'flex h-9 cursor-pointer items-center justify-center gap-1 rounded-lg border px-2 font-serif text-xs font-medium transition-all',
                     active
-                      ? 'border-primary ring-1 ring-primary'
-                      : 'border-border/80 hover:border-foreground/40',
+                      ? 'border-primary ring-2 ring-primary/25'
+                      : swatch.dark
+                        ? 'border-white/15 hover:border-white/35'
+                        : 'border-black/10 hover:border-black/30',
                   )}
                   onClick={() => onSelect(name)}
                 >
-                  <span
-                    className={cn(
-                      'grid h-7 w-full place-items-center rounded-sm border font-serif text-sm font-medium',
-                      swatch.dark ? 'border-white/15' : 'border-black/10',
-                    )}
-                    style={{ backgroundColor: swatch.bg, color: swatch.fg }}
-                  >
-                    字
-                  </span>
-                  <span>{swatch.name}</span>
+                  <span className="truncate">{swatch.name}</span>
+                  {active && <Check className="size-3 shrink-0" aria-hidden="true" />}
                 </button>
               )
             })}
