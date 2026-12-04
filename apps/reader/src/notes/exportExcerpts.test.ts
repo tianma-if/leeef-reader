@@ -74,4 +74,26 @@ describe('excerpt export', () => {
     expect(excerptTimestamp('2026-09-21T08:00:00Z')).toBeGreaterThan(excerptTimestamp('1789948800'))
     expect(excerptTimestamp('not-a-date')).toBe(0)
   })
+
+  it('orders exported excerpts by book/chapter position instead of creation time', () => {
+    const laterChapterEarlierTime: Excerpt = {
+      ...excerpt('第十章内容'),
+      id: 'e-ch10',
+      locator: 'epubcfi(/6/20!/4/2,/1:0,/1:5)',
+      createdAt: '2026-09-20T08:00:00Z',
+    }
+    const earlierChapterLaterTime: Excerpt = {
+      ...excerpt('第二章内容'),
+      id: 'e-ch2',
+      locator: 'epubcfi(/6/4!/4/2,/1:0,/1:5)',
+      createdAt: '2026-09-22T08:00:00Z',
+    }
+    const output = bookExcerptMarkdown({
+      bookId: 'book-1',
+      title: '章节顺序测试',
+      excerpts: [laterChapterEarlierTime, earlierChapterLaterTime],
+    })
+
+    expect(output.indexOf('> 第二章内容')).toBeLessThan(output.indexOf('> 第十章内容'))
+  })
 })

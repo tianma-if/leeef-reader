@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
   BookOpen,
   ChevronLeft,
@@ -52,6 +52,13 @@ import { fetchExcerpts, readCachedExcerpts } from '../lib/runtimeCache'
 import { DEFAULT_HIGHLIGHT_COLOR, HIGHLIGHT_COLORS } from '../lib/highlights'
 import { useLibraryRefresh } from '../lib/useLibraryRefresh'
 import {
+  compareExcerptsByBookOrder,
+  compareExcerptsByTime,
+  excerptChapterGroupKey,
+  excerptChapterTitle,
+  type ExcerptSortOrder,
+} from '../lib/excerptOrder'
+import {
   excerptDate,
   excerptExportContent,
   excerptTimestamp,
@@ -69,7 +76,7 @@ type Props = {
   onOpenBook: (bookId: string, locator?: string, excerptNav?: ExcerptNavState | null) => void
 }
 
-type SortOrder = 'newest' | 'oldest'
+type SortOrder = ExcerptSortOrder
 type NoteFilter = 'all' | 'with-note'
 
 type BookSummary = {
@@ -137,7 +144,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
   }
   const [selectedColor, setSelectedColor] = useState<string>('all')
   const [noteFilter, setNoteFilter] = useState<NoteFilter>('all')
-  const [sortOrder, setSortOrder] = useState<SortOrder>('newest')
+  const [sortOrder, setSortOrder] = useState<SortOrder>('book')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [savingEdit, setSavingEdit] = useState(false)
@@ -239,7 +246,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
           : null))
 
   const filtersActive =
-    selectedColor !== 'all' || noteFilter !== 'all' || sortOrder !== 'newest'
+    selectedColor !== 'all' || noteFilter !== 'all' || sortOrder !== 'book'
 
   const hasSearchOrFilters = Boolean(query.trim()) || selectedColor !== 'all' || noteFilter !== 'all'
 
@@ -272,13 +279,10 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
       else grouped.set(item.bookId, [item])
     }
 
-    const compareExcerpt = (left: Excerpt, right: Excerpt) => {
-      const delta = excerptTimestamp(left.createdAt) - excerptTimestamp(right.createdAt)
-      if (delta !== 0) return sortOrder === 'newest' ? -delta : delta
-      return sortOrder === 'newest'
-        ? right.createdAt.localeCompare(left.createdAt)
-        : left.createdAt.localeCompare(right.createdAt)
-    }
+    const compareExcerpt = (left: Excerpt, right: Excerpt) =>
+      sortOrder === 'book'
+        ? compareExcerptsByBookOrder(left, right)
+        : compareExcerptsByTime(left, right, sortOrder)
 
     return [...grouped.entries()]
       .map(([bookId, excerpts]) => {
@@ -399,7 +403,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
     setQuery('')
     setSelectedColor('all')
     setNoteFilter('all')
-    setSortOrder('newest')
+    setSortOrder('book')
   }
 
   const exportTargetDocs = activeSummary
@@ -762,10 +766,11 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
 
                 <div className="flex items-center gap-2">
                   <Select value={sortOrder} onValueChange={(value) => setSortOrder(value as SortOrder)}>
-                    <SelectTrigger className="h-7 w-28 text-xs" aria-label="排序方式">
+                    <SelectTrigger className="h-7 w-32 text-xs" aria-label="排序方式">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="book">按章节顺序</SelectItem>
                       <SelectItem value="newest">最新优先</SelectItem>
                       <SelectItem value="oldest">最早优先</SelectItem>
                     </SelectContent>
@@ -905,122 +910,141 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
                       </div>
                     ) : null}
 
-                    <div className="divide-y divide-border/45 overflow-hidden rounded-2xl border border-border/55 bg-card/85 shadow-2xs">
-                      {document.excerpts.map((item, index) => (
-                        <article
-                          key={item.id}
-                          className="group px-5 py-5 transition-colors hover:bg-muted/25 sm:px-6"
-                        >
-                          <div className="flex gap-3.5">
-                            <span
-                              aria-hidden="true"
-                              className="my-1 w-[3px] shrink-0 rounded-full"
-                              style={{ backgroundColor: item.color || 'var(--highlight-gold)' }}
-                            />
-                            <blockquote className="min-w-0 flex-1 font-serif text-[15.5px] leading-[1.8] text-foreground whitespace-pre-wrap break-words">
-                              {item.quote}
-                            </blockquote>
-                          </div>
+                    {(() => {
+                      const groupByChapter =
+                        sortOrder === 'book' &&
+                        document.excerpts.some((item) => Boolean(excerptChapterTitle(item)))
+                      return (
+                        <div className="divide-y divide-border/45 overflow-hidden rounded-2xl border border-border/55 bg-card/85 shadow-2xs">
+                          {document.excerpts.map((item, index) => {
+                            const chapterTitle = excerptChapterTitle(item)
+                            const groupKey = excerptChapterGroupKey(item)
+                            const previousKey =
+                              index > 0 ? excerptChapterGroupKey(document.excerpts[index - 1]) : null
+                            const showChapterHeading =
+                              groupByChapter && (index === 0 || groupKey !== previousKey)
+                            return (
+                              <Fragment key={item.id}>
+                                {showChapterHeading ? (
+                                  <div className="bg-muted/35 px-5 py-2 text-xs font-medium text-muted-foreground sm:px-6">
+                                    {chapterTitle || '未分章'}
+                                  </div>
+                                ) : null}
+                                <article className="group px-5 py-5 transition-colors hover:bg-muted/25 sm:px-6">
+                                  <div className="flex gap-3.5">
+                                    <span
+                                      aria-hidden="true"
+                                      className="my-1 w-[3px] shrink-0 rounded-full"
+                                      style={{ backgroundColor: item.color || 'var(--highlight-gold)' }}
+                                    />
+                                    <blockquote className="min-w-0 flex-1 font-serif text-[15.5px] leading-[1.8] text-foreground whitespace-pre-wrap break-words">
+                                      {item.quote}
+                                    </blockquote>
+                                  </div>
 
-                          {item.note ? (
-                            <p className="mt-3 ml-4 rounded-xl border border-border/40 bg-muted/35 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-foreground/85 whitespace-pre-wrap break-words">
-                              {item.note}
-                            </p>
-                          ) : null}
-
-                          <div className="mt-3 ml-4 flex items-center justify-between gap-2">
-                            <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-                              {item.chapter?.title ? (
-                                <>
-                                  <span className="truncate">{item.chapter.title}</span>
-                                  <span aria-hidden="true">·</span>
-                                </>
-                              ) : null}
-                              <time className="shrink-0 tabular-nums">
-                                {excerptDate(item.createdAt)}
-                              </time>
-                            </div>
-
-                            <div className="flex shrink-0 items-center gap-0.5 md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100">
-                              {hasBook ? (
-                                <Button
-                                  type="button"
-                                  size="xs"
-                                  variant="ghost"
-                                  className="text-muted-foreground hover:text-foreground"
-                                  onClick={() => onOpenBook(
-                                    item.bookId,
-                                    item.locator,
-                                    createExcerptNav(document.excerpts, index, 'close'),
-                                  )}
-                                >
-                                  <BookOpen className="size-3" />
-                                  定位
-                                </Button>
-                              ) : null}
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                  <Button
-                                    type="button"
-                                    size="icon-xs"
-                                    variant="ghost"
-                                    className="text-muted-foreground hover:text-foreground"
-                                    aria-label="书摘操作"
-                                  >
-                                    <MoreHorizontal className="size-3.5" />
-                                  </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-36">
-                                  <DropdownMenuItem onSelect={() => openEditor(item)}>
-                                    <Pencil />
-                                    编辑
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem onSelect={() => void copyExcerpt(item)}>
-                                    <Copy />
-                                    复制
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem
-                                    onSelect={() =>
-                                      setSharingQuote({
-                                        quote: item.quote,
-                                        note: item.note,
-                                        bookTitle: document.title,
-                                        author: document.author,
-                                        chapter: item.chapter?.title,
-                                        color: item.color || DEFAULT_COLOR,
-                                      })
-                                    }
-                                  >
-                                    <ImageIcon />
-                                    金句分享卡
-                                  </DropdownMenuItem>
-                                  {hasBook ? (
-                                    <DropdownMenuItem
-                                      onSelect={() => onOpenBook(
-                                        item.bookId,
-                                        item.locator,
-                                        createExcerptNav(document.excerpts, index, 'close'),
-                                      )}
-                                    >
-                                      <BookOpen />
-                                      定位阅读
-                                    </DropdownMenuItem>
+                                  {item.note ? (
+                                    <p className="mt-3 ml-4 rounded-xl border border-border/40 bg-muted/35 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-foreground/85 whitespace-pre-wrap break-words">
+                                      {item.note}
+                                    </p>
                                   ) : null}
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem
-                                    variant="destructive"
-                                    onSelect={() => setDeleteTarget(item)}
-                                  >
-                                    <Trash2 />
-                                    删除
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-                            </div>
-                          </div>
-                        </article>
-                      ))}
-                    </div>
+
+                                  <div className="mt-3 ml-4 flex items-center justify-between gap-2">
+                                    <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+                                      {!groupByChapter && chapterTitle ? (
+                                        <>
+                                          <span className="truncate">{chapterTitle}</span>
+                                          <span aria-hidden="true">·</span>
+                                        </>
+                                      ) : null}
+                                      <time className="shrink-0 tabular-nums">
+                                        {excerptDate(item.createdAt)}
+                                      </time>
+                                    </div>
+
+                                    <div className="flex shrink-0 items-center gap-0.5 md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+                                      {hasBook ? (
+                                        <Button
+                                          type="button"
+                                          size="xs"
+                                          variant="ghost"
+                                          className="text-muted-foreground hover:text-foreground"
+                                          onClick={() => onOpenBook(
+                                            item.bookId,
+                                            item.locator,
+                                            createExcerptNav(document.excerpts, index, 'close'),
+                                          )}
+                                        >
+                                          <BookOpen className="size-3" />
+                                          定位
+                                        </Button>
+                                      ) : null}
+                                      <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                          <Button
+                                            type="button"
+                                            size="icon-xs"
+                                            variant="ghost"
+                                            className="text-muted-foreground hover:text-foreground"
+                                            aria-label="书摘操作"
+                                          >
+                                            <MoreHorizontal className="size-3.5" />
+                                          </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end" className="w-36">
+                                          <DropdownMenuItem onSelect={() => openEditor(item)}>
+                                            <Pencil />
+                                            编辑
+                                          </DropdownMenuItem>
+                                          <DropdownMenuItem onSelect={() => void copyExcerpt(item)}>
+                                            <Copy />
+                                            复制
+                                          </DropdownMenuItem>
+                                          <DropdownMenuItem
+                                            onSelect={() =>
+                                              setSharingQuote({
+                                                quote: item.quote,
+                                                note: item.note,
+                                                bookTitle: document.title,
+                                                author: document.author,
+                                                chapter: item.chapter?.title,
+                                                color: item.color || DEFAULT_COLOR,
+                                              })
+                                            }
+                                          >
+                                            <ImageIcon />
+                                            金句分享卡
+                                          </DropdownMenuItem>
+                                          {hasBook ? (
+                                            <DropdownMenuItem
+                                              onSelect={() => onOpenBook(
+                                                item.bookId,
+                                                item.locator,
+                                                createExcerptNav(document.excerpts, index, 'close'),
+                                              )}
+                                            >
+                                              <BookOpen />
+                                              定位阅读
+                                            </DropdownMenuItem>
+                                          ) : null}
+                                          <DropdownMenuSeparator />
+                                          <DropdownMenuItem
+                                            variant="destructive"
+                                            onSelect={() => setDeleteTarget(item)}
+                                          >
+                                            <Trash2 />
+                                            删除
+                                          </DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                      </DropdownMenu>
+                                    </div>
+                                  </div>
+                                </article>
+                              </Fragment>
+                            )
+                          })}
+                        </div>
+                      )
+                    })()}
                   </section>
                 )
               })}

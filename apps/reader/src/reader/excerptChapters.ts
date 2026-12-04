@@ -9,13 +9,14 @@ export function excerptChapter(item?: TocItem | null): ExcerptChapter {
 
 export async function cacheExcerptChapters(view: FoliateViewElement, bookId: string, excerpts: Excerpt[]) {
   const missing = new Set(excerpts.filter((excerpt) => !excerpt.chapter).map((excerpt) => excerpt.locator))
-  if (!missing.size) return
+  if (!missing.size) return false
   const chapters: [string, ExcerptChapter][] = []
   for (const locator of missing) {
     const item = view.book?.toc?.length ? await view.getTOCItemOf(locator) : undefined
     chapters.push([locator, excerptChapter(item)])
   }
   await api.cacheExcerptChapters(bookId, chapters)
+  return true
 }
 
 export async function prepareEdgeEverExcerptChapters() {

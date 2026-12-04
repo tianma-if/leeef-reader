@@ -1,4 +1,7 @@
 import type { Book, Excerpt } from '../api'
+import { excerptTimestamp, sortExcerptsByBookOrder } from '../lib/excerptOrder'
+
+export { excerptTimestamp }
 
 export type ExcerptExportFormat = 'markdown' | 'txt'
 
@@ -20,19 +23,12 @@ const markdownQuote = (value: string) =>
     .map((line) => (line ? `> ${line}` : '>'))
     .join('\n')
 
-export const excerptTimestamp = (value: string): number => {
-  const date = /^\d{10}$/.test(value) ? new Date(Number(value) * 1000) : new Date(value)
-  const time = date.valueOf()
-  return Number.isNaN(time) ? 0 : time
-}
-
 export const excerptDate = (value: string) => {
   const date = /^\d{10}$/.test(value) ? new Date(Number(value) * 1000) : new Date(value)
   return Number.isNaN(date.valueOf()) ? value : date.toISOString().slice(0, 10)
 }
 
-const ordered = (excerpts: Excerpt[]) =>
-  [...excerpts].sort((left, right) => left.createdAt.localeCompare(right.createdAt))
+const ordered = (excerpts: Excerpt[]) => sortExcerptsByBookOrder(excerpts)
 
 export function groupExcerptsByBook(excerpts: Excerpt[], books: Book[]): BookExcerptDocument[] {
   const booksById = new Map(books.map((book) => [book.id, book]))

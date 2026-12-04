@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Bookmark as BookmarkIcon, ChevronDown, ChevronLeft, ChevronRight, List, NotebookPen, Search, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
+import { excerptChapterGroupKey, excerptChapterTitle, sortExcerptsByBookOrder } from '../lib/excerptOrder'
 import type { Bookmark, Excerpt, Settings } from '../api'
 import { labelOf } from './bookStyles'
 import type { SidebarTab } from './useReaderChrome'
@@ -203,37 +204,52 @@ function ExcerptsList({
     )
   }
 
+  const hasChapters = excerpts.some((item) => Boolean(excerptChapterTitle(item)))
+
   return (
     <ul className="grid gap-2">
       {excerpts.map((item, index) => {
         const active = Boolean(activeExcerptId && item.id === activeExcerptId)
+        const groupKey = excerptChapterGroupKey(item)
+        const previousKey = index > 0 ? excerptChapterGroupKey(excerpts[index - 1]) : null
+        const showChapterHeading = hasChapters && (index === 0 || groupKey !== previousKey)
+        const chapterHeading = excerptChapterTitle(item) || '未分章'
         return (
-          <li
-            key={item.id}
-            className={cn(
-              'flex min-w-0 items-start rounded-lg transition-colors',
-              active ? 'bg-accent text-primary' : 'bg-background hover:bg-muted',
-            )}
-          >
-            <button
-              ref={active ? activeRow : undefined}
-              type="button"
-              aria-current={active ? 'location' : undefined}
-              className="grid min-h-11 min-w-0 flex-1 cursor-pointer content-center gap-1 rounded-[inherit] px-3 py-2.5 text-start text-sm [overflow-wrap:anywhere]"
-              onClick={() => onPick ? onPick(excerpts, index) : onGo(item.locator)}
-            >
-              {item.chapter?.title ? (
-                <span className="truncate text-xs text-muted-foreground">{item.chapter.title}</span>
-              ) : null}
-              <span
-                className="border-s-2 border-primary ps-2.5 whitespace-pre-wrap"
-                style={{ borderInlineStartColor: item.color || undefined }}
+          <Fragment key={item.id}>
+            {showChapterHeading ? (
+              <li
+                role="presentation"
+                className={cn(
+                  'truncate px-2 text-xs font-medium text-muted-foreground',
+                  index > 0 ? 'pt-2.5 pb-0.5' : 'py-0.5',
+                )}
               >
-                {item.quote}
-              </span>
-              {item.note ? <span className="text-[13px] whitespace-pre-wrap text-muted-foreground">{item.note}</span> : null}
-            </button>
-          </li>
+                {chapterHeading}
+              </li>
+            ) : null}
+            <li
+              className={cn(
+                'flex min-w-0 items-start rounded-lg transition-colors',
+                active ? 'bg-accent text-primary' : 'bg-background hover:bg-muted',
+              )}
+            >
+              <button
+                ref={active ? activeRow : undefined}
+                type="button"
+                aria-current={active ? 'location' : undefined}
+                className="grid min-h-11 min-w-0 flex-1 cursor-pointer content-center gap-1 rounded-[inherit] px-3 py-2.5 text-start text-sm [overflow-wrap:anywhere]"
+                onClick={() => onPick ? onPick(excerpts, index) : onGo(item.locator)}
+              >
+                <span
+                  className="border-s-2 border-primary ps-2.5 whitespace-pre-wrap"
+                  style={{ borderInlineStartColor: item.color || undefined }}
+                >
+                  {item.quote}
+                </span>
+                {item.note ? <span className="text-[13px] whitespace-pre-wrap text-muted-foreground">{item.note}</span> : null}
+              </button>
+            </li>
+          </Fragment>
         )
       })}
     </ul>
@@ -251,9 +267,13 @@ function ReaderSidebarBody(props: Props) {
   const searchInBook = searchOpen && (tab === 'toc' || tab === 'bookmarks')
   const searchExcerpts = searchOpen && tab === 'excerpts'
   const term = query.trim().toLowerCase()
+  const orderedExcerpts = useMemo(() => sortExcerptsByBookOrder(props.excerpts), [props.excerpts])
   const shownExcerpts = searchExcerpts && term
-    ? props.excerpts.filter((item) => item.quote.toLowerCase().includes(term) || item.note?.toLowerCase().includes(term))
-    : props.excerpts
+    ? orderedExcerpts.filter((item) =>
+      item.quote.toLowerCase().includes(term)
+      || item.note?.toLowerCase().includes(term)
+      || excerptChapterTitle(item).toLowerCase().includes(term))
+    : orderedExcerpts
 
   useEffect(() => () => {
     if (!searchRequest.current) return

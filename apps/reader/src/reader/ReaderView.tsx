@@ -18,6 +18,7 @@ import { applyReadingFont, applyViewLayout, highlightDraw, labelOf, themeOf, use
 import { loadFoliate, openBookSource } from './bookSource'
 import { cacheExcerptChapters, excerptChapter } from './excerptChapters'
 import { createExcerptNav, reconcileExcerptNav, stepExcerptNav, type ExcerptNavState } from './excerptNav'
+import { sortExcerptsByBookOrder } from '../lib/excerptOrder'
 import { resolveReaderBackAction } from './readerBack'
 import { normalizeSelectionRange } from './selectionRange'
 import { normalizeSelectedText } from './selectionText'
@@ -226,9 +227,10 @@ export function ReaderView({
     if (revision !== marksRevision.current) return
     setBookmarks(nextBookmarks)
     if (excerptsRef.current !== previousExcerpts) return
-    setExcerpts(nextExcerpts)
-    excerptsRef.current = nextExcerpts
-    setExcerptNav((current) => reconcileExcerptNav(current, nextExcerpts))
+    const orderedExcerpts = sortExcerptsByBookOrder(nextExcerpts)
+    setExcerpts(orderedExcerpts)
+    excerptsRef.current = orderedExcerpts
+    setExcerptNav((current) => reconcileExcerptNav(current, orderedExcerpts))
     if (viewRef.current) paintHighlights(viewRef.current)
   }, [book.id, paintHighlights])
 
@@ -653,11 +655,13 @@ export function ReaderView({
       await view.open(source)
       if (cancelled) return
       setFixedLayout(!!view.isFixedLayout)
-      if (loaded.edgeEverEnabled) {
-        void api.listExcerpts(book.id)
-          .then((items) => { if (!cancelled) return cacheExcerptChapters(reader, book.id, items) })
-          .catch(console.warn)
-      }
+      void api.listExcerpts(book.id)
+        .then(async (items) => {
+          if (cancelled) return
+          const updated = await cacheExcerptChapters(reader, book.id, items)
+          if (updated && !cancelled) await reloadMarks()
+        })
+        .catch(console.warn)
       applyViewLayout(view, loaded, mobile)
       const metaTitle = view.book?.metadata?.title
       if (typeof metaTitle === 'string' && metaTitle.trim()) setTitle(metaTitle)
@@ -872,7 +876,10 @@ export function ReaderView({
         saved = { ...input, id, createdAt: new Date().toISOString() }
       }
       if (viewRef.current !== view) return true
-      const next = [saved, ...excerptsRef.current.filter((item) => item.id !== saved.id)]
+      const next = sortExcerptsByBookOrder([
+        saved,
+        ...excerptsRef.current.filter((item) => item.id !== saved.id),
+      ])
       excerptsRef.current = next
       setExcerpts(next)
       if (selectionRef.current?.cfi === selected.cfi) view?.deselect()
