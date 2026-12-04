@@ -1,5 +1,6 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  ArrowUpDown,
   BookOpen,
   ChevronLeft,
   ChevronRight,
@@ -61,11 +62,18 @@ import {
 import {
   excerptDate,
   excerptExportContent,
-  excerptTimestamp,
   safeExportFilename,
   type BookExcerptDocument,
   type ExcerptExportFormat,
 } from './exportExcerpts'
+import {
+  buildBookSummaries,
+  filterBookSummaries,
+  matchesExcerptContent,
+  sliceDocumentsByLimit,
+  type BookSortOrder,
+  type BookSummary,
+} from './notesModel'
 import { saveTextExport } from './saveExport'
 import { QuoteShareDialog, type QuoteCardData } from './QuoteShareDialog'
 import { createExcerptNav, type ExcerptNavState } from '../reader/excerptNav'
@@ -76,18 +84,9 @@ type Props = {
   onOpenBook: (bookId: string, locator?: string, excerptNav?: ExcerptNavState | null) => void
 }
 
+type Scope = string | null
 type SortOrder = ExcerptSortOrder
 type NoteFilter = 'all' | 'with-note'
-
-type BookSummary = {
-  bookId: string
-  title: string
-  author?: string | null
-  book?: Book
-  totalCount: number
-  noteCount: number
-  latestAt: number
-}
 
 type EditingState = {
   id: string
@@ -97,14 +96,42 @@ type EditingState = {
 }
 
 const DEFAULT_COLOR = DEFAULT_HIGHLIGHT_COLOR
+const EXCERPT_PAGE_SIZE = 80
 
-function BookMiniCover({ book, size = 'sm' }: { book?: Book; size?: 'xs' | 'sm' | 'md' }) {
+function useIsDesktopLayout(): boolean {
+  const [desktop, setDesktop] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 768px)').matches
+      : true,
+  )
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const media = window.matchMedia('(min-width: 768px)')
+    const onChange = (event: MediaQueryListEvent) => setDesktop(event.matches)
+    setDesktop(media.matches)
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
+  }, [])
+
+  return desktop
+}
+
+function BookMiniCover({
+  book,
+  size = 'sm',
+}: {
+  book?: Book
+  size?: 'xs' | 'sm' | 'list' | 'md'
+}) {
   const sizeClass =
     size === 'md'
       ? 'h-16 w-11 rounded-md shadow-xs'
-      : size === 'xs'
-        ? 'h-7 w-5 rounded-[2px]'
-        : 'h-10 w-7 rounded-[3px] shadow-2xs'
+      : size === 'list'
+        ? 'h-14 w-10 rounded-[5px] shadow-2xs'
+        : size === 'xs'
+          ? 'h-7 w-5 rounded-[2px]'
+          : 'h-10 w-7 rounded-[3px] shadow-2xs'
 
   if (!book) {
     return (
@@ -114,7 +141,7 @@ function BookMiniCover({ book, size = 'sm' }: { book?: Book; size?: 'xs' | 'sm' 
           'grid shrink-0 place-items-center bg-muted text-muted-foreground ring-1 ring-inset ring-border/60',
         )}
       >
-        <BookOpen className={size === 'xs' ? 'size-3' : 'size-3.5'} />
+        <BookOpen className={size === 'xs' ? 'size-3' : size === 'list' ? 'size-4' : 'size-3.5'} />
       </div>
     )
   }
@@ -132,25 +159,58 @@ function BookMiniCover({ book, size = 'sm' }: { book?: Book; size?: 'xs' | 'sm' 
 }
 
 export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }: Props) {
+  const isDesktop = useIsDesktopLayout()
+  const mainRef = useRef<HTMLElement>(null)
+  const desktopContentRef = useRef<HTMLDivElement>(null)
+  const bookListScrollTopRef = useRef(0)
+
   const [initialExcerpts] = useState(() => readCachedExcerpts())
   const [items, setItems] = useState<Excerpt[]>(() => initialExcerpts ?? [])
   const [books, setBooks] = useState<Book[]>(() => readLibrarySnapshot()?.books ?? [])
   const [loaded, setLoaded] = useState(() => initialExcerpts !== null)
   const [query, setQuery] = useState('')
-  const [selectedBookId, setSelectedBookIdState] = useState<string>(initialBookId ?? 'all')
-  const setSelectedBookId = (next: string) => {
-    setSelectedBookIdState(next)
-    onSelectedBookChange?.(next === 'all' ? undefined : next)
-  }
+  const [sidebarBookQuery, setSidebarBookQuery] = useState('')
+  const [bookSortOrder, setBookSortOrder] = useState<BookSortOrder>('recent')
+  const [selectedScope, setSelectedScopeState] = useState<Scope>(initialBookId ?? null)
   const [selectedColor, setSelectedColor] = useState<string>('all')
   const [noteFilter, setNoteFilter] = useState<NoteFilter>('all')
   const [sortOrder, setSortOrder] = useState<SortOrder>('book')
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [visibleLimit, setVisibleLimit] = useState(EXCERPT_PAGE_SIZE)
   const [exporting, setExporting] = useState(false)
   const [savingEdit, setSavingEdit] = useState(false)
   const [editing, setEditing] = useState<EditingState | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Excerpt | null>(null)
   const [sharingQuote, setSharingQuote] = useState<QuoteCardData | null>(null)
+
+  const getMobileScrollContainer = () => mainRef.current?.parentElement ?? null
+
+  const setSelectedScope = (next: Scope, options?: { clearQuery?: boolean }) => {
+    const previous = selectedScope
+    if (!isDesktop) {
+      const container = getMobileScrollContainer()
+      if (previous === null && next !== null && container) {
+        bookListScrollTopRef.current = container.scrollTop
+        requestAnimationFrame(() => {
+          container.scrollTop = 0
+        })
+      } else if (previous !== null && next === null && container) {
+        const savedScrollTop = bookListScrollTopRef.current
+        requestAnimationFrame(() => {
+          container.scrollTop = savedScrollTop
+        })
+      }
+    } else if (desktopContentRef.current && previous !== next) {
+      desktopContentRef.current.scrollTop = 0
+    }
+
+    if (options?.clearQuery) {
+      setQuery('')
+      setFiltersOpen(false)
+    }
+    setSelectedScopeState(next)
+    onSelectedBookChange?.(next ?? undefined)
+  }
 
   const reload = async (forceBooks = true) => {
     const [nextItems, nextBooks] = await Promise.all([
@@ -163,8 +223,12 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
   }
 
   useEffect(() => {
-    setSelectedBookIdState(initialBookId ?? 'all')
+    setSelectedScopeState(initialBookId ?? null)
   }, [initialBookId])
+
+  useEffect(() => {
+    setVisibleLimit(EXCERPT_PAGE_SIZE)
+  }, [selectedScope, query, selectedColor, noteFilter, sortOrder])
 
   useEffect(() => {
     let active = true
@@ -189,50 +253,37 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
 
   const booksById = useMemo(() => new Map(books.map((book) => [book.id, book])), [books])
 
-  const bookSummaries = useMemo<BookSummary[]>(() => {
-    const grouped = new Map<string, Excerpt[]>()
-    for (const item of items) {
-      const list = grouped.get(item.bookId)
-      if (list) list.push(item)
-      else grouped.set(item.bookId, [item])
-    }
-    return [...grouped.entries()]
-      .map(([bookId, excerpts]) => {
-        const book = booksById.get(bookId)
-        let noteCount = 0
-        let latestAt = 0
-        for (const excerpt of excerpts) {
-          if (excerpt.note?.trim()) noteCount += 1
-          const ts = excerptTimestamp(excerpt.createdAt)
-          if (ts > latestAt) latestAt = ts
-        }
-        return {
-          bookId,
-          title: book?.title ?? excerpts[0]?.bookTitle ?? '未命名书籍',
-          author: book?.author,
-          book,
-          totalCount: excerpts.length,
-          noteCount,
-          latestAt,
-        }
-      })
-      .sort((a, b) => b.latestAt - a.latestAt || a.title.localeCompare(b.title, 'zh'))
-  }, [items, booksById])
+  const bookSummaries = useMemo<BookSummary[]>(
+    () => buildBookSummaries(items, booksById, bookSortOrder),
+    [items, booksById, bookSortOrder],
+  )
 
   const summaryById = useMemo(
     () => new Map(bookSummaries.map((summary) => [summary.bookId, summary])),
     [bookSummaries],
   )
 
-  const selectedBook = selectedBookId !== 'all' ? booksById.get(selectedBookId) : undefined
-  const effectiveBookId =
-    selectedBookId !== 'all' && (summaryById.has(selectedBookId) || Boolean(selectedBook))
-      ? selectedBookId
-      : 'all'
+  const sidebarBooks = useMemo(
+    () => filterBookSummaries(bookSummaries, sidebarBookQuery),
+    [bookSummaries, sidebarBookQuery],
+  )
+
+  const selectedBook =
+    selectedScope && selectedScope !== 'all' ? booksById.get(selectedScope) : undefined
+  const effectiveScope: Scope =
+    selectedScope === 'all'
+      ? 'all'
+      : selectedScope && (summaryById.has(selectedScope) || Boolean(selectedBook))
+        ? selectedScope
+        : null
+
+  const activeBookId = effectiveScope && effectiveScope !== 'all' ? effectiveScope : null
+  const showingMobileBookList = !isDesktop && effectiveScope === null
+
   const activeSummary: BookSummary | null =
-    effectiveBookId === 'all'
+    !activeBookId
       ? null
-      : (summaryById.get(effectiveBookId) ??
+      : (summaryById.get(activeBookId) ??
         (selectedBook
           ? {
               bookId: selectedBook.id,
@@ -242,21 +293,35 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
               totalCount: 0,
               noteCount: 0,
               latestAt: 0,
+              latestDate: '',
             }
           : null))
 
   const filtersActive =
     selectedColor !== 'all' || noteFilter !== 'all' || sortOrder !== 'book'
 
-  const hasSearchOrFilters = Boolean(query.trim()) || selectedColor !== 'all' || noteFilter !== 'all'
+  const hasSearchOrFilters =
+    Boolean(query.trim()) || selectedColor !== 'all' || noteFilter !== 'all'
+
+  const normalizedQuery = query.trim().toLowerCase()
+
+  const mobileSearchBooks = useMemo(
+    () => (showingMobileBookList && normalizedQuery ? filterBookSummaries(bookSummaries, query) : []),
+    [showingMobileBookList, normalizedQuery, bookSummaries, query],
+  )
 
   const visible = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase()
+    if (showingMobileBookList && !normalizedQuery) return []
     return items.filter((item) => {
-      if (effectiveBookId !== 'all' && item.bookId !== effectiveBookId) return false
-      if (selectedColor !== 'all' && (item.color || DEFAULT_COLOR) !== selectedColor) return false
-      if (noteFilter === 'with-note' && !item.note?.trim()) return false
+      if (activeBookId && item.bookId !== activeBookId) return false
+      if (!showingMobileBookList) {
+        if (selectedColor !== 'all' && (item.color || DEFAULT_COLOR) !== selectedColor) return false
+        if (noteFilter === 'with-note' && !item.note?.trim()) return false
+      }
       if (!normalizedQuery) return true
+      if (showingMobileBookList) {
+        return matchesExcerptContent(item, normalizedQuery)
+      }
       const book = booksById.get(item.bookId)
       const haystack = [
         item.quote,
@@ -269,7 +334,15 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
         .toLowerCase()
       return haystack.includes(normalizedQuery)
     })
-  }, [items, effectiveBookId, selectedColor, noteFilter, query, booksById])
+  }, [
+    showingMobileBookList,
+    normalizedQuery,
+    items,
+    activeBookId,
+    selectedColor,
+    noteFilter,
+    booksById,
+  ])
 
   const documents = useMemo<BookExcerptDocument[]>(() => {
     const grouped = new Map<string, Excerpt[]>()
@@ -300,6 +373,11 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
         return bTime - aTime || a.title.localeCompare(b.title, 'zh')
       })
   }, [visible, sortOrder, summaryById])
+
+  const slicedDocuments = useMemo(
+    () => sliceDocumentsByLimit(documents, visibleLimit),
+    [documents, visibleLimit],
+  )
 
   const allDocumentsForBook = (bookId?: string): BookExcerptDocument[] => {
     const source = bookId ? items.filter((item) => item.bookId === bookId) : items
@@ -408,13 +486,13 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
 
   const exportTargetDocs = activeSummary
     ? allDocumentsForBook(activeSummary.bookId)
-    : hasSearchOrFilters
+    : !showingMobileBookList && hasSearchOrFilters
       ? documents
       : allDocumentsForBook()
 
   const exportMenuLabel = activeSummary
     ? '本书'
-    : hasSearchOrFilters
+    : !showingMobileBookList && hasSearchOrFilters
       ? '当前筛选'
       : '全部'
 
@@ -422,23 +500,26 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
     return (
       <main
         aria-busy="true"
-        aria-label="正在加载笔记"
-        className="mx-auto max-w-5xl space-y-5 px-5 pt-4 pb-10 md:px-8 md:pt-5"
+        aria-label="正在加载书摘"
+        className="mx-auto max-w-5xl space-y-5 px-4 pt-4 pb-10 md:px-8 md:pt-5"
       >
         <header className="mb-4">
           <h1 className="font-heading text-2xl font-semibold tracking-tight md:text-[1.75rem]">
-            笔记
+            书摘
           </h1>
         </header>
         <div className="grid gap-4 md:grid-cols-[240px_minmax(0,1fr)]">
           <div className="hidden space-y-2.5 md:block" aria-hidden="true">
-            {Array.from({ length: 4 }, (_, index) => (
+            {Array.from({ length: 6 }, (_, index) => (
               <Skeleton key={index} className="h-14 w-full rounded-xl bg-muted/65" />
             ))}
           </div>
           <div className="space-y-3" aria-hidden="true">
-            {Array.from({ length: 4 }, (_, index) => (
-              <Skeleton key={index} className="h-28 w-full rounded-2xl bg-muted/65" />
+            {Array.from({ length: 5 }, (_, index) => (
+              <Skeleton
+                key={index}
+                className="h-20 w-full rounded-2xl bg-muted/65 md:h-28"
+              />
             ))}
           </div>
         </div>
@@ -450,7 +531,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
     return (
       <main className="mx-auto flex min-h-full max-w-3xl flex-col px-4 pt-4 pb-8">
         <header className="mb-4">
-          <h1 className="font-heading text-2xl">笔记</h1>
+          <h1 className="font-heading text-2xl font-semibold tracking-tight">书摘</h1>
         </header>
         <div className="flex flex-1 flex-col items-center justify-center px-4 py-16 text-center">
           <div className="mb-4 flex size-16 items-center justify-center rounded-2xl bg-muted/60 text-muted-foreground shadow-inner">
@@ -484,574 +565,799 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
     </DropdownMenu>
   )
 
-  return (
-    <main className="flex min-h-full flex-col md:h-full md:flex-row md:overflow-hidden">
-      {/* Desktop Book Sidebar */}
-      <aside
-        aria-label="按书籍浏览笔记"
-        className="hidden md:flex md:w-64 lg:w-72 shrink-0 flex-col border-r border-border/55 bg-sidebar/45"
-      >
-        <div className="px-4 pt-5 pb-3">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">笔记</h1>
-          <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-            {bookSummaries.length} 本书 · {items.length} 条书摘
-          </p>
-        </div>
-
-        <nav className="flex-1 overflow-y-auto px-2.5 pb-4">
-          <button
-            type="button"
-            onClick={() => setSelectedBookId('all')}
-            aria-current={effectiveBookId === 'all' ? 'true' : undefined}
-            className={cn(
-              'flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors cursor-pointer',
-              effectiveBookId === 'all'
-                ? 'bg-accent text-accent-foreground font-medium'
-                : 'text-foreground/85 hover:bg-muted/60',
-            )}
-          >
-            <div className="grid h-10 w-7 shrink-0 place-items-center rounded-[3px] bg-muted/80 text-muted-foreground ring-1 ring-inset ring-border/60">
-              <Layers className="size-3.5" />
+  const renderBookListRows = (list: BookSummary[], clearQueryOnOpen = false) => (
+    <div className="divide-y divide-border/45 overflow-hidden rounded-2xl border border-border/55 bg-card/85 shadow-2xs">
+      {list.map((summary) => (
+        <button
+          key={summary.bookId}
+          type="button"
+          onClick={() => setSelectedScope(summary.bookId, { clearQuery: clearQueryOnOpen })}
+          className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-muted/35 active:bg-muted/50 cursor-pointer"
+        >
+          <BookMiniCover book={summary.book} size="list" />
+          <div className="min-w-0 flex-1">
+            <div className="line-clamp-2 font-heading text-[15px] font-semibold leading-snug text-foreground">
+              {summary.title}
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm">全部笔记</div>
-              <div className="text-[11px] text-muted-foreground tabular-nums">
-                {bookSummaries.length} 本书
-              </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+              {summary.author ? (
+                <>
+                  <span className="max-w-36 truncate">{summary.author}</span>
+                  <span aria-hidden="true">·</span>
+                </>
+              ) : null}
+              <span>{summary.totalCount} 条书摘</span>
+              {summary.noteCount > 0 ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{summary.noteCount} 条笔记</span>
+                </>
+              ) : null}
+              {summary.latestDate ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{summary.latestDate}</span>
+                </>
+              ) : null}
             </div>
-            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-              {items.length}
-            </span>
-          </button>
-
-          <div className="mt-4 mb-1.5 px-2.5 text-[11px] font-medium text-muted-foreground">
-            书籍 ({bookSummaries.length})
           </div>
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground/55" />
+        </button>
+      ))}
+    </div>
+  )
 
-          <ul className="space-y-1">
-            {bookSummaries.map((summary) => {
-              const active = effectiveBookId === summary.bookId
-              return (
-                <li key={summary.bookId}>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedBookId(summary.bookId)}
-                    aria-current={active ? 'true' : undefined}
-                    className={cn(
-                      'flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors cursor-pointer',
-                      active
-                        ? 'bg-accent text-accent-foreground font-medium'
-                        : 'text-foreground/85 hover:bg-muted/60',
-                    )}
-                  >
-                    <BookMiniCover book={summary.book} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm leading-snug">{summary.title}</div>
-                      <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                        {summary.author || (summary.noteCount > 0 ? `${summary.noteCount} 条想法` : '书摘')}
-                      </div>
-                    </div>
-                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                      {summary.totalCount}
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </nav>
-      </aside>
+  const renderExcerptSections = (showBookHeaders: boolean, clearQueryOnBookOpen = false) => (
+    <div className="space-y-7">
+      {slicedDocuments.items.map(({ document, visibleExcerpts }) => {
+        const summary = summaryById.get(document.bookId)
+        const hasBook = Boolean(summary?.book)
+        const groupByChapter =
+          sortOrder === 'book' &&
+          visibleExcerpts.some((item) => Boolean(excerptChapterTitle(item)))
 
-      {/* Main Notebook Content */}
-      <div className="min-w-0 flex-1 md:overflow-y-auto">
-        <div className="mx-auto max-w-3xl px-4 pt-4 pb-12 md:px-8 md:pt-6">
-          {/* Header */}
-          {activeSummary ? (
-            <header className="mb-5">
-              <div className="mb-2 md:hidden">
-                <Button
+        return (
+          <section key={document.bookId}>
+            {showBookHeaders ? (
+              <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
+                <button
                   type="button"
-                  size="xs"
-                  variant="ghost"
-                  className="-ml-2 text-muted-foreground"
-                  onClick={() => setSelectedBookId('all')}
+                  onClick={() =>
+                    setSelectedScope(document.bookId, { clearQuery: clearQueryOnBookOpen })
+                  }
+                  className="group/book flex min-w-0 items-center gap-2.5 text-left cursor-pointer"
                 >
-                  <ChevronLeft className="size-3.5" />
-                  全部笔记
-                </Button>
-              </div>
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex min-w-0 items-center gap-3.5">
-                  <BookMiniCover book={activeSummary.book} size="md" />
-                  <div className="min-w-0">
-                    <h2 className="font-heading text-xl font-semibold leading-snug break-words">
-                      {activeSummary.title}
-                    </h2>
-                    <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-                      {activeSummary.author ? `${activeSummary.author} · ` : ''}
-                      {activeSummary.totalCount} 条书摘
-                      {activeSummary.noteCount > 0 ? ` · ${activeSummary.noteCount} 条笔记` : ''}
-                    </p>
+                  <BookMiniCover book={summary?.book} size="xs" />
+                  <div className="flex min-w-0 items-baseline gap-1.5">
+                    <h3 className="truncate font-heading text-sm font-semibold transition-colors group-hover/book:text-primary">
+                      {document.title}
+                    </h3>
+                    {document.author ? (
+                      <span className="hidden truncate text-xs text-muted-foreground sm:inline">
+                        · {document.author}
+                      </span>
+                    ) : null}
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                      ({document.excerpts.length})
+                    </span>
                   </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  {activeSummary.book ? (
+                  <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60 transition-transform group-hover/book:translate-x-0.5 group-hover/book:text-primary" />
+                </button>
+
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
                     <Button
                       type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => onOpenBook(activeSummary.bookId)}
+                      size="icon-xs"
+                      variant="ghost"
+                      className="shrink-0 text-muted-foreground hover:text-foreground"
+                      aria-label={`《${document.title}》更多操作`}
                     >
-                      <BookOpen className="size-3.5" />
-                      <span className="hidden sm:inline">打开书籍</span>
+                      <MoreHorizontal className="size-3.5" />
                     </Button>
-                  ) : null}
-                  {exportMenu}
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-40">
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        setSelectedScope(document.bookId, { clearQuery: clearQueryOnBookOpen })
+                      }
+                    >
+                      仅看本书书摘
+                    </DropdownMenuItem>
+                    {hasBook ? (
+                      <DropdownMenuItem onSelect={() => onOpenBook(document.bookId)}>
+                        <BookOpen />
+                        打开书籍
+                      </DropdownMenuItem>
+                    ) : null}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      disabled={exporting}
+                      onSelect={() => void exportDocuments([document], 'markdown')}
+                    >
+                      <Download />
+                      导出 Markdown
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={exporting}
+                      onSelect={() => void exportDocuments([document], 'txt')}
+                    >
+                      <Download />
+                      导出 TXT
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            ) : null}
+
+            <div className="divide-y divide-border/45 overflow-hidden rounded-2xl border border-border/55 bg-card/85 shadow-2xs">
+              {visibleExcerpts.map((item, index) => {
+                const chapterTitle = excerptChapterTitle(item)
+                const groupKey = excerptChapterGroupKey(item)
+                const previousKey =
+                  index > 0 ? excerptChapterGroupKey(visibleExcerpts[index - 1]) : null
+                const showChapterHeading =
+                  groupByChapter && (index === 0 || groupKey !== previousKey)
+                return (
+                  <Fragment key={item.id}>
+                    {showChapterHeading ? (
+                      <div className="bg-muted/35 px-5 py-2 text-xs font-medium text-muted-foreground sm:px-6">
+                        {chapterTitle || '未分章'}
+                      </div>
+                    ) : null}
+                    <article className="group px-5 py-5 transition-colors hover:bg-muted/25 sm:px-6">
+                      <div className="flex gap-3.5">
+                        <span
+                          aria-hidden="true"
+                          className="my-1 w-[3px] shrink-0 rounded-full"
+                          style={{ backgroundColor: item.color || 'var(--highlight-gold)' }}
+                        />
+                        <blockquote className="min-w-0 flex-1 font-serif text-[15.5px] leading-[1.8] text-foreground whitespace-pre-wrap break-words">
+                          {item.quote}
+                        </blockquote>
+                      </div>
+
+                      {item.note ? (
+                        <p className="mt-3 ml-4 rounded-xl border border-border/40 bg-muted/35 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-foreground/85 whitespace-pre-wrap break-words">
+                          {item.note}
+                        </p>
+                      ) : null}
+
+                      <div className="mt-3 ml-4 flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+                          {!groupByChapter && chapterTitle ? (
+                            <>
+                              <span className="truncate">{chapterTitle}</span>
+                              <span aria-hidden="true">·</span>
+                            </>
+                          ) : null}
+                          <time className="shrink-0 tabular-nums">
+                            {excerptDate(item.createdAt)}
+                          </time>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-0.5 md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+                          {hasBook ? (
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant="ghost"
+                              className="text-muted-foreground hover:text-foreground"
+                              onClick={() =>
+                                onOpenBook(
+                                  item.bookId,
+                                  item.locator,
+                                  createExcerptNav(document.excerpts, index, 'close'),
+                                )
+                              }
+                            >
+                              <BookOpen className="size-3" />
+                              定位
+                            </Button>
+                          ) : null}
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                type="button"
+                                size="icon-xs"
+                                variant="ghost"
+                                className="text-muted-foreground hover:text-foreground"
+                                aria-label="书摘操作"
+                              >
+                                <MoreHorizontal className="size-3.5" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-36">
+                              <DropdownMenuItem onSelect={() => openEditor(item)}>
+                                <Pencil />
+                                编辑
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => void copyExcerpt(item)}>
+                                <Copy />
+                                复制
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onSelect={() =>
+                                  setSharingQuote({
+                                    quote: item.quote,
+                                    note: item.note,
+                                    bookTitle: document.title,
+                                    author: document.author,
+                                    chapter: item.chapter?.title,
+                                    color: item.color || DEFAULT_COLOR,
+                                  })
+                                }
+                              >
+                                <ImageIcon />
+                                金句分享卡
+                              </DropdownMenuItem>
+                              {hasBook ? (
+                                <DropdownMenuItem
+                                  onSelect={() =>
+                                    onOpenBook(
+                                      item.bookId,
+                                      item.locator,
+                                      createExcerptNav(document.excerpts, index, 'close'),
+                                    )
+                                  }
+                                >
+                                  <BookOpen />
+                                  定位阅读
+                                </DropdownMenuItem>
+                              ) : null}
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                variant="destructive"
+                                onSelect={() => setDeleteTarget(item)}
+                              >
+                                <Trash2 />
+                                删除
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      </div>
+                    </article>
+                  </Fragment>
+                )
+              })}
+            </div>
+          </section>
+        )
+      })}
+
+      {slicedDocuments.remainingCount > 0 ? (
+        <div className="flex justify-center pt-1">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="rounded-full px-5"
+            onClick={() => setVisibleLimit((limit) => limit + EXCERPT_PAGE_SIZE)}
+          >
+            加载更多（还有 {slicedDocuments.remainingCount} 条）
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  )
+
+  return (
+    <main
+      ref={mainRef}
+      className="flex min-h-full flex-col md:h-full md:flex-row md:overflow-hidden"
+    >
+      {/* Desktop Book Sidebar */}
+      {isDesktop ? (
+        <aside
+          aria-label="按书籍浏览书摘"
+          className="flex w-64 shrink-0 flex-col border-r border-border/55 bg-sidebar/45 lg:w-72"
+        >
+          <div className="px-4 pt-5 pb-3">
+            <h1 className="font-heading text-2xl font-semibold tracking-tight">书摘</h1>
+            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+              {bookSummaries.length} 本书 · {items.length} 条书摘
+            </p>
+            {bookSummaries.length > 5 ? (
+              <div className="relative mt-3">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground/75" />
+                <Input
+                  className="h-8 rounded-lg border-border/60 bg-background/70 pr-7 pl-8 text-xs shadow-none"
+                  value={sidebarBookQuery}
+                  onChange={(event) => setSidebarBookQuery(event.target.value)}
+                  placeholder="筛选书籍…"
+                  aria-label="筛选书籍"
+                />
+                {sidebarBookQuery ? (
+                  <button
+                    type="button"
+                    aria-label="清空书籍筛选"
+                    onClick={() => setSidebarBookQuery('')}
+                    className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="size-3" />
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+
+          <nav className="flex-1 overflow-y-auto px-2.5 pb-4">
+            <button
+              type="button"
+              onClick={() => setSelectedScope('all', { clearQuery: Boolean(activeBookId) })}
+              aria-current={!activeBookId ? 'true' : undefined}
+              className={cn(
+                'flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors cursor-pointer',
+                !activeBookId
+                  ? 'bg-accent font-medium text-accent-foreground'
+                  : 'text-foreground/85 hover:bg-muted/60',
+              )}
+            >
+              <div className="grid h-10 w-7 shrink-0 place-items-center rounded-[3px] bg-muted/80 text-muted-foreground ring-1 ring-inset ring-border/60">
+                <Layers className="size-3.5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm">全部书摘</div>
+                <div className="text-[11px] text-muted-foreground tabular-nums">
+                  {bookSummaries.length} 本书
                 </div>
               </div>
-            </header>
-          ) : (
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                {items.length}
+              </span>
+            </button>
+
+            <div className="mt-4 mb-1.5 flex items-center justify-between gap-2 px-2.5">
+              <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
+                书籍 ({sidebarBooks.length})
+              </span>
+              <Select
+                value={bookSortOrder}
+                onValueChange={(value) => setBookSortOrder(value as BookSortOrder)}
+              >
+                <SelectTrigger
+                  className="h-6 w-auto gap-1 border-transparent bg-transparent px-1.5 text-[11px] text-muted-foreground shadow-none hover:bg-muted/60 hover:text-foreground"
+                  aria-label="书籍排序方式"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectItem value="recent">最近更新</SelectItem>
+                  <SelectItem value="count">书摘最多</SelectItem>
+                  <SelectItem value="title">按书名</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {sidebarBooks.length === 0 ? (
+              <p className="px-2.5 py-6 text-center text-xs text-muted-foreground">
+                没有匹配的书籍
+              </p>
+            ) : (
+              <ul className="space-y-1">
+                {sidebarBooks.map((summary) => {
+                  const active = activeBookId === summary.bookId
+                  return (
+                    <li key={summary.bookId}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedScope(summary.bookId, {
+                            clearQuery: activeBookId !== summary.bookId,
+                          })
+                        }
+                        aria-current={active ? 'true' : undefined}
+                        className={cn(
+                          'flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors cursor-pointer',
+                          active
+                            ? 'bg-accent font-medium text-accent-foreground'
+                            : 'text-foreground/85 hover:bg-muted/60',
+                        )}
+                      >
+                        <BookMiniCover book={summary.book} size="sm" />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm leading-snug">{summary.title}</div>
+                          <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                            {summary.author ||
+                              (summary.noteCount > 0 ? `${summary.noteCount} 条想法` : '书摘')}
+                          </div>
+                        </div>
+                        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                          {summary.totalCount}
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </nav>
+        </aside>
+      ) : null}
+
+      {/* Mobile Book List Landing View */}
+      {showingMobileBookList ? (
+        <div className="min-w-0 flex-1">
+          <div className="mx-auto max-w-3xl px-4 pt-4 pb-12">
             <header className="mb-4 flex items-center justify-between gap-3">
               <div>
-                <h1 className="font-heading text-2xl md:hidden">笔记</h1>
-                <h2 className="hidden font-heading text-xl font-semibold md:block">全部笔记</h2>
-                <p className="mt-0.5 text-xs text-muted-foreground tabular-nums md:hidden">
+                <h1 className="font-heading text-2xl font-semibold tracking-tight">书摘</h1>
+                <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                   {bookSummaries.length} 本书 · {items.length} 条书摘
                 </p>
               </div>
               {exportMenu}
             </header>
-          )}
 
-          {/* Search & Filter Bar */}
-          <div className="mb-6 space-y-2.5">
-            <div className="flex items-center gap-2">
-              <div className="relative min-w-0 flex-1">
-                <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground/80" />
-                <Input
-                  className="h-9 rounded-full border-border/60 bg-card/85 pr-8 pl-8.5 text-sm shadow-2xs"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder={activeSummary ? '在当前书中搜索…' : '搜索书摘、笔记或书名…'}
-                  aria-label="搜索书摘和笔记"
-                />
-                {query ? (
-                  <button
-                    type="button"
-                    aria-label="清空搜索"
-                    onClick={() => setQuery('')}
-                    className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:text-foreground"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                ) : null}
-              </div>
-              <Button
-                type="button"
-                size="icon"
-                variant={filtersOpen || filtersActive ? 'secondary' : 'outline'}
-                className="relative size-9 shrink-0 rounded-full border-border/60 bg-card/85 shadow-2xs"
-                aria-expanded={filtersOpen}
-                aria-controls="notes-filters"
-                title="筛选与排序"
-                onClick={() => setFiltersOpen((open) => !open)}
-              >
-                <SlidersHorizontal className="size-3.5" />
-                <span className="sr-only">{filtersOpen ? '收起筛选' : '筛选与排序'}</span>
-                {filtersActive ? (
-                  <span
-                    className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-highlight-gold"
-                    aria-hidden
-                  />
-                ) : null}
-              </Button>
+            <div className="relative mb-4">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground/80" />
+              <Input
+                className="h-10 rounded-full border-border/60 bg-card/85 pr-9 pl-9.5 text-sm shadow-2xs"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="搜索书名、书摘或笔记…"
+                aria-label="搜索书名、书摘或笔记"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  aria-label="清空搜索"
+                  onClick={() => setQuery('')}
+                  className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-4" />
+                </button>
+              ) : null}
             </div>
 
-            {/* Mobile horizontal book switcher */}
-            {bookSummaries.length > 1 ? (
-              <div
-                aria-label="按书籍筛选"
-                className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:hidden"
-              >
-                <Button
-                  type="button"
-                  size="xs"
-                  variant={effectiveBookId === 'all' ? 'secondary' : 'outline'}
-                  className="shrink-0 rounded-full"
-                  onClick={() => setSelectedBookId('all')}
-                >
-                  全部 ({items.length})
-                </Button>
-                {bookSummaries.map((summary) => (
-                  <Button
-                    key={summary.bookId}
-                    type="button"
-                    size="xs"
-                    variant={effectiveBookId === summary.bookId ? 'secondary' : 'outline'}
-                    className="max-w-44 shrink-0 rounded-full"
-                    onClick={() => setSelectedBookId(summary.bookId)}
-                  >
-                    <span className="truncate">{summary.title}</span>
-                    <span className="text-muted-foreground tabular-nums">{summary.totalCount}</span>
+            {normalizedQuery ? (
+              mobileSearchBooks.length === 0 && documents.length === 0 ? (
+                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 px-4 py-16 text-center">
+                  <h2 className="mb-1 text-sm font-semibold">未找到匹配的书籍或书摘</h2>
+                  <p className="mb-4 max-w-xs text-xs leading-relaxed text-muted-foreground">
+                    换个关键词试试，或清空搜索返回书籍列表。
+                  </p>
+                  <Button type="button" size="sm" variant="outline" onClick={() => setQuery('')}>
+                    清除搜索
                   </Button>
-                ))}
-              </div>
-            ) : null}
-
-            {/* Collapsible Filter Strip */}
-            {filtersOpen ? (
-              <div
-                id="notes-filters"
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/70 bg-card/70 px-3 py-2.5"
-              >
-                <div className="flex flex-wrap items-center gap-3">
-                  <ToggleGroup
-                    type="single"
-                    variant="outline"
-                    size="sm"
-                    spacing={0}
-                    value={noteFilter}
-                    onValueChange={(value) => {
-                      if (value === 'all' || value === 'with-note') setNoteFilter(value)
-                    }}
-                    aria-label="筛选记录类型"
-                  >
-                    <ToggleGroupItem value="all" className="h-7 px-2.5 text-xs">
-                      全部
-                    </ToggleGroupItem>
-                    <ToggleGroupItem value="with-note" className="h-7 px-2.5 text-xs">
-                      仅有笔记
-                    </ToggleGroupItem>
-                  </ToggleGroup>
-
-                  <div className="flex items-center gap-1.5" role="group" aria-label="按高亮颜色筛选">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedColor('all')}
-                      aria-pressed={selectedColor === 'all'}
-                      title="全部颜色"
-                      className={cn(
-                        'h-6 rounded-full border px-2 text-[11px] transition-colors cursor-pointer',
-                        selectedColor === 'all'
-                          ? 'border-foreground/30 bg-secondary font-medium text-foreground'
-                          : 'border-border/70 text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      全部色
-                    </button>
-                    {HIGHLIGHT_COLORS.map(({ id, label }) => {
-                      const active = selectedColor === id
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          onClick={() => setSelectedColor(active ? 'all' : id)}
-                          aria-label={`${label}高亮`}
-                          aria-pressed={active}
-                          title={`${label}高亮`}
-                          className="grid size-6 place-items-center rounded-full transition-colors hover:bg-muted cursor-pointer"
-                        >
-                          <span
-                            className={cn(
-                              'block size-3.5 rounded-full transition-transform',
-                              active && 'scale-110 ring-2 ring-foreground ring-offset-2 ring-offset-card',
-                            )}
-                            style={{ backgroundColor: id }}
-                          />
-                        </button>
-                      )
-                    })}
-                  </div>
                 </div>
+              ) : (
+                <div className="space-y-6">
+                  {mobileSearchBooks.length > 0 ? (
+                    <section aria-label="相关书籍">
+                      <h2 className="mb-2 px-1 text-xs font-medium text-muted-foreground tabular-nums">
+                        相关书籍 ({mobileSearchBooks.length})
+                      </h2>
+                      {renderBookListRows(mobileSearchBooks, true)}
+                    </section>
+                  ) : null}
 
-                <div className="flex items-center gap-2">
-                  <Select value={sortOrder} onValueChange={(value) => setSortOrder(value as SortOrder)}>
-                    <SelectTrigger className="h-7 w-32 text-xs" aria-label="排序方式">
+                  {documents.length > 0 ? (
+                    <section aria-label="相关书摘">
+                      <h2 className="mb-2 px-1 text-xs font-medium text-muted-foreground tabular-nums">
+                        相关书摘 ({visible.length})
+                      </h2>
+                      {renderExcerptSections(true, true)}
+                    </section>
+                  ) : null}
+                </div>
+              )
+            ) : (
+              <div>
+                <div className="mb-2.5 flex items-center justify-between gap-2 px-0.5">
+                  <Select
+                    value={bookSortOrder}
+                    onValueChange={(value) => setBookSortOrder(value as BookSortOrder)}
+                  >
+                    <SelectTrigger
+                      className="h-8 w-auto gap-1.5 border-transparent bg-transparent px-1.5 text-xs font-medium text-muted-foreground shadow-none hover:bg-muted/60 hover:text-foreground"
+                      aria-label="书籍排序方式"
+                    >
+                      <ArrowUpDown className="size-3.5" />
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="book">按章节顺序</SelectItem>
-                      <SelectItem value="newest">最新优先</SelectItem>
-                      <SelectItem value="oldest">最早优先</SelectItem>
+                    <SelectContent align="start">
+                      <SelectItem value="recent">最近更新</SelectItem>
+                      <SelectItem value="count">书摘最多</SelectItem>
+                      <SelectItem value="title">按书名</SelectItem>
                     </SelectContent>
                   </Select>
-                  {filtersActive ? (
-                    <Button type="button" size="xs" variant="ghost" onClick={resetFilters}>
-                      重置
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            ) : hasSearchOrFilters ? (
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="tabular-nums">匹配 {visible.length} 条记录</span>
-                <Button type="button" size="xs" variant="ghost" onClick={resetFilters}>
-                  清除筛选
-                </Button>
-              </div>
-            ) : null}
-          </div>
 
-          {/* Excerpt List */}
-          {documents.length === 0 ? (
-            activeSummary && activeSummary.totalCount === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 px-4 py-16 text-center">
-                <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-muted/60 text-muted-foreground">
-                  <StickyNote className="size-6 stroke-[1.5]" />
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    className="gap-1 text-muted-foreground hover:text-foreground"
+                    onClick={() => setSelectedScope('all', { clearQuery: true })}
+                  >
+                    <Layers className="size-3.5" />
+                    全部书摘
+                    <ChevronRight className="size-3.5" />
+                  </Button>
                 </div>
-                <h3 className="mb-1 text-sm font-semibold">这本书还没有书摘与笔记</h3>
-                <p className="mb-4 max-w-xs text-xs leading-relaxed text-muted-foreground">
-                  打开书籍后选中文字，点击高亮或写批注，就会自动沉淀到这里。
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  {activeSummary.book ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => onOpenBook(activeSummary.bookId)}
-                    >
-                      <BookOpen className="size-3.5" />
-                      打开书籍
-                    </Button>
-                  ) : null}
-                  {items.length > 0 ? (
+
+                {renderBookListRows(bookSummaries, true)}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        /* Detail Content (Desktop Right Pane or Mobile Book / All-Excerpts Detail) */
+        <div ref={desktopContentRef} className="min-w-0 flex-1 md:overflow-y-auto">
+          <div className="mx-auto max-w-3xl px-4 pt-4 pb-12 md:px-8 md:pt-6">
+            {/* Mobile Top Back Bar */}
+            {!isDesktop ? (
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="-ml-2.5 h-8 gap-1 px-2 text-muted-foreground hover:text-foreground"
+                  onClick={() => setSelectedScope(null, { clearQuery: true })}
+                >
+                  <ChevronLeft className="size-4" />
+                  书摘
+                </Button>
+                <div className="flex shrink-0 items-center gap-2">
+                  {activeSummary?.book ? (
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => setSelectedBookId('all')}
+                      onClick={() => onOpenBook(activeSummary.bookId)}
                     >
-                      查看全部笔记
+                      <BookOpen className="size-3.5" />
+                      阅读
                     </Button>
                   ) : null}
+                  {exportMenu}
                 </div>
               </div>
+            ) : null}
+
+            {/* Header */}
+            {activeSummary ? (
+              <header className="mb-5">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <BookMiniCover book={activeSummary.book} size="md" />
+                    <div className="min-w-0">
+                      <h2 className="font-heading text-lg font-semibold leading-snug break-words sm:text-xl">
+                        {activeSummary.title}
+                      </h2>
+                      <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                        {activeSummary.author ? `${activeSummary.author} · ` : ''}
+                        {activeSummary.totalCount} 条书摘
+                        {activeSummary.noteCount > 0 ? ` · ${activeSummary.noteCount} 条笔记` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  {isDesktop ? (
+                    <div className="flex shrink-0 items-center gap-2">
+                      {activeSummary.book ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => onOpenBook(activeSummary.bookId)}
+                        >
+                          <BookOpen className="size-3.5" />
+                          打开书籍
+                        </Button>
+                      ) : null}
+                      {exportMenu}
+                    </div>
+                  ) : null}
+                </div>
+              </header>
             ) : (
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 px-4 py-16 text-center">
-                <h3 className="mb-1 text-sm font-semibold">未找到匹配的书摘</h3>
-                <p className="mb-4 max-w-xs text-xs leading-relaxed text-muted-foreground">
-                  换个关键词，或清除当前的筛选条件。
-                </p>
-                <Button type="button" size="sm" variant="outline" onClick={resetFilters}>
-                  清除筛选
+              <header className="mb-4 flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-heading text-xl font-semibold">全部书摘</h2>
+                  {!isDesktop ? (
+                    <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                      {bookSummaries.length} 本书 · {items.length} 条书摘
+                    </p>
+                  ) : null}
+                </div>
+                {isDesktop ? exportMenu : null}
+              </header>
+            )}
+
+            {/* Search & Filter Bar */}
+            <div className="mb-6 space-y-2.5">
+              <div className="flex items-center gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground/80" />
+                  <Input
+                    className="h-9 rounded-full border-border/60 bg-card/85 pr-8 pl-8.5 text-sm shadow-2xs"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder={activeSummary ? '在当前书中搜索…' : '搜索书摘、笔记或书名…'}
+                    aria-label="搜索书摘和笔记"
+                  />
+                  {query ? (
+                    <button
+                      type="button"
+                      aria-label="清空搜索"
+                      onClick={() => setQuery('')}
+                      className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  ) : null}
+                </div>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant={filtersOpen || filtersActive ? 'secondary' : 'outline'}
+                  className="relative size-9 shrink-0 rounded-full border-border/60 bg-card/85 shadow-2xs"
+                  aria-expanded={filtersOpen}
+                  aria-controls="notes-filters"
+                  title="筛选与排序"
+                  onClick={() => setFiltersOpen((open) => !open)}
+                >
+                  <SlidersHorizontal className="size-3.5" />
+                  <span className="sr-only">{filtersOpen ? '收起筛选' : '筛选与排序'}</span>
+                  {filtersActive ? (
+                    <span
+                      className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-highlight-gold"
+                      aria-hidden
+                    />
+                  ) : null}
                 </Button>
               </div>
-            )
-          ) : (
-            <div className="space-y-7">
-              {documents.map((document) => {
-                const summary = summaryById.get(document.bookId)
-                const hasBook = Boolean(summary?.book)
-                return (
-                  <section key={document.bookId}>
-                    {effectiveBookId === 'all' ? (
-                      <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedBookId(document.bookId)}
-                          className="group/book flex min-w-0 items-center gap-2.5 text-left cursor-pointer"
-                        >
-                          <BookMiniCover book={summary?.book} size="xs" />
-                          <div className="flex min-w-0 items-baseline gap-1.5">
-                            <h3 className="truncate font-heading text-sm font-semibold group-hover/book:text-primary transition-colors">
-                              {document.title}
-                            </h3>
-                            {document.author ? (
-                              <span className="hidden truncate text-xs text-muted-foreground sm:inline">
-                                · {document.author}
-                              </span>
-                            ) : null}
-                            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                              ({document.excerpts.length})
-                            </span>
-                          </div>
-                          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60 transition-transform group-hover/book:translate-x-0.5 group-hover/book:text-primary" />
-                        </button>
 
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              type="button"
-                              size="icon-xs"
-                              variant="ghost"
-                              className="shrink-0 text-muted-foreground hover:text-foreground"
-                              aria-label={`《${document.title}》更多操作`}
-                            >
-                              <MoreHorizontal className="size-3.5" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-40">
-                            <DropdownMenuItem onSelect={() => setSelectedBookId(document.bookId)}>
-                              仅看本书笔记
-                            </DropdownMenuItem>
-                            {hasBook ? (
-                              <DropdownMenuItem onSelect={() => onOpenBook(document.bookId)}>
-                                <BookOpen />
-                                打开书籍
-                              </DropdownMenuItem>
-                            ) : null}
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              disabled={exporting}
-                              onSelect={() => void exportDocuments([document], 'markdown')}
-                            >
-                              <Download />
-                              导出 Markdown
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              disabled={exporting}
-                              onSelect={() => void exportDocuments([document], 'txt')}
-                            >
-                              <Download />
-                              导出 TXT
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
+              {/* Collapsible Filter Strip */}
+              {filtersOpen ? (
+                <div
+                  id="notes-filters"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/70 bg-card/70 px-3 py-2.5"
+                >
+                  <div className="flex flex-wrap items-center gap-3">
+                    <ToggleGroup
+                      type="single"
+                      variant="outline"
+                      size="sm"
+                      spacing={0}
+                      value={noteFilter}
+                      onValueChange={(value) => {
+                        if (value === 'all' || value === 'with-note') setNoteFilter(value)
+                      }}
+                      aria-label="筛选记录类型"
+                    >
+                      <ToggleGroupItem value="all" className="h-7 px-2.5 text-xs">
+                        全部
+                      </ToggleGroupItem>
+                      <ToggleGroupItem value="with-note" className="h-7 px-2.5 text-xs">
+                        仅有笔记
+                      </ToggleGroupItem>
+                    </ToggleGroup>
+
+                    <div className="flex items-center gap-1.5" role="group" aria-label="按高亮颜色筛选">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedColor('all')}
+                        aria-pressed={selectedColor === 'all'}
+                        title="全部颜色"
+                        className={cn(
+                          'h-6 rounded-full border px-2 text-[11px] transition-colors cursor-pointer',
+                          selectedColor === 'all'
+                            ? 'border-foreground/30 bg-secondary font-medium text-foreground'
+                            : 'border-border/70 text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        全部色
+                      </button>
+                      {HIGHLIGHT_COLORS.map(({ id, label }) => {
+                        const active = selectedColor === id
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            onClick={() => setSelectedColor(active ? 'all' : id)}
+                            aria-label={`${label}高亮`}
+                            aria-pressed={active}
+                            title={`${label}高亮`}
+                            className="grid size-6 place-items-center rounded-full transition-colors hover:bg-muted cursor-pointer"
+                          >
+                            <span
+                              className={cn(
+                                'block size-3.5 rounded-full transition-transform',
+                                active &&
+                                  'scale-110 ring-2 ring-foreground ring-offset-2 ring-offset-card',
+                              )}
+                              style={{ backgroundColor: id }}
+                            />
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Select
+                      value={sortOrder}
+                      onValueChange={(value) => setSortOrder(value as SortOrder)}
+                    >
+                      <SelectTrigger className="h-7 w-32 text-xs" aria-label="排序方式">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="book">按章节顺序</SelectItem>
+                        <SelectItem value="newest">最新优先</SelectItem>
+                        <SelectItem value="oldest">最早优先</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {filtersActive ? (
+                      <Button type="button" size="xs" variant="ghost" onClick={resetFilters}>
+                        重置
+                      </Button>
                     ) : null}
-
-                    {(() => {
-                      const groupByChapter =
-                        sortOrder === 'book' &&
-                        document.excerpts.some((item) => Boolean(excerptChapterTitle(item)))
-                      return (
-                        <div className="divide-y divide-border/45 overflow-hidden rounded-2xl border border-border/55 bg-card/85 shadow-2xs">
-                          {document.excerpts.map((item, index) => {
-                            const chapterTitle = excerptChapterTitle(item)
-                            const groupKey = excerptChapterGroupKey(item)
-                            const previousKey =
-                              index > 0 ? excerptChapterGroupKey(document.excerpts[index - 1]) : null
-                            const showChapterHeading =
-                              groupByChapter && (index === 0 || groupKey !== previousKey)
-                            return (
-                              <Fragment key={item.id}>
-                                {showChapterHeading ? (
-                                  <div className="bg-muted/35 px-5 py-2 text-xs font-medium text-muted-foreground sm:px-6">
-                                    {chapterTitle || '未分章'}
-                                  </div>
-                                ) : null}
-                                <article className="group px-5 py-5 transition-colors hover:bg-muted/25 sm:px-6">
-                                  <div className="flex gap-3.5">
-                                    <span
-                                      aria-hidden="true"
-                                      className="my-1 w-[3px] shrink-0 rounded-full"
-                                      style={{ backgroundColor: item.color || 'var(--highlight-gold)' }}
-                                    />
-                                    <blockquote className="min-w-0 flex-1 font-serif text-[15.5px] leading-[1.8] text-foreground whitespace-pre-wrap break-words">
-                                      {item.quote}
-                                    </blockquote>
-                                  </div>
-
-                                  {item.note ? (
-                                    <p className="mt-3 ml-4 rounded-xl border border-border/40 bg-muted/35 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-foreground/85 whitespace-pre-wrap break-words">
-                                      {item.note}
-                                    </p>
-                                  ) : null}
-
-                                  <div className="mt-3 ml-4 flex items-center justify-between gap-2">
-                                    <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-                                      {!groupByChapter && chapterTitle ? (
-                                        <>
-                                          <span className="truncate">{chapterTitle}</span>
-                                          <span aria-hidden="true">·</span>
-                                        </>
-                                      ) : null}
-                                      <time className="shrink-0 tabular-nums">
-                                        {excerptDate(item.createdAt)}
-                                      </time>
-                                    </div>
-
-                                    <div className="flex shrink-0 items-center gap-0.5 md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100">
-                                      {hasBook ? (
-                                        <Button
-                                          type="button"
-                                          size="xs"
-                                          variant="ghost"
-                                          className="text-muted-foreground hover:text-foreground"
-                                          onClick={() => onOpenBook(
-                                            item.bookId,
-                                            item.locator,
-                                            createExcerptNav(document.excerpts, index, 'close'),
-                                          )}
-                                        >
-                                          <BookOpen className="size-3" />
-                                          定位
-                                        </Button>
-                                      ) : null}
-                                      <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                          <Button
-                                            type="button"
-                                            size="icon-xs"
-                                            variant="ghost"
-                                            className="text-muted-foreground hover:text-foreground"
-                                            aria-label="书摘操作"
-                                          >
-                                            <MoreHorizontal className="size-3.5" />
-                                          </Button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="end" className="w-36">
-                                          <DropdownMenuItem onSelect={() => openEditor(item)}>
-                                            <Pencil />
-                                            编辑
-                                          </DropdownMenuItem>
-                                          <DropdownMenuItem onSelect={() => void copyExcerpt(item)}>
-                                            <Copy />
-                                            复制
-                                          </DropdownMenuItem>
-                                          <DropdownMenuItem
-                                            onSelect={() =>
-                                              setSharingQuote({
-                                                quote: item.quote,
-                                                note: item.note,
-                                                bookTitle: document.title,
-                                                author: document.author,
-                                                chapter: item.chapter?.title,
-                                                color: item.color || DEFAULT_COLOR,
-                                              })
-                                            }
-                                          >
-                                            <ImageIcon />
-                                            金句分享卡
-                                          </DropdownMenuItem>
-                                          {hasBook ? (
-                                            <DropdownMenuItem
-                                              onSelect={() => onOpenBook(
-                                                item.bookId,
-                                                item.locator,
-                                                createExcerptNav(document.excerpts, index, 'close'),
-                                              )}
-                                            >
-                                              <BookOpen />
-                                              定位阅读
-                                            </DropdownMenuItem>
-                                          ) : null}
-                                          <DropdownMenuSeparator />
-                                          <DropdownMenuItem
-                                            variant="destructive"
-                                            onSelect={() => setDeleteTarget(item)}
-                                          >
-                                            <Trash2 />
-                                            删除
-                                          </DropdownMenuItem>
-                                        </DropdownMenuContent>
-                                      </DropdownMenu>
-                                    </div>
-                                  </div>
-                                </article>
-                              </Fragment>
-                            )
-                          })}
-                        </div>
-                      )
-                    })()}
-                  </section>
-                )
-              })}
+                  </div>
+                </div>
+              ) : hasSearchOrFilters ? (
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="tabular-nums">匹配 {visible.length} 条记录</span>
+                  <Button type="button" size="xs" variant="ghost" onClick={resetFilters}>
+                    清除筛选
+                  </Button>
+                </div>
+              ) : null}
             </div>
-          )}
+
+            {/* Excerpt List */}
+            {documents.length === 0 ? (
+              activeSummary && activeSummary.totalCount === 0 ? (
+                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 px-4 py-16 text-center">
+                  <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-muted/60 text-muted-foreground">
+                    <StickyNote className="size-6 stroke-[1.5]" />
+                  </div>
+                  <h3 className="mb-1 text-sm font-semibold">这本书还没有书摘与笔记</h3>
+                  <p className="mb-4 max-w-xs text-xs leading-relaxed text-muted-foreground">
+                    打开书籍后选中文字，点击高亮或写批注，就会自动沉淀到这里。
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {activeSummary.book ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => onOpenBook(activeSummary.bookId)}
+                      >
+                        <BookOpen className="size-3.5" />
+                        打开书籍
+                      </Button>
+                    ) : null}
+                    {items.length > 0 ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setSelectedScope(isDesktop ? 'all' : null, { clearQuery: true })}
+                      >
+                        {isDesktop ? '查看全部书摘' : '返回书籍列表'}
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 px-4 py-16 text-center">
+                  <h3 className="mb-1 text-sm font-semibold">未找到匹配的书摘</h3>
+                  <p className="mb-4 max-w-xs text-xs leading-relaxed text-muted-foreground">
+                    换个关键词，或清除当前的筛选条件。
+                  </p>
+                  <Button type="button" size="sm" variant="outline" onClick={resetFilters}>
+                    清除筛选
+                  </Button>
+                </div>
+              )
+            ) : (
+              renderExcerptSections(!activeBookId, true)
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Edit Excerpt Dialog */}
       <Dialog

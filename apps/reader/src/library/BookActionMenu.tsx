@@ -253,7 +253,7 @@ function BookMenuItems({
       <M.Group>
         <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onOpenNotes(book)}>
           <StickyNote className="size-4 text-muted-foreground" />
-          <span>查看本书笔记</span>
+          <span>查看本书书摘</span>
         </M.Item>
 
         <M.Sub>

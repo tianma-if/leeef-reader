@@ -39,7 +39,7 @@ type Tab = 'library' | 'notes' | 'stats' | 'ai' | 'settings'
 
 const tabs: { id: Tab; label: string; icon: typeof BookOpen }[] = [
   { id: 'library', label: '书架', icon: BookOpen },
-  { id: 'notes', label: '笔记', icon: StickyNote },
+  { id: 'notes', label: '书摘', icon: StickyNote },
   { id: 'stats', label: '统计', icon: BarChart3 },
   { id: 'ai', label: 'AI', icon: Bot },
   { id: 'settings', label: '设置', icon: Settings },
@@ -197,7 +197,7 @@ function App() {
           book={open}
           initialLocator={openLocator}
           initialExcerptNav={openExcerptNav}
-          backLabel={tab === 'notes' ? '笔记' : tab === 'stats' ? '统计' : '书架'}
+          backLabel={tab === 'notes' ? '书摘' : tab === 'stats' ? '统计' : '书架'}
           onClose={closeReader}
         />
       ) : (
