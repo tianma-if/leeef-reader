@@ -239,8 +239,14 @@ fn cache_excerpt_chapters(
     state: State<AppState>,
     book_id: String,
     chapters: Vec<(String, db::ExcerptChapter)>,
+    schedule_sync: Option<bool>,
 ) -> Result<(), String> {
-    db::save_excerpt_chapters(&state, &book_id, &chapters)
+    if db::save_excerpt_chapters(&state, &book_id, &chapters)?
+        && schedule_sync.unwrap_or(true)
+    {
+        edgeever::schedule(state.inner().clone(), book_id);
+    }
+    Ok(())
 }
 
 #[tauri::command]

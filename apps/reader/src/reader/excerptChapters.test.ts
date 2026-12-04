@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import { excerptChapter, formatTocChapterTitle, isVolumeHeading } from './excerptChapters'
+
+describe('isVolumeHeading', () => {
+  it('recognizes Chinese and English volume/part headings', () => {
+    expect(isVolumeHeading('第一卷 潜龙在渊')).toBe(true)
+    expect(isVolumeHeading('第一卷潜龙在渊')).toBe(true)
+    expect(isVolumeHeading('第2卷')).toBe(true)
+    expect(isVolumeHeading('卷三：天下')).toBe(true)
+    expect(isVolumeHeading('第二部 烽火')).toBe(true)
+    expect(isVolumeHeading('上部 崛起')).toBe(true)
+    expect(isVolumeHeading('第一篇 缘起')).toBe(true)
+    expect(isVolumeHeading('Part 2: Return')).toBe(true)
+    expect(isVolumeHeading('Volume II')).toBe(true)
+  })
+
+  it('rejects regular chapters, afterwords, and combined volume+chapter headings', () => {
+    expect(isVolumeHeading('第三十四章 通宝')).toBe(false)
+    expect(isVolumeHeading('第一卷 第三十四章 通宝')).toBe(false)
+    expect(isVolumeHeading('第三卷后记和烂钱残梦')).toBe(false)
+    expect(isVolumeHeading('卷土重来')).toBe(false)
+    expect(isVolumeHeading('部分内容')).toBe(false)
+    expect(isVolumeHeading('序章')).toBe(false)
+  })
+})
+
+describe('formatTocChapterTitle', () => {
+  it('prefixes nested volume ancestor titles for multi-volume TOCs', () => {
+    const ch34: TocItem = { id: 101, label: '第三十四章 通宝', href: 'c34.xhtml' }
+    const ch2: TocItem = { id: 201, label: '第二章 恨别鸟惊心', href: 'c2.xhtml' }
+    const vol1: TocItem = { id: 1, label: '第一卷 靖康耻', href: 'v1.xhtml', subitems: [ch34] }
+    const vol2: TocItem = { id: 2, label: '第二卷 飞龙在天', href: 'v2.xhtml', subitems: [ch2] }
+    const toc = [vol1, vol2]
+
+    expect(formatTocChapterTitle(ch34, toc, '绍宋')).toBe('第一卷 靖康耻 · 第三十四章 通宝')
+    expect(formatTocChapterTitle(ch2, toc, '绍宋')).toBe('第二卷 飞龙在天 · 第二章 恨别鸟惊心')
+    expect(formatTocChapterTitle(vol1, toc, '绍宋')).toBe('第一卷 靖康耻')
+  })
+
+  it('skips redundant single root book-title or generic TOC wrappers', () => {
+    const ch1: TocItem = { id: 3, label: '第一章 初入汴京', href: 'c1.xhtml' }
+    const vol1: TocItem = { id: 2, label: '第一卷 潜龙在渊', subitems: [ch1] }
+    const toc: TocItem[] = [{ id: 1, label: '《绍宋》', subitems: [vol1] }]
+
+    expect(formatTocChapterTitle(ch1, toc, '绍宋(榴弹怕水)')).toBe('第一卷 潜龙在渊 · 第一章 初入汴京')
+  })
+
+  it('prefixes preceding volume heading in a flat TOC without duplicating volume labels', () => {
+    const vol1: TocItem = { id: 1, label: '第一卷 潜龙在渊', href: 'v1.xhtml' }
+    const ch34: TocItem = { id: 2, label: '第三十四章 通宝', href: 'c34.xhtml' }
+    const vol2: TocItem = { id: 3, label: '第二卷 飞龙在天', href: 'v2.xhtml' }
+    const ch2: TocItem = { id: 4, label: '第二章 恨别鸟惊心', href: 'c2.xhtml' }
+    const alreadyPrefixed: TocItem = { id: 5, label: '第二卷 飞龙在天 第三章', href: 'c3.xhtml' }
+    const toc = [vol1, ch34, vol2, ch2, alreadyPrefixed]
+
+    expect(formatTocChapterTitle(ch34, toc)).toBe('第一卷 潜龙在渊 · 第三十四章 通宝')
+    expect(formatTocChapterTitle(ch2, toc)).toBe('第二卷 飞龙在天 · 第二章 恨别鸟惊心')
+    expect(formatTocChapterTitle(vol2, toc)).toBe('第二卷 飞龙在天')
+    expect(formatTocChapterTitle(alreadyPrefixed, toc)).toBe('第二卷 飞龙在天 第三章')
+  })
+
+  it('keeps flat non-volume chapters unchanged', () => {
+    const ch1: TocItem = { id: 1, label: '第一章 序幕', href: 'c1.xhtml' }
+    const ch2: TocItem = { id: 2, label: '第二章 启程', href: 'c2.xhtml' }
+    expect(excerptChapter(ch2, [ch1, ch2])).toEqual({
+      key: 'c2.xhtml',
+      title: '第二章 启程',
+    })
+  })
+})

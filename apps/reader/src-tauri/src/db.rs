@@ -687,9 +687,10 @@ pub fn save_excerpt_chapters(
     state: &AppState,
     book_id: &str,
     chapters: &[(String, ExcerptChapter)],
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let mut db = state.db.lock().map_err(|e| e.to_string())?;
     let tx = db.transaction().map_err(|e| e.to_string())?;
+    let mut updated_titles = false;
     {
         let mut insert = tx
             .prepare_cached(
@@ -697,16 +698,21 @@ pub fn save_excerpt_chapters(
              VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT(book_id, locator) DO UPDATE SET
                chapter_key = excluded.chapter_key, title = excluded.title
-             WHERE excluded.title <> ''",
+             WHERE excluded.title <> ''
+               AND (chapter_key <> excluded.chapter_key OR title <> excluded.title)",
             )
             .map_err(|e| e.to_string())?;
         for (locator, chapter) in chapters {
-            insert
+            let affected = insert
                 .execute(params![book_id, locator, chapter.key, chapter.title])
                 .map_err(|e| e.to_string())?;
+            if affected > 0 && !chapter.title.trim().is_empty() {
+                updated_titles = true;
+            }
         }
     }
-    tx.commit().map_err(|e| e.to_string())
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(updated_titles)
 }
 
 pub fn upsert_excerpt(
@@ -1629,5 +1635,77 @@ mod tests {
         move_book_to_shelf(&state, &book.id, &fiction, 0).expect("move back to first shelf");
         remove_book_from_all_shelves(&state, &book.id).expect("remove from all shelves");
         assert!(list_books(&state).unwrap()[0].shelf_ids.is_empty());
+    }
+
+    #[test]
+    fn save_excerpt_chapters_reports_only_non_empty_title_changes() {
+        let root = tempfile::tempdir().expect("temporary app data directory");
+        let state = open(root.path().to_path_buf()).expect("open database");
+        let book = import_book(
+            &state,
+            "chapters.txt",
+            b"hello",
+            "Chapters Book",
+            None,
+            "text/plain",
+            None,
+        )
+        .expect("import book");
+
+        let empty_changed = save_excerpt_chapters(
+            &state,
+            &book.id,
+            &[(
+                "epubcfi(/6/2!/4/2/1:0)".into(),
+                ExcerptChapter {
+                    key: String::new(),
+                    title: String::new(),
+                },
+            )],
+        )
+        .expect("save empty chapter");
+        assert!(!empty_changed);
+
+        let initial_changed = save_excerpt_chapters(
+            &state,
+            &book.id,
+            &[(
+                "epubcfi(/6/2!/4/2/1:0)".into(),
+                ExcerptChapter {
+                    key: "ch1.xhtml".into(),
+                    title: "第三十四章 通宝".into(),
+                },
+            )],
+        )
+        .expect("save chapter");
+        assert!(initial_changed);
+
+        let identical_changed = save_excerpt_chapters(
+            &state,
+            &book.id,
+            &[(
+                "epubcfi(/6/2!/4/2/1:0)".into(),
+                ExcerptChapter {
+                    key: "ch1.xhtml".into(),
+                    title: "第三十四章 通宝".into(),
+                },
+            )],
+        )
+        .expect("save identical chapter");
+        assert!(!identical_changed);
+
+        let upgraded_changed = save_excerpt_chapters(
+            &state,
+            &book.id,
+            &[(
+                "epubcfi(/6/2!/4/2/1:0)".into(),
+                ExcerptChapter {
+                    key: "ch1.xhtml".into(),
+                    title: "第一卷 潜龙在渊 · 第三十四章 通宝".into(),
+                },
+            )],
+        )
+        .expect("upgrade chapter title with volume");
+        assert!(upgraded_changed);
     }
 }

@@ -288,8 +288,16 @@ export const api = {
       color: input.color,
       chapter: input.chapter ?? null,
     }),
-  cacheExcerptChapters: (bookId: string, chapters: [string, ExcerptChapter][]) =>
-    invoke<void>('cache_excerpt_chapters', { bookId, chapters }),
+  cacheExcerptChapters: (
+    bookId: string,
+    chapters: [string, ExcerptChapter][],
+    options?: { scheduleSync?: boolean },
+  ) =>
+    invoke<void>('cache_excerpt_chapters', {
+      bookId,
+      chapters,
+      scheduleSync: options?.scheduleSync ?? null,
+    }),
   updateExcerpt: (input: {
     id: string
     quote: string

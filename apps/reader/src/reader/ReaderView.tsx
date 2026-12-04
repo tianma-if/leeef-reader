@@ -568,7 +568,10 @@ export function ReaderView({
           const anchor = selectionAtRange(frame, range, currentView.getCFI(index, range), text)
           if (anchor) {
             const { tocItem } = currentView.getProgressOf(index, range)
-            updateSelection({ ...anchor, chapter: excerptChapter(tocItem) })
+            updateSelection({
+              ...anchor,
+              chapter: excerptChapter(tocItem, currentView.book?.toc, book.title),
+            })
           }
         }
         doc.addEventListener('selectionchange', readSelection, { signal })
@@ -641,7 +644,11 @@ export function ReaderView({
               if (anchor) {
                 chromeRef.current.hide()
                 const { tocItem } = currentView.getProgressOf(index, hit[1])
-                updateSelection({ ...anchor, chapter: excerpt.chapter ?? excerptChapter(tocItem) })
+                const resolvedChapter = excerptChapter(tocItem, currentView.book?.toc, book.title)
+                updateSelection({
+                  ...anchor,
+                  chapter: resolvedChapter.title ? resolvedChapter : excerpt.chapter ?? resolvedChapter,
+                })
                 event.preventDefault()
                 event.stopImmediatePropagation()
                 return
@@ -658,7 +665,9 @@ export function ReaderView({
       void api.listExcerpts(book.id)
         .then(async (items) => {
           if (cancelled) return
-          const updated = await cacheExcerptChapters(reader, book.id, items)
+          const updated = await cacheExcerptChapters(reader, book.id, items, {
+            bookTitle: book.title,
+          })
           if (updated && !cancelled) await reloadMarks()
         })
         .catch(console.warn)
@@ -865,11 +874,19 @@ export function ReaderView({
       const savedNote = note === undefined ? existing?.note ?? undefined : note || undefined
       let saved: Excerpt
       if (existing) {
-        if (!existing.chapter && selected.chapter) {
-          await api.cacheExcerptChapters(book.id, [[selected.cfi, selected.chapter]])
+        const nextChapter = selected.chapter?.title ? selected.chapter : existing.chapter
+        if (
+          selected.chapter?.title &&
+          (!existing.chapter ||
+            existing.chapter.title !== selected.chapter.title ||
+            existing.chapter.key !== selected.chapter.key)
+        ) {
+          await api.cacheExcerptChapters(book.id, [[selected.cfi, selected.chapter]], {
+            scheduleSync: false,
+          })
         }
         await api.updateExcerpt({ id: existing.id, quote: existing.quote, note: savedNote, color })
-        saved = { ...existing, note: savedNote, color, chapter: existing.chapter ?? selected.chapter }
+        saved = { ...existing, note: savedNote, color, chapter: nextChapter }
       } else {
         const input = { bookId: book.id, locator: selected.cfi, quote: selected.text, note: savedNote, color, chapter: selected.chapter }
         const id = await api.createExcerpt(input)
