@@ -78,6 +78,18 @@ const decodeBase64 = (data: string) => {
   return bytes
 }
 
+const findScrollContainer = (element: HTMLElement | null): HTMLElement | Window => {
+  let current = element?.parentElement ?? null
+  while (current) {
+    const { overflowY } = getComputedStyle(current)
+    if (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay') {
+      return current
+    }
+    current = current.parentElement
+  }
+  return window
+}
+
 export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
   const [initialSnapshot] = useState(() => readLibrarySnapshot())
   const [books, setBooks] = useState<Book[]>(() => initialSnapshot?.books ?? [])
@@ -111,8 +123,33 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
   const [deleteConfirmTarget, setDeleteConfirmTarget] = useState<Book | 'batch' | null>(null)
   const [dragging, setDragging] = useState(false)
   const dragDepth = useRef(0)
+  const mainRef = useRef<HTMLElement>(null)
 
   const desktop = !isMobile()
+
+  useEffect(() => {
+    if (!desktop) return
+    const main = mainRef.current
+    if (!main) return
+    const scroller = findScrollContainer(main)
+    let timer: number | undefined
+    const onScroll = () => {
+      if (main.dataset.scrolling !== 'true') {
+        main.dataset.scrolling = 'true'
+      }
+      if (timer !== undefined) window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        main.dataset.scrolling = 'false'
+        timer = undefined
+      }, 140)
+    }
+    scroller.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      scroller.removeEventListener('scroll', onScroll)
+      if (timer !== undefined) window.clearTimeout(timer)
+      main.dataset.scrolling = 'false'
+    }
+  }, [desktop])
 
   const setViewModeAndSave = (mode: ViewMode) => {
     setViewMode(mode)
@@ -503,7 +540,9 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
 
   return (
     <main
-      className="relative mx-auto min-h-full max-w-6xl px-5 pt-4 pb-10 md:px-8 md:pt-5"
+      ref={mainRef}
+      data-scrolling="false"
+      className="group/library relative mx-auto min-h-full max-w-6xl px-5 pt-4 pb-10 md:px-8 md:pt-5"
       onDragEnter={
         desktop
           ? (event) => {
@@ -865,7 +904,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                         className="group relative"
                         title={`${book.title}${book.author ? ` — ${book.author}` : ''}`}
                       >
-                        <div className="relative overflow-hidden rounded-[6px] shadow-[0_10px_24px_-12px_rgba(30,24,16,0.34),0_2px_6px_-2px_rgba(30,24,16,0.14)] ring-1 ring-inset ring-black/8 transition-all duration-300 ease-out group-hover:-translate-y-1.5 group-hover:shadow-[0_18px_36px_-14px_rgba(30,24,16,0.42),0_6px_14px_-4px_rgba(30,24,16,0.18)] dark:ring-white/10 dark:shadow-[0_12px_28px_-10px_rgba(0,0,0,0.65)]">
+                        <div className="relative overflow-hidden rounded-[6px] shadow-[0_10px_24px_-12px_rgba(30,24,16,0.34),0_2px_6px_-2px_rgba(30,24,16,0.14)] ring-1 ring-black/8 transition-shadow duration-150 ease-out group-data-[scrolling=true]/library:transition-none group-data-[scrolling=false]/library:group-hover:ring-2 group-data-[scrolling=false]/library:group-hover:ring-primary/45 group-data-[scrolling=false]/library:group-hover:shadow-[0_12px_26px_-12px_rgba(30,24,16,0.40),0_4px_10px_-3px_rgba(30,24,16,0.16)] dark:ring-white/10 dark:shadow-[0_12px_28px_-10px_rgba(0,0,0,0.65)] dark:group-data-[scrolling=false]/library:group-hover:ring-primary/55">
                           <button
                             type="button"
                             className="block w-full cursor-pointer text-left"
@@ -889,7 +928,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                             ) : null}
                           </button>
 
-                          {/* Card more actions menu (moves together with cover on hover) */}
+                          {/* Card more actions menu */}
                           {!selecting ? (
                             <BookDropdownMenu variant="cover" {...menuActions} />
                           ) : null}
@@ -927,7 +966,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                   return (
                     <BookContextMenu key={book.id} {...menuActions}>
                       <div
-                        className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40"
+                        className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors group-data-[scrolling=true]/library:transition-none group-data-[scrolling=false]/library:hover:bg-muted/40"
                         onClick={() => {
                           if (selecting) toggleSelected(book.id)
                           else onOpen(book)
