@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Check, Laptop, Monitor, MonitorSmartphone, Pencil, Smartphone, Tablet, X } from 'lucide-react'
+import { Check, Pencil, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type PairedDevice, type SettingsSyncStatus } from '../api'
+import { DeviceIcon } from './DeviceIcon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,31 +13,6 @@ const PLATFORM_LABELS: Record<string, string> = {
   android: 'Android',
   windows: 'Windows',
   linux: 'Linux',
-}
-
-function DeviceIcon({ device }: { device: PairedDevice }) {
-  const platform = device.platform?.toLowerCase()
-  const model = device.model?.toLowerCase() ?? ''
-  const name = device.name?.toLowerCase() ?? ''
-  if (platform === 'ios') {
-    if (model.includes('ipad') || name.includes('ipad')) {
-      return <Tablet className="size-4" aria-hidden="true" />
-    }
-    return <Smartphone className="size-4" aria-hidden="true" />
-  }
-  if (platform === 'android') {
-    if (model.includes('pad') || model.includes('tab') || name.includes('pad') || name.includes('tab')) {
-      return <Tablet className="size-4" aria-hidden="true" />
-    }
-    return <Smartphone className="size-4" aria-hidden="true" />
-  }
-  if (platform === 'macos') {
-    return <Laptop className="size-4" aria-hidden="true" />
-  }
-  if (platform === 'windows' || platform === 'linux') {
-    return <Monitor className="size-4" aria-hidden="true" />
-  }
-  return <MonitorSmartphone className="size-4" aria-hidden="true" />
 }
 
 function formatPlatform(device: PairedDevice): string | null {
@@ -134,9 +110,7 @@ export function PairedDevicesList({
     return (
       <li key={device.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/60 text-muted-foreground">
-            <DeviceIcon device={device} />
-          </div>
+          <DeviceIcon device={device} />
           <div className="min-w-0 flex-1">
             {isCurrent && editing ? (
               <div className="flex items-center gap-1.5">
