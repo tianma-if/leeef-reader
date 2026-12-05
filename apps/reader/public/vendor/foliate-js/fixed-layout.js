@@ -29,20 +29,26 @@ const getViewport = (doc, viewport) => {
     return { width: 1000, height: 2000 }
 }
 
+const FIT_WIDTH_MAX_SCALE = 2.2
+
 export class FixedLayout extends HTMLElement {
-    static observedAttributes = ['zoom']
+    static observedAttributes = ['zoom', 'spread', 'crop']
     #root = this.attachShadow({ mode: 'closed' })
     #observer = new ResizeObserver(() => this.#render())
     #spreads
     #index = -1
     defaultViewport
     spread
+    #spreadAttr = null
+    #crop = false
+    #cropSeq = 0
     #portrait = false
     #left
     #right
     #center
     #side
     #zoom
+    #scale = 1
     constructor() {
         super()
 
@@ -52,12 +58,15 @@ export class FixedLayout extends HTMLElement {
             width: 100%;
             height: 100%;
             display: flex;
-            justify-content: center;
-            align-items: center;
+            justify-content: flex-start;
+            align-items: flex-start;
             overflow: auto;
         }`)
 
         this.#observer.observe(this)
+    }
+    get scale() {
+        return this.#scale
     }
     attributeChangedCallback(name, _, value) {
         switch (name) {
@@ -66,12 +75,39 @@ export class FixedLayout extends HTMLElement {
                     ? parseFloat(value) : value
                 this.#render()
                 break
+            case 'spread': {
+                const next = value || null
+                if (this.#spreadAttr === next) return
+                this.#spreadAttr = next
+                if (!this.book) return
+                const prevSpread = this.spread
+                const nextSpread = next ?? this.book.rendition?.spread
+                if (prevSpread === nextSpread) return
+                const currentIndex = this.#index >= 0 ? this.index : -1
+                this.#buildSpreads(this.book)
+                if (currentIndex >= 0) {
+                    this.#index = -1
+                    void this.goTo({ index: currentIndex })
+                }
+                break
+            }
+            case 'crop': {
+                const nextCrop = value === 'auto'
+                if (this.#crop === nextCrop) return
+                this.#crop = nextCrop
+                if (this.#side) {
+                    if (nextCrop) void this.#ensureCropBoxes().then(() => this.#render())
+                    else this.#render()
+                }
+                break
+            }
         }
     }
     async #createFrame({ index, src: srcOption }) {
         const srcOptionIsString = typeof srcOption === 'string'
         const src = srcOptionIsString ? srcOption : srcOption?.src
         const onZoom = srcOptionIsString ? null : srcOption?.onZoom
+        const getCropBox = srcOptionIsString ? null : srcOption?.getCropBox
         const element = document.createElement('div')
         element.setAttribute('dir', 'ltr')
         const iframe = document.createElement('iframe')
@@ -99,6 +135,8 @@ export class FixedLayout extends HTMLElement {
                     width: parseFloat(width),
                     height: parseFloat(height),
                     onZoom,
+                    getCropBox,
+                    cropBox: null,
                     overlayer: null,
                     zoomSeq: 0,
                 })
@@ -106,10 +144,33 @@ export class FixedLayout extends HTMLElement {
             iframe.src = src
         })
     }
+    #cropOf(frame) {
+        if (!frame || frame.blank || !frame.width || !frame.height) return null
+        if (this.#crop && frame.cropBox && frame.cropBox.width > 0 && frame.cropBox.height > 0) {
+            return frame.cropBox
+        }
+        return { x: 0, y: 0, width: frame.width, height: frame.height }
+    }
+    async #ensureCropBoxes() {
+        if (!this.#crop) return
+        const frames = [this.#center, this.#left, this.#right]
+            .filter(frame => frame && !frame.blank && frame.getCropBox && !frame.cropBox)
+        if (!frames.length) return
+        const seq = ++this.#cropSeq
+        const boxes = await Promise.all(frames.map(frame =>
+            Promise.resolve(frame.getCropBox()).catch(() => null)))
+        if (this.#cropSeq !== seq) return
+        frames.forEach((frame, i) => {
+            const box = boxes[i]
+            if (box && box.width > 0 && box.height > 0) frame.cropBox = box
+        })
+    }
     #syncOverlayerStyle(frame) {
         const { overlayer, iframe, blank } = frame
         if (!overlayer || !iframe) return
         Object.assign(overlayer.element.style, {
+            left: iframe.style.left || '0px',
+            top: iframe.style.top || '0px',
             width: iframe.style.width,
             height: iframe.style.height,
             transform: iframe.style.transform,
@@ -147,50 +208,71 @@ export class FixedLayout extends HTMLElement {
         const portrait = this.spread !== 'both' && this.spread !== 'portrait'
             && height > width
         this.#portrait = portrait
-        const blankWidth = left.width ?? right.width ?? 0
-        const blankHeight = left.height ?? right.height ?? 0
+        const leftCrop = this.#cropOf(left)
+        const rightCrop = this.#cropOf(right)
+        const targetCrop = this.#cropOf(target)
+        const blankWidth = leftCrop?.width ?? rightCrop?.width ?? left.width ?? right.width ?? 0
+        const blankHeight = leftCrop?.height ?? rightCrop?.height ?? left.height ?? right.height ?? 0
 
+        const fitWidthDenom = portrait || this.#center
+            ? (targetCrop?.width ?? blankWidth)
+            : ((leftCrop?.width ?? blankWidth) + (rightCrop?.width ?? blankWidth))
+        const rawFitWidth = fitWidthDenom > 0 && width > 0 ? width / fitWidthDenom : 1
         const scale = typeof this.#zoom === 'number' && !isNaN(this.#zoom)
             ? this.#zoom
             : (this.#zoom === 'fit-width'
-                ? (portrait || this.#center
-                    ? width / (target.width ?? blankWidth)
-                    : width / ((left.width ?? blankWidth) + (right.width ?? blankWidth)))
+                ? Math.min(FIT_WIDTH_MAX_SCALE, rawFitWidth)
                 : (portrait || this.#center
                     ? Math.min(
-                        width / (target.width ?? blankWidth),
-                        height / (target.height ?? blankHeight))
+                        width / (targetCrop?.width ?? blankWidth),
+                        height / (targetCrop?.height ?? blankHeight))
                     : Math.min(
-                        width / ((left.width ?? blankWidth) + (right.width ?? blankWidth)),
+                        width / ((leftCrop?.width ?? blankWidth) + (rightCrop?.width ?? blankWidth)),
                         height / Math.max(
-                            left.height ?? blankHeight,
-                            right.height ?? blankHeight)))
+                            leftCrop?.height ?? blankHeight,
+                            rightCrop?.height ?? blankHeight)))
             ) || 1
 
-        const transform = frame => {
+        const prevScale = this.#scale
+        this.#scale = scale
+        if (Math.abs(prevScale - scale) > 1e-4) {
+            this.dispatchEvent(new CustomEvent('zoom-change', { detail: { scale } }))
+        }
+
+        const transform = (frame, slot) => {
             let { element, iframe, width, height, blank, onZoom } = frame
             if (!iframe) return
+            const crop = this.#cropOf(frame)
+            const visW = crop?.width ?? blankWidth
+            const visH = crop?.height ?? blankHeight
+            const cropX = crop?.x ?? 0
+            const cropY = crop?.y ?? 0
+            const frameW = width ?? blankWidth
+            const frameH = height ?? blankHeight
             const iframeScale = onZoom ? scale : 1
             Object.assign(iframe.style, {
-                width: `${width * iframeScale}px`,
-                height: `${height * iframeScale}px`,
+                position: 'absolute',
+                left: `${-cropX * scale}px`,
+                top: `${-cropY * scale}px`,
+                width: `${frameW * iframeScale}px`,
+                height: `${frameH * iframeScale}px`,
                 transform: onZoom ? 'none' : `scale(${scale})`,
                 transformOrigin: 'top left',
                 display: blank ? 'none' : 'block',
             })
+            const hidden = portrait && frame !== target
+            const solo = slot === 'center' || portrait
             Object.assign(element.style, {
                 position: 'relative',
-                width: `${(width ?? blankWidth) * scale}px`,
-                height: `${(height ?? blankHeight) * scale}px`,
+                width: `${visW * scale}px`,
+                height: `${visH * scale}px`,
                 overflow: 'hidden',
-                display: 'block',
+                display: hidden ? 'none' : 'block',
                 flexShrink: '0',
                 marginBlock: 'auto',
+                marginInlineStart: solo || slot === 'left' ? 'auto' : '0',
+                marginInlineEnd: solo || slot === 'right' ? 'auto' : '0',
             })
-            const hidden = portrait && frame !== target
-            if (hidden) {
-                element.style.display = 'none'
-            }
             if (frame.overlayer) this.#syncOverlayerStyle(frame)
             if (blank || hidden) return
             if (onZoom) {
@@ -207,13 +289,14 @@ export class FixedLayout extends HTMLElement {
             }
         }
         if (this.#center) {
-            transform(this.#center)
+            transform(this.#center, 'center')
         } else {
-            transform(left)
-            transform(right)
+            transform(left, 'left')
+            transform(right, 'right')
         }
     }
     async #showSpread({ left, right, center, side }) {
+        this.#cropSeq++
         this.#root.replaceChildren()
         this.#left = null
         this.#right = null
@@ -221,12 +304,14 @@ export class FixedLayout extends HTMLElement {
         if (center) {
             this.#center = await this.#createFrame(center)
             this.#side = 'center'
+            await this.#ensureCropBoxes()
             this.#render()
         } else {
             this.#left = await this.#createFrame(left)
             this.#right = await this.#createFrame(right)
             this.#side = this.#left.blank ? 'right'
                 : this.#right.blank ? 'left' : side
+            await this.#ensureCropBoxes()
             this.#render()
         }
         this.scrollLeft = 0
@@ -254,17 +339,16 @@ export class FixedLayout extends HTMLElement {
             return true
         }
     }
-    open(book) {
-        this.book = book
+    #buildSpreads(book) {
         const { rendition } = book
-        this.spread = rendition?.spread
+        this.spread = this.#spreadAttr ?? rendition?.spread
         this.defaultViewport = rendition?.viewport
 
         const rtl = book.dir === 'rtl'
         const ltr = !rtl
         this.rtl = rtl
 
-        if (rendition?.spread === 'none')
+        if (this.spread === 'none')
             this.#spreads = book.sections.map(section => ({ center: section }))
         else this.#spreads = book.sections.reduce((arr, section, i) => {
             const last = arr[arr.length - 1]
@@ -298,6 +382,10 @@ export class FixedLayout extends HTMLElement {
             }
             return arr
         }, [{}])
+    }
+    open(book) {
+        this.book = book
+        this.#buildSpreads(book)
     }
     get index() {
         const spread = this.#spreads[this.#index]

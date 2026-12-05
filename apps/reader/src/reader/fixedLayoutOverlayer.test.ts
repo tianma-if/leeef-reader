@@ -238,4 +238,87 @@ describe('FixedLayout overlayer lifecycle', () => {
     expect(fxl.getContents()[0].overlayer).toBe(overlayer)
     expect(overlayerEl.style.transform).toMatch(/^scale\(/)
   })
+
+  it('crops PDF white margins, keeps overlayer aligned, emits zoom-change, and toggles single/double spread', async () => {
+    const modulePath = `../../public/vendor/foliate-js/fixed-layout.js?t=${Date.now()}-crop`
+    const { FixedLayout } = (await import(/* @vite-ignore */ modulePath)) as {
+      FixedLayout: new () => {
+        scale: number
+        index: number
+        getBoundingClientRect: () => { width: number; height: number }
+        open: (book: unknown) => void
+        goTo: (target: { index: number }) => Promise<void>
+        getContents: () => { index: number; overlayer: unknown; doc: unknown }[]
+        attributeChangedCallback: (name: string, oldVal: unknown, newVal: string) => void
+        addEventListener: (type: string, fn: Listener) => void
+      }
+    }
+
+    const onZoom = vi.fn(() => Promise.resolve(true))
+    const getCropBox = vi.fn(async () => ({ x: 60, y: 80, width: 480, height: 640 }))
+    const overlayerEl = new FakeElement('svg')
+    const overlayer = { element: overlayerEl, redraw: vi.fn() }
+    const zoomEvents: number[] = []
+
+    const fxl = new FixedLayout()
+    // Simulate a 960x720 desktop landscape viewport.
+    fxl.getBoundingClientRect = () => ({ width: 960, height: 720 })
+    fxl.addEventListener('zoom-change', (event) => {
+      zoomEvents.push((event.detail as { scale: number }).scale)
+    })
+    fxl.addEventListener('create-overlayer', (event) => {
+      const detail = event.detail as { attach: (o: unknown) => void }
+      detail.attach(overlayer)
+    })
+
+    fxl.open({
+      rendition: { layout: 'pre-paginated', spread: 'none' },
+      sections: [
+        { id: 0, load: async () => ({ src: 'blob:pdf-page-1', onZoom, getCropBox }) },
+        { id: 1, load: async () => ({ src: 'blob:pdf-page-2', onZoom, getCropBox }) },
+      ],
+    })
+    fxl.attributeChangedCallback('spread', null, 'none')
+    fxl.attributeChangedCallback('crop', null, 'auto')
+    fxl.attributeChangedCallback('zoom', null, 'fit-width')
+
+    await fxl.goTo({ index: 0 })
+    await Promise.resolve()
+    await Promise.resolve()
+
+    // Single-page fit-width against 480px cropped width on 960px viewport -> scale 2.0.
+    expect(getCropBox).toHaveBeenCalledTimes(1)
+    expect(fxl.scale).toBe(2)
+    expect(zoomEvents[zoomEvents.length - 1]).toBe(2)
+    // Wrapper clips to cropped dimensions (480*2 x 640*2), centered safely via auto margins.
+    expect(overlayerEl.parentNode?.style.width).toBe('960px')
+    expect(overlayerEl.parentNode?.style.height).toBe('1280px')
+    expect(overlayerEl.parentNode?.style.marginInlineStart).toBe('auto')
+    expect(overlayerEl.parentNode?.style.marginInlineEnd).toBe('auto')
+    // Both iframe and overlayer shift by -crop.x*scale, -crop.y*scale so highlights align pixel-for-pixel.
+    expect(overlayerEl.style.left).toBe('-120px')
+    expect(overlayerEl.style.top).toBe('-160px')
+    expect(overlayerEl.style.width).toBe('1200px')
+    expect(overlayerEl.style.height).toBe('1600px')
+
+    // Disabling crop restores full 600px width -> 960/600 = 1.6 and resets offset to 0px.
+    fxl.attributeChangedCallback('crop', 'auto', 'none')
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(fxl.scale).toBe(1.6)
+    expect(overlayerEl.style.left).toBe('0px')
+    expect(overlayerEl.style.top).toBe('0px')
+
+    // Ultrawide viewport caps automatic fit-width scale at 2.2 so pages don't blow up.
+    fxl.getBoundingClientRect = () => ({ width: 2560, height: 1440 })
+    fxl.attributeChangedCallback('zoom', 'fit-width', 'fit-width')
+    expect(fxl.scale).toBe(2.2)
+
+    // Switching to two-page spread preserves current index and fits two pages across 960px.
+    fxl.getBoundingClientRect = () => ({ width: 960, height: 720 })
+    fxl.attributeChangedCallback('spread', 'none', 'auto')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(fxl.index).toBe(0)
+    expect(fxl.scale).toBe(0.8)
+  })
 })

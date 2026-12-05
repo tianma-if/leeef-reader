@@ -44,3 +44,15 @@ it('reports failure, drops stale input and accepts a fresh turn', async () => {
   await vi.waitFor(() => expect(queue.busy).toBe(false))
   expect(next).toHaveBeenCalledOnce()
 })
+
+it('resolves run promises for completed, superseded, and cleared actions', async () => {
+  let finish!: () => void
+  const queue = new TurnQueue(vi.fn())
+  const first = queue.run(() => new Promise<void>((resolve) => { finish = resolve }))
+  const superseded = queue.run(async () => undefined)
+  const latest = queue.run(async () => undefined)
+  await expect(superseded).resolves.toBeUndefined()
+  finish()
+  await expect(first).resolves.toBeUndefined()
+  await expect(latest).resolves.toBeUndefined()
+})

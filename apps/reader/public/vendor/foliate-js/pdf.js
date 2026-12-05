@@ -36,8 +36,137 @@ const isDetached = doc => {
     return Boolean(frame && !frame.isConnected)
 }
 
+const MAX_CANVAS_PIXELS = 16_777_216
+const CROP_DETECT_MAX_DIM = 280
+const CROP_DETECT_MIN_SCALE = 0.15
+const CROP_DETECT_MAX_SCALE = 0.25
+const CROP_PADDING_PT = 12
+const CROP_COLOR_THRESHOLD = 24
+const CROP_MIN_WIDTH_RATIO = 0.55
+const CROP_MIN_HEIGHT_RATIO = 0.6
+const CROP_MIN_SAVING_RATIO = 0.04
+
+const detectCropBox = async page => {
+    const base = page.getViewport({ scale: 1 })
+    const full = { x: 0, y: 0, width: base.width, height: base.height }
+    if (base.width <= 0 || base.height <= 0) return full
+
+    const maxDim = Math.max(base.width, base.height)
+    const scale = Math.min(
+        CROP_DETECT_MAX_SCALE,
+        Math.max(CROP_DETECT_MIN_SCALE, CROP_DETECT_MAX_DIM / maxDim),
+    )
+    const viewport = page.getViewport({ scale })
+    const w = Math.max(1, Math.ceil(viewport.width))
+    const h = Math.max(1, Math.ceil(viewport.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) return full
+
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, w, h)
+    try {
+        await page.render({ canvasContext: ctx, viewport }).promise
+    } catch (error) {
+        if (isCancelledError(error)) return full
+        throw error
+    }
+    const { data } = ctx.getImageData(0, 0, w, h)
+    canvas.width = 0
+    canvas.height = 0
+
+    const ix = Math.min(2, w - 1)
+    const iy = Math.min(2, h - 1)
+    const sampleCoords = [
+        [ix, iy],
+        [Math.max(0, w - 1 - ix), iy],
+        [ix, Math.max(0, h - 1 - iy)],
+        [Math.max(0, w - 1 - ix), Math.max(0, h - 1 - iy)],
+    ]
+    const samples = sampleCoords.map(([x, y]) => {
+        const o = (y * w + x) * 4
+        return [data[o], data[o + 1], data[o + 2]]
+    })
+    let bestGroup = [samples[0]]
+    for (const s of samples) {
+        const group = samples.filter(t =>
+            Math.abs(s[0] - t[0]) + Math.abs(s[1] - t[1]) + Math.abs(s[2] - t[2]) <= CROP_COLOR_THRESHOLD)
+        if (group.length > bestGroup.length) bestGroup = group
+    }
+    if (bestGroup.length < 3) return full
+    const bgR = bestGroup.reduce((sum, s) => sum + s[0], 0) / bestGroup.length
+    const bgG = bestGroup.reduce((sum, s) => sum + s[1], 0) / bestGroup.length
+    const bgB = bestGroup.reduce((sum, s) => sum + s[2], 0) / bestGroup.length
+
+    const colHits = new Uint16Array(w)
+    const rowHits = new Uint16Array(h)
+    for (let y = 0; y < h; y++) {
+        let offset = y * w * 4
+        for (let x = 0; x < w; x++) {
+            const diff = Math.abs(data[offset] - bgR)
+                + Math.abs(data[offset + 1] - bgG)
+                + Math.abs(data[offset + 2] - bgB)
+            if (diff > CROP_COLOR_THRESHOLD) {
+                colHits[x]++
+                rowHits[y]++
+            }
+            offset += 4
+        }
+    }
+
+    const findBounds = (hits, minHits) => {
+        let first = -1
+        let last = -1
+        for (let i = 0; i < hits.length; i++) {
+            if (hits[i] >= minHits) {
+                if (first === -1) first = i
+                last = i
+            }
+        }
+        return first === -1 ? null : [first, last]
+    }
+    const xBounds = findBounds(colHits, 2) ?? findBounds(colHits, 1)
+    const yBounds = findBounds(rowHits, 2) ?? findBounds(rowHits, 1)
+    if (!xBounds || !yBounds) return full
+
+    let left = Math.max(0, xBounds[0] / scale - CROP_PADDING_PT)
+    let right = Math.min(base.width, (xBounds[1] + 1) / scale + CROP_PADDING_PT)
+    let top = Math.max(0, yBounds[0] / scale - CROP_PADDING_PT)
+    let bottom = Math.min(base.height, (yBounds[1] + 1) / scale + CROP_PADDING_PT)
+
+    const minW = base.width * CROP_MIN_WIDTH_RATIO
+    if (right - left < minW) {
+        const cx = (left + right) / 2
+        left = Math.max(0, Math.min(base.width - minW, cx - minW / 2))
+        right = Math.min(base.width, left + minW)
+    }
+    const minH = base.height * CROP_MIN_HEIGHT_RATIO
+    if (bottom - top < minH) {
+        const cy = (top + bottom) / 2
+        top = Math.max(0, Math.min(base.height - minH, cy - minH / 2))
+        bottom = Math.min(base.height, top + minH)
+    }
+
+    const width = right - left
+    const height = bottom - top
+    if (
+        width >= base.width * (1 - CROP_MIN_SAVING_RATIO)
+        && height >= base.height * (1 - CROP_MIN_SAVING_RATIO)
+    ) {
+        return full
+    }
+    return { x: left, y: top, width, height }
+}
+
 const render = async (page, doc, zoom) => {
-    const dpr = devicePixelRatio || 1
+    const baseViewport = page.getViewport({ scale: 1 })
+    const deviceDpr = devicePixelRatio || 1
+    const basePixels = baseViewport.width * baseViewport.height * zoom * zoom
+    const dpr = basePixels > 0
+        ? Math.max(0.5, Math.min(deviceDpr, Math.sqrt(MAX_CANVAS_PIXELS / basePixels)))
+        : deviceDpr
     let state = renderStates.get(doc)
     if (!state) {
         state = {
@@ -185,7 +314,11 @@ const renderPage = async (page, getImageBlob) => {
         <div class="annotationLayer"></div>
     `], { type: 'text/html' }))
     const onZoom = ({ doc, scale }) => render(page, doc, scale)
-    return { src, onZoom }
+    let cropBoxPromise
+    const getCropBox = () => (cropBoxPromise ??= detectCropBox(page).catch(() => ({
+        x: 0, y: 0, width: viewport.width, height: viewport.height,
+    })))
+    return { src, onZoom, getCropBox }
 }
 
 const makeTOCItem = item => ({
@@ -208,7 +341,7 @@ export const makePDF = async file => {
         isEvalSupported: false,
     }).promise
 
-    const book = { rendition: { layout: 'pre-paginated' } }
+    const book = { rendition: { layout: 'pre-paginated', spread: 'none' } }
 
     const { metadata, info } = await pdf.getMetadata() ?? {}
     // TODO: for better results, parse `metadata.getRaw()`

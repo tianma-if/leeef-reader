@@ -12,6 +12,7 @@ import {
   SunMedium,
   Undo2,
   ZoomIn,
+  ZoomOut,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -29,6 +30,9 @@ import {
   DEFAULT_LINE_HEIGHT,
   FONT_WEIGHT_OPTIONS,
   LIGHT_THEME_NAMES,
+  MAX_PDF_ZOOM,
+  MIN_PDF_ZOOM,
+  PDF_ZOOM_STEP,
   QUICK_THEME_NAMES,
   SPACING_PRESETS,
   THEMES,
@@ -36,7 +40,10 @@ import {
   resolveFontWeight,
   resolvePageMargin,
   resolveParagraphSpacing,
+  resolvePdfCropMargins,
+  resolvePdfZoom,
   resolveThemeName,
+  stepPdfZoom,
   type SpacingPresetId,
   type ThemeName,
 } from './bookStyles'
@@ -48,6 +55,7 @@ type Props = {
   mobile: boolean
   microHeight?: boolean
   fixedLayout?: boolean
+  pdfScale?: number
   visible: boolean
   footerTab: FooterTab
   settings: Settings
@@ -306,47 +314,113 @@ function QuickThemeRow({
 
 function PdfZoomControls({
   zoom,
-  onChange,
+  effectiveScale,
+  cropMargins,
+  columns,
+  mobile,
+  pillClass,
+  onZoomChange,
+  onCropMarginsChange,
+  onColumnsChange,
 }: {
   zoom: 'fit-page' | 'fit-width' | number
-  onChange: (zoom: 'fit-page' | 'fit-width' | number) => void
+  effectiveScale: number
+  cropMargins: boolean
+  columns: 1 | 2
+  mobile: boolean
+  pillClass: string
+  onZoomChange: (zoom: 'fit-page' | 'fit-width' | number) => void
+  onCropMarginsChange: (crop: boolean) => void
+  onColumnsChange: (columns: 1 | 2) => void
 }) {
-  const mode = typeof zoom === 'number' ? 'custom' : zoom
-  const scalePercent = Math.round((typeof zoom === 'number' ? zoom : 1) * 100)
+  const currentScale = typeof zoom === 'number'
+    ? zoom
+    : Number.isFinite(effectiveScale) && effectiveScale > 0
+      ? effectiveScale
+      : 1
+  const displayPercent = Math.round(currentScale * 100)
+  const sliderPercent = Math.min(MAX_PDF_ZOOM * 100, Math.max(MIN_PDF_ZOOM * 100, displayPercent))
+  const fitValue = typeof zoom === 'string' ? zoom : ''
   return (
     <div className="grid gap-3">
-      <div className="grid gap-2">
-        <span className="text-xs font-medium opacity-65">页面适配</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            aria-label="缩小页面"
+            disabled={currentScale <= MIN_PDF_ZOOM + 0.005}
+            className={cn(
+              'flex h-8 w-10 cursor-pointer items-center justify-center rounded-full border text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+              pillClass,
+            )}
+            onClick={() => onZoomChange(stepPdfZoom(currentScale, -PDF_ZOOM_STEP))}
+          >
+            <ZoomOut className="size-3.5" />
+          </button>
+          <span className="w-11 text-center font-mono text-xs font-medium tabular-nums">
+            {displayPercent}%
+          </span>
+          <button
+            type="button"
+            aria-label="放大页面"
+            disabled={currentScale >= MAX_PDF_ZOOM - 0.005}
+            className={cn(
+              'flex h-8 w-10 cursor-pointer items-center justify-center rounded-full border text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+              pillClass,
+            )}
+            onClick={() => onZoomChange(stepPdfZoom(currentScale, PDF_ZOOM_STEP))}
+          >
+            <ZoomIn className="size-3.5" />
+          </button>
+        </div>
         <ToggleGroup
           type="single"
           variant="outline"
           size="sm"
-          value={mode}
+          value={fitValue}
           onValueChange={(value) => {
-            if (value === 'fit-page' || value === 'fit-width') onChange(value)
-            else if (value === 'custom') onChange(typeof zoom === 'number' ? zoom : 1)
+            if (value === 'fit-page' || value === 'fit-width') onZoomChange(value)
           }}
         >
-          <ToggleGroupItem value="fit-page">适配页面</ToggleGroupItem>
           <ToggleGroupItem value="fit-width">适配宽度</ToggleGroupItem>
-          <ToggleGroupItem value="custom">自定义</ToggleGroupItem>
+          <ToggleGroupItem value="fit-page">适配页面</ToggleGroupItem>
         </ToggleGroup>
       </div>
-      <label className="grid gap-2 text-sm">
-        <span className="flex items-center justify-between text-xs">
-          <span className="opacity-65">缩放比例</span>
-          <span className="font-mono opacity-75">
-            {typeof zoom === 'number' ? `${scalePercent}%` : mode === 'fit-width' ? '适配宽度' : '适配页面'}
-          </span>
-        </span>
+      <label className="grid gap-1.5 text-sm">
         <Slider
-          min={50}
-          max={250}
-          step={10}
-          value={[scalePercent]}
-          onValueChange={([value]) => onChange(Number((value / 100).toFixed(2)))}
+          min={MIN_PDF_ZOOM * 100}
+          max={MAX_PDF_ZOOM * 100}
+          step={5}
+          thumbLabel="缩放比例"
+          value={[sliderPercent]}
+          onValueChange={([value]) => onZoomChange(Number((value / 100).toFixed(2)))}
         />
       </label>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="flex cursor-pointer items-center gap-2 text-xs select-none">
+          <span className="font-medium opacity-75">自动切白边</span>
+          <Switch
+            size="sm"
+            checked={cropMargins}
+            aria-label="自动切白边"
+            onCheckedChange={onCropMarginsChange}
+          />
+        </label>
+        {!mobile ? (
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            value={String(columns)}
+            onValueChange={(value) => {
+              if (value === '1' || value === '2') onColumnsChange(Number(value) as 1 | 2)
+            }}
+          >
+            <ToggleGroupItem value="1">单页</ToggleGroupItem>
+            <ToggleGroupItem value="2">双页</ToggleGroupItem>
+          </ToggleGroup>
+        ) : null}
+      </div>
     </div>
   )
 }
@@ -354,11 +428,13 @@ function PdfZoomControls({
 function ReaderSettingsPanel({
   mobile,
   fixedLayout,
+  pdfScale,
   settings,
   onPatch,
 }: {
   mobile: boolean
   fixedLayout: boolean
+  pdfScale: number
   settings: Settings
   onPatch: (partial: Partial<Settings>) => void
 }) {
@@ -372,7 +448,8 @@ function ReaderSettingsPanel({
   const flow = settings.flow ?? 'paginated'
   const columns = settings.columns ?? 1
   const pageTurn = settings.pageTurn ?? 'push'
-  const pdfZoom = settings.pdfZoom ?? 'fit-page'
+  const pdfZoom = resolvePdfZoom(settings.pdfZoom)
+  const pdfCropMargins = resolvePdfCropMargins(settings.pdfCropMargins)
   const currentFont = resolveFont(settings.fontFamily)
   const activeSpacingPreset = matchSpacingPreset(lineHeight, paragraphSpacing, pageMargin)
 
@@ -385,7 +462,17 @@ function ReaderSettingsPanel({
   if (fixedLayout) {
     return (
       <div className="grid gap-3.5">
-        <PdfZoomControls zoom={pdfZoom} onChange={(next) => onPatch({ pdfZoom: next })} />
+        <PdfZoomControls
+          zoom={pdfZoom}
+          effectiveScale={pdfScale}
+          cropMargins={pdfCropMargins}
+          columns={columns}
+          mobile={mobile}
+          pillClass={pillClass}
+          onZoomChange={(next) => onPatch({ pdfZoom: next })}
+          onCropMarginsChange={(next) => onPatch({ pdfCropMargins: next })}
+          onColumnsChange={(next) => onPatch({ columns: next })}
+        />
         <QuickThemeRow
           theme={theme}
           moreOpen={detail === 'themes'}
@@ -642,6 +729,7 @@ export function ReaderFooter({
   mobile,
   microHeight = false,
   fixedLayout = false,
+  pdfScale = 1,
   visible,
   footerTab,
   settings,
@@ -709,6 +797,7 @@ export function ReaderFooter({
           <ReaderSettingsPanel
             mobile={mobile}
             fixedLayout={fixedLayout}
+            pdfScale={pdfScale}
             settings={settings}
             onPatch={onPatch}
           />

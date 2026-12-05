@@ -66,6 +66,11 @@ export const DEFAULT_LINE_HEIGHT = 1.7
 export const DEFAULT_PARAGRAPH_SPACING = 1.0
 export const DEFAULT_PAGE_MARGIN = 6
 export const DEFAULT_FONT_FAMILY = DEFAULT_FONT_ID
+export const DEFAULT_PDF_ZOOM = 'fit-width' as const
+export const DEFAULT_PDF_CROP_MARGINS = true
+export const MIN_PDF_ZOOM = 0.5
+export const MAX_PDF_ZOOM = 3
+export const PDF_ZOOM_STEP = 0.15
 export type ViewportSize = {
   width: number
   height: number
@@ -125,6 +130,23 @@ export const resolveParagraphSpacing = (value?: number) => {
 export const resolvePageMargin = (value?: number) => {
   if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_PAGE_MARGIN
   return Math.min(12, Math.max(3, Math.round(value)))
+}
+
+export const resolvePdfZoom = (value?: Settings['pdfZoom']): 'fit-page' | 'fit-width' | number => {
+  if (value === 'fit-page' || value === 'fit-width') return value
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return Math.min(MAX_PDF_ZOOM, Math.max(MIN_PDF_ZOOM, Number(value.toFixed(2))))
+  }
+  return DEFAULT_PDF_ZOOM
+}
+
+export const resolvePdfCropMargins = (value?: boolean) =>
+  typeof value === 'boolean' ? value : DEFAULT_PDF_CROP_MARGINS
+
+export const stepPdfZoom = (currentScale: number, delta: number) => {
+  const base = Number.isFinite(currentScale) && currentScale > 0 ? currentScale : 1
+  const snapped = Math.round((base + delta) * 20) / 20
+  return Math.min(MAX_PDF_ZOOM, Math.max(MIN_PDF_ZOOM, Number(snapped.toFixed(2))))
 }
 
 export const themeOf = (settings: Settings) => THEMES[resolveThemeName(settings.theme)]
@@ -213,7 +235,11 @@ export const applyViewLayout = (
   const renderer = view.renderer
   if (!renderer) return
   if (view.isFixedLayout) {
-    const zoom = settings.pdfZoom ?? 'fit-page'
+    const zoom = resolvePdfZoom(settings.pdfZoom)
+    const spread = resolveColumnCount(settings, mobile, viewport) === 2 ? 'auto' : 'none'
+    const crop = resolvePdfCropMargins(settings.pdfCropMargins) ? 'auto' : 'none'
+    renderer.setAttribute('spread', spread)
+    renderer.setAttribute('crop', crop)
     renderer.setAttribute('zoom', String(zoom))
     view.removeAttribute('no-swipe')
     renderer.removeAttribute('no-swipe')

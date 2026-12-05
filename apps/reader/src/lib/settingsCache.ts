@@ -23,6 +23,7 @@ const READING_SETTING_KEYS = [
   'pageTurn',
   'columns',
   'pdfZoom',
+  'pdfCropMargins',
   'ttsRate',
   'chinese',
 ] as const

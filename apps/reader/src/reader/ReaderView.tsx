@@ -19,12 +19,15 @@ import {
   applyReadingFont,
   applyViewLayout,
   COMPACT_DESKTOP_HEIGHT_PX,
+  DEFAULT_PDF_ZOOM,
   highlightDraw,
   labelOf,
   MICRO_DESKTOP_HEIGHT_PX,
   NARROW_DESKTOP_CHROME_WIDTH_PX,
+  PDF_ZOOM_STEP,
   resolveColumnCount,
   resolvePageMarginPx,
+  stepPdfZoom,
   themeOf,
   usesCapturedSlide,
   type ViewportSize,
@@ -170,6 +173,8 @@ export function ReaderView({
   const [historyNav, setHistoryNav] = useState({ back: false, forward: false })
   const [location, setLocation] = useState<{ current: number; total: number } | null>(null)
   const [fixedLayout, setFixedLayout] = useState(book.mediaType === 'application/pdf')
+  const [pdfScale, setPdfScale] = useState(1)
+  const pdfScaleRef = useRef(1)
   const [footnote, setFootnote] = useState<string | null>(null)
   const [picture, setPicture] = useState<{ src: string; alt: string } | null>(null)
   const [table, setTable] = useState<HTMLTableElement | null>(null)
@@ -406,6 +411,8 @@ export function ReaderView({
       return next
     })
   }
+  const patchSettingsRef = useRef(patchSettings)
+  patchSettingsRef.current = patchSettings
 
   useEffect(() => {
     const previous = prevResolvedThemeRef.current
@@ -507,9 +514,24 @@ export function ReaderView({
     const isPaginated = () =>
       !!viewRef.current?.isFixedLayout || (settingsRef.current.flow ?? 'paginated') === 'paginated'
     const wheelState = createWheelTurnState()
+    let lastWheelZoomAt = 0
     const onWheel = (event: WheelEvent) => {
-      if (!isPaginated() || !viewRef.current || event.ctrlKey || event.metaKey) return
-      if (viewRef.current.isFixedLayout && (settingsRef.current.pdfZoom ?? 'fit-page') !== 'fit-page') return
+      if (!viewRef.current) return
+      if (viewRef.current.isFixedLayout && (event.ctrlKey || event.metaKey)) {
+        if (event.deltaY === 0) return
+        event.preventDefault()
+        const now = performance.now()
+        if (now - lastWheelZoomAt < 120) return
+        lastWheelZoomAt = now
+        const delta = event.deltaY < 0 ? PDF_ZOOM_STEP : -PDF_ZOOM_STEP
+        patchSettingsRef.current({ pdfZoom: stepPdfZoom(pdfScaleRef.current, delta) })
+        return
+      }
+      if (!isPaginated() || event.ctrlKey || event.metaKey) return
+      if (viewRef.current.isFixedLayout) {
+        const renderer = viewRef.current.renderer
+        if (renderer && renderer.scrollHeight > renderer.clientHeight + 2) return
+      }
       if (event.deltaY === 0 || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
       event.preventDefault()
       const direction = wheelTurnDirection(wheelState, event, host.clientHeight)
@@ -814,6 +836,20 @@ export function ReaderView({
       await view.open(source)
       if (cancelled) return
       setFixedLayout(!!view.isFixedLayout)
+      if (view.isFixedLayout && view.renderer) {
+        const initialScale = view.renderer.scale
+        if (typeof initialScale === 'number' && Number.isFinite(initialScale) && initialScale > 0) {
+          pdfScaleRef.current = initialScale
+          setPdfScale(initialScale)
+        }
+        view.renderer.addEventListener('zoom-change', ((event: Event) => {
+          const nextScale = (event as CustomEvent<{ scale?: number }>).detail?.scale
+          if (typeof nextScale === 'number' && Number.isFinite(nextScale) && nextScale > 0) {
+            pdfScaleRef.current = nextScale
+            setPdfScale(nextScale)
+          }
+        }) as EventListener, { signal })
+      }
       void api.listExcerpts(book.id)
         .then(async (items) => {
           if (cancelled) return
@@ -1033,14 +1069,57 @@ export function ReaderView({
       handleBackAction()
       return
     }
+    if (viewRef.current?.isFixedLayout && (event.ctrlKey || event.metaKey) && !event.altKey) {
+      if (event.key === '+' || event.key === '=') {
+        event.preventDefault()
+        patchSettings({ pdfZoom: stepPdfZoom(pdfScaleRef.current, PDF_ZOOM_STEP) })
+        return
+      }
+      if (event.key === '-' || event.key === '_') {
+        event.preventDefault()
+        patchSettings({ pdfZoom: stepPdfZoom(pdfScaleRef.current, -PDF_ZOOM_STEP) })
+        return
+      }
+      if (event.key === '0') {
+        event.preventDefault()
+        patchSettings({ pdfZoom: DEFAULT_PDF_ZOOM })
+        return
+      }
+    }
     if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return
-    if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
+    const scrollFixedPage = (forward: boolean) => {
+      const view = viewRef.current
+      const renderer = view?.renderer
+      if (!view?.isFixedLayout || !renderer) return false
+      if (renderer.scrollHeight <= renderer.clientHeight + 2) return false
+      const step = Math.max(80, Math.round(renderer.clientHeight * 0.85))
+      if (forward) {
+        if (renderer.scrollTop + renderer.clientHeight >= renderer.scrollHeight - 2) return false
+        renderer.scrollBy({ top: step, behavior: 'smooth' })
+        return true
+      }
+      if (renderer.scrollTop <= 2) return false
+      renderer.scrollBy({ top: -step, behavior: 'smooth' })
+      return true
+    }
+    if (event.key === 'ArrowLeft') {
       event.preventDefault()
       turn(false)
+      return
     }
-    if (event.key === 'ArrowRight' || event.key === 'PageDown' || event.key === ' ') {
+    if (event.key === 'PageUp') {
+      event.preventDefault()
+      if (!scrollFixedPage(false)) turn(false)
+      return
+    }
+    if (event.key === 'ArrowRight') {
       event.preventDefault()
       turn(true)
+      return
+    }
+    if (event.key === 'PageDown' || event.key === ' ') {
+      event.preventDefault()
+      if (!scrollFixedPage(true)) turn(true)
     }
   }
   useEffect(() => {
@@ -1257,6 +1336,7 @@ export function ReaderView({
         mobile={mobile}
         microHeight={microDesktopHeight}
         fixedLayout={fixedLayout}
+        pdfScale={pdfScale}
         visible={chrome.visible}
         footerTab={chrome.footerTab}
         settings={settings}

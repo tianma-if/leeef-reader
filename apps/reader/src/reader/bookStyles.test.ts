@@ -7,15 +7,21 @@ import {
   DEFAULT_LINE_HEIGHT,
   DEFAULT_PAGE_MARGIN,
   DEFAULT_PARAGRAPH_SPACING,
+  DEFAULT_PDF_ZOOM,
   highlightDraw,
   matchSpacingPreset,
+  MAX_PDF_ZOOM,
+  MIN_PDF_ZOOM,
   PAGE_MARGIN_PX,
   resolveColumnCount,
   resolveFontWeight,
   resolvePageMargin,
   resolvePageMarginPx,
   resolveParagraphSpacing,
+  resolvePdfCropMargins,
+  resolvePdfZoom,
   SPACING_PRESETS,
+  stepPdfZoom,
   themeOf,
   usesCapturedSlide,
 } from './bookStyles'
@@ -187,16 +193,39 @@ describe('applyViewLayout', () => {
     expect(resolveColumnCount({ columns: 2 }, false, { width: 760, height: 500 })).toBe(2)
   })
 
-  it('applies zoom and disables captured slide for fixed-layout PDFs', () => {
+  it('defaults fixed-layout PDFs to single-page fit-width with margin cropping and respects overrides', () => {
     const { view, attrs } = fakeView(true)
-    applyViewLayout(view, { pdfZoom: 'fit-width', pageTurn: 'slide' }, true)
-    expect(attrs.get('zoom')).toBe('fit-width')
+    applyViewLayout(view, {}, false, { width: 1080, height: 720 })
+    expect(attrs.get('zoom')).toBe(DEFAULT_PDF_ZOOM)
+    expect(attrs.get('spread')).toBe('none')
+    expect(attrs.get('crop')).toBe('auto')
     expect(attrs.has('flow')).toBe(false)
     expect(attrs.has('view:no-swipe')).toBe(false)
+
+    applyViewLayout(view, { pdfZoom: 'fit-page', pageTurn: 'slide', columns: 2, pdfCropMargins: false }, false, { width: 1080, height: 720 })
+    expect(attrs.get('zoom')).toBe('fit-page')
+    expect(attrs.get('spread')).toBe('auto')
+    expect(attrs.get('crop')).toBe('none')
     expect(usesCapturedSlide({ pageTurn: 'slide' }, true, true)).toBe(false)
+
+    // Narrow desktop and mobile fall back to single-page spread even when columns is 2.
+    applyViewLayout(view, { columns: 2 }, false, { width: 640, height: 800 })
+    expect(attrs.get('spread')).toBe('none')
+    applyViewLayout(view, { columns: 2 }, true)
+    expect(attrs.get('spread')).toBe('none')
 
     applyViewLayout(view, { pdfZoom: 1.5 }, false)
     expect(attrs.get('zoom')).toBe('1.5')
+
+    expect(resolvePdfZoom(undefined)).toBe('fit-width')
+    expect(resolvePdfZoom(0.1)).toBe(MIN_PDF_ZOOM)
+    expect(resolvePdfZoom(5)).toBe(MAX_PDF_ZOOM)
+    expect(resolvePdfCropMargins(undefined)).toBe(true)
+    expect(resolvePdfCropMargins(false)).toBe(false)
+    expect(stepPdfZoom(0.82, 0.15)).toBe(0.95)
+    expect(stepPdfZoom(1.81, -0.15)).toBe(1.65)
+    expect(stepPdfZoom(2.95, 0.15)).toBe(MAX_PDF_ZOOM)
+    expect(stepPdfZoom(0.55, -0.15)).toBe(MIN_PDF_ZOOM)
   })
 })
 

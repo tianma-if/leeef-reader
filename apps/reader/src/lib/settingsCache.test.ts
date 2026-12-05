@@ -90,10 +90,17 @@ describe('settingsCache persistence safety', () => {
     const extracted = extractPersistedReadingSettings({
       theme: 'sepia',
       chinese: 'simplified',
+      pdfZoom: 'fit-width',
+      pdfCropMargins: false,
       aiKey: 'should-not-pass',
       syncAccessKey: 'should-not-pass',
     })
-    expect(extracted).toEqual({ theme: 'sepia', chinese: 'simplified' })
+    expect(extracted).toEqual({
+      theme: 'sepia',
+      chinese: 'simplified',
+      pdfZoom: 'fit-width',
+      pdfCropMargins: false,
+    })
   })
 })
 
