@@ -308,7 +308,7 @@ export function BookDropdownMenu({
           <button
             type="button"
             data-no-drag="true"
-            className={`absolute top-1.5 right-1.5 z-20 cursor-pointer rounded-md bg-black/55 p-1 text-white transition-opacity duration-150 group-data-[scrolling=true]/library:transition-none hover:bg-black/75 data-[state=open]:opacity-100 ${
+            className={`absolute top-1.5 right-1.5 z-20 cursor-pointer rounded-md bg-black/55 p-1 text-white transition-opacity duration-150 group-data-[scrolling=true]/library:cursor-default group-data-[scrolling=true]/library:transition-none hover:bg-black/75 data-[state=open]:opacity-100 ${
               actions.desktop
                 ? 'opacity-0 group-data-[scrolling=false]/library:group-hover:opacity-100 focus-visible:opacity-100'
                 : 'opacity-85'
@@ -325,6 +325,7 @@ export function BookDropdownMenu({
             data-no-drag="true"
             variant="ghost"
             size="icon-xs"
+            className="group-data-[scrolling=true]/library:cursor-default group-data-[scrolling=true]/library:transition-none group-data-[scrolling=true]/library:hover:bg-transparent dark:group-data-[scrolling=true]/library:hover:bg-transparent"
             aria-label={`《${actions.book.title}》更多操作`}
             title="更多操作"
             onClick={(event) => event.stopPropagation()}

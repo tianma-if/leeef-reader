@@ -7,8 +7,8 @@ import { fetchSettings, saveSettingsCached } from './settingsCache'
 import { THEMES, isThemeName, type ThemeName } from '../reader/bookStyles'
 
 export const APP_SYSTEM_BAR_COLORS = {
-  light: '#f8f5ee',
-  dark: '#1c1d1a',
+  light: '#f2f3f5',
+  dark: '#111214',
 } as const
 
 export function syncMobileSystemBars(background: string, dark: boolean): void {

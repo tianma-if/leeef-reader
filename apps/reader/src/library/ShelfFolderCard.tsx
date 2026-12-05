@@ -26,6 +26,7 @@ export type ShelfFolderActions = {
   folder: FolderSummary
   desktop: boolean
   disabled?: boolean
+  isDragging?: boolean
   isDropTarget?: boolean
   onOpen: (shelf: Shelf) => void
   onRename: (shelf: Shelf) => void
@@ -142,6 +143,7 @@ export function ShelfFolderGridCard({
   folder,
   desktop,
   disabled = false,
+  isDragging = false,
   isDropTarget = false,
   onOpen,
   onRename,
@@ -150,7 +152,7 @@ export function ShelfFolderGridCard({
   const count = folder.books.length
   const card = (
     <li
-      className={`group relative transition-transform duration-150 ${
+      className={`group relative [contain:layout_style] ${isDragging ? 'transition-transform duration-150' : ''} ${
         disabled ? 'opacity-55' : ''
       } ${isDropTarget ? 'z-20 scale-[1.04]' : ''}`}
       title={`${folder.shelf.name}（${count} 本）`}
@@ -158,16 +160,16 @@ export function ShelfFolderGridCard({
       <div
         data-drop-shelf-id={folder.shelf.id}
         data-drop-label={folder.shelf.name}
-        className={`relative overflow-hidden rounded-[8px] bg-muted/60 shadow-[0_10px_24px_-12px_rgba(30,24,16,0.22),0_2px_6px_-2px_rgba(30,24,16,0.1)] transition-all duration-150 ease-out group-data-[scrolling=true]/library:transition-none dark:bg-muted/40 dark:shadow-[0_12px_28px_-10px_rgba(0,0,0,0.55)] ${
+        className={`relative overflow-hidden rounded-[8px] bg-muted/60 shadow-[0_4px_12px_-4px_rgba(30,24,16,0.14),0_1px_3px_rgba(30,24,16,0.06)] transition-shadow duration-150 ease-out group-data-[scrolling=true]/library:transition-none dark:bg-muted/40 dark:shadow-[0_6px_16px_-6px_rgba(0,0,0,0.4)] ${
           isDropTarget
             ? 'ring-[2.5px] ring-primary ring-offset-2 ring-offset-background'
-            : 'ring-1 ring-border/75 group-data-[scrolling=false]/library:group-hover:ring-2 group-data-[scrolling=false]/library:group-hover:ring-primary/45'
+            : 'ring-1 ring-border/75 group-data-[scrolling=false]/library:group-hover:ring-2 group-data-[scrolling=false]/library:group-hover:ring-primary/35'
         }`}
       >
         <button
           type="button"
           disabled={disabled}
-          className="block w-full cursor-pointer text-left disabled:cursor-default"
+          className="block w-full cursor-pointer text-left disabled:cursor-default group-data-[scrolling=true]/library:cursor-default"
           aria-label={`打开目录「${folder.shelf.name}」，共 ${count} 本书`}
           onClick={() => onOpen(folder.shelf)}
         >
@@ -194,7 +196,7 @@ export function ShelfFolderGridCard({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                className={`absolute top-1.5 right-1.5 z-20 cursor-pointer rounded-md bg-black/55 p-1 text-white transition-opacity duration-150 group-data-[scrolling=true]/library:transition-none hover:bg-black/75 data-[state=open]:opacity-100 ${
+                className={`absolute top-1.5 right-1.5 z-20 cursor-pointer rounded-md bg-black/55 p-1 text-white transition-opacity duration-150 group-data-[scrolling=true]/library:cursor-default group-data-[scrolling=true]/library:transition-none hover:bg-black/75 data-[state=open]:opacity-100 ${
                   desktop
                     ? 'opacity-0 group-data-[scrolling=false]/library:group-hover:opacity-100 focus-visible:opacity-100'
                     : 'opacity-85'
@@ -273,7 +275,7 @@ export function ShelfFolderListRow({
           ? 'bg-primary/12 ring-2 ring-inset ring-primary/70'
           : disabled
             ? 'opacity-55'
-            : 'cursor-pointer group-data-[scrolling=false]/library:hover:bg-muted/40'
+            : 'cursor-pointer group-data-[scrolling=true]/library:cursor-default group-data-[scrolling=false]/library:hover:bg-muted/40'
       }`}
       onClick={() => {
         if (!disabled) onOpen(folder.shelf)
@@ -310,6 +312,7 @@ export function ShelfFolderListRow({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
+                className="group-data-[scrolling=true]/library:cursor-default group-data-[scrolling=true]/library:transition-none group-data-[scrolling=true]/library:hover:bg-transparent dark:group-data-[scrolling=true]/library:hover:bg-transparent"
                 aria-label={`目录「${folder.shelf.name}」更多操作`}
                 title="目录操作"
                 onClick={(event) => event.stopPropagation()}

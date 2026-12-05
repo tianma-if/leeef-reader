@@ -1,6 +1,13 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import {
   ArrowLeft,
   BookOpen,
@@ -88,6 +95,7 @@ import {
   type Rect,
 } from './bookDragMerge'
 import { ShelfFolderGridCard, ShelfFolderListRow } from './ShelfFolderCard'
+import { attachScrollHoverGuard } from './scrollHoverGuard'
 import { useLibraryRefresh } from '../lib/useLibraryRefresh'
 import { importBatch, type ImportFailure } from './importBatch'
 import {
@@ -148,18 +156,6 @@ const decodeBase64 = (data: string) => {
   return bytes
 }
 
-const findScrollContainer = (element: HTMLElement | null): HTMLElement | Window => {
-  let current = element?.parentElement ?? null
-  while (current) {
-    const { overflowY } = getComputedStyle(current)
-    if (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay') {
-      return current
-    }
-    current = current.parentElement
-  }
-  return window
-}
-
 export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
   const [initialSnapshot] = useState(() => readLibrarySnapshot())
   const [books, setBooks] = useState<Book[]>(() => initialSnapshot?.books ?? [])
@@ -207,6 +203,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
   const pendingBookDragRef = useRef<PendingBookDrag | null>(null)
   const suppressNextClickRef = useRef(false)
   const mainRef = useRef<HTMLElement>(null)
+  const scrollerRef = useRef<HTMLDivElement>(null)
 
   const desktop = !isMobile()
   const macDesktop = isMacOS()
@@ -228,28 +225,15 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
     }
   }, [activeShelfId, loaded, shelves])
 
-  useEffect(() => {
-    if (!desktop) return
+  useLayoutEffect(() => {
     const main = mainRef.current
+    const scroller = scrollerRef.current
     if (!main) return
-    const scroller = findScrollContainer(main)
-    let timer: number | undefined
-    const onScroll = () => {
-      if (main.dataset.scrolling !== 'true') {
-        main.dataset.scrolling = 'true'
-      }
-      if (timer !== undefined) window.clearTimeout(timer)
-      timer = window.setTimeout(() => {
-        main.dataset.scrolling = 'false'
-        timer = undefined
-      }, 140)
-    }
-    scroller.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      scroller.removeEventListener('scroll', onScroll)
-      if (timer !== undefined) window.clearTimeout(timer)
+    if (!desktop || !scroller) {
       main.dataset.scrolling = 'false'
+      return
     }
+    return attachScrollHoverGuard(scroller, main)
   }, [desktop])
 
   useEffect(() => {
@@ -1131,8 +1115,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
   return (
     <main
       ref={mainRef}
-      data-scrolling="false"
-      className={`group/library relative min-h-full ${
+      className={`group/library relative flex h-full min-h-0 flex-col ${
         bookDrag ? 'select-none' : ''
       }`}
       onDragEnter={
@@ -1214,11 +1197,11 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
 
       <div
         data-tauri-drag-region={macDesktop ? '' : undefined}
-        className="sticky top-0 z-30 border-b border-border/45 bg-background/80 backdrop-blur-md"
+        className="z-30 shrink-0 border-b border-border/70 bg-gradient-to-b from-card/80 to-background/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] backdrop-blur-md dark:from-card/75 dark:to-background/85 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
       >
         <div
           data-tauri-drag-region={macDesktop ? '' : undefined}
-          className="mx-auto flex min-h-[58px] max-w-6xl flex-col justify-center px-5 py-2.5 md:px-8 md:py-3"
+          className="mx-auto flex min-h-[58px] max-w-7xl flex-col justify-center px-5 py-2.5 md:px-8 md:py-3"
         >
           <header
             data-tauri-drag-region={macDesktop ? '' : undefined}
@@ -1482,7 +1465,8 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
         </div>
       </div>
 
-      <div className="mx-auto max-w-6xl px-5 pt-4 pb-10 md:px-8">
+      <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto max-w-7xl px-5 pt-4 pb-10 md:px-8 md:pt-5">
         {busy && importProgress.total > 0 ? (
           <p role="status" className="mb-3 text-sm text-muted-foreground">
             {importProgress.label
@@ -1521,9 +1505,9 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
           <ul
             aria-busy="true"
             aria-label="正在加载书架"
-            className="grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7"
+            className="grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-x-4 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(112px,1fr))] sm:gap-x-5 sm:gap-y-6 md:grid-cols-[repeat(auto-fill,minmax(116px,1fr))]"
           >
-            {Array.from({ length: 12 }, (_, index) => (
+            {Array.from({ length: 14 }, (_, index) => (
               <li key={index} aria-hidden="true">
                 <Skeleton className="aspect-[2/3] w-full rounded-[6px] bg-muted/70" />
                 <Skeleton className="mt-2 h-2.5 w-10 rounded-full bg-muted/60" />
@@ -1626,13 +1610,14 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
         </div>
       ) : viewMode === 'grid' ? (
         /* Unified Cover & Folder Grid Layout */
-        <ul className="grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-x-4 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(112px,1fr))] sm:gap-x-5 sm:gap-y-6 md:grid-cols-[repeat(auto-fill,minmax(116px,1fr))]">
           {displayedFolders.map((folder) => (
             <ShelfFolderGridCard
               key={folder.shelf.id}
               folder={folder}
               desktop={desktop}
               disabled={selecting}
+              isDragging={Boolean(bookDrag)}
               isDropTarget={
                 bookDrag?.target?.kind === 'shelf' && bookDrag.target.id === folder.shelf.id
               }
@@ -1657,7 +1642,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
             return (
               <BookContextMenu key={book.id} {...menuActions}>
                 <li
-                  className={`group relative transition-transform duration-150 ${
+                  className={`group relative [contain:layout_style] ${bookDrag ? 'transition-transform duration-150' : ''} ${
                     isDraggedSource ? 'scale-[0.97] opacity-30' : ''
                   } ${isMergeTarget ? 'z-20 scale-[1.04]' : ''}`}
                   title={`${book.title}${book.author ? ` — ${book.author}` : ''}${folderName ? `（${folderName}）` : ''}`}
@@ -1669,16 +1654,16 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                       canDragMerge ? (event) => handleBookPointerDown(book, event) : undefined
                     }
                     onDragStart={canDragMerge ? (event) => event.preventDefault() : undefined}
-                    className={`relative overflow-hidden rounded-[6px] shadow-[0_10px_24px_-12px_rgba(30,24,16,0.34),0_2px_6px_-2px_rgba(30,24,16,0.14)] transition-all duration-150 ease-out group-data-[scrolling=true]/library:transition-none dark:shadow-[0_12px_28px_-10px_rgba(0,0,0,0.65)] ${
+                    className={`relative overflow-hidden rounded-[6px] shadow-[0_4px_12px_-4px_rgba(30,24,16,0.18),0_1px_3px_rgba(30,24,16,0.08)] transition-shadow duration-150 ease-out group-data-[scrolling=true]/library:transition-none dark:shadow-[0_6px_16px_-6px_rgba(0,0,0,0.45)] ${
                       isMergeTarget || (selecting && isSelected)
                         ? 'ring-[2.5px] ring-primary ring-offset-2 ring-offset-background'
-                        : 'ring-1 ring-black/8 group-data-[scrolling=false]/library:group-hover:shadow-[0_12px_26px_-12px_rgba(30,24,16,0.40),0_4px_10px_-3px_rgba(30,24,16,0.16)] group-data-[scrolling=false]/library:group-hover:ring-2 group-data-[scrolling=false]/library:group-hover:ring-primary/45 dark:ring-white/10 dark:group-data-[scrolling=false]/library:group-hover:ring-primary/55'
+                        : 'ring-1 ring-black/8 group-data-[scrolling=false]/library:group-hover:shadow-[0_6px_16px_-6px_rgba(30,24,16,0.24),0_2px_6px_-2px_rgba(30,24,16,0.12)] group-data-[scrolling=false]/library:group-hover:ring-2 group-data-[scrolling=false]/library:group-hover:ring-primary/35 dark:ring-white/10 dark:group-data-[scrolling=false]/library:group-hover:ring-primary/45'
                     }`}
                   >
                     <button
                       type="button"
                       draggable={false}
-                      className="block w-full cursor-pointer text-left"
+                      className="block w-full cursor-pointer text-left group-data-[scrolling=true]/library:cursor-default"
                       aria-label={
                         selecting
                           ? `${isSelected ? '取消选择' : '选择'}《${book.title}》`
@@ -1795,7 +1780,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                     canDragMerge ? (event) => handleBookPointerDown(book, event) : undefined
                   }
                   onDragStart={canDragMerge ? (event) => event.preventDefault() : undefined}
-                  className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors group-data-[scrolling=true]/library:transition-none ${
+                  className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors group-data-[scrolling=true]/library:cursor-default group-data-[scrolling=true]/library:transition-none ${
                     isDraggedSource
                       ? 'opacity-35'
                       : isMergeTarget
@@ -1913,7 +1898,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
 
       {/* Floating Batch Actions Bar */}
       {selecting ? (
-        <div className="sticky bottom-3 z-30 mt-6 flex flex-wrap items-center gap-2.5 rounded-xl border border-border bg-card/95 px-4 py-2.5 shadow-lg backdrop-blur-md">
+        <div className="sticky bottom-3 z-30 mt-6 flex flex-wrap items-center gap-2.5 rounded-xl border border-border bg-card/95 px-4 py-2.5 shadow-lg">
           <span className="text-sm font-medium">已选 {selected.size} 本书</span>
           <Button
             type="button"
@@ -1967,6 +1952,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
           ) : null}
         </div>
       ) : null}
+      </div>
       </div>
 
       {/* Edit Book Modal */}

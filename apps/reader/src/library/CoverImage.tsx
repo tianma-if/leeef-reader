@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, type Book } from '../api'
 
 type CoverPalette = {
@@ -7,16 +7,14 @@ type CoverPalette = {
 }
 
 const COVER_PALETTES: CoverPalette[] = [
-  { cloth: 'bg-[#c46b4b]', accent: 'bg-[#9c492c]' }, // 陶土橘红
-  { cloth: 'bg-[#5c7a6b]', accent: 'bg-[#3e574a]' }, // 鼠尾草绿
-  { cloth: 'bg-[#526f8a]', accent: 'bg-[#364d63]' }, // 雾霾蓝
-  { cloth: 'bg-[#b38652]', accent: 'bg-[#875f32]' }, // 暖赭驼
-  { cloth: 'bg-[#7d6278]', accent: 'bg-[#594255]' }, // 烟紫藕荷
-  { cloth: 'bg-[#456c70]', accent: 'bg-[#2c4a4e]' }, // 松烟青
-  { cloth: 'bg-[#965056]', accent: 'bg-[#6e353a]' }, // 砖红绛
-  { cloth: 'bg-[#737a52]', accent: 'bg-[#515737]' }, // 橄榄苔
-  { cloth: 'bg-[#4a5d80]', accent: 'bg-[#31405c]' }, // 群青靛
-  { cloth: 'bg-[#8c7a6b]', accent: 'bg-[#665649]' }, // 燕麦灰褐
+  { cloth: 'bg-[#7389a1]', accent: 'bg-[#516880]' }, // 雾霾蓝
+  { cloth: 'bg-[#6f9094]', accent: 'bg-[#4f6f73]' }, // 青瓷灰
+  { cloth: 'bg-[#779287]', accent: 'bg-[#567065]' }, // 鼠尾草灰绿
+  { cloth: 'bg-[#867c96]', accent: 'bg-[#655b75]' }, // 烟薰紫灰
+  { cloth: 'bg-[#6c7d99]', accent: 'bg-[#4e5e78]' }, // 海盐靛
+  { cloth: 'bg-[#7f8a94]', accent: 'bg-[#5d6873]' }, // 苍岩灰
+  { cloth: 'bg-[#947d88]', accent: 'bg-[#735c67]' }, // 藕荷灰粉
+  { cloth: 'bg-[#6c868f]', accent: 'bg-[#4d6670]' }, // 松烟灰青
 ]
 
 const MAX_CACHE_ENTRIES = 300
@@ -70,6 +68,7 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
   const cacheKey = `${book.id}:${coverPath}`
   const cached = hasCoverPath ? coverCache.get(cacheKey) : null
   const containerRef = useRef<HTMLDivElement>(null)
+  const imgRef = useRef<HTMLImageElement>(null)
   const mountedRef = useRef(true)
   const activeKeyRef = useRef(cacheKey)
   activeKeyRef.current = cacheKey
@@ -94,6 +93,7 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
     cached && cached.startsWith('blob:') ? 'ipc' : 'asset',
   )
   const [imageReady, setImageReady] = useState(() => Boolean(cached))
+  const [animateReveal, setAnimateReveal] = useState(() => !cached)
 
   useEffect(() => {
     if (visible || !hasCoverPath) return
@@ -113,7 +113,7 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
           observer.disconnect()
         }
       },
-      { rootMargin: '240px 0px' },
+      { rootMargin: '900px 0px' },
     )
     observer.observe(element)
     return () => observer.disconnect()
@@ -124,6 +124,7 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
     setStatus('loading')
     setUrl(null)
     setImageReady(false)
+    setAnimateReveal(true)
 
     void api
       .bookCover(bookId)
@@ -161,6 +162,7 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
       setUrl(hit)
       setSourceKind(hit && hit.startsWith('blob:') ? 'ipc' : 'asset')
       setImageReady(Boolean(hit))
+      setAnimateReveal(false)
       setStatus(hit ? 'loaded' : 'empty')
       return
     }
@@ -169,6 +171,7 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
       setStatus('loading')
       setUrl(null)
       setImageReady(false)
+      setAnimateReveal(true)
       return
     }
 
@@ -178,6 +181,7 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
       setSourceKind('asset')
       setUrl(assetUrl)
       setImageReady(false)
+      setAnimateReveal(true)
       setStatus('loaded')
       return () => {
         cancelled = true
@@ -190,14 +194,24 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
     }
   }, [book.id, cacheKey, coverPath, hasCoverPath, visible])
 
+  useLayoutEffect(() => {
+    if (status !== 'loaded' || !url || imageReady) return
+    const img = imgRef.current
+    if (img && img.complete && img.naturalWidth > 0) {
+      setCachedCover(cacheKey, url)
+      setAnimateReveal(false)
+      setImageReady(true)
+    }
+  }, [cacheKey, imageReady, status, url])
+
   if (status === 'loaded' && url) {
     return (
-      <div ref={containerRef} className="relative size-full overflow-hidden bg-muted/70">
+      <div ref={containerRef} className="relative size-full overflow-hidden bg-muted/60">
         <img
+          ref={imgRef}
           src={url}
           alt=""
           draggable={false}
-          decoding="async"
           onLoad={() => {
             if (activeKeyRef.current === cacheKey) {
               setCachedCover(cacheKey, url)
@@ -215,21 +229,19 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
             setImageReady(false)
             setStatus('empty')
           }}
-          className={`size-full object-cover transition-opacity duration-300 ${
-            imageReady ? 'opacity-100' : 'opacity-0'
-          }`}
+          className={`size-full object-cover ${
+            animateReveal ? 'transition-opacity duration-150' : ''
+          } ${imageReady ? 'opacity-100' : 'opacity-0'}`}
         />
-        {/* Subtle physical book spine crease & paper edge sheen */}
-        <div className="pointer-events-none absolute inset-y-0 left-0 w-2.5 bg-gradient-to-r from-black/20 via-black/6 to-transparent" />
-        <div className="pointer-events-none absolute inset-y-0 left-[7px] w-px bg-white/25" />
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-px bg-white/30 dark:bg-white/12" />
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/30 dark:bg-white/12" />
+        {/* Subtle physical book spine crease (avoid horizontal 1px hairlines that shimmer during vertical scroll) */}
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-2.5 bg-gradient-to-r from-black/18 via-black/5 to-transparent" />
+        <div className="pointer-events-none absolute inset-y-0 left-[7px] w-px bg-white/15" />
       </div>
     )
   }
 
   if (status === 'loading') {
-    return <div ref={containerRef} className="size-full animate-pulse bg-muted/70" />
+    return <div ref={containerRef} className="size-full bg-muted/60" />
   }
 
   const palette = COVER_PALETTES[hashString(`${book.id}:${book.title}`) % COVER_PALETTES.length]
@@ -241,14 +253,14 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
       <div
         className={`relative flex size-full flex-col justify-center overflow-hidden ${palette.cloth} select-none`}
       >
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/12 via-transparent to-black/18" />
-        <div className="relative flex items-center justify-center bg-[#faf6ee] py-1 pl-1 shadow-2xs">
-          <span className="font-serif text-[11px] font-semibold leading-none text-[#24201c]">
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/14 via-transparent to-slate-950/12" />
+        <div className="relative flex items-center justify-center bg-[#f7f9fb] py-1 pl-1 shadow-2xs">
+          <span className="font-serif text-[11px] font-semibold leading-none text-[#1e2530]">
             {firstChar}
           </span>
         </div>
         {/* Book spine crease */}
-        <div className="pointer-events-none absolute inset-y-0 left-0 w-1.5 bg-gradient-to-r from-black/25 to-transparent" />
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-1.5 bg-gradient-to-r from-slate-950/20 to-transparent" />
         <div className="pointer-events-none absolute inset-y-0 left-1.5 w-px bg-white/25" />
       </div>
     )
@@ -259,38 +271,35 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
       className={`relative flex size-full flex-col overflow-hidden ${palette.cloth} select-none`}
     >
       {/* Subtle paper-cloth lighting */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/12 via-transparent to-black/18" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/14 via-transparent to-slate-950/12" />
 
       {/* Top cloth band (keeps top-right clear for hover actions / selection badge) */}
       <div className="h-[12%] shrink-0" />
 
-      {/* Classic Penguin-inspired cream title band (fixed height keeps a whole row aligned) */}
-      <div className="relative z-0 flex h-[56%] shrink-0 flex-col justify-between overflow-hidden border-y border-black/10 bg-[#faf6ee] py-2.5 pr-2.5 pl-4 shadow-xs">
+      {/* Classic Penguin-inspired neutral paper title band (fixed height keeps a whole row aligned) */}
+      <div className="relative z-0 flex h-[56%] shrink-0 flex-col justify-between overflow-hidden border-y border-slate-900/[0.07] bg-[#f7f9fb] py-2 pr-2 pl-3.5 shadow-2xs">
         <div>
-          <div className={`mb-2 h-[2px] w-5 rounded-full ${palette.accent}`} />
-          <p className="font-serif text-[16px] font-bold leading-[1.28] tracking-tight text-[#24201c] line-clamp-3 break-words">
+          <div className={`mb-1.5 h-[2px] w-4 rounded-full ${palette.accent}`} />
+          <p className="font-serif text-[13.5px] font-bold leading-[1.28] tracking-tight text-[#1e2530] line-clamp-3 break-words">
             {displayTitle}
           </p>
         </div>
 
-        <p className="mt-1.5 truncate text-[10px] font-medium text-[#6f6559]">
+        <p className="mt-1 truncate text-[10px] font-medium text-[#5c6675]">
           {book.author?.trim() || '未知作者'}
         </p>
       </div>
 
       {/* Bottom cloth band */}
-      <div className="relative z-0 flex flex-1 items-end justify-between pb-2.5 pr-2.5 pl-4.5">
-        <span className="font-mono text-[9px] font-medium uppercase tracking-[0.16em] text-white/70">
+      <div className="relative z-0 flex flex-1 items-end justify-between pb-2 pr-2 pl-3.5">
+        <span className="font-mono text-[9px] font-medium uppercase tracking-[0.16em] text-white/80">
           {formatLabel(book.mediaType)}
         </span>
       </div>
 
-      {/* Book spine crease & outer page edge layered over the band for realistic physical depth */}
-      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-2.5 bg-gradient-to-r from-black/22 via-black/8 to-transparent" />
-      <div className="pointer-events-none absolute inset-y-0 left-2.5 z-10 w-px bg-white/28" />
-      <div className="pointer-events-none absolute inset-y-0 left-[11px] z-10 w-px bg-black/10" />
-      <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-px bg-white/28" />
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-px bg-white/25" />
+      {/* Book spine crease layered over the band without horizontal 1px shimmer lines */}
+      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-2.5 bg-gradient-to-r from-slate-950/16 via-slate-950/5 to-transparent" />
+      <div className="pointer-events-none absolute inset-y-0 left-2.5 z-10 w-px bg-white/22" />
     </div>
   )
 }

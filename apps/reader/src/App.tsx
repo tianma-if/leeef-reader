@@ -201,12 +201,12 @@ function App() {
           onClose={closeReader}
         />
       ) : (
-        <div className="flex h-full min-h-0 flex-col bg-background md:flex-row">
+        <div className="flex h-full min-h-0 flex-col bg-gradient-to-br from-background via-background to-secondary/50 md:flex-row">
           <nav
             aria-label="主导航"
             data-tauri-drag-region={macDesktop ? '' : undefined}
             className={cn(
-              'order-2 flex border-t border-sidebar-border/60 bg-sidebar/90 px-1.5 py-1 text-sidebar-foreground backdrop-blur-xl md:order-0 md:w-[76px] md:flex-col md:gap-1.5 md:border-t-0 md:border-r md:bg-sidebar/80 md:px-2 md:pb-3',
+              'order-2 flex border-t border-sidebar-border/75 bg-sidebar/80 px-1.5 py-1 text-sidebar-foreground backdrop-blur-xl md:order-0 md:w-[76px] md:flex-col md:gap-1.5 md:border-t-0 md:border-r md:bg-sidebar/75 md:px-2 md:pb-3 md:shadow-[inset_-1px_0_0_rgba(255,255,255,0.5)] dark:md:shadow-[inset_-1px_0_0_rgba(255,255,255,0.04)]',
               macDesktop ? 'md:pt-11' : 'md:pt-4',
             )}
           >
@@ -222,7 +222,7 @@ function App() {
                   className={cn(
                     'relative h-auto flex-1 flex-col gap-1 rounded-xl py-2 transition-all duration-150 md:flex-none md:py-2.5',
                     active
-                      ? 'bg-card text-primary font-medium shadow-2xs ring-1 ring-border/50 hover:bg-card hover:text-primary'
+                      ? 'bg-card/90 text-primary font-medium shadow-xs ring-1 ring-white/75 hover:bg-card/95 hover:text-primary dark:bg-card/85 dark:ring-white/10'
                       : 'text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground',
                   )}
                   onClick={() => {
@@ -245,7 +245,12 @@ function App() {
                 aria-hidden="true"
               />
             ) : null}
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div
+              className={cn(
+                'min-h-0 flex-1',
+                tab === 'library' ? 'overflow-hidden' : 'overflow-y-auto',
+              )}
+            >
               {tab === 'library' ? (
                 <LibraryScreen
                   onOpen={(book) => openBook(book)}
