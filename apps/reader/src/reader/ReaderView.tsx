@@ -1,6 +1,7 @@
 import { lazy, startTransition, Suspense, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, NotebookPen, X } from 'lucide-react'
+import { NotebookPen } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { onBackButtonPress } from '@tauri-apps/api/app'
 import { listen } from '@tauri-apps/api/event'
 import { useTheme } from 'next-themes'
@@ -39,6 +40,7 @@ import { preloadReadingFont } from './fontLoader'
 import { CapturedPageTurn } from './capturedTurn'
 import { TurnQueue } from './turnQueue'
 import { ReaderChrome } from './ReaderChrome'
+import { ReaderFloatingNav } from './ReaderFloatingNav'
 import { ReaderFooter } from './ReaderFooter'
 import { ReadingOverlays } from './ReadingOverlays'
 import { ReaderSidebar, type SearchHit } from './ReaderSidebar'
@@ -1395,84 +1397,64 @@ export function ReaderView({
         </Suspense>
       ) : null}
       {searchNav && !chrome.sidebar && chrome.footerTab === 'none' ? (
-        <div
-          className="reader-search-nav reader-chrome-surface absolute left-1/2 z-11 flex -translate-x-1/2 items-center gap-1 rounded-full border px-1.5 py-1 shadow-lg"
-          role="navigation"
-          aria-label="搜索结果"
-        >
-          <Button type="button" variant="ghost" size="icon-sm" className="text-current hover:bg-current/10 hover:text-current" aria-label="上一处" disabled={searchNav.index <= 0} onClick={() => showSearchHit(searchNav.index - 1)}>
-            <ChevronLeft />
-          </Button>
-          <span className="px-1 text-xs tabular-nums">{searchNav.index + 1} / {searchNav.hits.length}</span>
-          <Button type="button" variant="ghost" size="icon-sm" className="text-current hover:bg-current/10 hover:text-current" aria-label="下一处" disabled={searchNav.index >= searchNav.hits.length - 1} onClick={() => showSearchHit(searchNav.index + 1)}>
-            <ChevronRight />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" className="text-current hover:bg-current/10 hover:text-current" aria-label="关闭搜索" onClick={() => {
+        <ReaderFloatingNav
+          mobile={mobile}
+          label="搜索结果"
+          prevLabel="上一处"
+          nextLabel="下一处"
+          closeLabel="关闭搜索"
+          canPrev={searchNav.index > 0}
+          canNext={searchNav.index < searchNav.hits.length - 1}
+          onPrev={() => showSearchHit(searchNav.index - 1)}
+          onNext={() => showSearchHit(searchNav.index + 1)}
+          onClose={() => {
             searchNavRef.current = null
             setSearchNav(null)
             viewRef.current?.clearSearch()
-          }}>
-            <X />
-          </Button>
-        </div>
+          }}
+        >
+          <span
+            className={cn(
+              'font-medium tabular-nums',
+              mobile ? 'px-3 text-sm' : 'px-2.5 text-xs',
+            )}
+          >
+            {searchNav.index + 1} / {searchNav.hits.length}
+          </span>
+        </ReaderFloatingNav>
       ) : null}
       {excerptNav && !chrome.sidebar && !searchNav && chrome.footerTab === 'none' ? (
-        <div
-          className="reader-search-nav reader-chrome-surface absolute left-1/2 z-11 flex -translate-x-1/2 items-center gap-0.5 rounded-full border px-1.5 py-1 shadow-lg"
-          role="navigation"
-          aria-label="书摘导航"
+        <ReaderFloatingNav
+          mobile={mobile}
+          label="书摘导航"
+          prevLabel="上一条书摘"
+          nextLabel="下一条书摘"
+          closeLabel="关闭书摘导航"
+          canPrev={excerptNav.index > 0}
+          canNext={excerptNav.index < excerptNav.items.length - 1}
+          onPrev={() => stepExcerpt(-1)}
+          onNext={() => stepExcerpt(1)}
+          onClose={() => {
+            excerptNavRef.current = null
+            setExcerptNav(null)
+          }}
         >
           <Button
             type="button"
             variant="ghost"
-            size="icon-sm"
-            className="rounded-full text-current hover:bg-current/10 hover:text-current"
-            aria-label="上一条书摘"
-            title="上一条书摘"
-            disabled={excerptNav.index <= 0}
-            onClick={() => stepExcerpt(-1)}
-          >
-            <ChevronLeft />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 gap-1.5 rounded-full px-2 text-xs tabular-nums text-current hover:bg-current/10 hover:text-current"
+            size="lg"
+            className={cn(
+              'gap-1.5 rounded-full font-medium tabular-nums text-current hover:bg-current/10 hover:text-current active:bg-current/15',
+              mobile ? 'h-10 px-3 text-sm' : 'h-9 px-2.5 text-xs',
+            )}
             aria-label="返回书摘列表"
             title="返回书摘列表"
             onClick={returnToExcerptList}
           >
-            <NotebookPen className="size-3.5" />
+            <NotebookPen className={mobile ? 'size-4' : 'size-3.5'} />
             <span>{excerptNav.index + 1} / {excerptNav.items.length}</span>
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="rounded-full text-current hover:bg-current/10 hover:text-current"
-            aria-label="下一条书摘"
-            title="下一条书摘"
-            disabled={excerptNav.index >= excerptNav.items.length - 1}
-            onClick={() => stepExcerpt(1)}
-          >
-            <ChevronRight />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="rounded-full text-current hover:bg-current/10 hover:text-current"
-            aria-label="关闭书摘导航"
-            title="关闭书摘导航"
-            onClick={() => {
-              excerptNavRef.current = null
-              setExcerptNav(null)
-            }}
-          >
-            <X />
-          </Button>
-        </div>
+        </ReaderFloatingNav>
       ) : null}
       <ReadingOverlays
         footnote={footnote}
