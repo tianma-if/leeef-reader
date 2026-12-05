@@ -42,6 +42,7 @@ import { normalizeSelectedText } from './selectionText'
 import { preloadReadingFont } from './fontLoader'
 import { CapturedPageTurn } from './capturedTurn'
 import { TurnQueue } from './turnQueue'
+import { clampFraction } from './progressScrub'
 import { ReaderChrome } from './ReaderChrome'
 import { ReaderFloatingNav } from './ReaderFloatingNav'
 import { ReaderFooter } from './ReaderFooter'
@@ -684,7 +685,7 @@ export function ReaderView({
           tocItem?: TocItem
           location?: { current: number; total: number }
         }
-        const fraction = Number(detail.fraction ?? 0)
+        const fraction = clampFraction(Number(detail.fraction ?? 0))
         const place = detail.location
         setLocation(place && place.total > 0 ? { current: place.current, total: place.total } : null)
         setProgress(fraction)
@@ -1227,11 +1228,21 @@ export function ReaderView({
     else void (renderer.prevSection ? renderer.prevSection() : view.prev())
   }
 
+  const goToFraction = (value: number) => {
+    const view = viewRef.current
+    if (!view) return Promise.resolve()
+    const target = clampFraction(value)
+    clearSelection()
+    return turnQueue.current!.run(async () => {
+      if (viewRef.current !== view) return
+      await view.goToFraction(target)
+    })
+  }
+
   const goToLocation = (page: number) => {
     const total = location?.total
     if (!total || page < 1 || page > total) return
-    clearSelection()
-    void viewRef.current?.goToFraction(Math.min(0.999, (page - 1) / total))
+    void goToFraction(Math.min(0.999, (page - 1) / total))
   }
 
   const showSearchHit = (index: number) => {
@@ -1355,10 +1366,7 @@ export function ReaderView({
         onToggleDark={handleToggleDarkReadingTheme}
         onBrightnessChange={handleBrightnessChange}
         onFollowSystemBrightnessChange={handleFollowSystemBrightnessChange}
-        onGoToFraction={(value) => {
-          clearSelection()
-          void viewRef.current?.goToFraction(value)
-        }}
+        onGoToFraction={goToFraction}
         onGoToLocation={goToLocation}
         onHistory={stepHistory}
         onSection={turnSection}

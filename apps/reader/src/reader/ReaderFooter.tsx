@@ -14,7 +14,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -49,6 +49,12 @@ import {
 } from './bookStyles'
 import { FontPicker } from './FontPicker'
 import { resolveFont } from './fonts'
+import {
+  clampFraction,
+  fractionToSliderValue,
+  PROGRESS_SLIDER_MAX,
+  ProgressScrubController,
+} from './progressScrub'
 import type { FooterTab } from './useReaderChrome'
 
 type Props = {
@@ -74,7 +80,7 @@ type Props = {
   onToggleDark: () => void
   onBrightnessChange: (value: number) => void
   onFollowSystemBrightnessChange: (follow: boolean) => void
-  onGoToFraction: (value: number) => void
+  onGoToFraction: (value: number) => Promise<void> | void
   onGoToLocation: (page: number) => void
   onHistory: (forward: boolean) => void
   onSection: (forward: boolean) => void
@@ -758,6 +764,22 @@ export function ReaderFooter({
 }: Props) {
   const theme = resolveThemeName(settings.theme)
   const dark = THEMES[theme].dark
+  const [scrubValue, setScrubValue] = useState<number | null>(null)
+  const onGoToFractionRef = useRef(onGoToFraction)
+  onGoToFractionRef.current = onGoToFraction
+  const scrubRef = useRef<ProgressScrubController | null>(null)
+  scrubRef.current ??= new ProgressScrubController(
+    (next) => setScrubValue(next),
+    (fraction) => onGoToFractionRef.current(fraction),
+  )
+
+  useEffect(() => {
+    if (!visible || footerTab !== 'none') scrubRef.current?.reset()
+  }, [visible, footerTab])
+
+  const safeProgress = clampFraction(progress)
+  const sliderValue = scrubValue ?? fractionToSliderValue(safeProgress)
+  const displayedProgress = scrubValue !== null ? scrubValue / PROGRESS_SLIDER_MAX : safeProgress
 
   const tabClass = (active: boolean) =>
     cn(
@@ -779,7 +801,15 @@ export function ReaderFooter({
         !visible && 'is-hidden pointer-events-none translate-y-2 opacity-0',
       )}
       onMouseEnter={!mobile ? onKeepVisible : undefined}
-      onMouseLeave={!mobile && footerTab === 'none' ? onRequestHide : undefined}
+      onMouseLeave={
+        !mobile
+          ? () => {
+              if (footerTab === 'none' && scrubValue === null && !scrubRef.current?.isPointerActive) {
+                onRequestHide()
+              }
+            }
+          : undefined
+      }
     >
       {footerTab === 'brightness' ? (
         <div className="max-h-[min(58dvh,calc(100dvh-6rem))] overflow-y-auto px-2.5 pt-2.5 pb-2 min-[260px]:px-3 sm:px-4 sm:pt-3.5 sm:pb-2.5">
@@ -843,7 +873,9 @@ export function ReaderFooter({
                       className="h-6 rounded-full px-2 font-mono text-xs tabular-nums text-current opacity-80 hover:bg-current/10 hover:text-current"
                       title="点击输入页码跳转"
                     >
-                      {locationCurrent ? `${locationCurrent} / ${locationTotal}` : `${(progress * 100).toFixed(1)}%`}
+                      {scrubValue === null && locationCurrent
+                        ? `${locationCurrent} / ${locationTotal}`
+                        : `${(displayedProgress * 100).toFixed(1)}%`}
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent side="top" align="end" className="w-52 p-3" onMouseEnter={!mobile ? onKeepVisible : undefined}>
@@ -856,7 +888,7 @@ export function ReaderFooter({
                 </Popover>
               ) : (
                 <span className="font-mono text-xs tabular-nums opacity-75">
-                  {(progress * 100).toFixed(1)}%
+                  {(displayedProgress * 100).toFixed(1)}%
                 </span>
               )}
             </div>
@@ -885,12 +917,24 @@ export function ReaderFooter({
               </Button>
             ) : null}
             <Slider
-              className="mx-1 flex-1"
+              className={cn(
+                'mx-1 flex-1',
+                mobile
+                  ? 'data-horizontal:py-3.5'
+                  : microHeight
+                    ? 'data-horizontal:py-1.5'
+                    : 'data-horizontal:py-2.5',
+              )}
               min={0}
-              max={1000}
+              max={PROGRESS_SLIDER_MAX}
               thumbLabel="阅读进度"
-              value={[Math.round(progress * 1000)]}
-              onValueChange={([value]) => onGoToFraction(value / 1000)}
+              value={[sliderValue]}
+              onPointerDown={() => scrubRef.current?.onPointerDown()}
+              onValueChange={([value]) => scrubRef.current?.onValueChange(value)}
+              onPointerUp={() => scrubRef.current?.onPointerUp()}
+              onValueCommit={([value]) => scrubRef.current?.onValueCommit(value)}
+              onPointerCancel={() => scrubRef.current?.onPointerCancel()}
+              onLostPointerCapture={() => scrubRef.current?.onLostPointerCapture()}
             />
             {!mobile ? (
               <Button
