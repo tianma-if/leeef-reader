@@ -29,6 +29,7 @@ import { toast } from 'sonner'
 import {
   api,
   isAndroid,
+  isMacOS,
   isMobile,
   type Book,
   type DroppedImportGroup,
@@ -208,6 +209,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
   const mainRef = useRef<HTMLElement>(null)
 
   const desktop = !isMobile()
+  const macDesktop = isMacOS()
 
   const validShelfIds = useMemo(() => new Set(shelves.map((shelf) => shelf.id)), [shelves])
   const shelfNameById = useMemo(
@@ -1130,7 +1132,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
     <main
       ref={mainRef}
       data-scrolling="false"
-      className={`group/library relative mx-auto min-h-full max-w-6xl px-5 pt-4 pb-10 md:px-8 md:pt-5 ${
+      className={`group/library relative min-h-full ${
         bookDrag ? 'select-none' : ''
       }`}
       onDragEnter={
@@ -1210,275 +1212,308 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
         </div>
       ) : null}
 
-      {busy && importProgress.total > 0 ? (
-        <p role="status" className="mb-3 text-sm text-muted-foreground">
-          {importProgress.label
-            ? `正在导入「${importProgress.label}」：${importProgress.completed} / ${importProgress.total} 本…`
-            : `正在导入 ${importProgress.completed} / ${importProgress.total} 本…`}
-        </p>
-      ) : null}
-
-      {importFailures.length > 0 ? (
-        <section aria-label="导入失败的文件" className="mb-4 rounded-lg border p-3 text-sm">
-          <p>以下 {importFailures.length} 本未能导入，其余文件已处理：</p>
-          <ul className="my-2 max-h-40 space-y-1 overflow-y-auto">
-            {importFailures.map(({ item, error }, index) => (
-              <li key={index} className="break-words">
-                {item.name}：{error}
-              </li>
-            ))}
-          </ul>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={() => void importItems(importFailures.map(({ item }) => item))}
+      <div
+        data-tauri-drag-region={macDesktop ? '' : undefined}
+        className="sticky top-0 z-30 border-b border-border/45 bg-background/80 backdrop-blur-md"
+      >
+        <div
+          data-tauri-drag-region={macDesktop ? '' : undefined}
+          className="mx-auto flex min-h-[58px] max-w-6xl flex-col justify-center px-5 py-2.5 md:px-8 md:py-3"
+        >
+          <header
+            data-tauri-drag-region={macDesktop ? '' : undefined}
+            className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5 md:flex-nowrap"
           >
-            重试失败文件
-          </Button>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => setImportFailures([])}>
-            关闭
-          </Button>
-        </section>
-      ) : null}
+            {activeShelf ? (
+              <div
+                data-tauri-drag-region={macDesktop ? '' : undefined}
+                className="flex min-w-0 items-center gap-1.5 md:flex-1"
+              >
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="-ml-2 h-8 shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
+                  onClick={returnToRoot}
+                >
+                  <ArrowLeft className="size-4" />
+                  <span>书架</span>
+                </Button>
+                <span className="text-muted-foreground/50">/</span>
+                <div
+                  data-tauri-drag-region={macDesktop ? '' : undefined}
+                  className="flex min-w-0 items-baseline gap-2"
+                >
+                  <h1
+                    data-tauri-drag-region={macDesktop ? '' : undefined}
+                    className="font-heading truncate text-lg font-semibold tracking-tight md:text-xl"
+                  >
+                    {activeShelf.name}
+                  </h1>
+                  <span
+                    data-tauri-drag-region={macDesktop ? '' : undefined}
+                    className="shrink-0 text-xs text-muted-foreground tabular-nums"
+                  >
+                    {folderContent?.totalInFolder ?? 0} 本书
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div
+                data-tauri-drag-region={macDesktop ? '' : undefined}
+                className="flex min-w-0 items-baseline gap-2 md:flex-1"
+              >
+                <h1
+                  data-tauri-drag-region={macDesktop ? '' : undefined}
+                  className="font-heading shrink-0 text-xl font-semibold tracking-tight md:text-[1.375rem]"
+                >
+                  书架
+                </h1>
+                {books.length > 0 || shelves.length > 0 ? (
+                  <span
+                    data-tauri-drag-region={macDesktop ? '' : undefined}
+                    className="truncate text-xs text-muted-foreground tabular-nums"
+                  >
+                    {books.length} 本藏书
+                    {shelves.length > 0 ? ` · ${shelves.length} 个目录` : ''}
+                  </span>
+                ) : null}
+              </div>
+            )}
 
-      <header className="mb-6 flex items-end justify-between gap-3">
-        {activeShelf ? (
-          <div className="flex min-w-0 items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="-ml-2 shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
-              onClick={returnToRoot}
-            >
-              <ArrowLeft className="size-4" />
-              <span>书架</span>
-            </Button>
-            <span className="text-muted-foreground/50">/</span>
-            <div className="flex min-w-0 items-baseline gap-2">
-              <h1 className="font-heading truncate text-2xl font-semibold tracking-tight md:text-[1.75rem]">
-                {activeShelf.name}
-              </h1>
-              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                {folderContent?.totalInFolder ?? 0} 本书
-              </span>
+            <div className="order-last flex w-full min-w-0 items-center gap-1.5 md:order-0 md:w-52 lg:w-72">
+              <div className="relative min-w-0 flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground/80" />
+                <Input
+                  className="h-8.5 rounded-full border-border/60 bg-card/85 pr-8 pl-8.5 text-sm shadow-2xs"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={
+                    activeShelf ? '在当前目录搜索书名或作者…' : '搜索书名、作者或目录…'
+                  }
+                  aria-label={activeShelf ? '在当前目录搜索书名或作者' : '搜索书名、作者或目录'}
+                />
+                {query ? (
+                  <button
+                    type="button"
+                    aria-label="清空搜索"
+                    onClick={() => setQuery('')}
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                ) : null}
+              </div>
+              <Button
+                type="button"
+                size="icon"
+                variant={filtersOpen || filtersActive ? 'secondary' : 'outline'}
+                className="relative size-8.5 shrink-0 rounded-full border-border/60 bg-card/85 shadow-2xs"
+                aria-expanded={filtersOpen}
+                aria-controls="library-filters"
+                title="排序与阅读状态"
+                onClick={() => setFiltersOpen((open) => !open)}
+              >
+                <SlidersHorizontal className="size-3.5" />
+                <span className="sr-only">{filtersOpen ? '收起筛选' : '排序与阅读状态'}</span>
+                {filtersActive ? (
+                  <span
+                    className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-highlight-gold"
+                    aria-hidden
+                  />
+                ) : null}
+              </Button>
             </div>
-          </div>
-        ) : (
-          <div className="flex items-baseline gap-2.5">
-            <h1 className="font-heading text-2xl font-semibold tracking-tight md:text-[1.75rem]">
-              书架
-            </h1>
-            {books.length > 0 || shelves.length > 0 ? (
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {books.length} 本藏书
-                {shelves.length > 0 ? ` · ${shelves.length} 个目录` : ''}
-              </span>
-            ) : null}
-          </div>
-        )}
 
-        <div className="flex shrink-0 items-center gap-1">
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            size="sm"
-            value={viewMode}
-            onValueChange={(value) => {
-              if (value === 'grid' || value === 'list') setViewModeAndSave(value)
-            }}
-            aria-label="书架视图切换"
-            className="mr-1"
-          >
-            <ToggleGroupItem value="grid" aria-label="网格视图" title="网格视图">
-              <LayoutGrid className="size-3.5" />
-            </ToggleGroupItem>
-            <ToggleGroupItem value="list" aria-label="列表视图" title="列表视图">
-              <ListIcon className="size-3.5" />
-            </ToggleGroupItem>
-          </ToggleGroup>
+            <div className="flex shrink-0 items-center gap-1">
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                size="sm"
+                spacing={0}
+                value={viewMode}
+                onValueChange={(value) => {
+                  if (value === 'grid' || value === 'list') setViewModeAndSave(value)
+                }}
+                aria-label="书架视图切换"
+                className="mr-1"
+              >
+                <ToggleGroupItem value="grid" aria-label="网格视图" title="网格视图">
+                  <LayoutGrid className="size-3.5" />
+                </ToggleGroupItem>
+                <ToggleGroupItem value="list" aria-label="列表视图" title="列表视图">
+                  <ListIcon className="size-3.5" />
+                </ToggleGroupItem>
+              </ToggleGroup>
 
-          {!activeShelf ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label="新建目录"
-              title="新建目录"
-              onClick={() => openCreateShelfDialog()}
-            >
-              <FolderPlus className="size-4" />
-            </Button>
-          ) : null}
-
-          {importIconButton}
-
-          <Button
-            type="button"
-            variant={selecting ? 'secondary' : 'ghost'}
-            size={selecting ? 'sm' : 'icon-sm'}
-            aria-label={selecting ? '完成选择' : '批量选择'}
-            title={selecting ? '完成选择' : '批量选择'}
-            aria-pressed={selecting}
-            disabled={displayedBooks.length === 0 && !selecting}
-            onClick={() => {
-              setSelecting((current) => !current)
-              setSelected(new Set())
-            }}
-          >
-            {selecting ? '完成' : <SquareCheck className="size-4" />}
-          </Button>
-
-          {activeShelf ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
+              {!activeShelf ? (
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  aria-label="当前目录操作"
-                  title="目录操作"
+                  aria-label="新建目录"
+                  title="新建目录"
+                  onClick={() => openCreateShelfDialog()}
                 >
-                  <MoreVertical className="size-4" />
+                  <FolderPlus className="size-4" />
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" sideOffset={6} className="w-44 p-1.5">
-                <DropdownMenuItem
-                  className="gap-2 px-2 py-1.5"
-                  onSelect={() => openRenameShelfDialog(activeShelf)}
-                >
-                  <Pencil className="size-4 text-muted-foreground" />
-                  <span>重命名目录…</span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  variant="destructive"
-                  className="gap-2 px-2 py-1.5"
-                  onSelect={() =>
-                    setDeletingShelf({
-                      shelf: activeShelf,
-                      bookCount: folderContent?.totalInFolder ?? 0,
-                    })
-                  }
-                >
-                  <Trash2 className="size-4" />
-                  <span>解散目录…</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
+              ) : null}
 
-          <LibraryDrawerMenu onNavigate={onNavigate} />
-        </div>
-      </header>
+              {importIconButton}
 
-      {/* Search & Filters */}
-      <div className="mb-6 space-y-2.5">
-        <div className="flex min-w-0 items-center gap-2 sm:max-w-sm">
-          <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground/80" />
-            <Input
-              className="h-9 rounded-full border-border/60 bg-card/85 pr-8 pl-8.5 text-sm shadow-2xs"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={
-                activeShelf ? '在当前目录搜索书名或作者…' : '搜索书名、作者或目录…'
-              }
-              aria-label={activeShelf ? '在当前目录搜索书名或作者' : '搜索书名、作者或目录'}
-            />
-            {query ? (
-              <button
-                type="button"
-                aria-label="清空搜索"
-                onClick={() => setQuery('')}
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:text-foreground"
-              >
-                <X className="size-3.5" />
-              </button>
-            ) : null}
-          </div>
-          <Button
-            type="button"
-            size="icon"
-            variant={filtersOpen || filtersActive ? 'secondary' : 'outline'}
-            className="relative size-9 shrink-0 rounded-full border-border/60 bg-card/85 shadow-2xs"
-            aria-expanded={filtersOpen}
-            aria-controls="library-filters"
-            title="排序与阅读状态"
-            onClick={() => setFiltersOpen((open) => !open)}
-          >
-            <SlidersHorizontal className="size-3.5" />
-            <span className="sr-only">{filtersOpen ? '收起筛选' : '排序与阅读状态'}</span>
-            {filtersActive ? (
-              <span
-                className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-highlight-gold"
-                aria-hidden
-              />
-            ) : null}
-          </Button>
-        </div>
-
-        {filtersOpen ? (
-          <div
-            id="library-filters"
-            className="flex flex-wrap items-center gap-2.5 rounded-xl border border-border/60 bg-card/75 px-3.5 py-2.5 shadow-2xs"
-          >
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs text-muted-foreground">排序</span>
-              <Select value={sort} onValueChange={(value) => setSort(value as SortKey)}>
-                <SelectTrigger
-                  className="h-8 w-28 rounded-lg border-border/60 bg-background/80 text-xs"
-                  aria-label="排序"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="updated">最近阅读</SelectItem>
-                  <SelectItem value="title">按标题</SelectItem>
-                  <SelectItem value="author">按作者</SelectItem>
-                  <SelectItem value="progress">按进度</SelectItem>
-                  <SelectItem value="created">导入时间</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs text-muted-foreground">状态</span>
-              <Select
-                value={statusFilter}
-                onValueChange={(value) => setStatusFilter(value as ReadingStatusFilter)}
-              >
-                <SelectTrigger
-                  className="h-8 w-28 rounded-lg border-border/60 bg-background/80 text-xs"
-                  aria-label="阅读状态"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">全部状态</SelectItem>
-                  <SelectItem value="unread">未读</SelectItem>
-                  <SelectItem value="reading">在读</SelectItem>
-                  <SelectItem value="finished">已读完</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            {filtersActive ? (
               <Button
                 type="button"
-                size="xs"
-                variant="ghost"
-                className="ml-auto text-muted-foreground"
+                variant={selecting ? 'secondary' : 'ghost'}
+                size={selecting ? 'sm' : 'icon-sm'}
+                aria-label={selecting ? '完成选择' : '批量选择'}
+                title={selecting ? '完成选择' : '批量选择'}
+                aria-pressed={selecting}
+                disabled={displayedBooks.length === 0 && !selecting}
                 onClick={() => {
-                  setSort('updated')
-                  setStatusFilter('all')
+                  setSelecting((current) => !current)
+                  setSelected(new Set())
                 }}
               >
-                重置
+                {selecting ? '完成' : <SquareCheck className="size-4" />}
               </Button>
-            ) : null}
-          </div>
-        ) : null}
+
+              {activeShelf ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="当前目录操作"
+                      title="目录操作"
+                    >
+                      <MoreVertical className="size-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" sideOffset={6} className="w-44 p-1.5">
+                    <DropdownMenuItem
+                      className="gap-2 px-2 py-1.5"
+                      onSelect={() => openRenameShelfDialog(activeShelf)}
+                    >
+                      <Pencil className="size-4 text-muted-foreground" />
+                      <span>重命名目录…</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      variant="destructive"
+                      className="gap-2 px-2 py-1.5"
+                      onSelect={() =>
+                        setDeletingShelf({
+                          shelf: activeShelf,
+                          bookCount: folderContent?.totalInFolder ?? 0,
+                        })
+                      }
+                    >
+                      <Trash2 className="size-4" />
+                      <span>解散目录…</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
+
+              <LibraryDrawerMenu onNavigate={onNavigate} />
+            </div>
+          </header>
+
+          {filtersOpen ? (
+            <div
+              id="library-filters"
+              className="mt-2.5 flex flex-wrap items-center gap-2.5 rounded-xl border border-border/60 bg-card/80 px-3.5 py-2 shadow-2xs"
+            >
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-muted-foreground">排序</span>
+                <Select value={sort} onValueChange={(value) => setSort(value as SortKey)}>
+                  <SelectTrigger
+                    className="h-8 w-28 rounded-lg border-border/60 bg-background/80 text-xs"
+                    aria-label="排序"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="updated">最近阅读</SelectItem>
+                    <SelectItem value="title">按标题</SelectItem>
+                    <SelectItem value="author">按作者</SelectItem>
+                    <SelectItem value="progress">按进度</SelectItem>
+                    <SelectItem value="created">导入时间</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-muted-foreground">状态</span>
+                <Select
+                  value={statusFilter}
+                  onValueChange={(value) => setStatusFilter(value as ReadingStatusFilter)}
+                >
+                  <SelectTrigger
+                    className="h-8 w-28 rounded-lg border-border/60 bg-background/80 text-xs"
+                    aria-label="阅读状态"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">全部状态</SelectItem>
+                    <SelectItem value="unread">未读</SelectItem>
+                    <SelectItem value="reading">在读</SelectItem>
+                    <SelectItem value="finished">已读完</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {filtersActive ? (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  className="ml-auto text-muted-foreground"
+                  onClick={() => {
+                    setSort('updated')
+                    setStatusFilter('all')
+                  }}
+                >
+                  重置
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       </div>
+
+      <div className="mx-auto max-w-6xl px-5 pt-4 pb-10 md:px-8">
+        {busy && importProgress.total > 0 ? (
+          <p role="status" className="mb-3 text-sm text-muted-foreground">
+            {importProgress.label
+              ? `正在导入「${importProgress.label}」：${importProgress.completed} / ${importProgress.total} 本…`
+              : `正在导入 ${importProgress.completed} / ${importProgress.total} 本…`}
+          </p>
+        ) : null}
+
+        {importFailures.length > 0 ? (
+          <section aria-label="导入失败的文件" className="mb-4 rounded-lg border p-3 text-sm">
+            <p>以下 {importFailures.length} 本未能导入，其余文件已处理：</p>
+            <ul className="my-2 max-h-40 space-y-1 overflow-y-auto">
+              {importFailures.map(({ item, error }, index) => (
+                <li key={index} className="break-words">
+                  {item.name}：{error}
+                </li>
+              ))}
+            </ul>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void importItems(importFailures.map(({ item }) => item))}
+            >
+              重试失败文件
+            </Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setImportFailures([])}>
+              关闭
+            </Button>
+          </section>
+        ) : null}
 
       {/* Loading / Empty / No Matches / Bookshelf States */}
       {isLoading ? (
@@ -1932,6 +1967,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
           ) : null}
         </div>
       ) : null}
+      </div>
 
       {/* Edit Book Modal */}
       <Dialog open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)}>
