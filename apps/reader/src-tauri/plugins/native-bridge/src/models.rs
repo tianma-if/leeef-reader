@@ -9,6 +9,8 @@ pub struct CaptureWebviewRegionRequest {
     pub height: f64,
     #[serde(default)]
     pub cover: bool,
+    #[serde(default)]
+    pub prepare: bool,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -18,6 +20,8 @@ pub struct CoverProgressRequest {
     pub forward: bool,
     #[serde(default)]
     pub duration: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_progress: Option<f64>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]

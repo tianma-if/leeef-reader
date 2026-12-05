@@ -75,7 +75,7 @@ impl<R: Runtime> NativeBridge<R> {
             .await?)
     }
 
-    pub fn capture_webview_region(
+    pub async fn capture_webview_region(
         &self,
         _window: &tauri::WebviewWindow<R>,
         payload: CaptureWebviewRegionRequest,
@@ -83,25 +83,35 @@ impl<R: Runtime> NativeBridge<R> {
         use base64::Engine as _;
         let response: CaptureWebviewRegionResponse = self
             .0
-            .run_mobile_plugin("capture_webview_region", payload)?;
+            .run_mobile_plugin_async("capture_webview_region", payload)
+            .await?;
+        if response.data.is_empty() {
+            return Ok(Vec::new());
+        }
         base64::engine::general_purpose::STANDARD
             .decode(response.data)
             .map_err(|e| crate::Error::NativeBridgeError(format!("invalid capture payload: {e}")))
     }
 
-    pub fn set_cover_progress(&self, payload: CoverProgressRequest) -> crate::Result<()> {
+    pub async fn set_cover_progress(&self, payload: CoverProgressRequest) -> crate::Result<()> {
         self.0
-            .run_mobile_plugin::<()>("set_cover_progress", payload)?;
+            .run_mobile_plugin_async::<()>("set_cover_progress", payload)
+            .await?;
         Ok(())
     }
 
-    pub fn uncover_webview(&self) -> crate::Result<()> {
-        self.0.run_mobile_plugin::<()>("uncover_webview", ())?;
+    pub async fn uncover_webview(&self) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin_async::<()>("uncover_webview", ())
+            .await?;
         Ok(())
     }
 
-    pub fn probe_webview_ready(&self) -> crate::Result<ProbeReadyResponse> {
-        Ok(self.0.run_mobile_plugin("probe_webview_ready", ())?)
+    pub async fn probe_webview_ready(&self) -> crate::Result<ProbeReadyResponse> {
+        Ok(self
+            .0
+            .run_mobile_plugin_async("probe_webview_ready", ())
+            .await?)
     }
 
     pub fn pick_books(&self) -> crate::Result<Vec<PickedBook>> {

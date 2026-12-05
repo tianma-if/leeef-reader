@@ -14,7 +14,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -731,7 +731,7 @@ function ReaderSettingsPanel({
   )
 }
 
-export function ReaderFooter({
+export const ReaderFooter = memo(function ReaderFooter({
   mobile,
   microHeight = false,
   fixedLayout = false,
@@ -1010,7 +1010,18 @@ export function ReaderFooter({
       </div>
     </footer>
   )
-}
+}, (prev, next) => {
+  // While the footer is hidden during active reading, skip high-frequency page-turn re-renders.
+  if (!prev.visible && !next.visible
+    && prev.mobile === next.mobile
+    && prev.microHeight === next.microHeight
+    && prev.fixedLayout === next.fixedLayout
+    && prev.footerTab === next.footerTab
+    && prev.settings === next.settings) {
+    return true
+  }
+  return false
+})
 
 function LocationJumpForm({
   locationCurrent,

@@ -145,9 +145,14 @@ describe('reader touch gestures', () => {
   })
 
   it('leaves a horizontal drag to the paginator when the captured sheet is off', () => {
-    const { touch, startTurn } = setup(() => false, () => true, () => false)
+    const selecting = vi.fn(() => false)
+    const { touch, startTurn } = setup(selecting, () => true, () => false)
     touch('touchstart', 320, 0)
     expect(touch('touchmove', 200, 40)).toBe(true)
+    const callsAfterHorizontal = selecting.mock.calls.length
+    expect(touch('touchmove', 160, 50)).toBe(true)
+    expect(touch('touchmove', 120, 60)).toBe(true)
+    expect(selecting.mock.calls.length).toBe(callsAfterHorizontal)
     touch('touchend', 80, 70)
     expect(startTurn).not.toHaveBeenCalled()
   })

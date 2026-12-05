@@ -28,8 +28,9 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.webkit.WebView
+import android.graphics.drawable.GradientDrawable
+import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.PopupWindow
 import androidx.activity.result.ActivityResult
 import androidx.core.view.WindowInsetsControllerCompat
 import app.tauri.annotation.ActivityCallback
@@ -60,6 +61,7 @@ class CaptureWebviewRegionArgs {
     var width: Double = 0.0
     var height: Double = 0.0
     var cover: Boolean = false
+    var prepare: Boolean = false
 }
 
 @InvokeArg
@@ -67,6 +69,7 @@ class CoverProgressArgs {
     var progress: Double = 0.0
     var forward: Boolean = true
     var duration: Long = 0
+    var fromProgress: Double? = null
 }
 
 @InvokeArg
@@ -95,8 +98,14 @@ class SetScreenBrightnessArgs {
 @TauriPlugin
 class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
     private var webViewRef: WebView? = null
-    private var coverPopup: PopupWindow? = null
+    private var coverContainer: FrameLayout? = null
+    private var coverSheet: FrameLayout? = null
     private var coverImage: ImageView? = null
+    private var coverShadow: View? = null
+    private var coverShadowForward: Boolean? = null
+    private var coverBitmap: Bitmap? = null
+    private var preparedBitmap: Bitmap? = null
+    private var preparedRect: Rect? = null
     private var coverWidth = 0
     private var pendingTextExport: String? = null
     private val appUpdateManager: AppUpdateManager by lazy {
@@ -596,13 +605,26 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
             val destWidth = (args.width * captureScale).toInt().coerceAtLeast(1)
             val destHeight = (args.height * captureScale).toInt().coerceAtLeast(1)
             val windowRect = Rect(left, top, left + width, top + height)
+            if (args.cover && !args.prepare) {
+                val warm = takePreparedBitmap(windowRect)
+                if (warm != null) {
+                    showCover(warm, windowRect)
+                    invoke.resolve(JSObject().put("data", ""))
+                    return@runOnUiThread
+                }
+            }
             copyPixels(webView, window, windowRect, destWidth, destHeight) { bitmap ->
                 if (bitmap == null) {
                     invoke.reject("PixelCopy failed")
                     return@copyPixels
                 }
                 if (args.cover) {
-                    showCover(bitmap, windowRect)
+                    if (args.prepare) {
+                        storePreparedBitmap(bitmap, windowRect)
+                    } else {
+                        clearPreparedBitmap()
+                        showCover(bitmap, windowRect)
+                    }
                     // The native cover already owns the pixels. Avoid JPEG, base64
                     // and a large round trip through Rust/JS on every page turn.
                     invoke.resolve(JSObject().put("data", ""))
@@ -623,28 +645,40 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
     fun set_cover_progress(invoke: Invoke) {
         val args = invoke.parseArgs(CoverProgressArgs::class.java)
         activity.runOnUiThread {
-            val image = coverImage
-            if (image == null) {
+            val sheet = coverSheet
+            if (sheet == null || coverContainer?.visibility != View.VISIBLE) {
                 invoke.resolve()
                 return@runOnUiThread
             }
             val width = coverWidth.toFloat()
             val progress = args.progress.toFloat().coerceIn(0f, 1f)
             val shift = (if (args.forward) -progress else progress) * width
-            image.animate().cancel()
+            updateCoverShadow(args.forward)
+            sheet.animate().cancel()
+            val from = args.fromProgress?.toFloat()?.coerceIn(0f, 1f)
+            if (from != null) {
+                sheet.translationX = (if (args.forward) -from else from) * width
+            }
             if (args.duration <= 0) {
-                image.translationX = shift
+                sheet.translationX = shift
                 invoke.resolve()
             } else {
-                // Settle on the UI/render thread, with one IPC for the whole motion.
-                image.animate().translationX(shift)
+                // Settle on the GPU render thread, with one IPC for the whole motion.
+                var finished = false
+                val complete = {
+                    if (!finished) {
+                        finished = true
+                        sheet.animate().setListener(null)
+                        invoke.resolve()
+                    }
+                }
+                sheet.animate().translationX(shift)
                     .setDuration(args.duration.coerceAtMost(450))
                     .setInterpolator(DecelerateInterpolator(1.5f))
+                    .withLayer()
                     .setListener(object : AnimatorListenerAdapter() {
-                        override fun onAnimationEnd(animation: Animator) {
-                            image.animate().setListener(null)
-                            invoke.resolve()
-                        }
+                        override fun onAnimationEnd(animation: Animator) = complete()
+                        override fun onAnimationCancel(animation: Animator) = complete()
                     }).start()
             }
         }
@@ -654,6 +688,7 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
     fun uncover_webview(invoke: Invoke) {
         activity.runOnUiThread {
             removeCover()
+            clearPreparedBitmap()
             invoke.resolve()
         }
     }
@@ -675,17 +710,15 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
                 }
             }
             handler.postDelayed(timeout, 800)
-            // Pixel color sampling cannot distinguish a new page from an old
-            // page, and mistakes intentionally blank pages for unfinished ones.
+            // VisualStateCallback fires once the new DOM state is committed to the
+            // compositor; a single postOnAnimation waits for the next vsync frame.
             webView.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
                 override fun onComplete(requestId: Long) {
                     webView.postOnAnimation {
-                        webView.postOnAnimation {
-                            if (!resolved) {
-                                resolved = true
-                                handler.removeCallbacks(timeout)
-                                invoke.resolve(JSObject().put("ready", true))
-                            }
+                        if (!resolved) {
+                            resolved = true
+                            handler.removeCallbacks(timeout)
+                            invoke.resolve(JSObject().put("ready", true))
                         }
                     }
                 }
@@ -693,31 +726,140 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
-    private fun showCover(bitmap: Bitmap, windowRect: Rect) {
-        removeCover()
-        val image = ImageView(activity)
-        image.setImageBitmap(bitmap)
-        image.scaleType = ImageView.ScaleType.FIT_XY
-        val popup = PopupWindow(image, windowRect.width(), windowRect.height(), false)
-        popup.isClippingEnabled = false
-        popup.isTouchable = false
-        popup.elevation = 128f
-        val anchor = webViewRef ?: activity.window.decorView
-        popup.showAtLocation(anchor, Gravity.NO_GRAVITY, windowRect.left, windowRect.top)
-        coverPopup = popup
+    private fun ensureCoverViews(): FrameLayout? {
+        val existing = coverContainer
+        if (existing != null && existing.parent != null) return existing
+        val root = activity.window?.decorView as? ViewGroup ?: return null
+        val density = activity.resources.displayMetrics.density
+        val shadowWidth = (24f * density).toInt().coerceAtLeast(1)
+
+        val container = FrameLayout(activity).apply {
+            clipChildren = true
+            clipToPadding = true
+            isClickable = false
+            isFocusable = false
+            elevation = 128f
+            visibility = View.GONE
+        }
+        val sheet = FrameLayout(activity).apply {
+            clipChildren = false
+            clipToPadding = false
+            isClickable = false
+            isFocusable = false
+        }
+        val image = ImageView(activity).apply {
+            scaleType = ImageView.ScaleType.FIT_XY
+            isClickable = false
+            isFocusable = false
+        }
+        val shadow = View(activity).apply {
+            isClickable = false
+            isFocusable = false
+        }
+        sheet.addView(
+            image,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        sheet.addView(
+            shadow,
+            FrameLayout.LayoutParams(shadowWidth, FrameLayout.LayoutParams.MATCH_PARENT),
+        )
+        container.addView(
+            sheet,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        root.addView(container, FrameLayout.LayoutParams(0, 0))
+        coverContainer = container
+        coverSheet = sheet
         coverImage = image
+        coverShadow = shadow
+        coverShadowForward = null
+        return container
+    }
+
+    private fun updateCoverShadow(forward: Boolean) {
+        val shadow = coverShadow ?: return
+        if (coverShadowForward == forward) return
+        coverShadowForward = forward
+        val width = coverWidth
+        val shadowWidth = shadow.layoutParams?.width ?: 0
+        shadow.background = GradientDrawable(
+            if (forward) GradientDrawable.Orientation.LEFT_RIGHT else GradientDrawable.Orientation.RIGHT_LEFT,
+            intArrayOf(Color.argb(84, 0, 0, 0), Color.TRANSPARENT),
+        )
+        shadow.translationX = if (forward) width.toFloat() else (-shadowWidth).toFloat()
+    }
+
+    private fun storePreparedBitmap(bitmap: Bitmap, rect: Rect) {
+        if (preparedBitmap !== bitmap) {
+            preparedBitmap?.recycle()
+        }
+        preparedBitmap = bitmap
+        preparedRect = Rect(rect)
+    }
+
+    private fun takePreparedBitmap(rect: Rect): Bitmap? {
+        val bitmap = preparedBitmap ?: return null
+        val savedRect = preparedRect
+        preparedBitmap = null
+        preparedRect = null
+        if (bitmap.isRecycled || savedRect == null || savedRect != rect) {
+            if (!bitmap.isRecycled) bitmap.recycle()
+            return null
+        }
+        return bitmap
+    }
+
+    private fun clearPreparedBitmap() {
+        preparedBitmap?.let { if (!it.isRecycled) it.recycle() }
+        preparedBitmap = null
+        preparedRect = null
+    }
+
+    private fun showCover(bitmap: Bitmap, windowRect: Rect) {
+        val container = ensureCoverViews() ?: return
+        val sheet = coverSheet ?: return
+        val image = coverImage ?: return
+        sheet.animate().cancel()
+        sheet.translationX = 0f
+        val params = (container.layoutParams as? FrameLayout.LayoutParams)
+            ?: FrameLayout.LayoutParams(windowRect.width(), windowRect.height())
+        if (params.width != windowRect.width() || params.height != windowRect.height()
+            || params.leftMargin != windowRect.left || params.topMargin != windowRect.top
+        ) {
+            params.width = windowRect.width()
+            params.height = windowRect.height()
+            params.leftMargin = windowRect.left
+            params.topMargin = windowRect.top
+            params.gravity = Gravity.TOP or Gravity.START
+            container.layoutParams = params
+        }
+        val previous = coverBitmap
+        coverBitmap = bitmap
+        image.setImageBitmap(bitmap)
+        if (previous != null && previous !== bitmap && !previous.isRecycled) {
+            previous.recycle()
+        }
         coverWidth = windowRect.width()
+        coverShadowForward = null
+        container.visibility = View.VISIBLE
+        container.bringToFront()
     }
 
     private fun removeCover() {
-        coverImage?.animate()?.cancel()
+        coverSheet?.animate()?.cancel()
+        coverSheet?.translationX = 0f
         coverImage?.setImageDrawable(null)
-        try {
-            coverPopup?.dismiss()
-        } catch (_: Exception) {
-        }
-        coverPopup = null
-        coverImage = null
+        coverContainer?.visibility = View.GONE
+        coverBitmap?.let { if (!it.isRecycled) it.recycle() }
+        coverBitmap = null
+        coverShadowForward = null
         coverWidth = 0
     }
 

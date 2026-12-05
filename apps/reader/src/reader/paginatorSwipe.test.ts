@@ -17,6 +17,12 @@ let sampleTouchVelocity: (
   now: number,
   windowMs?: number,
 ) => { vx: number; vy: number }
+let getVisibleRange: (
+  doc: unknown,
+  start: number,
+  end: number,
+  mapRect: (rect: { left: number; right: number }) => { left: number; right: number },
+) => { startContainer: unknown; endContainer: unknown }
 
 beforeAll(async () => {
   const g = globalThis as Record<string, unknown>
@@ -37,9 +43,11 @@ beforeAll(async () => {
   const mod = (await import(/* @vite-ignore */ paginatorModule)) as {
     resolveSnapPage: typeof resolveSnapPage
     sampleTouchVelocity: typeof sampleTouchVelocity
+    getVisibleRange: typeof getVisibleRange
   }
   resolveSnapPage = mod.resolveSnapPage
   sampleTouchVelocity = mod.sampleTouchVelocity
+  getVisibleRange = mod.getVisibleRange
 })
 
 describe('paginator swipe physics', () => {
@@ -163,5 +171,38 @@ describe('paginator swipe physics', () => {
         velocity: -0.4,
       }),
     ).toBe(1)
+  })
+
+  it('binary-searches long monotonic chapters in getVisibleRange without scanning every block', () => {
+    let rectCalls = 0
+    const children = Array.from({ length: 400 }, (_, index) => {
+      const page = Math.floor(index / 4)
+      const left = page * 400 + 20
+      const right = page * 400 + 380
+      return {
+        nodeType: 1,
+        localName: 'p',
+        index,
+        children: [],
+        getBoundingClientRect() {
+          rectCalls++
+          return { left, right }
+        },
+      }
+    })
+    const doc = {
+      body: { children },
+      createTreeWalker: () => ({ nextNode: () => null }),
+      createRange: () => ({
+        startContainer: null as unknown,
+        endContainer: null as unknown,
+        setStart(node: unknown) { this.startContainer = node },
+        setEnd(node: unknown) { this.endContainer = node },
+      }),
+    }
+    const range = getVisibleRange(doc, 20_000, 20_400, (r) => r)
+    expect((range.startContainer as { index: number }).index).toBe(200)
+    expect((range.endContainer as { index: number }).index).toBe(203)
+    expect(rectCalls).toBeLessThan(60)
   })
 })

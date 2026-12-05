@@ -48,6 +48,14 @@ const startAnimation = (a, b, duration, ease, render) => {
     return { promise, finish }
 }
 
+const findTouchById = (list, id) => {
+    if (!list) return null
+    for (let i = 0; i < list.length; i++) {
+        if (list[i].identifier === id) return list[i]
+    }
+    return null
+}
+
 const TOUCH_SLOP_PX = 6
 const TOUCH_START_WINDOW_MS = 350
 const TOUCH_VELOCITY_WINDOW_MS = 90
@@ -153,7 +161,57 @@ const getBoundingClientRect = target => {
     return new DOMRect(left, top, right - left, bottom - top)
 }
 
-const getVisibleRange = (doc, start, end, mapRect) => {
+const collectVisibleRangeSlice = (doc, children, start, end, mapRect, acceptNode) => {
+    const len = children.length
+    if (len <= 16) return null
+    const rectOf = index => mapRect(children[index].getBoundingClientRect())
+    const first = rectOf(0)
+    const mid = rectOf(len >> 1)
+    const last = rectOf(len - 1)
+    if (first.left > mid.right || mid.left > last.right || first.left > last.right) return null
+
+    // First child with right >= start
+    let lo = 0, hi = len
+    while (lo < hi) {
+        const m = (lo + hi) >> 1
+        if (rectOf(m).right < start) lo = m + 1
+        else hi = m
+    }
+    if (lo >= len) return null
+    const firstIdx = lo
+
+    // Last child with left <= end
+    lo = firstIdx
+    hi = len
+    while (lo < hi) {
+        const m = (lo + hi) >> 1
+        if (rectOf(m).left <= end) lo = m + 1
+        else hi = m
+    }
+    const lastIdx = lo - 1
+    if (lastIdx < firstIdx) return null
+
+    const sliceStart = Math.max(0, firstIdx - 1)
+    const sliceEnd = Math.min(len - 1, lastIdx + 1)
+    if (sliceStart > 0 && rectOf(sliceStart - 1).right >= start) return null
+    if (sliceEnd < len - 1 && rectOf(sliceEnd + 1).left <= end) return null
+
+    const nodes = []
+    for (let i = sliceStart; i <= sliceEnd; i++) {
+        const child = children[i]
+        const status = acceptNode(child)
+        if (status === FILTER_ACCEPT) {
+            nodes.push(child)
+        } else if (status === FILTER_SKIP) {
+            const walker = doc.createTreeWalker(child, filter, { acceptNode })
+            for (let node = walker.nextNode(); node; node = walker.nextNode())
+                nodes.push(node)
+        }
+    }
+    return nodes.length ? nodes : null
+}
+
+export const getVisibleRange = (doc, start, end, mapRect) => {
     // first get all visible nodes
     const acceptNode = node => {
         const name = node.localName?.toLowerCase()
@@ -181,10 +239,20 @@ const getVisibleRange = (doc, start, end, mapRect) => {
         }
         return FILTER_SKIP
     }
-    const walker = doc.createTreeWalker(doc.body, filter, { acceptNode })
-    const nodes = []
-    for (let node = walker.nextNode(); node; node = walker.nextNode())
-        nodes.push(node)
+
+    let container = doc.body
+    while (container?.children?.length === 1 && container.firstElementChild?.children?.length > 0) {
+        container = container.firstElementChild
+    }
+    let nodes = container?.children
+        ? collectVisibleRangeSlice(doc, container.children, start, end, mapRect, acceptNode)
+        : null
+    if (!nodes) {
+        const walker = doc.createTreeWalker(doc.body, filter, { acceptNode })
+        nodes = []
+        for (let node = walker.nextNode(); node; node = walker.nextNode())
+            nodes.push(node)
+    }
 
     // we're only interested in the first and last visible nodes
     const from = nodes[0] ?? doc.body
@@ -435,9 +503,10 @@ class View {
             const contentSize = contentStart + contentRect[side]
             const pageCount = Math.ceil(contentSize / this.#size)
             const expandedSize = pageCount * this.#size
+            const viewSize = expandedSize + this.#size * 2
             this.#element.style.padding = '0'
             this.#iframe.style[side] = `${expandedSize}px`
-            this.#element.style[side] = `${expandedSize + this.#size * 2}px`
+            this.#element.style[side] = `${viewSize}px`
             this.#iframe.style[otherSide] = '100%'
             this.#element.style[otherSide] = '100%'
             documentElement.style[side] = `${this.#size}px`
@@ -448,6 +517,7 @@ class View {
                 this.#overlayer.element.style[side] = `${expandedSize}px`
                 this.#overlayer.redraw()
             }
+            this.onExpand(viewSize)
         } else {
             const side = this.#vertical ? 'width' : 'height'
             const otherSide = this.#vertical ? 'height' : 'width'
@@ -467,8 +537,8 @@ class View {
                 this.#overlayer.element.style[side] = `${expandedSize}px`
                 this.#overlayer.redraw()
             }
+            this.onExpand(expandedSize)
         }
-        this.onExpand()
     }
     set overlayer(overlayer) {
         this.#overlayer = overlayer
@@ -489,7 +559,11 @@ export class Paginator extends HTMLElement {
         'max-inline-size', 'max-block-size', 'max-column-count',
     ]
     #root = this.attachShadow({ mode: 'closed' })
-    #observer = new ResizeObserver(() => this.render())
+    #observer = new ResizeObserver(() => {
+        this.#cachedSize = 0
+        this.#cachedViewSize = 0
+        this.render()
+    })
     #top
     #background
     #container
@@ -512,6 +586,12 @@ export class Paginator extends HTMLElement {
     #touchScrolled
     #finishAnimation
     #lastVisibleRange
+    #cachedSize = 0
+    #cachedViewSize = 0
+    #dragDelta = 0
+    #dragRaf = 0
+    #pendingRelocate = null
+    #preloaded = new Map()
     constructor() {
         super()
         this.#root.innerHTML = `<style>
@@ -619,13 +699,17 @@ export class Paginator extends HTMLElement {
         this.#footer = this.#root.getElementById('footer')
 
         this.#observer.observe(this.#container)
-        this.#container.addEventListener('scroll', () => this.dispatchEvent(new Event('scroll')))
-        this.#container.addEventListener('scroll', debounce(() => {
+        const onScrolledSettle = debounce(() => {
             if (this.scrolled) {
                 if (this.#justAnchored) this.#justAnchored = false
                 else this.#afterScroll('scroll')
             }
-        }, 250))
+        }, 250)
+        this.#container.addEventListener('scroll', () => {
+            if (!this.scrolled) return
+            this.dispatchEvent(new Event('scroll'))
+            onScrolledSettle()
+        }, { passive: true })
 
         const moveOpts = { passive: false }
         const startOpts = { passive: true }
@@ -695,6 +779,9 @@ export class Paginator extends HTMLElement {
     attributeChangedCallback(name, _, value) {
         switch (name) {
             case 'flow':
+                this.#cachedSize = 0
+                this.#cachedViewSize = 0
+                this.#clearDragTransform()
                 this.render()
                 break
             case 'gap':
@@ -731,13 +818,19 @@ export class Paginator extends HTMLElement {
         })
     }
     #createView() {
+        this.#finishAnimation?.(false)
+        this.#clearDragTransform()
+        this.#cachedViewSize = 0
         if (this.#view) {
             this.#view.destroy()
             this.#container.removeChild(this.#view.element)
         }
         this.#view = new View({
             container: this,
-            onExpand: () => this.#scrollToAnchor(this.#anchor),
+            onExpand: viewSize => {
+                if (viewSize > 0) this.#cachedViewSize = viewSize
+                this.#scrollToAnchor(this.#anchor)
+            },
         })
         this.#container.append(this.#view.element)
         return this.#view
@@ -753,6 +846,7 @@ export class Paginator extends HTMLElement {
 
         const { width, height } = this.#container.getBoundingClientRect()
         const size = vertical ? height : width
+        this.#cachedSize = size
 
         const style = getComputedStyle(this.#top)
         const maxInlineSize = parseFloat(style.getPropertyValue('--_max-inline-size'))
@@ -840,22 +934,61 @@ export class Paginator extends HTMLElement {
             : scrolled ? 'height' : 'width'
     }
     get size() {
-        return this.#container.getBoundingClientRect()[this.sideProp]
+        return this.#cachedSize || this.#container.getBoundingClientRect()[this.sideProp]
     }
     get viewSize() {
-        return this.#view.element.getBoundingClientRect()[this.sideProp]
+        return this.#cachedViewSize || this.#view.element.getBoundingClientRect()[this.sideProp]
     }
     get start() {
-        return Math.abs(this.#container[this.scrollProp])
+        return Math.abs(this.#container[this.scrollProp] + this.#dragDelta)
     }
     get end() {
         return this.start + this.size
     }
     get page() {
-        return Math.floor(((this.start + this.end) / 2) / this.size)
+        const size = this.size
+        return Math.floor((this.start + size / 2) / size)
     }
     get pages() {
         return Math.round(this.viewSize / this.size)
+    }
+    #dragTransform(delta) {
+        return this.#vertical
+            ? `translate3d(0, ${-delta}px, 0)`
+            : `translate3d(${-delta}px, 0, 0)`
+    }
+    #cancelDragRaf() {
+        if (this.#dragRaf) {
+            cancelAnimationFrame(this.#dragRaf)
+            this.#dragRaf = 0
+        }
+    }
+    #clearDragTransform() {
+        this.#cancelDragRaf()
+        this.#dragDelta = 0
+        const el = this.#view?.element
+        if (el) {
+            el.style.transform = ''
+            el.style.willChange = ''
+        }
+    }
+    #flushDragTransform() {
+        this.#dragRaf = 0
+        const el = this.#view?.element
+        if (!el) return
+        el.style.transform = this.#dragDelta ? this.#dragTransform(this.#dragDelta) : ''
+    }
+    #scheduleDragTransform() {
+        const el = this.#view?.element
+        if (!el) return
+        if (!el.style.willChange) el.style.willChange = 'transform'
+        if (typeof requestAnimationFrame !== 'function') {
+            this.#flushDragTransform()
+            return
+        }
+        if (!this.#dragRaf) {
+            this.#dragRaf = requestAnimationFrame(() => this.#flushDragTransform())
+        }
     }
     scrollBy(dx, dy) {
         const delta = this.#vertical ? dy : dx
@@ -865,8 +998,15 @@ export class Paginator extends HTMLElement {
         const rtl = this.#rtl
         const min = rtl ? offset - b : offset - a
         const max = rtl ? offset + a : offset + b
-        element[scrollProp] = Math.max(min, Math.min(max,
-            element[scrollProp] + delta))
+        if (this.scrolled || !this.#view) {
+            element[scrollProp] = Math.max(min, Math.min(max,
+                element[scrollProp] + delta))
+            return
+        }
+        const base = element[scrollProp]
+        const next = Math.max(min, Math.min(max, base + this.#dragDelta + delta))
+        this.#dragDelta = next - base
+        this.#scheduleDragTransform()
     }
     snap(vx, vy) {
         const velocity = this.#vertical ? vy : vx
@@ -910,7 +1050,7 @@ export class Paginator extends HTMLElement {
         }
         const touch = e.changedTouches[0]
         if (!touch) return
-        this.#finishAnimation?.()
+        this.#finishAnimation?.(true)
         const t = e.timeStamp || performance.now()
         this.#touchState = {
             id: touch.identifier,
@@ -943,7 +1083,7 @@ export class Paginator extends HTMLElement {
             if (this.#touchScrolled && e.cancelable) e.preventDefault()
             return
         }
-        const touch = Array.from(e.changedTouches).find(item => item.identifier === state.id)
+        const touch = findTouchById(e.changedTouches, state.id)
         if (!touch) return
         const x = touch.screenX, y = touch.screenY
         const t = e.timeStamp || performance.now()
@@ -978,23 +1118,41 @@ export class Paginator extends HTMLElement {
         this.#touchScrolled = false
         if (!state) return
         const cancelled = e?.type === 'touchcancel'
-        const touch = Array.from(e?.changedTouches ?? []).find(item => item.identifier === state.id)
+        const touch = findTouchById(e?.changedTouches, state.id)
         if (!touch && !cancelled) return
         this.#touchState = null
         if (this.#ownsSwipe() || this.scrolled) return
         if (cancelled || state.pinched) {
             if (state.dragging) this.#snapToBase()
+            else if (this.#pendingRelocate) {
+                const reason = this.#pendingRelocate
+                this.#pendingRelocate = null
+                this.#afterScroll(reason)
+            }
             return
         }
         const now = e?.timeStamp || performance.now()
         if (!state.dragging) {
-            if (state.lockedOut || !touch || now - state.startedAt >= TOUCH_START_WINDOW_MS || this.#hasNativeSelection())
+            if (state.lockedOut || !touch || now - state.startedAt >= TOUCH_START_WINDOW_MS || this.#hasNativeSelection()) {
+                if (this.#pendingRelocate) {
+                    const reason = this.#pendingRelocate
+                    this.#pendingRelocate = null
+                    this.#afterScroll(reason)
+                }
                 return
+            }
             const totalX = touch.screenX - state.startX
             const totalY = touch.screenY - state.startY
             const absPrimary = this.#vertical ? Math.abs(totalY) : Math.abs(totalX)
             const absCross = this.#vertical ? Math.abs(totalX) : Math.abs(totalY)
-            if (absPrimary < TOUCH_MIN_COMMIT_PX || absCross >= absPrimary) return
+            if (absPrimary < TOUCH_MIN_COMMIT_PX || absCross >= absPrimary) {
+                if (this.#pendingRelocate) {
+                    const reason = this.#pendingRelocate
+                    this.#pendingRelocate = null
+                    this.#afterScroll(reason)
+                }
+                return
+            }
             state.dragging = true
         }
         if (touch) {
@@ -1035,21 +1193,76 @@ export class Paginator extends HTMLElement {
         return this.#scrollToPage(Math.floor(offset / this.size) + (this.#rtl ? -1 : 1), reason)
     }
     async #scrollTo(offset, reason, smooth) {
-        this.#finishAnimation?.()
+        this.#finishAnimation?.(false)
+        this.#pendingRelocate = null
         const element = this.#container
         const { scrollProp, size } = this
-        if (element[scrollProp] === offset) {
+        // FIXME: vertical-rl only, not -lr
+        if (this.scrolled && this.#vertical) offset = -offset
+        const current = element[scrollProp] + this.#dragDelta
+        if (current === offset) {
+            this.#clearDragTransform()
+            element[scrollProp] = offset
             this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
             this.#afterScroll(reason)
             return
         }
-        // FIXME: vertical-rl only, not -lr
-        if (this.scrolled && this.#vertical) offset = -offset
         if ((reason === 'snap' || smooth) && this.hasAttribute('animated')) {
-            const from = element[scrollProp]
             const duration = reason === 'snap' && size > 0
-                ? Math.max(110, Math.min(260, Math.round(260 * Math.abs(offset - from) / size)))
-                : 260
+                ? Math.max(110, Math.min(240, Math.round(240 * Math.abs(offset - current) / size)))
+                : 240
+            const targetEl = !this.scrolled ? this.#view?.element : null
+            if (targetEl && typeof targetEl.animate === 'function' && !document.hidden) {
+                this.#cancelDragRaf()
+                const base = element[scrollProp]
+                const fromDelta = this.#dragDelta
+                const toDelta = offset - base
+                targetEl.style.willChange = 'transform'
+                const waapi = targetEl.animate(
+                    [
+                        { transform: this.#dragTransform(fromDelta) },
+                        { transform: this.#dragTransform(toDelta) },
+                    ],
+                    {
+                        duration,
+                        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                        fill: 'forwards',
+                    },
+                )
+                let settled = false
+                let interrupted = false
+                let resolvePromise
+                const promise = new Promise(resolve => { resolvePromise = resolve })
+                const commit = (isInterrupt = false) => {
+                    if (settled) return
+                    settled = true
+                    interrupted = isInterrupt
+                    if (this.#finishAnimation === finish) this.#finishAnimation = null
+                    element[scrollProp] = offset
+                    this.#dragDelta = 0
+                    targetEl.style.transform = ''
+                    targetEl.style.willChange = ''
+                    waapi.cancel()
+                    this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
+                    resolvePromise()
+                }
+                const finish = (isInterrupt = false) => commit(isInterrupt)
+                this.#finishAnimation = finish
+                waapi.onfinish = () => commit(false)
+                waapi.oncancel = () => commit(interrupted)
+                return promise.then(() => {
+                    const page = this.page
+                    const pages = this.pages
+                    const atChapterBoundary = pages > 0 && (page <= 0 || page >= pages - 1)
+                    if (interrupted && !atChapterBoundary) {
+                        this.#pendingRelocate = reason
+                    } else {
+                        this.#afterScroll(reason)
+                    }
+                })
+            }
+            this.#clearDragTransform()
+            const from = current
             const anim = startAnimation(from, offset, duration, easeOutQuad,
                 x => element[scrollProp] = x)
             let settled = false
@@ -1070,6 +1283,7 @@ export class Paginator extends HTMLElement {
             })
         }
         else {
+            this.#clearDragTransform()
             element[scrollProp] = offset
             this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
             this.#afterScroll(reason)
@@ -1131,6 +1345,30 @@ export class Paginator extends HTMLElement {
             detail.size = 1 / (pages - 2)
         }
         this.dispatchEvent(new CustomEvent('relocate', { detail }))
+        this.#preloadAdjacent()
+    }
+    #preloadAdjacent() {
+        if (this.scrolled || !this.sections) return
+        const pages = this.pages
+        if (pages <= 2) return
+        const page = this.page
+        const want = new Set()
+        const nextIdx = this.#adjacentIndex(1)
+        const prevIdx = this.#adjacentIndex(-1)
+        if (nextIdx != null && page >= pages - 3) want.add(nextIdx)
+        if (prevIdx != null && page <= 2) want.add(prevIdx)
+        for (const idx of Array.from(this.#preloaded.keys())) {
+            if (!want.has(idx)) {
+                this.#preloaded.delete(idx)
+                this.sections[idx]?.unload?.()
+            }
+        }
+        for (const idx of want) {
+            if (idx === this.#index || this.#preloaded.has(idx)) continue
+            const section = this.sections[idx]
+            if (!section?.load) continue
+            this.#preloaded.set(idx, Promise.resolve(section.load()).catch(() => null))
+        }
     }
     async #display(promise) {
         const { index, src, anchor, onLoad, select } = await promise
@@ -1174,7 +1412,12 @@ export class Paginator extends HTMLElement {
                 this.setStyles(this.#styles)
                 this.dispatchEvent(new CustomEvent('load', { detail }))
             }
-            await this.#display(Promise.resolve(this.sections[index].load())
+            const preloaded = this.#preloaded.get(index)
+            if (preloaded) this.#preloaded.delete(index)
+            const sourcePromise = preloaded
+                ? preloaded.then(src => src ?? this.sections[index].load())
+                : Promise.resolve(this.sections[index].load())
+            await this.#display(sourcePromise
                 .then(src => ({ index, src, anchor, onLoad, select }))
                 .catch(e => {
                     console.warn(e)
@@ -1230,9 +1473,9 @@ export class Paginator extends HTMLElement {
             index: this.#adjacentIndex(dir),
             anchor: prev ? () => 1 : () => 0,
         })
-        // Captured-slide sets no-swipe and owns the animation. The 100ms
-        // debounce lets neighboring CSS columns show under the overlay.
-        if ((shouldGo || !this.hasAttribute('animated')) && !this.hasAttribute('no-swipe'))
+        // Captured-slide sets no-swipe and owns the animation. Only debounce
+        // non-animated instant turns.
+        if (!this.hasAttribute('animated') && !this.hasAttribute('no-swipe'))
             await wait(100)
         this.#locked = false
     }
@@ -1286,10 +1529,16 @@ export class Paginator extends HTMLElement {
         this.#view.document.defaultView.focus()
     }
     destroy() {
+        this.#finishAnimation?.(false)
+        this.#clearDragTransform()
         this.#observer.unobserve(this)
         this.#view?.destroy()
         this.#view = null
         this.sections[this.#index]?.unload?.()
+        for (const idx of this.#preloaded.keys()) {
+            this.sections[idx]?.unload?.()
+        }
+        this.#preloaded.clear()
         this.#mediaQuery.removeEventListener('change', this.#mediaQueryListener)
     }
 }

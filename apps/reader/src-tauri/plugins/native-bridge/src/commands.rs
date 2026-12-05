@@ -14,7 +14,8 @@ pub(crate) async fn capture_webview_region<R: Runtime>(
 ) -> Result<tauri::ipc::Response> {
     let bytes = app
         .native_bridge()
-        .capture_webview_region(&window, payload)?;
+        .capture_webview_region(&window, payload)
+        .await?;
     Ok(tauri::ipc::Response::new(bytes))
 }
 
@@ -23,19 +24,19 @@ pub(crate) async fn set_cover_progress<R: Runtime>(
     app: AppHandle<R>,
     payload: CoverProgressRequest,
 ) -> Result<()> {
-    app.native_bridge().set_cover_progress(payload)
+    app.native_bridge().set_cover_progress(payload).await
 }
 
 #[command]
 pub(crate) async fn uncover_webview<R: Runtime>(app: AppHandle<R>) -> Result<()> {
-    app.native_bridge().uncover_webview()
+    app.native_bridge().uncover_webview().await
 }
 
 #[command]
 pub(crate) async fn probe_webview_ready<R: Runtime>(
     app: AppHandle<R>,
 ) -> Result<ProbeReadyResponse> {
-    app.native_bridge().probe_webview_ready()
+    app.native_bridge().probe_webview_ready().await
 }
 
 #[command]

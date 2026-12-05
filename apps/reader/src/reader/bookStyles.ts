@@ -151,7 +151,7 @@ export const stepPdfZoom = (currentScale: number, delta: number) => {
 
 export const themeOf = (settings: Settings) => THEMES[resolveThemeName(settings.theme)]
 
-export const bookCss = (settings: Settings) => {
+export const bookCss = (settings: Settings, mobile = false) => {
   const theme = themeOf(settings)
   const fontSize = settings.fontSize ?? DEFAULT_FONT_SIZE
   const fontWeight = resolveFontWeight(settings.fontWeight)
@@ -163,8 +163,7 @@ export const bookCss = (settings: Settings) => {
   return `
 html {
   color-scheme: ${night ? 'dark' : 'light'};
-  text-rendering: optimizeLegibility;
-  hanging-punctuation: allow-end;
+${mobile ? '' : '  text-rendering: optimizeLegibility;\n'}  hanging-punctuation: allow-end;
 }
 body {
   color: ${theme.fg} !important;
@@ -182,8 +181,7 @@ p, div, blockquote, li {
 }
 p {
   text-align: justify;
-  text-wrap: pretty;
-  font-weight: ${fontWeight} !important;
+${mobile ? '' : '  text-wrap: pretty;\n'}  font-weight: ${fontWeight} !important;
   margin-top: 0 !important;
   margin-bottom: ${paragraphSpacing}em !important;
 }
@@ -282,16 +280,19 @@ export const applyViewLayout = (
   if (prevMargin !== nextMargin || prevGap !== nextGap || prevColumnCount !== String(columnCount)) {
     renderer.render?.()
   }
-  renderer.setStyles?.(bookCss(settings))
+  renderer.setStyles?.(bookCss(settings, mobile))
 }
 
 export const applyReadingFont = async (
   view: FoliateViewElement | null | undefined,
   settings: Settings,
+  options?: { mobile?: boolean; applyStyles?: boolean },
 ) => {
   if (view?.isFixedLayout) return
   await mountReadingFontOnView(view, settings.fontFamily, resolveFontWeight(settings.fontWeight))
-  view?.renderer?.setStyles?.(bookCss(settings))
+  if (options?.applyStyles !== false) {
+    view?.renderer?.setStyles?.(bookCss(settings, options?.mobile ?? false))
+  }
 }
 
 export const highlightDraw = (

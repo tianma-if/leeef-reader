@@ -23,6 +23,12 @@
   -webkit-backdrop-filter: blur(18px) saturate(1.15);
 }
 
+/* Avoid keeping GPU backdrop-filter passes alive over the reader while chrome is hidden. */
+.reader-chrome-surface.is-hidden {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 .reader-shell.is-capturing .reader-band,
 .reader-shell:has([data-page-turn]) .reader-band {
   visibility: hidden;

@@ -139,6 +139,9 @@ pub fn open(root: PathBuf) -> Result<AppState, String> {
     let db = Connection::open(&db_path).map_err(|e| e.to_string())?;
     db.execute_batch(
         r#"
+        PRAGMA journal_mode = WAL;
+        PRAGMA synchronous = NORMAL;
+        PRAGMA busy_timeout = 5000;
         PRAGMA foreign_keys = ON;
         CREATE TABLE IF NOT EXISTS books (
           id TEXT PRIMARY KEY,
@@ -595,8 +598,9 @@ pub fn save_progress(
     page: Option<i64>,
 ) -> Result<(), String> {
     let db = state.db.lock().map_err(|e| e.to_string())?;
+    let tx = db.unchecked_transaction().map_err(|e| e.to_string())?;
     let ts = now();
-    db.execute(
+    tx.execute(
         "INSERT INTO reading_progresses(book_id, locator, progress, chapter_title, page, device_id, updated_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
          ON CONFLICT(book_id) DO UPDATE SET
@@ -610,7 +614,7 @@ pub fn save_progress(
     )
     .map_err(|e| e.to_string())?;
     log_op(
-        &db,
+        &tx,
         &state.device_id,
         "readingProgress",
         book_id,
@@ -623,6 +627,7 @@ pub fn save_progress(
         })
         .to_string(),
     );
+    tx.commit().map_err(|e| e.to_string())?;
     Ok(())
 }
 

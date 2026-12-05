@@ -40,9 +40,60 @@ beforeEach(() => {
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
-it('does not build an unused JS snapshot on Android', async () => {
-  await createTurner().prepare()
-  expect(capture).not.toHaveBeenCalled()
+it('warms a native pre-capture on Android and deduplicates repeated prepares', async () => {
+  const turner = createTurner()
+  await turner.prepare()
+  await turner.prepare()
+  expect(capture).toHaveBeenCalledTimes(1)
+  expect(capture).toHaveBeenCalledWith({ x: 0, y: 0, width: 400, height: 800 }, true, true)
+
+  turner.invalidate()
+  await turner.prepare()
+  expect(capture).toHaveBeenCalledTimes(2)
+})
+
+it('uses native cover overlay on iOS without JPEG/canvas round trips', async () => {
+  vi.stubGlobal('navigator', { userAgent: 'iPhone' })
+  const turner = createTurner()
+  await turner.prepare()
+  expect(capture).toHaveBeenCalledWith({ x: 0, y: 0, width: 400, height: 800 }, true, true)
+  const turning = turner.turn(true)
+  await flush()
+  expect(navigate).toHaveBeenCalledOnce()
+  expect(progress).toHaveBeenLastCalledWith(1, true, 280)
+  await turning
+  expect(uncover).toHaveBeenCalledOnce()
+})
+
+it('settles a dragged native cover in one IPC using fromProgress', async () => {
+  const turner = createTurner()
+  turner.startDrag(true)
+  await flush()
+  progress.mockClear()
+  turner.setProgress(0.4)
+  await vi.advanceTimersByTimeAsync(16)
+  progress.mockClear()
+  await turner.endDrag(true)
+  expect(progress).toHaveBeenCalledTimes(1)
+  expect(progress).toHaveBeenCalledWith(1, true, 168, 0.4)
+})
+
+it('allows interrupting a settling turn for rapid consecutive swipes', async () => {
+  let finishFirst!: () => void
+  progress.mockImplementation((_value, _forward, duration) => duration
+    ? new Promise<void>((resolve) => { finishFirst = resolve }) : Promise.resolve())
+  const turner = createTurner()
+  const first = turner.turn(true)
+  await flush()
+  expect(turner.canInterruptSettle()).toBe(true)
+  expect(turner.interruptSettle()).toBe(true)
+  finishFirst()
+  expect(turner.startDrag(true)).toBe(true)
+  await flush()
+  expect(navigate).toHaveBeenCalledTimes(2)
+  progress.mockResolvedValue(undefined)
+  await turner.endDrag(true)
+  await first
 })
 
 it('keeps the cover until native settle completes and refuses an overlapping drag', async () => {
@@ -134,8 +185,8 @@ it('cleans up a late native capture after the reader closes without turning a pa
   expect(uncover).toHaveBeenCalledOnce()
 })
 
-function iosTurner() {
-  vi.stubGlobal('navigator', { userAgent: 'iPhone' })
+function canvasFallbackTurner() {
+  vi.stubGlobal('navigator', { userAgent: 'MacIntel' })
   const overlays: { style: Record<string, string>; isConnected: boolean }[] = []
   const host = {
     isConnected: true,
@@ -153,8 +204,8 @@ function iosTurner() {
   }) }
 }
 
-it('reveals the incoming iOS page through a transparent overlay without a fixed pause', async () => {
-  const { turner, overlays } = iosTurner()
+it('reveals the incoming page through a transparent canvas overlay when native cover is unavailable', async () => {
+  const { turner, overlays } = canvasFallbackTurner()
   const turning = turner.turn(true)
   await vi.advanceTimersByTimeAsync(100)
   expect(navigate).toHaveBeenCalledOnce()
@@ -165,7 +216,7 @@ it('reveals the incoming iOS page through a transparent overlay without a fixed 
 })
 
 it('discards a warm screenshot invalidated while capture is still pending', async () => {
-  const { turner, overlays } = iosTurner()
+  const { turner, overlays } = canvasFallbackTurner()
   let captured!: (bytes: Uint8Array<ArrayBuffer>) => void
   capture.mockImplementationOnce(() => new Promise((resolve) => { captured = resolve }))
   const preparing = turner.prepare()

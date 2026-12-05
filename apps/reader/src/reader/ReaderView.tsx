@@ -41,6 +41,7 @@ import { normalizeSelectionRange } from './selectionRange'
 import { normalizeSelectedText } from './selectionText'
 import { preloadReadingFont } from './fontLoader'
 import { CapturedPageTurn } from './capturedTurn'
+import { ProgressSaver } from './progressSaver'
 import { TurnQueue } from './turnQueue'
 import { clampFraction } from './progressScrub'
 import { ReaderChrome } from './ReaderChrome'
@@ -114,6 +115,13 @@ const waitForSize = (element: HTMLElement) =>
     })
     observer.observe(element)
   })
+
+function spineIndexOfCfi(locator: string): number | null {
+  const match = /^epubcfi\(\/6\/(\d+)(?:\[[^\]]*\])?!/.exec(locator)
+  if (!match) return null
+  const step = Number(match[1])
+  return step >= 2 && step % 2 === 0 ? step / 2 - 1 : null
+}
 
 function selectionAtRange(frame: HTMLElement, range: Range, cfi: string, text: string): SelectionState | null {
   const rect = range.getBoundingClientRect()
@@ -365,10 +373,14 @@ export function ReaderView({
     return turner.current
   }
 
-  const paintHighlights = useCallback((view: FoliateViewElement) => {
+  const paintHighlights = useCallback((view: FoliateViewElement, targetIndex?: number) => {
     const painted = new Set<string>()
     for (const item of excerptsRef.current) {
       if (painted.has(item.locator)) continue
+      if (targetIndex !== undefined) {
+        const index = spineIndexOfCfi(item.locator)
+        if (index !== null && index !== targetIndex) continue
+      }
       painted.add(item.locator)
       void view.addAnnotation({ value: item.locator, color: item.color || DEFAULT_HIGHLIGHT_COLOR })
         .catch(console.warn)
@@ -407,7 +419,8 @@ export function ReaderView({
       const view = viewRef.current
       if (view) {
         applyViewLayout(view, next, mobile, viewportRef.current)
-        void applyReadingFont(view, next)
+        void applyReadingFont(view, next, { mobile })
+        turner.current?.invalidate()
       }
       return next
     })
@@ -428,7 +441,8 @@ export function ReaderView({
       const view = viewRef.current
       if (view) {
         applyViewLayout(view, next, mobile, viewportRef.current)
-        void applyReadingFont(view, next)
+        void applyReadingFont(view, next, { mobile })
+        turner.current?.invalidate()
       }
       return next
     })
@@ -558,17 +572,23 @@ export function ReaderView({
           }
         },
         startTurn: (forward) => {
-          if (turnQueue.current?.busy || selectionRef.current) return false
+          if (selectionRef.current) return false
           if (view?.isFixedLayout) {
+            if (turnQueue.current?.busy) return false
             const renderer = view.renderer
             if (!renderer) return false
             const hasTarget = hasFixedLayoutTarget(renderer.index, view.book?.sections?.length, forward)
             return fixedSwipe.start(renderer, host.getBoundingClientRect().width, forward, hasTarget)
           }
+          const activeTurner = getTurner()
+          if (turnQueue.current?.busy) {
+            if (!activeTurner.canInterruptSettle()) return false
+            activeTurner.interruptSettle()
+          }
           const { page, pages } = view?.renderer ?? {}
           // A chapter turn replaces the iframe and ends its touch sequence.
           if (frame && (page == null || pages == null || (forward ? page >= pages - 2 : page <= 1))) return false
-          return getTurner().startDrag(forward)
+          return activeTurner.startDrag(forward)
         },
         moveTurn: (progress) => {
           if (view?.isFixedLayout) fixedSwipe.move(progress)
@@ -633,16 +653,22 @@ export function ReaderView({
     bindTouch(host, () => !!selectionRef.current)
     host.addEventListener('click', (event) => handleTap(event), { signal })
 
+    const progressSaver = new ProgressSaver((snapshot) =>
+      api.saveProgress(book.id, snapshot.locator, snapshot.progress, snapshot.chapterTitle),
+    )
     const readingTimer = createReadingTimer((seconds) => api.recordSession(book.id, seconds))
     const flushReadingTime = () => {
       void readingTimer.flush().catch(() => toast.error('阅读时长保存失败，将在下次记录时重试'))
     }
     const onVisibility = () => {
-      readingTimer.setActive(!preview && ready && document.visibilityState === 'visible')
+      const visible = document.visibilityState === 'visible'
+      readingTimer.setActive(!preview && ready && visible)
+      if (!visible) progressSaver.flush()
       flushReadingTime()
     }
     const onPageHide = () => {
       readingTimer.setActive(false)
+      progressSaver.flush()
       flushReadingTime()
     }
     document.addEventListener('visibilitychange', onVisibility)
@@ -687,14 +713,24 @@ export function ReaderView({
         }
         const fraction = clampFraction(Number(detail.fraction ?? 0))
         const place = detail.location
-        setLocation(place && place.total > 0 ? { current: place.current, total: place.total } : null)
+        const nextLocation = place && place.total > 0 ? { current: place.current, total: place.total } : null
+        setLocation((prev) => {
+          if (!nextLocation) return prev === null ? prev : null
+          return prev && prev.current === nextLocation.current && prev.total === nextLocation.total
+            ? prev
+            : nextLocation
+        })
         setProgress(fraction)
         const chapterTitle = labelOf(detail.tocItem?.label)
         setCurrentToc(detail.tocItem)
         setChapter(chapterTitle)
         setLocator(detail.cfi ?? '')
         if (!preview) {
-          void api.saveProgress(book.id, detail.cfi ?? '', fraction, chapterTitle || undefined)
+          progressSaver.schedule({
+            locator: detail.cfi ?? '',
+            progress: fraction,
+            chapterTitle: chapterTitle || undefined,
+          })
         }
         getTurner().invalidate()
         window.clearTimeout(prepareTimer.current)
@@ -714,8 +750,9 @@ export function ReaderView({
           dark: !view?.isFixedLayout && isDarkReadingTheme(settingsRef.current.theme),
         })
       }) as EventListener)
-      view.addEventListener('create-overlay', (() => {
-        if (view) paintHighlights(view)
+      view.addEventListener('create-overlay', ((event: Event) => {
+        const sectionIndex = (event as CustomEvent<{ index?: number }>).detail?.index
+        if (view) paintHighlights(view, sectionIndex)
       }) as EventListener)
       view.addEventListener('load', ((event: Event) => {
         const detail = (event as CustomEvent).detail as { doc?: Document; index?: number }
@@ -724,7 +761,7 @@ export function ReaderView({
         const frame = doc?.defaultView?.frameElement as HTMLElement | null
         if (!doc || !currentView || !frame) return
         updateSelection(null)
-        void applyReadingFont(currentView, settingsRef.current)
+        void applyReadingFont(currentView, settingsRef.current, { mobile, applyStyles: false })
         const index = detail.index ?? 0
         let mouseSelecting = false
         let pressedWhileSelected = false
@@ -832,7 +869,6 @@ export function ReaderView({
           }
           handleTap(event, frame)
         }, { signal, capture: true })
-        paintHighlights(currentView)
       }) as EventListener)
       await view.open(source)
       if (cancelled) return
@@ -898,6 +934,7 @@ export function ReaderView({
       window.removeEventListener('pagehide', onPageHide)
       window.removeEventListener('pageshow', onVisibility)
       readingTimer.setActive(false)
+      progressSaver.dispose()
       flushReadingTime()
       fixedSwipe.dispose()
       getTurner().dispose()
@@ -951,7 +988,8 @@ export function ReaderView({
         const view = viewRef.current
         if (view) {
           applyViewLayout(view, next, mobile, viewportRef.current)
-          void applyReadingFont(view, next)
+          void applyReadingFont(view, next, { mobile })
+          turner.current?.invalidate()
         }
       })
     }).then((unlisten) => { stop = unlisten })

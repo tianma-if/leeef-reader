@@ -10,6 +10,15 @@ class CaptureWebviewRegionArgs: Decodable {
   let y: Double
   let width: Double
   let height: Double
+  let cover: Bool?
+  let prepare: Bool?
+}
+
+class CoverProgressArgs: Decodable {
+  let progress: Double
+  let forward: Bool
+  let duration: Int64?
+  let fromProgress: Double?
 }
 
 class SaveTextFileArgs: Decodable {
@@ -28,6 +37,13 @@ class SetScreenBrightnessArgs: Decodable {
 
 class NativeBridgePlugin: Plugin {
   private weak var webView: WKWebView?
+  private var coverContainer: UIView?
+  private var coverSheet: UIView?
+  private var coverShadow: CAGradientLayer?
+  private var coverShadowForward: Bool?
+  private var coverWidth: CGFloat = 0
+  private var preparedSnapshot: UIView?
+  private var preparedRect: CGRect?
   private var appStoreURL = URL(string: "https://apps.apple.com/app/id6805425493")!
   private var activeFolderPickerDelegate: FolderPickerDelegate?
   private var savedSystemBrightness: CGFloat?
@@ -247,17 +263,59 @@ class NativeBridgePlugin: Plugin {
     }
   }
   /// WKWebView snapshot for the captured slide pipeline.
-  /// Adapted from Readest (AGPL-3.0): cap at 2x CSS pixels, JPEG 0.9.
+  /// When `cover` is true, keeps the snapshot natively on top of the WKWebView
+  /// (zero JPEG/Base64/IPC/Canvas round trips) using GPU snapshotView with
+  /// takeSnapshot fallback.
   @objc public func capture_webview_region(_ invoke: Invoke) {
     guard let args = try? invoke.parseArgs(CaptureWebviewRegionArgs.self) else {
       return invoke.reject("Failed to parse arguments")
     }
+    let useCover = args.cover ?? false
+    let prepareOnly = args.prepare ?? false
     DispatchQueue.main.async { [weak self] in
-      guard let webView = self?.webView else {
+      guard let self, let webView = self.webView else {
         return invoke.reject("WebView not available")
       }
+      let captureRect = CGRect(x: args.x, y: args.y, width: args.width, height: args.height)
+      if useCover {
+        if !prepareOnly, let warm = self.takePreparedSnapshot(matching: captureRect) {
+          self.showCoverView(warm, rect: captureRect, in: webView)
+          return invoke.resolve(["data": ""])
+        }
+        if let fast = self.makeFastSnapshot(webView: webView, rect: captureRect) {
+          if prepareOnly {
+            self.storePreparedSnapshot(fast, rect: captureRect)
+          } else {
+            self.clearPreparedSnapshot()
+            self.showCoverView(fast, rect: captureRect, in: webView)
+          }
+          return invoke.resolve(["data": ""])
+        }
+        let config = WKSnapshotConfiguration()
+        config.rect = captureRect
+        let scale = webView.window?.screen.scale ?? UIScreen.main.scale
+        if scale > 2 {
+          config.snapshotWidth = NSNumber(value: args.width * 2.0 / scale)
+        }
+        webView.takeSnapshot(with: config) { [weak self] image, error in
+          guard let self, let image else {
+            return invoke.reject(error?.localizedDescription ?? "Snapshot failed")
+          }
+          let imageView = UIImageView(image: image)
+          imageView.frame = CGRect(origin: .zero, size: captureRect.size)
+          imageView.contentMode = .scaleToFill
+          if prepareOnly {
+            self.storePreparedSnapshot(imageView, rect: captureRect)
+          } else {
+            self.clearPreparedSnapshot()
+            self.showCoverView(imageView, rect: captureRect, in: webView)
+          }
+          invoke.resolve(["data": ""])
+        }
+        return
+      }
       let config = WKSnapshotConfiguration()
-      config.rect = CGRect(x: args.x, y: args.y, width: args.width, height: args.height)
+      config.rect = captureRect
       let scale = webView.window?.screen.scale ?? UIScreen.main.scale
       if scale > 2 {
         config.snapshotWidth = NSNumber(value: args.width * 2.0 / scale)
@@ -277,15 +335,175 @@ class NativeBridgePlugin: Plugin {
   }
 
   @objc public func set_cover_progress(_ invoke: Invoke) {
-    invoke.resolve()
+    guard let args = try? invoke.parseArgs(CoverProgressArgs.self) else {
+      return invoke.resolve()
+    }
+    DispatchQueue.main.async { [weak self] in
+      guard let self, let sheet = self.coverSheet, let container = self.coverContainer, !container.isHidden else {
+        return invoke.resolve()
+      }
+      let width = self.coverWidth
+      let progress = CGFloat(max(0.0, min(1.0, args.progress)))
+      let shift = (args.forward ? -progress : progress) * width
+      self.updateCoverShadow(forward: args.forward)
+      sheet.layer.removeAllAnimations()
+      if let rawFrom = args.fromProgress {
+        let from = CGFloat(max(0.0, min(1.0, rawFrom)))
+        sheet.transform = CGAffineTransform(translationX: (args.forward ? -from : from) * width, y: 0)
+      }
+      let durationMs = args.duration ?? 0
+      if durationMs <= 0 {
+        sheet.transform = CGAffineTransform(translationX: shift, y: 0)
+        invoke.resolve()
+      } else {
+        let seconds = Double(min(durationMs, 450)) / 1000.0
+        UIView.animate(
+          withDuration: seconds,
+          delay: 0,
+          options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction],
+          animations: {
+            sheet.transform = CGAffineTransform(translationX: shift, y: 0)
+          },
+          completion: { _ in
+            invoke.resolve()
+          }
+        )
+      }
+    }
   }
 
   @objc public func uncover_webview(_ invoke: Invoke) {
-    invoke.resolve()
+    DispatchQueue.main.async { [weak self] in
+      self?.removeCoverView()
+      self?.clearPreparedSnapshot()
+      invoke.resolve()
+    }
   }
 
   @objc public func probe_webview_ready(_ invoke: Invoke) {
-    invoke.resolve(["ready": true])
+    DispatchQueue.main.async {
+      CATransaction.flush()
+      DispatchQueue.main.async {
+        invoke.resolve(["ready": true])
+      }
+    }
+  }
+
+  private func makeFastSnapshot(webView: WKWebView, rect: CGRect) -> UIView? {
+    guard webView.window != nil, rect.width > 0, rect.height > 0 else { return nil }
+    guard let snapshot = webView.snapshotView(afterScreenUpdates: false) else { return nil }
+    let crop = UIView(frame: CGRect(origin: .zero, size: rect.size))
+    crop.clipsToBounds = true
+    crop.isUserInteractionEnabled = false
+    snapshot.frame = CGRect(
+      x: -rect.origin.x,
+      y: -rect.origin.y,
+      width: webView.bounds.width,
+      height: webView.bounds.height
+    )
+    crop.addSubview(snapshot)
+    return crop
+  }
+
+  private func storePreparedSnapshot(_ view: UIView, rect: CGRect) {
+    preparedSnapshot?.removeFromSuperview()
+    preparedSnapshot = view
+    preparedRect = rect
+  }
+
+  private func takePreparedSnapshot(matching rect: CGRect) -> UIView? {
+    guard let view = preparedSnapshot, let savedRect = preparedRect else { return nil }
+    preparedSnapshot = nil
+    preparedRect = nil
+    if abs(savedRect.origin.x - rect.origin.x) > 1
+      || abs(savedRect.origin.y - rect.origin.y) > 1
+      || abs(savedRect.width - rect.width) > 1
+      || abs(savedRect.height - rect.height) > 1
+    {
+      return nil
+    }
+    return view
+  }
+
+  private func clearPreparedSnapshot() {
+    preparedSnapshot?.removeFromSuperview()
+    preparedSnapshot = nil
+    preparedRect = nil
+  }
+
+  private func showCoverView(_ content: UIView, rect: CGRect, in webView: WKWebView) {
+    guard let host = webView.superview else { return }
+    let container: UIView
+    if let existing = coverContainer, existing.superview === host {
+      container = existing
+    } else {
+      coverContainer?.removeFromSuperview()
+      let created = UIView()
+      created.clipsToBounds = true
+      created.isUserInteractionEnabled = false
+      created.backgroundColor = .clear
+      host.addSubview(created)
+      coverContainer = created
+      container = created
+    }
+    let frameInHost = CGRect(
+      x: webView.frame.origin.x + rect.origin.x,
+      y: webView.frame.origin.y + rect.origin.y,
+      width: rect.width,
+      height: rect.height
+    )
+    container.frame = frameInHost
+    container.subviews.forEach { $0.removeFromSuperview() }
+
+    let sheet = UIView(frame: CGRect(origin: .zero, size: rect.size))
+    sheet.clipsToBounds = false
+    sheet.isUserInteractionEnabled = false
+    sheet.backgroundColor = .clear
+    content.frame = CGRect(origin: .zero, size: rect.size)
+    sheet.addSubview(content)
+
+    let shadow = CAGradientLayer()
+    shadow.frame = CGRect(x: rect.width, y: 0, width: 24, height: rect.height)
+    shadow.colors = [UIColor.black.withAlphaComponent(0.32).cgColor, UIColor.clear.cgColor]
+    shadow.startPoint = CGPoint(x: 0, y: 0.5)
+    shadow.endPoint = CGPoint(x: 1, y: 0.5)
+    sheet.layer.addSublayer(shadow)
+
+    container.addSubview(sheet)
+    container.isHidden = false
+    host.bringSubviewToFront(container)
+
+    coverSheet = sheet
+    coverShadow = shadow
+    coverShadowForward = true
+    coverWidth = rect.width
+  }
+
+  private func updateCoverShadow(forward: Bool) {
+    guard let shadow = coverShadow, coverShadowForward != forward else { return }
+    coverShadowForward = forward
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    if forward {
+      shadow.frame = CGRect(x: coverWidth, y: 0, width: 24, height: shadow.frame.height)
+      shadow.startPoint = CGPoint(x: 0, y: 0.5)
+      shadow.endPoint = CGPoint(x: 1, y: 0.5)
+    } else {
+      shadow.frame = CGRect(x: -24, y: 0, width: 24, height: shadow.frame.height)
+      shadow.startPoint = CGPoint(x: 1, y: 0.5)
+      shadow.endPoint = CGPoint(x: 0, y: 0.5)
+    }
+    CATransaction.commit()
+  }
+
+  private func removeCoverView() {
+    coverSheet?.layer.removeAllAnimations()
+    coverSheet?.removeFromSuperview()
+    coverSheet = nil
+    coverShadow = nil
+    coverShadowForward = nil
+    coverContainer?.isHidden = true
+    coverWidth = 0
   }
 
   @objc public func check_mobile_update(_ invoke: Invoke) {

@@ -7,7 +7,7 @@
  */
 
 const EDGE_SHADOW_WIDTH_PX = 28
-const SETTLE_KEYFRAME_STEPS = 32
+const SETTLE_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)'
 
 export type PageSlideSettleOptions = {
   from: number
@@ -82,18 +82,18 @@ export class PageSlideRenderer {
     const sheet = this.sheet
     if (!sheet || typeof sheet.animate !== 'function') return null
     this.updateShadow(options.rtl)
-    const span = options.target - options.from
-    const keyframes = Array.from({ length: SETTLE_KEYFRAME_STEPS + 1 }, (_, index) => {
-      const offset = index / SETTLE_KEYFRAME_STEPS
-      const progress = options.from + span * options.easing(offset)
-      return { offset, transform: this.transformAt(progress, options.rtl) }
-    })
     try {
-      return sheet.animate(keyframes, {
-        duration: options.duration,
-        easing: 'linear',
-        fill: 'both',
-      })
+      return sheet.animate(
+        [
+          { transform: this.transformAt(options.from, options.rtl) },
+          { transform: this.transformAt(options.target, options.rtl) },
+        ],
+        {
+          duration: options.duration,
+          easing: SETTLE_EASING,
+          fill: 'both',
+        },
+      )
     } catch {
       return null
     }

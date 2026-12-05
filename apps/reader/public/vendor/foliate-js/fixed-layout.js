@@ -429,6 +429,27 @@ export class FixedLayout extends HTMLElement {
             await this.#showSpread({ left, right, side })
         }
         this.#reportLocation(reason)
+        this.#preloadAdjacentSpread(index)
+    }
+    #preloadAdjacentSpread(currentIndex) {
+        const nextIndex = currentIndex + 1
+        const spread = this.#spreads?.[nextIndex]
+        if (!spread) return
+        const sections = [spread.center, spread.left, spread.right].filter(Boolean)
+        const warmup = () => {
+            if (this.#index !== currentIndex) return
+            for (const section of sections) {
+                Promise.resolve(section.load?.())
+                    .then(loaded => {
+                        if (this.#crop && loaded && typeof loaded === 'object') {
+                            void loaded.getCropBox?.()
+                        }
+                    })
+                    .catch(() => undefined)
+            }
+        }
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(warmup, { timeout: 300 })
+        else setTimeout(warmup, 80)
     }
     async select(target) {
         await this.goTo(target)

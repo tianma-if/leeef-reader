@@ -171,7 +171,7 @@ impl<R: Runtime> NativeBridge<R> {
             .map_err(|error| crate::Error::NativeBridgeError(format!("无法读取 {name}：{error}")))
     }
 
-    pub fn capture_webview_region(
+    pub async fn capture_webview_region(
         &self,
         _window: &tauri::WebviewWindow<R>,
         _payload: CaptureWebviewRegionRequest,
@@ -180,18 +180,18 @@ impl<R: Runtime> NativeBridge<R> {
         Err(crate::Error::UnsupportedPlatformError)
     }
 
-    pub fn set_cover_progress(
+    pub async fn set_cover_progress(
         &self,
         _payload: crate::models::CoverProgressRequest,
     ) -> crate::Result<()> {
         Ok(())
     }
 
-    pub fn uncover_webview(&self) -> crate::Result<()> {
+    pub async fn uncover_webview(&self) -> crate::Result<()> {
         Ok(())
     }
 
-    pub fn probe_webview_ready(&self) -> crate::Result<crate::models::ProbeReadyResponse> {
+    pub async fn probe_webview_ready(&self) -> crate::Result<crate::models::ProbeReadyResponse> {
         Ok(crate::models::ProbeReadyResponse { ready: true })
     }
 

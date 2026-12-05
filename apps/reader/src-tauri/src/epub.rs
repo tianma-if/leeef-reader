@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufReader, Cursor, Read, Seek};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use roxmltree::Document;
 use serde::Serialize;
@@ -19,9 +19,9 @@ const MAX_PREFETCH_CHAPTER_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_COVER_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_ENTRY_BYTES: u64 = 64 * 1024 * 1024;
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct EpubCache {
-    inner: Mutex<Option<CachedEpub>>,
+    inner: Arc<Mutex<Option<CachedEpub>>>,
 }
 
 struct CachedEpub {

@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { Bookmark, ChevronLeft, NotebookPen } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -29,7 +30,113 @@ type Props = {
   onRequestHide: () => void
 }
 
-export function ReaderChrome({
+const ReaderHeaderBar = memo(function ReaderHeaderBar({
+  title,
+  visible,
+  preview,
+  backLabel,
+  bookmarked,
+  canBookmark,
+  mobile,
+  narrowWidth,
+  macDesktop,
+  onBack,
+  onToggleBookmark,
+  onOpenExcerpts,
+  onKeepVisible,
+  onRequestHide,
+}: {
+  title: string
+  visible: boolean
+  preview: boolean
+  backLabel: string
+  bookmarked: boolean
+  canBookmark: boolean
+  mobile: boolean
+  narrowWidth: boolean
+  macDesktop: boolean
+  onBack: () => void
+  onToggleBookmark: () => void
+  onOpenExcerpts: () => void
+  onKeepVisible: () => void
+  onRequestHide: () => void
+}) {
+  return (
+    <header
+      data-tauri-drag-region={macDesktop ? '' : undefined}
+      className={cn(
+        'reader-chrome-surface absolute inset-x-0 top-0 z-12 flex items-center gap-1.5 border-b px-3 pt-[max(env(safe-area-inset-top,0px),0.45rem)] pb-2 transition-[opacity,transform] duration-200 ease-out',
+        narrowWidth && 'gap-1 px-2',
+        macDesktop && 'pl-[4.75rem]',
+        !visible && 'is-hidden pointer-events-none -translate-y-2 opacity-0',
+      )}
+      onMouseEnter={!mobile ? onKeepVisible : undefined}
+      onMouseLeave={!mobile ? onRequestHide : undefined}
+    >
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        aria-label={preview ? '退出回看' : backLabel}
+        title={preview ? '退出回看' : backLabel}
+        className="rounded-full text-current hover:bg-current/10 hover:text-current max-[260px]:px-1.5"
+        onClick={onBack}
+      >
+        <ChevronLeft />
+        <span className="max-[260px]:hidden">{preview ? '退出回看' : backLabel}</span>
+      </Button>
+      <strong
+        data-tauri-drag-region={macDesktop ? '' : undefined}
+        className="font-heading min-w-0 flex-1 truncate text-center text-sm font-medium tracking-tight"
+      >
+        {title}
+      </strong>
+      <div className="flex shrink-0 items-center gap-0.5">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="rounded-full text-current hover:bg-current/10 hover:text-current"
+          aria-label="书摘"
+          title="书摘"
+          aria-haspopup="dialog"
+          onClick={onOpenExcerpts}
+        >
+          <NotebookPen />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="rounded-full text-current hover:bg-current/10 hover:text-current"
+          disabled={!canBookmark}
+          aria-label={bookmarked ? '取消书签' : '添加书签'}
+          onClick={onToggleBookmark}
+        >
+          <Bookmark className={bookmarked ? 'fill-highlight-gold text-highlight-gold' : undefined} />
+        </Button>
+      </div>
+    </header>
+  )
+}, (prev, next) => {
+  if (!prev.visible && !next.visible
+    && prev.mobile === next.mobile
+    && prev.narrowWidth === next.narrowWidth
+    && prev.macDesktop === next.macDesktop) {
+    return true
+  }
+  return prev.visible === next.visible
+    && prev.title === next.title
+    && prev.preview === next.preview
+    && prev.backLabel === next.backLabel
+    && prev.bookmarked === next.bookmarked
+    && prev.canBookmark === next.canBookmark
+    && prev.mobile === next.mobile
+    && prev.narrowWidth === next.narrowWidth
+    && prev.macDesktop === next.macDesktop
+})
+
+export const ReaderChrome = memo(function ReaderChrome({
   title,
   chapter,
   progress,
@@ -127,61 +234,22 @@ export function ReaderChrome({
         </>
       ) : null}
 
-      <header
-        data-tauri-drag-region={macDesktop ? '' : undefined}
-        className={cn(
-          'reader-chrome-surface absolute inset-x-0 top-0 z-12 flex items-center gap-1.5 border-b px-3 pt-[max(env(safe-area-inset-top,0px),0.45rem)] pb-2 transition-[opacity,transform] duration-200 ease-out',
-          narrowWidth && 'gap-1 px-2',
-          macDesktop && 'pl-[4.75rem]',
-          !visible && 'pointer-events-none -translate-y-2 opacity-0',
-        )}
-        onMouseEnter={!mobile ? onKeepVisible : undefined}
-        onMouseLeave={!mobile ? onRequestHide : undefined}
-      >
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          aria-label={preview ? '退出回看' : backLabel}
-          title={preview ? '退出回看' : backLabel}
-          className="rounded-full text-current hover:bg-current/10 hover:text-current max-[260px]:px-1.5"
-          onClick={onBack}
-        >
-          <ChevronLeft />
-          <span className="max-[260px]:hidden">{preview ? '退出回看' : backLabel}</span>
-        </Button>
-        <strong
-          data-tauri-drag-region={macDesktop ? '' : undefined}
-          className="font-heading min-w-0 flex-1 truncate text-center text-sm font-medium tracking-tight"
-        >
-          {title}
-        </strong>
-        <div className="flex shrink-0 items-center gap-0.5">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="rounded-full text-current hover:bg-current/10 hover:text-current"
-            aria-label="书摘"
-            title="书摘"
-            aria-haspopup="dialog"
-            onClick={onOpenExcerpts}
-          >
-            <NotebookPen />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="rounded-full text-current hover:bg-current/10 hover:text-current"
-            disabled={!canBookmark}
-            aria-label={bookmarked ? '取消书签' : '添加书签'}
-            onClick={onToggleBookmark}
-          >
-            <Bookmark className={bookmarked ? 'fill-highlight-gold text-highlight-gold' : undefined} />
-          </Button>
-        </div>
-      </header>
+      <ReaderHeaderBar
+        title={title}
+        visible={visible}
+        preview={preview}
+        backLabel={backLabel}
+        bookmarked={bookmarked}
+        canBookmark={canBookmark}
+        mobile={mobile}
+        narrowWidth={narrowWidth}
+        macDesktop={macDesktop}
+        onBack={onBack}
+        onToggleBookmark={onToggleBookmark}
+        onOpenExcerpts={onOpenExcerpts}
+        onKeepVisible={onKeepVisible}
+        onRequestHide={onRequestHide}
+      />
     </>
   )
-}
+})

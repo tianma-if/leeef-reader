@@ -136,26 +136,38 @@ fn book_bytes(state: State<AppState>, id: String) -> Result<Response, String> {
 }
 
 #[tauri::command]
-fn open_epub(
-    state: State<AppState>,
-    epub_cache: State<epub::EpubCache>,
+async fn open_epub(
+    state: State<'_, AppState>,
+    epub_cache: State<'_, epub::EpubCache>,
     id: String,
     locator: Option<String>,
 ) -> Result<Response, String> {
-    let path = db::book_file_path(&state, &id)?;
-    let bootstrap = epub_cache.open(&id, &path, locator.as_deref())?;
-    let bytes = serde_json::to_vec(&bootstrap).map_err(|e| e.to_string())?;
+    let state = state.inner().clone();
+    let epub_cache = epub_cache.inner().clone();
+    let bytes = tauri::async_runtime::spawn_blocking(move || {
+        let path = db::book_file_path(&state, &id)?;
+        let bootstrap = epub_cache.open(&id, &path, locator.as_deref())?;
+        serde_json::to_vec(&bootstrap).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     Ok(Response::new(bytes))
 }
 
 #[tauri::command]
-fn read_epub_entry(
-    state: State<AppState>,
-    epub_cache: State<epub::EpubCache>,
+async fn read_epub_entry(
+    state: State<'_, AppState>,
+    epub_cache: State<'_, epub::EpubCache>,
     id: String,
     name: String,
 ) -> Result<Response, String> {
-    let bytes = epub_cache.read_entry(&id, || db::book_file_path(&state, &id), &name)?;
+    let state = state.inner().clone();
+    let epub_cache = epub_cache.inner().clone();
+    let bytes = tauri::async_runtime::spawn_blocking(move || {
+        epub_cache.read_entry(&id, || db::book_file_path(&state, &id), &name)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     Ok(Response::new(bytes))
 }
 
@@ -191,21 +203,26 @@ fn reveal_book(app: tauri::AppHandle, state: State<AppState>, id: String) -> Res
 }
 
 #[tauri::command]
-fn save_progress(
-    state: State<AppState>,
+async fn save_progress(
+    state: State<'_, AppState>,
     book_id: String,
     locator: String,
     progress: f64,
     chapter_title: Option<String>,
 ) -> Result<(), String> {
-    db::save_progress(
-        &state,
-        &book_id,
-        &locator,
-        progress,
-        chapter_title.as_deref(),
-        None,
-    )
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        db::save_progress(
+            &state,
+            &book_id,
+            &locator,
+            progress,
+            chapter_title.as_deref(),
+            None,
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

@@ -61,6 +61,9 @@ export class SectionProgress {
         this.sizePerLoc = sizePerLoc
         this.sizePerTimeUnit = sizePerTimeUnit
         this.sizeTotal = this.sizes.reduce((a, b) => a + b, 0)
+        this.prefixSizes = [0]
+        let acc = 0
+        for (const size of this.sizes) this.prefixSizes.push(acc += size)
         this.sectionFractions = this.#getSectionFractions()
     }
     #getSectionFractions() {
@@ -74,7 +77,7 @@ export class SectionProgress {
     getProgress(index, fractionInSection, pageFraction = 0) {
         const { sizes, sizePerLoc, sizePerTimeUnit, sizeTotal } = this
         const sizeInSection = sizes[index] ?? 0
-        const sizeBefore = sizes.slice(0, index).reduce((a, b) => a + b, 0)
+        const sizeBefore = this.prefixSizes[index] ?? 0
         const size = sizeBefore + fractionInSection * sizeInSection
         const nextSize = size + pageFraction * sizeInSection
         const remainingTotal = sizeTotal - size

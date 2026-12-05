@@ -67,7 +67,13 @@ describe('bookCss', () => {
     expect(css).toContain('orphans: 1 !important')
     expect(css).toContain('widows: 1 !important')
     expect(css).toContain('font-family: inherit !important')
+    expect(css).toContain('text-wrap: pretty')
+    expect(css).toContain('text-rendering: optimizeLegibility')
     expect(css).not.toContain('-webkit-font-smoothing: antialiased')
+
+    const mobileCss = bookCss({}, true)
+    expect(mobileCss).not.toContain('text-wrap: pretty')
+    expect(mobileCss).not.toContain('text-rendering: optimizeLegibility')
   })
 
   it('applies custom font weights and falls back for unsupported weights', () => {

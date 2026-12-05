@@ -34,6 +34,14 @@ type TouchOptions = {
   showChrome: () => void
 }
 
+const findTouch = (touches: TouchList | ArrayLike<Touch>, id: number): Touch | null => {
+  for (let index = 0; index < touches.length; index++) {
+    const item = touches[index]
+    if (item && item.identifier === id) return item
+  }
+  return null
+}
+
 export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
   let ignoreClick = false
   let gesture: {
@@ -44,6 +52,8 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
     startedAt: number
     selecting: boolean
     paginated: boolean
+    capturesTurn: boolean
+    passThrough: boolean
     canPullBookmark: boolean
     bookmarkPull: BookmarkPull | null
     claimed: boolean
@@ -90,6 +100,7 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
     const y = (frameRect?.top ?? 0) + touch.clientY * scaleY
     const now = performance.now()
     const zoomed = (globalThis.visualViewport?.scale ?? 1) > 1.01
+    const shouldCapture = capturesTurn()
     gesture = {
       id: touch.identifier,
       x: touch.screenX,
@@ -98,6 +109,8 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
       startedAt: now,
       selecting: options.selecting(),
       paginated: options.paginated(),
+      capturesTurn: shouldCapture,
+      passThrough: false,
       canPullBookmark: y >= BOOKMARK_PULL_TOP_EDGE_PX && options.canPullBookmark(),
       bookmarkPull: null,
       claimed: false,
@@ -110,7 +123,7 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
       intent: createTurnGestureIntent(edgeDirectionOf(x, bounds.width), now),
       samples: [{ distance: 0, time: now }],
     }
-    if (gesture.paginated && !gesture.selecting && capturesTurn()
+    if (gesture.paginated && !gesture.selecting && shouldCapture
       && (gesture.canTurnForward || gesture.canTurnBackward)) {
       options.prepareTurn()
     }
@@ -118,8 +131,8 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
 
   listen('touchmove', (event) => {
     const drag = gesture
-    if (!drag || !drag.paginated || drag.selecting || event.touches.length !== 1) return
-    const touch = Array.from(event.changedTouches).find((item) => item.identifier === drag.id)
+    if (!drag || !drag.paginated || drag.selecting || drag.passThrough || event.touches.length !== 1) return
+    const touch = findTouch(event.changedTouches, drag.id)
     if (!touch) return
     const dx = touch.screenX - drag.x
     const dy = touch.screenY - drag.y
@@ -141,6 +154,11 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
       }
       if (dy <= -BOOKMARK_PULL_START_PX || (Math.abs(dx) >= BOOKMARK_PULL_START_PX && Math.abs(dx) > Math.abs(dy))) {
         drag.canPullBookmark = false
+        if (!drag.capturesTurn) {
+          // Paginator push owns horizontal drags; stop running touchmove checks for this gesture.
+          drag.passThrough = true
+          return
+        }
       }
       if (drag.canPullBookmark && dy >= BOOKMARK_PULL_START_PX && dy > 2 * Math.abs(dx)
         && options.canPullBookmark()) {
@@ -150,7 +168,7 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
         options.previewBookmark(drag.bookmarkPull)
         return
       }
-      if (!capturesTurn() || drag.turnBlocked) return
+      if (!drag.capturesTurn || drag.turnBlocked) return
       const wantsTurn = shouldClaimTurnGesture(drag.intent, { deltaX: dx, deltaY: dy, deltaT: now })
       if (!wantsTurn || Math.abs(dx) < TURN_FAST_CLAIM_DISTANCE_PX) return
       const forward = dx < 0
@@ -173,7 +191,7 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
   const finish = (event: TouchEvent) => {
     const drag = gesture
     if (!drag) return
-    const touch = Array.from(event.changedTouches).find((item) => item.identifier === drag.id)
+    const touch = findTouch(event.changedTouches, drag.id)
     if (!touch && event.type !== 'touchcancel') return
     gesture = null
     const dx = (touch?.screenX ?? drag.x) - drag.x

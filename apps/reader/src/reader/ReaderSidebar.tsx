@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Bookmark as BookmarkIcon, ChevronDown, ChevronLeft, ChevronRight, List, NotebookPen, Search, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -484,7 +484,7 @@ function ReaderSidebarBody(props: Props) {
   )
 }
 
-export function ReaderSidebar(props: Props) {
+export const ReaderSidebar = memo(function ReaderSidebar(props: Props) {
   const dragStart = useRef<number | null>(null)
   const [dragOffset, setDragOffset] = useState(0)
   const macDesktop = !props.mobile && isMacOS()
@@ -549,4 +549,12 @@ export function ReaderSidebar(props: Props) {
       </SheetContent>
     </Sheet>
   )
-}
+}, (prev, next) => {
+  // While the sidebar sheet is closed, ignore page-turn location/progress updates.
+  if (!prev.open && !next.open
+    && prev.searchSeed === next.searchSeed
+    && prev.mobile === next.mobile) {
+    return true
+  }
+  return false
+})

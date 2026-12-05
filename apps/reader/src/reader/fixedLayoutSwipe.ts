@@ -47,7 +47,10 @@ export class FixedLayoutSwipeFeedback {
     width: number
     forward: boolean
     hasTarget: boolean
+    progress: number
   } | null = null
+  private moveRaf = 0
+  private pendingProgress: number | null = null
   private cleanupTimer = 0
   private cleanupTarget: HTMLElement | null = null
   private onTransitionEnd: ((event: TransitionEvent) => void) | null = null
@@ -57,23 +60,36 @@ export class FixedLayoutSwipeFeedback {
     if (width <= 0) return false
     element.style.transition = ''
     element.style.willChange = 'transform'
-    this.active = { element, width, forward, hasTarget }
+    this.active = { element, width, forward, hasTarget, progress: 0 }
     return true
   }
 
   move(progress: number) {
     const drag = this.active
     if (!drag) return
-    const clamped = Math.min(1, Math.max(0, progress))
-    const rawOffset = clamped * drag.width
-    const offset = drag.hasTarget
-      ? rawOffset
-      : Math.min(BOUNDARY_DRAG_MAX_PX, rawOffset * BOUNDARY_DRAG_DAMPING)
-    const signed = drag.forward ? -offset : offset
-    drag.element.style.transform = `translate3d(${signed}px, 0, 0)`
+    drag.progress = Math.min(1, Math.max(0, progress))
+    if (typeof requestAnimationFrame !== 'function') {
+      this.applyMove(drag, drag.progress)
+      return
+    }
+    if (!this.moveRaf) {
+      // Leading-edge write for zero first-frame lag, then coalesce within the vsync frame.
+      this.applyMove(drag, drag.progress)
+      this.moveRaf = requestAnimationFrame(() => {
+        this.moveRaf = 0
+        const latest = this.pendingProgress
+        this.pendingProgress = null
+        if (latest !== null && this.active) {
+          this.applyMove(this.active, latest)
+        }
+      })
+    } else {
+      this.pendingProgress = drag.progress
+    }
   }
 
   settleBack() {
+    this.cancelMoveRaf()
     const drag = this.active
     this.active = null
     if (!drag) return
@@ -90,6 +106,7 @@ export class FixedLayoutSwipeFeedback {
   }
 
   async commit(navigate: () => Promise<void>) {
+    this.cancelMoveRaf()
     const drag = this.active
     if (!drag) {
       await navigate()
@@ -100,6 +117,11 @@ export class FixedLayoutSwipeFeedback {
       return
     }
     this.active = null
+    const remaining = Math.max(0, 1 - drag.progress)
+    const duration = Math.max(90, Math.round(SETTLE_DURATION_MS * remaining))
+    const signed = drag.forward ? -drag.width : drag.width
+    drag.element.style.transition = `transform ${duration}ms cubic-bezier(0.22, 1, 0.36, 1)`
+    drag.element.style.transform = `translate3d(${signed}px, 0, 0)`
     try {
       await navigate()
     } finally {
@@ -108,6 +130,7 @@ export class FixedLayoutSwipeFeedback {
   }
 
   clear() {
+    this.cancelMoveRaf()
     const target = this.active?.element ?? this.cleanupTarget
     this.active = null
     if (target) this.clearStyles(target)
@@ -115,6 +138,26 @@ export class FixedLayoutSwipeFeedback {
 
   dispose() {
     this.clear()
+  }
+
+  private applyMove(
+    drag: { element: HTMLElement; width: number; forward: boolean; hasTarget: boolean },
+    clamped: number,
+  ) {
+    const rawOffset = clamped * drag.width
+    const offset = drag.hasTarget
+      ? rawOffset
+      : Math.min(BOUNDARY_DRAG_MAX_PX, rawOffset * BOUNDARY_DRAG_DAMPING)
+    const signed = drag.forward ? -offset : offset
+    drag.element.style.transform = `translate3d(${signed}px, 0, 0)`
+  }
+
+  private cancelMoveRaf() {
+    if (this.moveRaf) {
+      cancelAnimationFrame(this.moveRaf)
+      this.moveRaf = 0
+    }
+    this.pendingProgress = null
   }
 
   private clearStyles(element: HTMLElement) {

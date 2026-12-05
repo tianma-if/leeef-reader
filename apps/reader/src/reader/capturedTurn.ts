@@ -14,6 +14,11 @@ import {
 } from './nativeCapture'
 import { settleDuration } from './turnCommit'
 
+const waitForNextFrame = () =>
+  new Promise<void>((resolve) => {
+    requestAnimationFrame(() => resolve())
+  })
+
 const waitForPaint = () =>
   new Promise<void>((resolve) => {
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
@@ -29,7 +34,7 @@ type PreparedSurface = {
   height: number
 }
 
-const isAndroid = () => /Android/i.test(navigator.userAgent)
+const usesNativeCover = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
 
 type DragSession = {
   forward: boolean
@@ -38,6 +43,7 @@ type DragSession = {
   renderer: PageSlideRenderer | null
   ready: Promise<boolean>
   settled: boolean
+  completing: boolean
   liveReady: boolean
   nativeCover: boolean
   moved: boolean
@@ -48,6 +54,10 @@ type DragSession = {
 export class CapturedPageTurn {
   private prepared: PreparedSurface | null = null
   private preparing: Promise<PreparedSurface | null> | null = null
+  private nativePreparedRevision = -1
+  private nativePreparedRect: CaptureRect | null = null
+  private nativePreparing: Promise<void> | null = null
+  private disposing: Promise<void> | null = null
   private drag: DragSession | null = null
   private revision = 0
 
@@ -61,21 +71,71 @@ export class CapturedPageTurn {
 
   invalidate() {
     this.revision++
+    this.nativePreparedRevision = -1
+    this.nativePreparedRect = null
     this.closePrepared()
   }
 
   dispose() {
     this.revision++
+    this.nativePreparedRevision = -1
+    this.nativePreparedRect = null
     void this.disposeDrag()
     this.closePrepared()
   }
 
+  canInterruptSettle() {
+    const drag = this.drag
+    return Boolean(drag && drag.settled && drag.completing && drag.liveReady && drag.moved)
+  }
+
+  interruptSettle() {
+    if (!this.canInterruptSettle()) return false
+    const work = this.disposeDrag()
+    this.disposing = work.finally(() => {
+      if (this.disposing === work) this.disposing = null
+    })
+    return true
+  }
+
   async prepare() {
-    // Android uses the native bitmap directly; a warmed JS canvas is unused.
-    if (isAndroid() || this.drag) return
-    if (this.preparing) return this.preparing.then(() => undefined)
+    if (this.drag) return
     const rect = this.host.getContentRect()
-    if (this.prepared && rect && this.surfaceMatches(this.prepared, rect)) return
+    if (!rect || rect.width < 8 || rect.height < 8) return
+    if (usesNativeCover()) {
+      const captureRect = this.toCaptureRect(rect)
+      if (
+        this.nativePreparedRevision === this.revision
+        && this.nativePreparedRect
+        && this.rectMatches(this.nativePreparedRect, captureRect)
+      ) {
+        return
+      }
+      if (this.nativePreparing) return this.nativePreparing
+      const revision = this.revision
+      const work = (async () => {
+        if (this.disposing) await this.disposing
+        if (this.drag || revision !== this.revision) return
+        try {
+          await captureWebviewRegion(captureRect, true, true)
+          if (revision === this.revision && !this.drag) {
+            this.nativePreparedRevision = revision
+            this.nativePreparedRect = captureRect
+          }
+        } catch {
+          // Live capture remains the fallback on drag start.
+        }
+      })()
+      this.nativePreparing = work
+      try {
+        await work
+      } finally {
+        if (this.nativePreparing === work) this.nativePreparing = null
+      }
+      return
+    }
+    if (this.preparing) return this.preparing.then(() => undefined)
+    if (this.prepared && this.surfaceMatches(this.prepared, rect)) return
     const revision = this.revision
     const work = this.buildSurface(true, revision)
     this.preparing = work
@@ -100,6 +160,7 @@ export class CapturedPageTurn {
       overlay: null,
       renderer: null,
       settled: false,
+      completing: false,
       liveReady: false,
       nativeCover: false,
       moved: false,
@@ -126,6 +187,7 @@ export class CapturedPageTurn {
     const drag = this.drag
     if (!drag || drag.settled) return false
     drag.settled = true
+    drag.completing = complete
     cancelAnimationFrame(drag.progressFrame)
     try {
       const started = await drag.ready
@@ -133,11 +195,15 @@ export class CapturedPageTurn {
       if (!started) return false // capture failed before navigation
       if (!drag.moved) return true // first/last page: no reverse navigation
       await drag.progressWork
+      if (this.drag !== drag) return true
       const target = complete ? 1 : 0
       if (drag.nativeCover) {
-        await setCoverProgress(drag.progress, drag.forward)
-        if (this.drag !== drag) return true
-        await setCoverProgress(target, drag.forward, settleDuration(drag.progress, target))
+        const duration = settleDuration(drag.progress, target)
+        if (drag.progress > 0) {
+          await setCoverProgress(target, drag.forward, duration, drag.progress)
+        } else {
+          await setCoverProgress(target, drag.forward, duration)
+        }
       } else if (drag.renderer) {
         await this.animate(drag.renderer, drag.progress, target, !drag.forward)
       }
@@ -176,7 +242,7 @@ export class CapturedPageTurn {
   }
 
   private async setupDrag(session: DragSession) {
-    if (isAndroid()) return this.setupNativeCover(session)
+    if (usesNativeCover()) return this.setupNativeCover(session)
     let surface = this.takePrepared()
     if (!surface && this.preparing) {
       await this.preparing
@@ -335,11 +401,37 @@ export class CapturedPageTurn {
     return { x: rect.left, y: rect.top, width: rect.width, height: rect.height }
   }
 
+  private rectMatches(a: CaptureRect, b: CaptureRect) {
+    return (
+      Math.abs(a.x - b.x) < 1 &&
+      Math.abs(a.y - b.y) < 1 &&
+      Math.abs(a.width - b.width) < 1 &&
+      Math.abs(a.height - b.height) < 1
+    )
+  }
+
   private async setupNativeCover(session: DragSession) {
+    if (this.disposing) {
+      await this.disposing
+      if (this.drag !== session) return false
+    }
     const rect = this.host.getContentRect()
     if (!rect || rect.width < 8 || rect.height < 8) return false
+    const captureRect = this.toCaptureRect(rect)
+    const hasWarm =
+      this.nativePreparedRevision === this.revision
+      && this.nativePreparedRect !== null
+      && this.rectMatches(this.nativePreparedRect, captureRect)
+    this.nativePreparedRevision = -1
+    this.nativePreparedRect = null
+    if (!hasWarm && this.nativePreparing) {
+      await this.nativePreparing
+      if (this.drag !== session) return false
+      this.nativePreparedRevision = -1
+      this.nativePreparedRect = null
+    }
     try {
-      await captureWebviewRegion(this.toCaptureRect(rect), true)
+      await captureWebviewRegion(captureRect, true)
     } catch {
       return false
     }
@@ -360,16 +452,20 @@ export class CapturedPageTurn {
 
   private async waitForLivePage(session: DragSession) {
     if (this.drag !== session) return
-    if (session.nativeCover) await probeWebviewReady()
-    // Navigation has completed layout. Let the new page reach the compositor
-    // before exposing it, without a fixed 420ms pause on every iOS turn.
+    if (session.nativeCover) {
+      await probeWebviewReady()
+      if (this.drag !== session) return
+      // Native probe already waited for compositor visual state commit;
+      // one rAF is sufficient before sliding the cover.
+      await waitForNextFrame()
+      return
+    }
     await waitForPaint()
   }
 
   private async decode(bytes: Uint8Array) {
-    const copy = new Uint8Array(bytes.byteLength)
-    copy.set(bytes)
-    const blob = new Blob([copy], { type: 'image/jpeg' })
+    const view = new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    const blob = new Blob([view.slice()], { type: 'image/jpeg' })
     return createImageBitmap(blob)
   }
 

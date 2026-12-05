@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -22,7 +23,7 @@ type Props = {
   onOpenExternal: () => void
 }
 
-export function ReadingOverlays({
+export const ReadingOverlays = memo(function ReadingOverlays({
   footnote,
   picture,
   table,
@@ -78,4 +79,8 @@ export function ReadingOverlays({
       </Dialog>
     </>
   )
-}
+}, (prev, next) =>
+  prev.footnote === next.footnote
+  && prev.picture === next.picture
+  && prev.table === next.table
+  && prev.externalHref === next.externalHref)
