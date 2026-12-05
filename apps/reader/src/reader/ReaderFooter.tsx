@@ -46,6 +46,7 @@ import type { FooterTab } from './useReaderChrome'
 
 type Props = {
   mobile: boolean
+  microHeight?: boolean
   fixedLayout?: boolean
   visible: boolean
   footerTab: FooterTab
@@ -639,6 +640,7 @@ function ReaderSettingsPanel({
 
 export function ReaderFooter({
   mobile,
+  microHeight = false,
   fixedLayout = false,
   visible,
   footerTab,
@@ -672,7 +674,7 @@ export function ReaderFooter({
   const tabClass = (active: boolean) =>
     cn(
       'flex flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium text-current transition-colors hover:bg-current/8 hover:text-current',
-      mobile ? 'h-13' : 'h-12',
+      mobile ? 'h-13' : microHeight ? 'h-9 flex-row gap-1 text-[10px]' : 'h-12',
       active ? 'bg-current/10 opacity-100' : 'opacity-80',
     )
 
@@ -682,14 +684,17 @@ export function ReaderFooter({
         'reader-footer reader-chrome-surface absolute z-12 transition-[opacity,transform] duration-200 ease-out',
         mobile
           ? 'inset-x-0 bottom-0 rounded-t-2xl border-t pb-[max(env(safe-area-inset-bottom,0px),0px)] shadow-[0_-8px_30px_-12px_rgba(20,16,10,0.18)]'
-          : 'bottom-4 left-1/2 w-[min(36rem,calc(100%-2.5rem))] -translate-x-1/2 rounded-2xl border shadow-[0_16px_42px_-12px_rgba(20,16,10,0.28)]',
+          : cn(
+              'left-1/2 max-h-[calc(100dvh-2.75rem)] w-[min(36rem,calc(100%-0.75rem))] -translate-x-1/2 overflow-y-auto border shadow-[0_16px_42px_-12px_rgba(20,16,10,0.28)] sm:bottom-4 sm:w-[min(36rem,calc(100%-2.5rem))]',
+              microHeight ? 'bottom-1 rounded-xl' : 'bottom-2 rounded-2xl',
+            ),
         !visible && 'is-hidden pointer-events-none translate-y-2 opacity-0',
       )}
       onMouseEnter={!mobile ? onKeepVisible : undefined}
       onMouseLeave={!mobile && footerTab === 'none' ? onRequestHide : undefined}
     >
       {footerTab === 'brightness' ? (
-        <div className="px-4 pt-3.5 pb-2.5">
+        <div className="max-h-[min(58dvh,calc(100dvh-6rem))] overflow-y-auto px-2.5 pt-2.5 pb-2 min-[260px]:px-3 sm:px-4 sm:pt-3.5 sm:pb-2.5">
           <BrightnessControl
             brightness={brightness}
             min={brightnessMin}
@@ -700,7 +705,7 @@ export function ReaderFooter({
           />
         </div>
       ) : footerTab === 'font' ? (
-        <div className="max-h-[58vh] overflow-auto px-4 pt-3.5 pb-2.5">
+        <div className="max-h-[min(58dvh,calc(100dvh-6rem))] overflow-auto px-2.5 pt-2.5 pb-2 min-[260px]:px-3 sm:px-4 sm:pt-3.5 sm:pb-2.5">
           <ReaderSettingsPanel
             mobile={mobile}
             fixedLayout={fixedLayout}
@@ -709,7 +714,7 @@ export function ReaderFooter({
           />
         </div>
       ) : (
-        <div className="grid gap-2 px-4 pt-3 pb-2">
+        <div className={cn('grid gap-2 px-2.5 pt-2 pb-1.5 min-[260px]:px-3 sm:px-4 sm:pt-3 sm:pb-2', microHeight && 'gap-1 py-1.5')}>
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="min-w-0 flex-1 truncate opacity-75">{chapter || '阅读进度'}</span>
             <div className="flex shrink-0 items-center gap-0.5">
@@ -772,7 +777,7 @@ export function ReaderFooter({
               type="button"
               variant="ghost"
               size="xs"
-              className="shrink-0 rounded-full px-2 text-xs text-current opacity-80 hover:bg-current/10 hover:text-current"
+              className="hidden shrink-0 rounded-full px-2 text-xs text-current opacity-80 hover:bg-current/10 hover:text-current min-[260px]:inline-flex"
               onClick={() => onSection(false)}
             >
               上一章
@@ -782,7 +787,7 @@ export function ReaderFooter({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                className="shrink-0 rounded-full text-current opacity-75 hover:bg-current/10 hover:text-current"
+                className="hidden shrink-0 rounded-full text-current opacity-75 hover:bg-current/10 hover:text-current min-[420px]:inline-flex"
                 aria-label="上一页"
                 title="上一页"
                 onClick={() => onTurn(false)}
@@ -803,7 +808,7 @@ export function ReaderFooter({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                className="shrink-0 rounded-full text-current opacity-75 hover:bg-current/10 hover:text-current"
+                className="hidden shrink-0 rounded-full text-current opacity-75 hover:bg-current/10 hover:text-current min-[420px]:inline-flex"
                 aria-label="下一页"
                 title="下一页"
                 onClick={() => onTurn(true)}
@@ -815,7 +820,7 @@ export function ReaderFooter({
               type="button"
               variant="ghost"
               size="xs"
-              className="shrink-0 rounded-full px-2 text-xs text-current opacity-80 hover:bg-current/10 hover:text-current"
+              className="hidden shrink-0 rounded-full px-2 text-xs text-current opacity-80 hover:bg-current/10 hover:text-current min-[260px]:inline-flex"
               onClick={() => onSection(true)}
             >
               下一章
@@ -824,7 +829,7 @@ export function ReaderFooter({
         </div>
       )}
       <Separator className="bg-current/10" />
-      <div className="grid grid-cols-4 gap-1 px-2 py-1">
+      <div className="grid grid-cols-4 gap-1 px-1.5 py-1 sm:px-2">
         <Button
           type="button"
           variant="ghost"
@@ -833,8 +838,8 @@ export function ReaderFooter({
           className={tabClass(false)}
           onClick={() => onOpenTab('toc')}
         >
-          <List className="size-[18px]" />
-          <span>目录</span>
+          <List className={microHeight ? 'size-4' : 'size-[18px]'} />
+          <span className={microHeight ? 'max-[260px]:hidden' : undefined}>目录</span>
         </Button>
         <Button
           type="button"
@@ -844,8 +849,8 @@ export function ReaderFooter({
           className={tabClass(footerTab === 'brightness')}
           onClick={() => onOpenTab('brightness')}
         >
-          <SunMedium className="size-[18px]" />
-          <span>亮度</span>
+          <SunMedium className={microHeight ? 'size-4' : 'size-[18px]'} />
+          <span className={microHeight ? 'max-[260px]:hidden' : undefined}>亮度</span>
         </Button>
         <Button
           type="button"
@@ -855,8 +860,8 @@ export function ReaderFooter({
           className={tabClass(false)}
           onClick={onToggleDark}
         >
-          {dark ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
-          <span>{dark ? '日间' : '夜间'}</span>
+          {dark ? <Sun className={microHeight ? 'size-4' : 'size-[18px]'} /> : <Moon className={microHeight ? 'size-4' : 'size-[18px]'} />}
+          <span className={microHeight ? 'max-[260px]:hidden' : undefined}>{dark ? '日间' : '夜间'}</span>
         </Button>
         <Button
           type="button"
@@ -866,8 +871,8 @@ export function ReaderFooter({
           className={tabClass(footerTab === 'font')}
           onClick={() => onOpenTab('font')}
         >
-          {fixedLayout ? <ZoomIn className="size-[18px]" /> : <SettingsIcon className="size-[18px]" />}
-          <span>设置</span>
+          {fixedLayout ? <ZoomIn className={microHeight ? 'size-4' : 'size-[18px]'} /> : <SettingsIcon className={microHeight ? 'size-4' : 'size-[18px]'} />}
+          <span className={microHeight ? 'max-[260px]:hidden' : undefined}>设置</span>
         </Button>
       </div>
     </footer>

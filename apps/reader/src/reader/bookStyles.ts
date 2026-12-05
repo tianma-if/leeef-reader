@@ -66,7 +66,45 @@ export const DEFAULT_LINE_HEIGHT = 1.7
 export const DEFAULT_PARAGRAPH_SPACING = 1.0
 export const DEFAULT_PAGE_MARGIN = 6
 export const DEFAULT_FONT_FAMILY = DEFAULT_FONT_ID
-export const PAGE_MARGIN_PX = { mobile: 30, desktop: 48 } as const
+export type ViewportSize = {
+  width: number
+  height: number
+}
+
+export const COMPACT_DESKTOP_WIDTH_PX = 760
+export const COMPACT_DESKTOP_HEIGHT_PX = 480
+export const ULTRA_COMPACT_DESKTOP_HEIGHT_PX = 320
+export const MICRO_DESKTOP_HEIGHT_PX = 180
+export const NARROW_DESKTOP_CHROME_WIDTH_PX = 460
+export const PAGE_MARGIN_PX = {
+  mobile: 30,
+  desktop: 48,
+  compact: 30,
+  ultraCompact: 24,
+  micro: 8,
+} as const
+
+export const resolvePageMarginPx = (mobile: boolean, viewport?: ViewportSize) => {
+  if (mobile) return PAGE_MARGIN_PX.mobile
+  if (!viewport) return PAGE_MARGIN_PX.desktop
+  if (viewport.height < MICRO_DESKTOP_HEIGHT_PX) return PAGE_MARGIN_PX.micro
+  if (viewport.height < ULTRA_COMPACT_DESKTOP_HEIGHT_PX) return PAGE_MARGIN_PX.ultraCompact
+  if (viewport.height < COMPACT_DESKTOP_HEIGHT_PX) return PAGE_MARGIN_PX.compact
+  return PAGE_MARGIN_PX.desktop
+}
+
+export const resolveColumnCount = (
+  settings: Settings,
+  mobile: boolean,
+  viewport?: ViewportSize,
+): 1 | 2 => {
+  if (mobile) return 1
+  if ((settings.columns ?? 1) !== 2) return 1
+  if (viewport && (viewport.width < COMPACT_DESKTOP_WIDTH_PX || viewport.width <= viewport.height)) {
+    return 1
+  }
+  return 2
+}
 
 export const FONT_WEIGHT_OPTIONS: ReadonlyArray<{ value: ReadingFontWeight; label: string }> = [
   { value: 400, label: '常规' },
@@ -170,6 +208,7 @@ export const applyViewLayout = (
   view: FoliateViewElement,
   settings: Settings,
   mobile: boolean,
+  viewport?: ViewportSize,
 ) => {
   const renderer = view.renderer
   if (!renderer) return
@@ -182,11 +221,12 @@ export const applyViewLayout = (
   }
   const flow = settings.flow ?? 'paginated'
   const paginated = flow === 'paginated'
-  const columnCount = mobile ? 1 : (settings.columns ?? 1)
-  const nextMargin = `${mobile ? PAGE_MARGIN_PX.mobile : PAGE_MARGIN_PX.desktop}px`
+  const columnCount = resolveColumnCount(settings, mobile, viewport)
+  const nextMargin = `${resolvePageMarginPx(mobile, viewport)}px`
   const nextGap = `${resolvePageMargin(settings.pageMargin)}%`
   const prevMargin = renderer.getAttribute?.('margin')
   const prevGap = renderer.getAttribute?.('gap')
+  const prevColumnCount = renderer.getAttribute?.('max-column-count')
   renderer.setAttribute('flow', flow)
   renderer.setAttribute('max-column-count', String(columnCount))
   renderer.setAttribute('margin', nextMargin)
@@ -213,7 +253,7 @@ export const applyViewLayout = (
     renderer.removeAttribute('no-swipe')
     renderer.removeAttribute('animated')
   }
-  if (prevMargin !== nextMargin || prevGap !== nextGap) {
+  if (prevMargin !== nextMargin || prevGap !== nextGap || prevColumnCount !== String(columnCount)) {
     renderer.render?.()
   }
   renderer.setStyles?.(bookCss(settings))

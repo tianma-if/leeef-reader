@@ -238,10 +238,13 @@ function App() {
             })}
           </nav>
           <div className="flex min-h-0 flex-1 flex-col">
-            {macDesktop && tab !== 'library' && tab !== 'notes' ? (
+            {macDesktop ? (
               <div
                 data-tauri-drag-region=""
-                className="hidden h-7 w-full shrink-0 select-none md:block"
+                className={cn(
+                  'h-7 w-full shrink-0 select-none',
+                  tab === 'library' || tab === 'notes' ? 'block md:hidden' : 'block',
+                )}
                 aria-hidden="true"
               />
             ) : null}

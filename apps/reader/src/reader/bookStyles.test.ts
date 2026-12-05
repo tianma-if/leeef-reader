@@ -10,8 +10,10 @@ import {
   highlightDraw,
   matchSpacingPreset,
   PAGE_MARGIN_PX,
+  resolveColumnCount,
   resolveFontWeight,
   resolvePageMargin,
+  resolvePageMarginPx,
   resolveParagraphSpacing,
   SPACING_PRESETS,
   themeOf,
@@ -151,11 +153,38 @@ describe('applyViewLayout', () => {
 
   it('keeps the wider desktop page margin', () => {
     const { view, attrs } = fakeView()
-    applyViewLayout(view, { flow: 'paginated', columns: 2 }, false)
+    applyViewLayout(view, { flow: 'paginated', columns: 2 }, false, { width: 1080, height: 720 })
     expect(attrs.get('margin')).toBe(`${PAGE_MARGIN_PX.desktop}px`)
     expect(attrs.get('gap')).toBe(`${DEFAULT_PAGE_MARGIN}%`)
     expect(attrs.get('max-column-count')).toBe('2')
+    expect(attrs.get('max-inline-size')).toBe('1280px')
     expect(attrs.has('animated')).toBe(true)
+  })
+
+  it('tightens margins and falls back to single column on compact desktop windows', () => {
+    const { view, attrs, render } = fakeView()
+    applyViewLayout(view, { flow: 'paginated', columns: 2 }, false, { width: 1080, height: 720 })
+    expect(render).toHaveBeenCalledTimes(1)
+
+    applyViewLayout(view, { flow: 'paginated', columns: 2 }, false, { width: 520, height: 420 })
+    expect(attrs.get('margin')).toBe(`${PAGE_MARGIN_PX.compact}px`)
+    expect(attrs.get('max-column-count')).toBe('1')
+    expect(attrs.get('max-inline-size')).toBe('720px')
+    expect(render).toHaveBeenCalledTimes(2)
+
+    applyViewLayout(view, { flow: 'paginated', columns: 2 }, false, { width: 320, height: 220 })
+    expect(attrs.get('margin')).toBe(`${PAGE_MARGIN_PX.ultraCompact}px`)
+    expect(attrs.get('max-column-count')).toBe('1')
+    expect(render).toHaveBeenCalledTimes(3)
+
+    applyViewLayout(view, { flow: 'paginated', columns: 2 }, false, { width: 220, height: 96 })
+    expect(attrs.get('margin')).toBe(`${PAGE_MARGIN_PX.micro}px`)
+    expect(attrs.get('max-column-count')).toBe('1')
+    expect(render).toHaveBeenCalledTimes(4)
+
+    expect(resolvePageMarginPx(true, { width: 220, height: 96 })).toBe(PAGE_MARGIN_PX.mobile)
+    expect(resolveColumnCount({ columns: 2 }, false, { width: 760, height: 900 })).toBe(1)
+    expect(resolveColumnCount({ columns: 2 }, false, { width: 760, height: 500 })).toBe(2)
   })
 
   it('applies zoom and disables captured slide for fixed-layout PDFs', () => {

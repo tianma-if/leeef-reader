@@ -14,7 +14,20 @@ import {
   type Excerpt,
   type Settings,
 } from '../api'
-import { applyReadingFont, applyViewLayout, highlightDraw, labelOf, themeOf, usesCapturedSlide } from './bookStyles'
+import {
+  applyReadingFont,
+  applyViewLayout,
+  COMPACT_DESKTOP_HEIGHT_PX,
+  highlightDraw,
+  labelOf,
+  MICRO_DESKTOP_HEIGHT_PX,
+  NARROW_DESKTOP_CHROME_WIDTH_PX,
+  resolveColumnCount,
+  resolvePageMarginPx,
+  themeOf,
+  usesCapturedSlide,
+  type ViewportSize,
+} from './bookStyles'
 import { loadFoliate, openBookSource } from './bookSource'
 import { cacheExcerptChapters, excerptChapter } from './excerptChapters'
 import { createExcerptNav, reconcileExcerptNav, stepExcerptNav, type ExcerptNavState } from './excerptNav'
@@ -170,6 +183,12 @@ export function ReaderView({
     () => initialExcerptNav?.items[initialExcerptNav.index]?.id ?? null,
   )
   const mobile = isMobile()
+  const [viewport, setViewport] = useState<ViewportSize>(() => ({
+    width: typeof window === 'undefined' ? 1080 : window.innerWidth,
+    height: typeof window === 'undefined' ? 720 : window.innerHeight,
+  }))
+  const viewportRef = useRef<ViewportSize>(viewport)
+  viewportRef.current = viewport
   const { theme: appTheme, resolvedTheme, setTheme: setAppTheme } = useTheme()
   const prevResolvedThemeRef = useRef<string | undefined>(undefined)
   const chrome = useReaderChrome()
@@ -379,7 +398,7 @@ export function ReaderView({
       }, 280)
       const view = viewRef.current
       if (view) {
-        applyViewLayout(view, next, mobile)
+        applyViewLayout(view, next, mobile, viewportRef.current)
         void applyReadingFont(view, next)
       }
       return next
@@ -398,7 +417,7 @@ export function ReaderView({
       settingsRef.current = next
       const view = viewRef.current
       if (view) {
-        applyViewLayout(view, next, mobile)
+        applyViewLayout(view, next, mobile, viewportRef.current)
         void applyReadingFont(view, next)
       }
       return next
@@ -802,7 +821,7 @@ export function ReaderView({
           if (updated && !cancelled) await reloadMarks()
         })
         .catch(console.warn)
-      applyViewLayout(view, loaded, mobile)
+      applyViewLayout(view, loaded, mobile, viewportRef.current)
       const metaTitle = view.book?.metadata?.title
       if (typeof metaTitle === 'string' && metaTitle.trim()) setTitle(metaTitle)
       await view.init({
@@ -853,6 +872,38 @@ export function ReaderView({
   }, [book.id, initialLocator, preview, clearSelection, updateSelection])
 
   useEffect(() => {
+    if (mobile) return
+    const onResize = () => {
+      const next: ViewportSize = { width: window.innerWidth, height: window.innerHeight }
+      const prev = viewportRef.current
+      viewportRef.current = next
+      const prevMargin = resolvePageMarginPx(false, prev)
+      const nextMargin = resolvePageMarginPx(false, next)
+      const prevDualEligible = resolveColumnCount({ columns: 2 }, false, prev)
+      const nextDualEligible = resolveColumnCount({ columns: 2 }, false, next)
+      const prevColumns = resolveColumnCount(settingsRef.current, false, prev)
+      const nextColumns = resolveColumnCount(settingsRef.current, false, next)
+      const prevCompactHeight = prev.height < COMPACT_DESKTOP_HEIGHT_PX
+      const nextCompactHeight = next.height < COMPACT_DESKTOP_HEIGHT_PX
+      const prevNarrowWidth = prev.width < NARROW_DESKTOP_CHROME_WIDTH_PX
+      const nextNarrowWidth = next.width < NARROW_DESKTOP_CHROME_WIDTH_PX
+      if (
+        prevMargin !== nextMargin
+        || prevDualEligible !== nextDualEligible
+        || prevCompactHeight !== nextCompactHeight
+        || prevNarrowWidth !== nextNarrowWidth
+      ) {
+        setViewport(next)
+      }
+      if (viewRef.current && (prevMargin !== nextMargin || prevColumns !== nextColumns)) {
+        applyViewLayout(viewRef.current, settingsRef.current, false, next)
+      }
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [mobile])
+
+  useEffect(() => {
     let stop: (() => void) | undefined
     void listen('settings-synced', () => {
       void fetchSettings({ force: true }).then((next) => {
@@ -860,7 +911,7 @@ export function ReaderView({
         setSettings(next)
         const view = viewRef.current
         if (view) {
-          applyViewLayout(view, next, mobile)
+          applyViewLayout(view, next, mobile, viewportRef.current)
           void applyReadingFont(view, next)
         }
       })
@@ -1132,11 +1183,15 @@ export function ReaderView({
   }
 
   const selectedExcerpt = selection ? excerpts.find((item) => item.locator === selection.cfi) : undefined
+  const effectiveColumns = resolveColumnCount(settings, mobile, viewport)
+  const compactDesktopHeight = !mobile && viewport.height < COMPACT_DESKTOP_HEIGHT_PX
+  const microDesktopHeight = !mobile && viewport.height < MICRO_DESKTOP_HEIGHT_PX
+  const narrowDesktopWidth = !mobile && viewport.width < NARROW_DESKTOP_CHROME_WIDTH_PX
   const showDualGutter =
     !mobile
     && !fixedLayout
     && (settings.flow ?? 'paginated') === 'paginated'
-    && (settings.columns ?? 1) === 2
+    && effectiveColumns === 2
   const warmPaperAtmosphere = !mobile && (theme.bg === '#fbf8f1' || theme.bg === '#f4ecd8')
 
   return (
@@ -1185,6 +1240,9 @@ export function ReaderView({
         bookmarkPull={bookmarkPull}
         canBookmark={canBookmark}
         mobile={mobile}
+        compactHeight={compactDesktopHeight}
+        microHeight={microDesktopHeight}
+        narrowWidth={narrowDesktopWidth}
         onBack={onClose}
         onToggleBookmark={toggleBookmark}
         onOpenExcerpts={() => chrome.openSidebar('excerpts')}
@@ -1195,6 +1253,7 @@ export function ReaderView({
       />
       <ReaderFooter
         mobile={mobile}
+        microHeight={microDesktopHeight}
         fixedLayout={fixedLayout}
         visible={chrome.visible}
         footerTab={chrome.footerTab}

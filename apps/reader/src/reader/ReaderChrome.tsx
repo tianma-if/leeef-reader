@@ -19,6 +19,9 @@ type Props = {
   bookmarkPull: BookmarkPull | null
   canBookmark: boolean
   mobile: boolean
+  compactHeight?: boolean
+  microHeight?: boolean
+  narrowWidth?: boolean
   onBack: () => void
   onToggleBookmark: () => void
   onOpenExcerpts: () => void
@@ -40,6 +43,9 @@ export function ReaderChrome({
   bookmarkPull,
   canBookmark,
   mobile,
+  compactHeight = false,
+  microHeight = false,
+  narrowWidth = false,
   onBack,
   onToggleBookmark,
   onOpenExcerpts,
@@ -51,32 +57,46 @@ export function ReaderChrome({
 
   return (
     <>
-      <p
-        className={cn(
-          'reader-band pointer-events-none absolute z-3 max-w-[75%] truncate tracking-wide opacity-50',
-          mobile
-            ? 'top-1.5 h-4 text-[0.7rem] leading-4'
-            : macDesktop
-              ? 'top-3 left-1/2 max-w-[55%] -translate-x-1/2 text-[0.7rem]'
-              : 'top-3 left-5 text-[0.7rem]',
-        )}
-        style={mobile ? { left: `max(env(safe-area-inset-left, 0px), ${horizontalMargin}%)` } : undefined}
-      >
-        {chapter || title}
-      </p>
-      <p
-        className={cn(
-          'reader-band pointer-events-none absolute z-3 max-w-[70%] truncate tabular-nums tracking-wide opacity-50',
-          mobile
-            ? 'bottom-1 h-4 text-[0.7rem] leading-4'
-            : 'right-5 bottom-3 text-[0.7rem]',
-        )}
-        style={mobile ? { right: `max(env(safe-area-inset-right, 0px), ${horizontalMargin}%)` } : undefined}
-      >
-        {locationCurrent && locationTotal
-          ? `${locationCurrent} / ${locationTotal}`
-          : `${(progress * 100).toFixed(1)}%`}
-      </p>
+      {!microHeight ? (
+        <>
+          <p
+            className={cn(
+              'reader-band pointer-events-none absolute z-3 max-w-[75%] truncate tracking-wide opacity-50',
+              mobile
+                ? 'top-1.5 h-4 text-[0.7rem] leading-4'
+                : macDesktop
+                  ? narrowWidth
+                    ? compactHeight
+                      ? 'top-1.5 right-10 left-[4.75rem] h-4 max-w-none text-[0.7rem] leading-4'
+                      : 'top-3 right-10 left-[4.75rem] max-w-none text-[0.7rem]'
+                    : compactHeight
+                      ? 'top-1.5 left-1/2 h-4 max-w-[55%] -translate-x-1/2 text-[0.7rem] leading-4'
+                      : 'top-3 left-1/2 max-w-[55%] -translate-x-1/2 text-[0.7rem]'
+                  : compactHeight
+                    ? 'top-1.5 left-4 h-4 text-[0.7rem] leading-4'
+                    : 'top-3 left-5 text-[0.7rem]',
+            )}
+            style={mobile ? { left: `max(env(safe-area-inset-left, 0px), ${horizontalMargin}%)` } : undefined}
+          >
+            {chapter || title}
+          </p>
+          <p
+            className={cn(
+              'reader-band pointer-events-none absolute z-3 max-w-[70%] truncate tabular-nums tracking-wide opacity-50',
+              mobile
+                ? 'bottom-1 h-4 text-[0.7rem] leading-4'
+                : compactHeight
+                  ? 'right-4 bottom-1 h-4 text-[0.7rem] leading-4'
+                  : 'right-5 bottom-3 text-[0.7rem]',
+            )}
+            style={mobile ? { right: `max(env(safe-area-inset-right, 0px), ${horizontalMargin}%)` } : undefined}
+          >
+            {locationCurrent && locationTotal
+              ? `${locationCurrent} / ${locationTotal}`
+              : `${(progress * 100).toFixed(1)}%`}
+          </p>
+        </>
+      ) : null}
       {bookmarked || bookmarkPull ? (
         <span
           className={cn(
@@ -91,11 +111,17 @@ export function ReaderChrome({
         <>
           <div
             data-tauri-drag-region={macDesktop ? '' : undefined}
-            className="absolute inset-x-0 top-0 z-11 h-11"
+            className={cn(
+              'absolute inset-x-0 top-0 z-11',
+              microHeight ? 'h-4' : compactHeight ? 'h-8' : 'h-11',
+            )}
             onMouseEnter={onKeepVisible}
           />
           <div
-            className="absolute inset-x-0 bottom-0 z-11 h-14"
+            className={cn(
+              'absolute inset-x-0 bottom-0 z-11',
+              microHeight ? 'h-3' : compactHeight ? 'h-8' : 'h-14',
+            )}
             onMouseEnter={onKeepVisible}
           />
         </>
@@ -105,6 +131,7 @@ export function ReaderChrome({
         data-tauri-drag-region={macDesktop ? '' : undefined}
         className={cn(
           'reader-chrome-surface absolute inset-x-0 top-0 z-12 flex items-center gap-1.5 border-b px-3 pt-[max(env(safe-area-inset-top,0px),0.45rem)] pb-2 transition-[opacity,transform] duration-200 ease-out',
+          narrowWidth && 'gap-1 px-2',
           macDesktop && 'pl-[4.75rem]',
           !visible && 'pointer-events-none -translate-y-2 opacity-0',
         )}
@@ -115,11 +142,13 @@ export function ReaderChrome({
           type="button"
           variant="ghost"
           size="sm"
-          className="rounded-full text-current hover:bg-current/10 hover:text-current"
+          aria-label={preview ? '退出回看' : backLabel}
+          title={preview ? '退出回看' : backLabel}
+          className="rounded-full text-current hover:bg-current/10 hover:text-current max-[260px]:px-1.5"
           onClick={onBack}
         >
           <ChevronLeft />
-          {preview ? '退出回看' : backLabel}
+          <span className="max-[260px]:hidden">{preview ? '退出回看' : backLabel}</span>
         </Button>
         <strong
           data-tauri-drag-region={macDesktop ? '' : undefined}

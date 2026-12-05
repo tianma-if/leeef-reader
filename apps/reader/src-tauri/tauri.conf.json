@@ -15,8 +15,8 @@
         "title": "Leeef Reader",
         "width": 1080,
         "height": 720,
-        "minWidth": 760,
-        "minHeight": 540,
+        "minWidth": 180,
+        "minHeight": 80,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true
       }
