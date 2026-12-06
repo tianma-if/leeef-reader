@@ -35,6 +35,10 @@ class SetScreenBrightnessArgs: Decodable {
   let brightness: Double?
 }
 
+class ReadStagedFileArgs: Decodable {
+  let token: String
+}
+
 class NativeBridgePlugin: Plugin {
   private weak var webView: WKWebView?
   private var coverContainer: UIView?
@@ -46,15 +50,64 @@ class NativeBridgePlugin: Plugin {
   private var preparedRect: CGRect?
   private var appStoreURL = URL(string: "https://apps.apple.com/app/id6805425493")!
   private var activeFolderPickerDelegate: FolderPickerDelegate?
+  private var activeBooksPickerDelegate: MultiDocumentPickerDelegate?
+  private let stagedImportLock = NSLock()
+  private var stagedImportURLs: [String: URL] = [:]
+  private var stagedSecurityScopedURLs: [URL] = []
+  private var stagedImportSeq: UInt64 = 1
   private var savedSystemBrightness: CGFloat?
   private var activeCustomBrightness: CGFloat?
   private var brightnessObservers: [NSObjectProtocol] = []
 
   deinit {
+    releaseStagedImports()
     let center = NotificationCenter.default
     for observer in brightnessObservers {
       center.removeObserver(observer)
     }
+  }
+
+  private func releaseStagedImports() {
+    stagedImportLock.lock()
+    let scoped = stagedSecurityScopedURLs
+    stagedSecurityScopedURLs.removeAll()
+    stagedImportURLs.removeAll()
+    stagedImportLock.unlock()
+    for url in scoped {
+      url.stopAccessingSecurityScopedResource()
+    }
+  }
+
+  private func replaceStagedImports(
+    securityScopedRoots: [URL],
+    entries: [(name: String, relativePath: [String], url: URL)]
+  ) -> [[String: Any]] {
+    let ts = UInt64(Date().timeIntervalSince1970 * 1000)
+    stagedImportLock.lock()
+    let oldScoped = stagedSecurityScopedURLs
+    stagedSecurityScopedURLs = securityScopedRoots
+    stagedImportURLs.removeAll()
+    var result: [[String: Any]] = []
+    result.reserveCapacity(entries.count)
+    for entry in entries {
+      let seq = stagedImportSeq
+      stagedImportSeq &+= 1
+      let token = "ios-import-\(ts)-\(seq)"
+      stagedImportURLs[token] = entry.url
+      var item: [String: Any] = [
+        "name": entry.name,
+        "token": token,
+      ]
+      if !entry.relativePath.isEmpty {
+        item["relativePath"] = entry.relativePath
+      }
+      result.append(item)
+    }
+    stagedImportLock.unlock()
+    for url in oldScoped {
+      url.stopAccessingSecurityScopedResource()
+    }
+    return result
   }
 
   @objc public override func load(webview: WKWebView) {
@@ -180,8 +233,73 @@ class NativeBridgePlugin: Plugin {
     }
   }
 
+  @objc public func read_staged_import_file(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(ReadStagedFileArgs.self) else {
+      return invoke.reject("Failed to parse arguments")
+    }
+    stagedImportLock.lock()
+    let url = stagedImportURLs[args.token]
+    stagedImportLock.unlock()
+    guard let url else {
+      return invoke.reject("导入文件已失效，请重新选择")
+    }
+    DispatchQueue.global(qos: .userInitiated).async {
+      var coordinatorError: NSError?
+      var readData: Data?
+      var readError: Error?
+      let coordinator = NSFileCoordinator()
+      coordinator.coordinate(readingItemAt: url, options: [], error: &coordinatorError) { actualURL in
+        do {
+          readData = try Data(contentsOf: actualURL)
+        } catch {
+          readError = error
+        }
+      }
+      if let data = readData {
+        invoke.resolve(["data": data.base64EncodedString()])
+      } else {
+        let message = readError?.localizedDescription ?? coordinatorError?.localizedDescription ?? "无法读取文件"
+        invoke.reject("读取导入文件失败：\(message)")
+      }
+    }
+  }
+
   @objc public func pick_books(_ invoke: Invoke) {
-    invoke.resolve(["files": [] as [Any]])
+    DispatchQueue.main.async { [weak self] in
+      guard let self, var presenter = self.webView?.window?.rootViewController else {
+        return invoke.reject("无法打开文件选择器。")
+      }
+      while let presented = presenter.presentedViewController { presenter = presented }
+      let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: false)
+      picker.allowsMultipleSelection = true
+      let delegate = MultiDocumentPickerDelegate { [weak self] urls in
+        self?.activeBooksPickerDelegate = nil
+        guard let self, !urls.isEmpty else {
+          invoke.resolve(["files": [] as [Any]])
+          return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+          let supportedExtensions: Set<String> = ["epub", "txt", "mobi", "azw3", "fb2", "pdf"]
+          var scopedRoots: [URL] = []
+          var entries: [(name: String, relativePath: [String], url: URL)] = []
+          for url in urls {
+            let ext = url.pathExtension.lowercased()
+            if !ext.isEmpty && !supportedExtensions.contains(ext) {
+              continue
+            }
+            if url.startAccessingSecurityScopedResource() {
+              scopedRoots.append(url)
+            }
+            entries.append((name: url.lastPathComponent, relativePath: [], url: url))
+          }
+          let staged = self.replaceStagedImports(securityScopedRoots: scopedRoots, entries: entries)
+          invoke.resolve(["files": staged])
+        }
+      }
+      self.activeBooksPickerDelegate = delegate
+      picker.delegate = delegate
+      presenter.present(picker, animated: true)
+    }
   }
 
   @objc public func pick_book_folder(_ invoke: Invoke) {
@@ -194,18 +312,16 @@ class NativeBridgePlugin: Plugin {
       picker.allowsMultipleSelection = false
       let delegate = FolderPickerDelegate { [weak self] folderURL in
         self?.activeFolderPickerDelegate = nil
-        guard let folderURL else {
+        guard let self, let folderURL else {
           invoke.resolve(["folderName": NSNull(), "files": [] as [Any]])
           return
         }
         DispatchQueue.global(qos: .userInitiated).async {
           let granted = folderURL.startAccessingSecurityScopedResource()
-          defer {
-            if granted { folderURL.stopAccessingSecurityScopedResource() }
-          }
           let folderName = folderURL.lastPathComponent
+          let baseComponents = folderURL.standardizedFileURL.pathComponents
           let supportedExtensions: Set<String> = ["epub", "txt", "mobi", "azw3", "fb2", "pdf"]
-          var collected: [[String: Any]] = []
+          var entries: [(name: String, relativePath: [String], url: URL)] = []
           if let enumerator = FileManager.default.enumerator(
             at: folderURL,
             includingPropertiesForKeys: [.isRegularFileKey],
@@ -214,19 +330,33 @@ class NativeBridgePlugin: Plugin {
             for case let fileURL as URL in enumerator {
               guard supportedExtensions.contains(fileURL.pathExtension.lowercased()) else { continue }
               if let values = try? fileURL.resourceValues(forKeys: [.isRegularFileKey]),
-                 values.isRegularFile == true,
-                 let data = try? Data(contentsOf: fileURL)
+                 values.isRegularFile == true
               {
-                collected.append([
-                  "name": fileURL.lastPathComponent,
-                  "data": data.base64EncodedString(),
-                ])
+                let parentComponents = fileURL.standardizedFileURL.deletingLastPathComponent().pathComponents
+                let relPath: [String]
+                if parentComponents.count > baseComponents.count &&
+                   Array(parentComponents.prefix(baseComponents.count)) == baseComponents
+                {
+                  relPath = Array(parentComponents.dropFirst(baseComponents.count))
+                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .filter { !$0.isEmpty && !$0.hasPrefix(".") }
+                } else {
+                  relPath = []
+                }
+                entries.append((name: fileURL.lastPathComponent, relativePath: relPath, url: fileURL))
               }
             }
           }
+          entries.sort { lhs, rhs in
+            let lKey = (lhs.relativePath + [lhs.name]).joined(separator: "/").lowercased()
+            let rKey = (rhs.relativePath + [rhs.name]).joined(separator: "/").lowercased()
+            return lKey < rKey
+          }
+          let scopedRoots = granted ? [folderURL] : []
+          let staged = self.replaceStagedImports(securityScopedRoots: scopedRoots, entries: entries)
           invoke.resolve([
             "folderName": folderName,
-            "files": collected,
+            "files": staged,
           ])
         }
       }
@@ -646,6 +776,29 @@ class NativeBridgePlugin: Plugin {
       payload["availableVersion"] = availableVersion
     }
     return payload
+  }
+}
+
+private final class MultiDocumentPickerDelegate: NSObject, UIDocumentPickerDelegate {
+  private let completion: ([URL]) -> Void
+  private var completed = false
+
+  init(completion: @escaping ([URL]) -> Void) {
+    self.completion = completion
+  }
+
+  private func finish(_ urls: [URL]) {
+    guard !completed else { return }
+    completed = true
+    completion(urls)
+  }
+
+  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    finish(urls)
+  }
+
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    finish([])
   }
 }
 

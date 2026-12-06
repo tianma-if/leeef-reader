@@ -1266,20 +1266,39 @@ pub fn move_shelf(
 pub fn delete_shelf(state: &AppState, id: &str) -> Result<(), String> {
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let ts = now();
-    let changed = db
-        .execute(
-            "UPDATE bookshelves SET is_deleted = 1, updated_at = ?2 WHERE id = ?1 AND is_deleted = 0",
-            params![id, ts],
+    let parent_id: Option<String> = db
+        .query_row(
+            "SELECT parent_id FROM bookshelves WHERE id = ?1 AND is_deleted = 0",
+            params![id],
+            |row| row.get(0),
         )
-        .map_err(|e| e.to_string())?;
-    if changed == 0 {
-        return Err("bookshelf does not exist".into());
-    }
+        .optional()
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "bookshelf does not exist".to_string())?;
     db.execute(
-        "UPDATE bookshelves SET parent_id = NULL, updated_at = ?2 WHERE parent_id = ?1",
+        "UPDATE bookshelves SET is_deleted = 1, updated_at = ?2 WHERE id = ?1 AND is_deleted = 0",
         params![id, ts],
     )
     .map_err(|e| e.to_string())?;
+    let child_shelf_ids = {
+        let mut stmt = db
+            .prepare("SELECT id FROM bookshelves WHERE parent_id = ?1 AND is_deleted = 0")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map(params![id], |row| row.get::<_, String>(0))
+            .map_err(|e| e.to_string())?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
+        rows
+    };
+    db.execute(
+        "UPDATE bookshelves SET parent_id = ?2, updated_at = ?3 WHERE parent_id = ?1",
+        params![id, parent_id.as_deref(), ts],
+    )
+    .map_err(|e| e.to_string())?;
+    for child_id in child_shelf_ids {
+        log_op(&db, &state.device_id, "bookshelf", &child_id, "upsert", "{}");
+    }
     let member_book_ids = {
         let mut stmt = db
             .prepare("SELECT book_id FROM bookshelf_entries WHERE bookshelf_id = ?1")
@@ -1291,6 +1310,26 @@ pub fn delete_shelf(state: &AppState, id: &str) -> Result<(), String> {
             .map_err(|e| e.to_string())?;
         rows
     };
+    if let Some(ref target_parent) = parent_id {
+        for book_id in &member_book_ids {
+            db.execute(
+                "INSERT INTO bookshelf_entries(bookshelf_id, book_id, sort_order, updated_at)
+                 VALUES (?1, ?2, 0, ?3)
+                 ON CONFLICT(bookshelf_id, book_id) DO UPDATE SET updated_at = excluded.updated_at",
+                params![target_parent, book_id, ts],
+            )
+            .map_err(|e| e.to_string())?;
+            log_op(
+                &db,
+                &state.device_id,
+                "bookshelfEntry",
+                &format!("{target_parent}--{book_id}"),
+                "upsert",
+                &serde_json::json!({"bookshelfId": target_parent, "bookId": book_id, "sortOrder": 0})
+                    .to_string(),
+            );
+        }
+    }
     db.execute(
         "DELETE FROM bookshelf_entries WHERE bookshelf_id = ?1",
         params![id],
@@ -1706,6 +1745,38 @@ mod tests {
         move_book_to_shelf(&state, &book.id, &fiction, 0).expect("move back to first shelf");
         remove_book_from_all_shelves(&state, &book.id).expect("remove from all shelves");
         assert!(list_books(&state).unwrap()[0].shelf_ids.is_empty());
+    }
+
+    #[test]
+    fn nested_shelves_reparent_children_and_books_on_dissolve() {
+        let root = tempfile::tempdir().expect("temporary app data directory");
+        let state = open(root.path().to_path_buf()).expect("open database");
+        let book = import_book(
+            &state,
+            "nested.txt",
+            b"nested book",
+            "Nested Book",
+            None,
+            "text/plain",
+            None,
+        )
+        .expect("import book");
+
+        let shelf_a = create_shelf(&state, "A", None, 0).expect("create A");
+        let shelf_b = create_shelf(&state, "B", Some(&shelf_a), 0).expect("create B under A");
+        let shelf_c = create_shelf(&state, "C", Some(&shelf_b), 0).expect("create C under B");
+        move_book_to_shelf(&state, &book.id, &shelf_b, 0).expect("move book into B");
+
+        // Cycle check on move_shelf
+        assert!(move_shelf(&state, &shelf_a, Some(&shelf_c), 0).is_err());
+
+        // Dissolving B should promote C and B's books into A
+        delete_shelf(&state, &shelf_b).expect("dissolve B");
+        let shelves = list_shelves(&state).unwrap();
+        let c = shelves.iter().find(|s| s.id == shelf_c).expect("C still exists");
+        assert_eq!(c.parent_id.as_deref(), Some(shelf_a.as_str()));
+        let books = list_books(&state).unwrap();
+        assert_eq!(books[0].shelf_ids, vec![shelf_a.clone()]);
     }
 
     #[test]

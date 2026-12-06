@@ -53,6 +53,8 @@ import com.google.zxing.client.android.Intents
 import com.journeyapps.barcodescanner.ScanOptions
 import java.io.ByteArrayOutputStream
 import java.net.Inet4Address
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 @InvokeArg
 class CaptureWebviewRegionArgs {
@@ -89,6 +91,11 @@ class SetScreenBrightnessArgs {
     var brightness: Double? = null
 }
 
+@InvokeArg
+class ReadStagedFileArgs {
+    var token: String = ""
+}
+
 /**
  * Window PixelCopy for the captured slide pipeline.
  *
@@ -108,6 +115,8 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
     private var preparedRect: Rect? = null
     private var coverWidth = 0
     private var pendingTextExport: String? = null
+    private val stagedImportUris = ConcurrentHashMap<String, Uri>()
+    private val stagedImportSeq = AtomicLong(1L)
     private val appUpdateManager: AppUpdateManager by lazy {
         AppUpdateManagerFactory.create(activity)
     }
@@ -378,6 +387,39 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
             .put("totalBytes", if (updateTotalBytes > 0L) updateTotalBytes else null)
     }
 
+    private fun stageImportUri(uri: Uri): String {
+        if (stagedImportUris.size >= 4096) {
+            stagedImportUris.clear()
+        }
+        val token = "android-import-${System.currentTimeMillis()}-${stagedImportSeq.getAndIncrement()}"
+        stagedImportUris[token] = uri
+        return token
+    }
+
+    @Command
+    fun read_staged_import_file(invoke: Invoke) {
+        val args = invoke.parseArgs(ReadStagedFileArgs::class.java)
+        val uri = stagedImportUris[args.token]
+        if (uri == null) {
+            invoke.reject("导入文件已失效，请重新选择")
+            return
+        }
+        Thread {
+            try {
+                val stream = activity.contentResolver.openInputStream(uri)
+                if (stream == null) {
+                    invoke.reject("无法读取导入文件")
+                    return@Thread
+                }
+                val bytes = stream.use { input -> input.readBytes() }
+                val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                invoke.resolve(JSObject().put("data", encoded))
+            } catch (error: Exception) {
+                invoke.reject("读取导入文件失败：${error.message}")
+            }
+        }.start()
+    }
+
     @Command
     fun pick_books(invoke: Invoke) {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -390,11 +432,8 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
 
     @ActivityCallback
     private fun onPickBooks(invoke: Invoke, result: ActivityResult) {
-        val payload = JSObject()
-        val files = JSArray()
-        payload.put("files", files)
         if (result.resultCode != Activity.RESULT_OK) {
-            invoke.resolve(payload)
+            invoke.resolve(JSObject().put("files", JSArray()))
             return
         }
         val data = result.data
@@ -410,25 +449,31 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
         if (uris.isEmpty() && single != null) {
             uris.add(single)
         }
-        for (uri in uris) {
+        Thread {
             try {
-                activity.contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                )
-            } catch (_: SecurityException) {
-                // Some providers only grant a one-shot read.
+                val files = JSArray()
+                for (uri in uris) {
+                    try {
+                        activity.contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                        )
+                    } catch (_: SecurityException) {
+                        // Some providers only grant a one-shot read.
+                    }
+                    val name = queryDisplayName(uri)
+                    val token = stageImportUri(uri)
+                    files.put(
+                        JSObject()
+                            .put("name", name)
+                            .put("token", token),
+                    )
+                }
+                invoke.resolve(JSObject().put("files", files))
+            } catch (error: Exception) {
+                invoke.reject("读取所选书籍失败：${error.message}")
             }
-            val name = queryDisplayName(uri)
-            val stream = activity.contentResolver.openInputStream(uri) ?: continue
-            val bytes = stream.use { input -> input.readBytes() }
-            files.put(
-                JSObject()
-                    .put("name", name)
-                    .put("data", Base64.encodeToString(bytes, Base64.NO_WRAP)),
-            )
-        }
-        invoke.resolve(payload)
+        }.start()
     }
 
     private fun queryDisplayName(uri: Uri): String {
@@ -468,7 +513,7 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
                 val folderName = queryDocumentDisplayName(rootDocUri)
                     ?: treeDocId.substringAfterLast('/').substringAfterLast(':').ifBlank { null }
                 val files = JSArray()
-                collectDocumentTreeBooks(treeUri, treeDocId, 0, files)
+                collectDocumentTreeBooks(treeUri, treeDocId, emptyList(), 0, files)
                 invoke.resolve(
                     JSObject()
                         .put("folderName", folderName)
@@ -483,6 +528,7 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
     private fun collectDocumentTreeBooks(
         treeUri: Uri,
         parentDocId: String,
+        relativePath: List<String>,
         depth: Int,
         out: JSArray,
     ) {
@@ -494,6 +540,8 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
             DocumentsContract.Document.COLUMN_MIME_TYPE,
         )
         val cursor = activity.contentResolver.query(childrenUri, projection, null, null, null) ?: return
+        val dirs = mutableListOf<Pair<String, String>>()
+        val books = mutableListOf<Pair<String, String>>()
         cursor.use {
             val idIdx = it.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
             val nameIdx = it.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
@@ -504,18 +552,30 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
                 val mime = if (mimeIdx >= 0) it.getString(mimeIdx) else null
                 if (docId.isNullOrBlank() || name.isNullOrBlank() || name.startsWith(".")) continue
                 if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                    collectDocumentTreeBooks(treeUri, docId, depth + 1, out)
+                    val trimmed = name.trim()
+                    if (trimmed.isNotEmpty()) dirs.add(docId to trimmed)
                 } else if (isSupportedBookFilename(name)) {
-                    val fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
-                    val stream = activity.contentResolver.openInputStream(fileUri) ?: continue
-                    val bytes = stream.use { input -> input.readBytes() }
-                    out.put(
-                        JSObject()
-                            .put("name", name)
-                            .put("data", Base64.encodeToString(bytes, Base64.NO_WRAP)),
-                    )
+                    books.add(docId to name)
                 }
             }
+        }
+        books.sortBy { it.second.lowercase() }
+        for ((docId, name) in books) {
+            val fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+            val token = stageImportUri(fileUri)
+            val item = JSObject()
+                .put("name", name)
+                .put("token", token)
+            if (relativePath.isNotEmpty()) {
+                val relArray = JSArray()
+                for (segment in relativePath) relArray.put(segment)
+                item.put("relativePath", relArray)
+            }
+            out.put(item)
+        }
+        dirs.sortBy { it.second.lowercase() }
+        for ((docId, dirName) in dirs) {
+            collectDocumentTreeBooks(treeUri, docId, relativePath + dirName, depth + 1, out)
         }
     }
 

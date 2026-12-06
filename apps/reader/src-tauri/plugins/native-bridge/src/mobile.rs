@@ -5,7 +5,7 @@ use tauri::{
 };
 
 use crate::models::{
-    CaptureWebviewRegionRequest, CaptureWebviewRegionResponse, CoverProgressRequest, PickedBook,
+    CaptureWebviewRegionRequest, CaptureWebviewRegionResponse, CoverProgressRequest,
     ProbeReadyResponse, SaveTextFileRequest, SaveTextFileResponse,
 };
 
@@ -114,9 +114,11 @@ impl<R: Runtime> NativeBridge<R> {
             .await?)
     }
 
-    pub fn pick_books(&self) -> crate::Result<Vec<PickedBook>> {
-        let response: crate::models::PickBooksResponse =
-            self.0.run_mobile_plugin("pick_books", ())?;
+    pub async fn pick_books(&self) -> crate::Result<Vec<crate::models::PickedFolderFile>> {
+        let response: crate::models::PickBooksResponse = self
+            .0
+            .run_mobile_plugin_async("pick_books", ())
+            .await?;
         Ok(response.files)
     }
 
@@ -124,8 +126,20 @@ impl<R: Runtime> NativeBridge<R> {
         Ok(self.0.run_mobile_plugin_async("pick_book_folder", ()).await?)
     }
 
-    pub fn read_staged_import_file(&self, _token: &str) -> crate::Result<Vec<u8>> {
-        Err(crate::Error::UnsupportedPlatformError)
+    pub async fn read_staged_import_file(&self, token: &str) -> crate::Result<Vec<u8>> {
+        use base64::Engine as _;
+        let response: crate::models::ReadStagedFileResponse = self
+            .0
+            .run_mobile_plugin_async(
+                "read_staged_import_file",
+                crate::models::ReadStagedFileRequest {
+                    token: token.to_string(),
+                },
+            )
+            .await?;
+        base64::engine::general_purpose::STANDARD
+            .decode(response.data)
+            .map_err(|e| crate::Error::NativeBridgeError(format!("读取导入文件失败：{e}")))
     }
 
     pub fn save_text_file(

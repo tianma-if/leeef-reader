@@ -1,4 +1,12 @@
-import { ChevronRight, Folder, FolderOpen, MoreVertical, Pencil, Trash2 } from 'lucide-react'
+import {
+  ChevronRight,
+  Folder,
+  FolderInput,
+  FolderOpen,
+  MoreVertical,
+  Pencil,
+  Trash2,
+} from 'lucide-react'
 import type { Shelf } from '../api'
 import { Button } from '@/components/ui/button'
 import {
@@ -30,7 +38,8 @@ export type ShelfFolderActions = {
   isDropTarget?: boolean
   onOpen: (shelf: Shelf) => void
   onRename: (shelf: Shelf) => void
-  onDelete: (shelf: Shelf, bookCount: number) => void
+  onMove?: (shelf: Shelf) => void
+  onDelete: (shelf: Shelf, bookCount: number, childFolderCount: number) => void
 }
 
 type FolderMenuPrimitives = {
@@ -59,6 +68,7 @@ function ShelfMenuItems({
   folder,
   onOpen,
   onRename,
+  onMove,
   onDelete,
 }: Omit<ShelfFolderActions, 'desktop' | 'disabled'> & { primitives: FolderMenuPrimitives }) {
   return (
@@ -76,13 +86,19 @@ function ShelfMenuItems({
           <Pencil className="size-4 text-muted-foreground" />
           <span>重命名目录…</span>
         </M.Item>
+        {onMove ? (
+          <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onMove(folder.shelf)}>
+            <FolderInput className="size-4 text-muted-foreground" />
+            <span>移动到目录…</span>
+          </M.Item>
+        ) : null}
       </M.Group>
       <M.Separator />
       <M.Group>
         <M.Item
           variant="destructive"
           className="gap-2 px-2 py-1.5"
-          onSelect={() => onDelete(folder.shelf, folder.books.length)}
+          onSelect={() => onDelete(folder.shelf, folder.directBooks.length, folder.childFolderCount)}
         >
           <Trash2 className="size-4" />
           <span>解散目录…</span>
@@ -103,7 +119,11 @@ function FolderThumbnailGrid({
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-muted-foreground/65">
         <Folder className={compact ? 'size-5 stroke-[1.6]' : 'size-9 stroke-[1.35]'} />
-        {!compact ? <span className="text-[11px] font-medium">空目录</span> : null}
+        {!compact ? (
+          <span className="text-[11px] font-medium">
+            {folder.childFolderCount > 0 ? `${folder.childFolderCount} 个子目录` : '空目录'}
+          </span>
+        ) : null}
       </div>
     )
   }
@@ -147,15 +167,23 @@ export function ShelfFolderGridCard({
   isDropTarget = false,
   onOpen,
   onRename,
+  onMove,
   onDelete,
 }: ShelfFolderActions) {
   const count = folder.books.length
+  const subCount = folder.childFolderCount
+  const summaryLabel =
+    subCount > 0 && count > 0
+      ? `${subCount} 个子目录 · ${count} 本`
+      : subCount > 0
+        ? `${subCount} 个子目录`
+        : `${count} 本`
   const card = (
     <li
       className={`group relative [contain:layout_style] ${isDragging ? 'transition-transform duration-150' : ''} ${
         disabled ? 'opacity-55' : ''
       } ${isDropTarget ? 'z-20 scale-[1.04]' : ''}`}
-      title={`${folder.shelf.name}（${count} 本）`}
+      title={`${folder.shelf.name}（${summaryLabel}）`}
     >
       <div
         data-drop-shelf-id={folder.shelf.id}
@@ -219,6 +247,7 @@ export function ShelfFolderGridCard({
                 folder={folder}
                 onOpen={onOpen}
                 onRename={onRename}
+                onMove={onMove}
                 onDelete={onDelete}
               />
             </DropdownMenuContent>
@@ -231,7 +260,9 @@ export function ShelfFolderGridCard({
           <Folder className="size-3 shrink-0 text-muted-foreground" />
           <span className="truncate">{folder.shelf.name}</span>
         </span>
-        <span className="shrink-0 text-muted-foreground tabular-nums">{count} 本</span>
+        <span className="shrink-0 text-muted-foreground tabular-nums">
+          {count > 0 ? `${count} 本` : subCount > 0 ? `${subCount} 目录` : '0 本'}
+        </span>
       </div>
     </li>
   )
@@ -247,6 +278,7 @@ export function ShelfFolderGridCard({
           folder={folder}
           onOpen={onOpen}
           onRename={onRename}
+          onMove={onMove}
           onDelete={onDelete}
         />
       </ContextMenuContent>
@@ -260,9 +292,19 @@ export function ShelfFolderListRow({
   isDropTarget = false,
   onOpen,
   onRename,
+  onMove,
   onDelete,
 }: ShelfFolderActions) {
   const count = folder.books.length
+  const subCount = folder.childFolderCount
+  const listSummary =
+    subCount > 0 && count > 0
+      ? `${subCount} 个子目录 · ${count} 本书`
+      : subCount > 0
+        ? `${subCount} 个子目录`
+        : count > 0
+          ? `${count} 本书`
+          : '空目录'
   const row = (
     <div
       role="button"
@@ -298,7 +340,7 @@ export function ShelfFolderListRow({
             <span className="truncate">{folder.shelf.name}</span>
           </strong>
           <p className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums">
-            {count > 0 ? `${count} 本书` : '空目录'}
+            {listSummary}
           </p>
         </div>
       </div>
@@ -331,6 +373,7 @@ export function ShelfFolderListRow({
                 folder={folder}
                 onOpen={onOpen}
                 onRename={onRename}
+                onMove={onMove}
                 onDelete={onDelete}
               />
             </DropdownMenuContent>
@@ -351,6 +394,7 @@ export function ShelfFolderListRow({
           folder={folder}
           onOpen={onOpen}
           onRename={onRename}
+          onMove={onMove}
           onDelete={onDelete}
         />
       </ContextMenuContent>

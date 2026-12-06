@@ -35,14 +35,8 @@ pub struct CaptureWebviewRegionResponse {
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
-pub struct PickedBook {
-    pub name: String,
-    pub data: String,
-}
-
-#[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub struct PickBooksResponse {
-    pub files: Vec<PickedBook>,
+    pub files: Vec<PickedFolderFile>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
@@ -50,9 +44,23 @@ pub struct PickBooksResponse {
 pub struct PickedFolderFile {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relative_path: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub token: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadStagedFileRequest {
+    pub token: String,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadStagedFileResponse {
+    pub data: String,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]

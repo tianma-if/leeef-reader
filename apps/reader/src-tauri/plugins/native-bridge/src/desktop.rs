@@ -4,7 +4,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use base64::Engine as _;
 use serde::de::DeserializeOwned;
 use tauri::{plugin::PluginApi, AppHandle, Manager, Runtime};
 
@@ -53,7 +52,12 @@ pub fn is_supported_book_path(path: &Path) -> bool {
         .any(|candidate| candidate.eq_ignore_ascii_case(ext))
 }
 
-fn collect_books_recursive(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
+fn collect_books_recursive(
+    dir: &Path,
+    relative_path: &[String],
+    depth: usize,
+    out: &mut Vec<(PathBuf, Vec<String>)>,
+) {
     if depth > MAX_SCAN_DEPTH {
         return;
     }
@@ -78,21 +82,40 @@ fn collect_books_recursive(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
             continue;
         }
         if meta.is_dir() {
-            collect_books_recursive(&path, depth + 1, out);
+            let trimmed = name.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let mut next_rel = relative_path.to_vec();
+            next_rel.push(trimmed.to_string());
+            collect_books_recursive(&path, &next_rel, depth + 1, out);
         } else if meta.is_file() && is_supported_book_path(&path) {
-            out.push(path);
+            out.push((path, relative_path.to_vec()));
         }
     }
 }
 
-pub fn collect_books_in_folder(dir: &Path) -> Vec<PathBuf> {
+pub fn collect_books_with_relative_paths(dir: &Path) -> Vec<(PathBuf, Vec<String>)> {
     let mut files = Vec::new();
-    collect_books_recursive(dir, 0, &mut files);
+    collect_books_recursive(dir, &[], 0, &mut files);
     files
+}
+
+#[cfg(test)]
+pub fn collect_books_in_folder(dir: &Path) -> Vec<PathBuf> {
+    collect_books_with_relative_paths(dir)
+        .into_iter()
+        .map(|(path, _)| path)
+        .collect()
 }
 
 impl<R: Runtime> NativeBridge<R> {
     fn stage_paths(&self, paths: Vec<PathBuf>) -> Vec<PickedFolderFile> {
+        let entries = paths.into_iter().map(|path| (path, Vec::new())).collect();
+        self.stage_paths_with_rel(entries)
+    }
+
+    fn stage_paths_with_rel(&self, entries: Vec<(PathBuf, Vec<String>)>) -> Vec<PickedFolderFile> {
         let ts = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|duration| duration.as_millis())
@@ -101,11 +124,11 @@ impl<R: Runtime> NativeBridge<R> {
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),
         };
-        if staged.len().saturating_add(paths.len()) > MAX_STAGED_FILES {
+        if staged.len().saturating_add(entries.len()) > MAX_STAGED_FILES {
             staged.clear();
         }
-        let mut result = Vec::with_capacity(paths.len());
-        for path in paths {
+        let mut result = Vec::with_capacity(entries.len());
+        for (path, rel) in entries {
             let Some(name) = path
                 .file_name()
                 .and_then(|value| value.to_str())
@@ -118,6 +141,7 @@ impl<R: Runtime> NativeBridge<R> {
             staged.insert(token.clone(), path);
             result.push(PickedFolderFile {
                 name,
+                relative_path: if rel.is_empty() { None } else { Some(rel) },
                 data: None,
                 token: Some(token),
             });
@@ -138,8 +162,8 @@ impl<R: Runtime> NativeBridge<R> {
                     .and_then(|value| value.to_str())
                     .map(|value| value.trim().to_string())
                     .filter(|value| !value.is_empty());
-                let books = collect_books_in_folder(&path);
-                let files = self.stage_paths(books);
+                let books = collect_books_with_relative_paths(&path);
+                let files = self.stage_paths_with_rel(books);
                 groups.push(DroppedImportGroup { folder_name, files });
             } else if meta.is_file() && is_supported_book_path(&path) {
                 loose_files.push(path);
@@ -154,7 +178,7 @@ impl<R: Runtime> NativeBridge<R> {
         groups
     }
 
-    pub fn read_staged_import_file(&self, token: &str) -> crate::Result<Vec<u8>> {
+    pub async fn read_staged_import_file(&self, token: &str) -> crate::Result<Vec<u8>> {
         let path = {
             let staged = self.staged_files.lock().map_err(|error| {
                 crate::Error::NativeBridgeError(format!("无法访问导入缓存：{error}"))
@@ -163,12 +187,17 @@ impl<R: Runtime> NativeBridge<R> {
         }
         .ok_or_else(|| crate::Error::NativeBridgeError("导入文件已失效，请重新选择".into()))?;
 
-        let name = path
-            .file_name()
-            .and_then(|value| value.to_str())
-            .unwrap_or("book");
-        std::fs::read(&path)
-            .map_err(|error| crate::Error::NativeBridgeError(format!("无法读取 {name}：{error}")))
+        tauri::async_runtime::spawn_blocking(move || {
+            let name = path
+                .file_name()
+                .and_then(|value| value.to_str())
+                .unwrap_or("book");
+            std::fs::read(&path).map_err(|error| {
+                crate::Error::NativeBridgeError(format!("无法读取 {name}：{error}"))
+            })
+        })
+        .await
+        .map_err(|error| crate::Error::NativeBridgeError(format!("读取导入文件失败：{error}")))?
     }
 
     pub async fn capture_webview_region(
@@ -195,7 +224,7 @@ impl<R: Runtime> NativeBridge<R> {
         Ok(crate::models::ProbeReadyResponse { ready: true })
     }
 
-    pub async fn pick_books(&self) -> crate::Result<Vec<crate::models::PickedBook>> {
+    pub async fn pick_books(&self) -> crate::Result<Vec<PickedFolderFile>> {
         let window = self.app.get_webview_window("main");
         let mut dialog = rfd::AsyncFileDialog::new()
             .set_title("导入电子书")
@@ -206,18 +235,12 @@ impl<R: Runtime> NativeBridge<R> {
         let Some(files) = dialog.pick_files().await else {
             return Ok(Vec::new());
         };
-        let mut picked = Vec::with_capacity(files.len());
-        for file in files {
-            let name = file.file_name();
-            let bytes = std::fs::read(file.path()).map_err(|error| {
-                crate::Error::NativeBridgeError(format!("无法读取 {name}：{error}"))
-            })?;
-            picked.push(crate::models::PickedBook {
-                name,
-                data: base64::engine::general_purpose::STANDARD.encode(bytes),
-            });
-        }
-        Ok(picked)
+        let paths: Vec<PathBuf> = files
+            .into_iter()
+            .map(|file| file.path().to_path_buf())
+            .filter(|path| is_supported_book_path(path))
+            .collect();
+        Ok(self.stage_paths(paths))
     }
 
     pub async fn pick_book_folder(&self) -> crate::Result<PickedBookFolder> {
@@ -238,12 +261,12 @@ impl<R: Runtime> NativeBridge<R> {
             .and_then(|value| value.to_str())
             .map(|value| value.trim().to_string())
             .filter(|value| !value.is_empty());
-        let book_paths = tauri::async_runtime::spawn_blocking(move || {
-            collect_books_in_folder(&folder_path)
+        let book_entries = tauri::async_runtime::spawn_blocking(move || {
+            collect_books_with_relative_paths(&folder_path)
         })
         .await
         .map_err(|error| crate::Error::NativeBridgeError(format!("扫描目录失败：{error}")))?;
-        let files = self.stage_paths(book_paths);
+        let files = self.stage_paths_with_rel(book_entries);
         Ok(PickedBookFolder { folder_name, files })
     }
 
@@ -321,7 +344,7 @@ mod tests {
             .unwrap()
             .as_nanos();
         let root = std::env::temp_dir().join(format!("leeef-folder-scan-{nonce}"));
-        std::fs::create_dir_all(root.join("nested")).unwrap();
+        std::fs::create_dir_all(root.join("nested/deep")).unwrap();
         std::fs::create_dir_all(root.join(".hidden")).unwrap();
 
         std::fs::write(root.join("a.epub"), b"epub").unwrap();
@@ -329,14 +352,32 @@ mod tests {
         std::fs::write(root.join("._a.epub"), b"appledouble").unwrap();
         std::fs::write(root.join("cover.png"), b"png").unwrap();
         std::fs::write(root.join("nested/c.txt"), b"txt").unwrap();
+        std::fs::write(root.join("nested/deep/d.mobi"), b"mobi").unwrap();
         std::fs::write(root.join(".hidden/secret.epub"), b"hidden").unwrap();
 
-        let collected = collect_books_in_folder(&root);
-        let names: Vec<String> = collected
+        let collected = collect_books_with_relative_paths(&root);
+        let summary: Vec<(String, Vec<String>)> = collected
             .iter()
-            .filter_map(|path| path.file_name().and_then(|v| v.to_str()).map(String::from))
+            .map(|(path, rel)| {
+                (
+                    path.file_name().unwrap().to_string_lossy().into_owned(),
+                    rel.clone(),
+                )
+            })
             .collect();
-        assert_eq!(names, vec!["a.epub", "b.PDF", "c.txt"]);
+        assert_eq!(
+            summary,
+            vec![
+                ("a.epub".to_string(), vec![]),
+                ("b.PDF".to_string(), vec![]),
+                ("c.txt".to_string(), vec!["nested".to_string()]),
+                (
+                    "d.mobi".to_string(),
+                    vec!["nested".to_string(), "deep".to_string()]
+                ),
+            ]
+        );
+        assert_eq!(collect_books_in_folder(&root).len(), 4);
 
         let _ = std::fs::remove_dir_all(&root);
     }

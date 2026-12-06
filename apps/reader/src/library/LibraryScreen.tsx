@@ -1,6 +1,6 @@
-import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import {
+  Fragment,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -35,9 +35,9 @@ import {
 import { toast } from 'sonner'
 import {
   api,
-  isAndroid,
   isMacOS,
   isMobile,
+  isTauriRuntime,
   type Book,
   type DroppedImportGroup,
   type PickedFolderFile,
@@ -78,13 +78,19 @@ import { BookContextMenu, BookDropdownMenu, type BookMenuActions } from './BookA
 import { LibraryDrawerMenu, type LibraryNavTarget } from './LibraryDrawerMenu'
 import { fetchLibrarySnapshot, readLibrarySnapshot } from './libraryCache'
 import {
-  ensureShelfByName,
+  buildShelfTreeOptions,
+  ensureShelfPath,
+  getDescendantShelfIds,
+  getShelfAncestors,
+  getShelfPathLabel,
+  normalizedShelfParentId,
   primaryShelfId,
   resolveFolderBooks,
   resolveRootContent,
   type ReadingStatusFilter,
   type SortKey,
 } from './libraryFolders'
+import { FolderImportDialog } from './FolderImportDialog'
 import {
   findBestDropTarget,
   MOUSE_DRAG_THRESHOLD_PX,
@@ -189,9 +195,16 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
   const [pendingShelfBookIds, setPendingShelfBookIds] = useState<string[]>([])
   const [renamingShelf, setRenamingShelf] = useState<Shelf | null>(null)
   const [renameShelfName, setRenameShelfName] = useState('')
-  const [deletingShelf, setDeletingShelf] = useState<{ shelf: Shelf; bookCount: number } | null>(
-    null,
-  )
+  const [movingShelf, setMovingShelf] = useState<Shelf | null>(null)
+  const [deletingShelf, setDeletingShelf] = useState<{
+    shelf: Shelf
+    bookCount: number
+    childFolderCount: number
+  } | null>(null)
+  const [pendingFolderImport, setPendingFolderImport] = useState<{
+    folderName: string
+    files: PickedFolderFile[]
+  } | null>(null)
   const [batchMoveOpen, setBatchMoveOpen] = useState(false)
   const [batchNewShelfName, setBatchNewShelfName] = useState('')
   const [deleteConfirmTarget, setDeleteConfirmTarget] = useState<Book | 'batch' | null>(null)
@@ -217,6 +230,19 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
     () => (activeShelfId ? shelves.find((shelf) => shelf.id === activeShelfId) ?? null : null),
     [shelves, activeShelfId],
   )
+  const activeShelfAncestors = useMemo(
+    () => (activeShelf ? getShelfAncestors(shelves, activeShelf.id) : []),
+    [shelves, activeShelf],
+  )
+  const activeParentShelfId = useMemo(
+    () => (activeShelf ? normalizedShelfParentId(shelves, activeShelf.id) : null),
+    [shelves, activeShelf],
+  )
+  const shelfTreeOptions = useMemo(() => buildShelfTreeOptions(shelves), [shelves])
+  const moveShelfOptions = useMemo(() => {
+    if (!movingShelf) return []
+    return buildShelfTreeOptions(shelves, getDescendantShelfIds(shelves, movingShelf.id))
+  }, [shelves, movingShelf])
 
   // If the currently opened folder was deleted (e.g. via sync), fall back to root.
   useEffect(() => {
@@ -244,7 +270,9 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
         editing ||
         newShelfOpen ||
         renamingShelf ||
+        movingShelf ||
         deletingShelf ||
+        pendingFolderImport ||
         batchMoveOpen ||
         deleteConfirmTarget
       ) {
@@ -262,7 +290,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
         setSelecting(false)
         setSelected(new Set())
       } else if (activeShelfId) {
-        setActiveShelfId(null)
+        setActiveShelfId(activeParentShelfId)
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -270,10 +298,13 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
   }, [
     selecting,
     activeShelfId,
+    activeParentShelfId,
     editing,
     newShelfOpen,
     renamingShelf,
+    movingShelf,
     deletingShelf,
+    pendingFolderImport,
     batchMoveOpen,
     deleteConfirmTarget,
   ])
@@ -283,16 +314,22 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
     localStorage.setItem('leeef_library_view', mode)
   }
 
-  const openFolder = (shelf: Shelf) => {
+  const openShelfById = (shelfId: string | null) => {
     setSelecting(false)
     setSelected(new Set())
-    setActiveShelfId(shelf.id)
+    setActiveShelfId(shelfId)
+  }
+
+  const openFolder = (shelf: Shelf) => {
+    openShelfById(shelf.id)
   }
 
   const returnToRoot = () => {
-    setSelecting(false)
-    setSelected(new Set())
-    setActiveShelfId(null)
+    openShelfById(null)
+  }
+
+  const goUpOneLevel = () => {
+    openShelfById(activeParentShelfId)
   }
 
   const applySnapshot = (nextBooks: Book[], nextShelves: Shelf[]) => {
@@ -409,8 +446,12 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
     await importItems(items, targetShelf?.name)
   }
 
-  const importFolderGroups = async (groups: DroppedImportGroup[]) => {
+  const importFolderGroups = async (
+    groups: DroppedImportGroup[],
+    options?: { preserveHierarchy?: boolean },
+  ) => {
     if (!groups.length || importing.current) return
+    const preserveHierarchy = options?.preserveHierarchy ?? true
     const emptyFolders: string[] = []
     const nonEmptyGroups = groups.filter((group) => {
       if (group.files.length === 0) {
@@ -431,25 +472,32 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
 
     try {
       const workingShelves = [...(await api.listShelves())]
+      const baseParentId = activeShelf?.id ?? null
       const items: ImportSourceItem[] = []
       const folderLabels: string[] = []
 
       for (const group of nonEmptyGroups) {
-        let targetShelfId: string | null = activeShelf?.id ?? null
-        let targetFolderName: string | null = activeShelf?.name ?? null
-        if (group.folderName) {
-          const ensured = await ensureShelfByName(
-            group.folderName,
-            workingShelves,
-            (name) => api.createShelf(name),
-          )
-          if (ensured) {
-            targetShelfId = ensured.id
-            targetFolderName = ensured.name
-            folderLabels.push(ensured.name)
-          }
-        }
+        const rootSegment = group.folderName?.trim() || null
+        if (rootSegment) folderLabels.push(rootSegment)
         for (const file of group.files) {
+          const nestedSegments = preserveHierarchy
+            ? (file.relativePath ?? []).map((segment) => segment.trim()).filter(Boolean)
+            : []
+          const pathSegments = rootSegment ? [rootSegment, ...nestedSegments] : nestedSegments
+          let targetShelfId: string | null = baseParentId
+          let targetFolderName: string | null = activeShelf?.name ?? null
+          if (pathSegments.length > 0) {
+            const ensured = await ensureShelfPath(
+              pathSegments,
+              baseParentId,
+              workingShelves,
+              (name, parentId) => api.createShelf(name, parentId),
+            )
+            if (ensured) {
+              targetShelfId = ensured.id
+              targetFolderName = rootSegment ?? ensured.name
+            }
+          }
           items.push({
             name: file.name,
             targetShelfId,
@@ -481,7 +529,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
     })
     const dropSub = listen<DroppedImportGroup[]>('library-paths-dropped', (event) => {
       if (disposed || !Array.isArray(event.payload) || event.payload.length === 0) return
-      void importFolderGroupsRef.current(event.payload)
+      void importFolderGroupsRef.current(event.payload, { preserveHierarchy: true })
     })
     return () => {
       disposed = true
@@ -490,24 +538,23 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
     }
   }, [desktop])
 
-  const onAndroidImport = async () => {
+  const onNativePickBooks = async () => {
     if (importing.current) return
     setBusy(true)
     try {
-      const picked = await invoke<{ name: string; data: string }[]>(
-        'plugin:native-bridge|pick_books',
-      )
+      const picked = await api.pickBooks()
       const targetShelf = activeShelf
       const items: ImportSourceItem[] = (picked ?? []).map((item) => ({
         name: item.name,
         targetShelfId: targetShelf?.id ?? null,
         targetFolderName: targetShelf?.name ?? null,
-        readBytes: async () => decodeBase64(item.data),
+        readBytes: readFolderFileBytes(item),
       }))
       if (!items.length) {
         setBusy(false)
         return
       }
+      setBusy(false)
       await importItems(items, targetShelf?.name)
     } catch (cause) {
       setBusy(false)
@@ -520,12 +567,16 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
     setBusy(true)
     try {
       const picked = await api.pickBookFolder()
+      setBusy(false)
       if (!picked?.folderName) {
-        setBusy(false)
         return
       }
-      setBusy(false)
-      await importFolderGroups([{ folderName: picked.folderName, files: picked.files ?? [] }])
+      const files = picked.files ?? []
+      if (files.length === 0) {
+        toast.info(`目录「${picked.folderName}」中没有找到可导入的电子书`)
+        return
+      }
+      setPendingFolderImport({ folderName: picked.folderName, files })
     } catch (cause) {
       setBusy(false)
       toast.error(String(cause))
@@ -534,8 +585,8 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
 
   const triggerBookFilePicker = () => {
     if (busy || importing.current) return
-    if (isAndroid()) {
-      void onAndroidImport()
+    if (isTauriRuntime()) {
+      void onNativePickBooks()
     } else {
       fileInputRef.current?.click()
     }
@@ -568,10 +619,10 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
     [activeShelf, books, shelves, query, statusFilter, sort],
   )
 
-  const displayedFolders = activeShelf ? [] : rootContent.folders
+  const displayedFolders = activeShelf ? (folderContent?.folders ?? []) : rootContent.folders
   const displayedBooks = activeShelf ? (folderContent?.books ?? []) : rootContent.books
   const isFilteredView = activeShelf ? Boolean(folderContent?.isFiltered) : rootContent.isFiltered
-  const canDragMerge = !activeShelf && !selecting && !isFilteredView && !busy
+  const canDragMerge = !selecting && !isFilteredView && !busy
 
   const selectedInAnyShelf = useMemo(() => {
     if (activeShelf) return selected.size > 0
@@ -602,7 +653,8 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
     if (!trimmed) return
     try {
       const targetBookIds = pendingShelfBookIds
-      const createdId = await api.createShelf(trimmed)
+      const parentId = activeShelf?.id
+      const createdId = await api.createShelf(trimmed, parentId)
       if (targetBookIds.length > 0 && createdId) {
         await Promise.all(
           targetBookIds.map((bookId) => api.moveBookToShelf(bookId, createdId)),
@@ -617,7 +669,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
       } else if (targetBookIds.length === 1) {
         toast.success(`已创建目录「${trimmed}」并移入书籍`)
       } else {
-        toast.success(`已创建目录「${trimmed}」`)
+        toast.success(parentId ? `已创建子目录「${trimmed}」` : `已创建目录「${trimmed}」`)
       }
     } catch (e) {
       toast.error(String(e))
@@ -648,13 +700,37 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
     }
   }
 
+  const handleMoveShelf = async (targetParentId: string | null) => {
+    if (!movingShelf) return
+    try {
+      await api.moveShelf(movingShelf.id, targetParentId)
+      const movedName = movingShelf.name
+      setMovingShelf(null)
+      await reload()
+      if (targetParentId) {
+        const targetName = shelfNameById.get(targetParentId)
+        toast.success(
+          targetName
+            ? `已将目录「${movedName}」移入「${targetName}」`
+            : `已移动目录「${movedName}」`,
+        )
+      } else {
+        toast.success(`已将目录「${movedName}」移至书架根目录`)
+      }
+    } catch (e) {
+      toast.error(String(e))
+    }
+  }
+
   const handleDeleteShelfConfirmed = async () => {
     if (!deletingShelf) return
     const target = deletingShelf.shelf
+    const nextShelfId =
+      activeShelfId === target.id ? normalizedShelfParentId(shelves, target.id) : activeShelfId
     try {
       await api.deleteShelf(target.id)
       if (activeShelfId === target.id) {
-        setActiveShelfId(null)
+        setActiveShelfId(nextShelfId)
       }
       setDeletingShelf(null)
       await reload()
@@ -683,7 +759,8 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
     try {
       const freshShelves = await api.listShelves()
       const name = nextDefaultShelfName(freshShelves)
-      const shelfId = await api.createShelf(name)
+      const parentId = activeShelf?.id
+      const shelfId = await api.createShelf(name, parentId)
       await Promise.all([
         api.moveBookToShelf(targetBookId, shelfId),
         api.moveBookToShelf(sourceBook.id, shelfId),
@@ -692,7 +769,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
       toast.success(`已合并为目录「${name}」`, {
         action: {
           label: '重命名',
-          onClick: () => openRenameShelfDialog({ id: shelfId, name, sortOrder: 0 }),
+          onClick: () => openRenameShelfDialog({ id: shelfId, parentId: parentId ?? null, name, sortOrder: 0 }),
         },
       })
     } catch (e) {
@@ -943,7 +1020,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
     const ids = [...selected]
     if (!trimmed || !ids.length) return
     try {
-      const createdId = await api.createShelf(trimmed)
+      const createdId = await api.createShelf(trimmed, activeShelf?.id)
       await Promise.all(ids.map((id) => api.moveBookToShelf(id, createdId)))
       setBatchMoveOpen(false)
       setBatchNewShelfName('')
@@ -1102,7 +1179,12 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
   const isLoading =
     !loaded && initialSnapshot === null && books.length === 0 && shelves.length === 0
   const isRootEmpty = !activeShelf && books.length === 0 && shelves.length === 0
-  const isFolderEmpty = Boolean(activeShelf && folderContent && folderContent.totalInFolder === 0)
+  const isFolderEmpty = Boolean(
+    activeShelf &&
+      folderContent &&
+      folderContent.totalInFolder === 0 &&
+      folderContent.childFolderCount === 0,
+  )
   const isNoMatches =
     !isLoading &&
     !isRootEmpty &&
@@ -1158,7 +1240,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
           : undefined
       }
     >
-      {!isAndroid() ? (
+      {!isTauriRuntime() ? (
         <input
           ref={fileInputRef}
           hidden
@@ -1189,7 +1271,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                 : '松开即可导入电子书或目录'}
             </p>
             <p className="text-xs text-muted-foreground">
-              支持 EPUB、TXT、MOBI、AZW3、FB2、PDF，拖入文件夹会自动创建同名书架目录
+              支持 EPUB、TXT、MOBI、AZW3、FB2、PDF，拖入文件夹会自动保留多层级书架目录
             </p>
           </div>
         </div>
@@ -1210,36 +1292,73 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
             {activeShelf ? (
               <div
                 data-tauri-drag-region={macDesktop ? '' : undefined}
-                className="flex min-w-0 items-center gap-1.5 md:flex-1"
+                className="flex min-w-0 items-center gap-1 md:flex-1"
               >
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
                   className="-ml-2 h-8 shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
-                  onClick={returnToRoot}
+                  onClick={goUpOneLevel}
+                  aria-label="返回上一级"
                 >
                   <ArrowLeft className="size-4" />
-                  <span>书架</span>
+                  <span>{activeParentShelfId ? '上一级' : '书架'}</span>
                 </Button>
-                <span className="text-muted-foreground/50">/</span>
-                <div
+                <nav
+                  aria-label="目录路径"
                   data-tauri-drag-region={macDesktop ? '' : undefined}
-                  className="flex min-w-0 items-baseline gap-2"
+                  className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]"
                 >
-                  <h1
+                  {activeParentShelfId ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={returnToRoot}
+                        className="shrink-0 cursor-pointer rounded px-1 py-0.5 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                      >
+                        书架
+                      </button>
+                      <span className="shrink-0 text-muted-foreground/50">/</span>
+                    </>
+                  ) : (
+                    <span className="shrink-0 text-muted-foreground/50">/</span>
+                  )}
+                  {activeShelfAncestors.slice(0, -1).map((ancestor) => (
+                    <Fragment key={ancestor.id}>
+                      <button
+                        type="button"
+                        onClick={() => openShelfById(ancestor.id)}
+                        className="max-w-24 shrink-0 cursor-pointer truncate rounded px-1 py-0.5 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                        title={ancestor.name}
+                      >
+                        {ancestor.name}
+                      </button>
+                      <span className="shrink-0 text-muted-foreground/50">/</span>
+                    </Fragment>
+                  ))}
+                  <div
                     data-tauri-drag-region={macDesktop ? '' : undefined}
-                    className="font-heading truncate text-lg font-semibold tracking-tight md:text-xl"
+                    className="flex min-w-0 items-baseline gap-2"
                   >
-                    {activeShelf.name}
-                  </h1>
-                  <span
-                    data-tauri-drag-region={macDesktop ? '' : undefined}
-                    className="shrink-0 text-xs text-muted-foreground tabular-nums"
-                  >
-                    {folderContent?.totalInFolder ?? 0} 本书
-                  </span>
-                </div>
+                    <h1
+                      data-tauri-drag-region={macDesktop ? '' : undefined}
+                      className="font-heading truncate text-lg font-semibold tracking-tight md:text-xl"
+                      title={activeShelf.name}
+                    >
+                      {activeShelf.name}
+                    </h1>
+                    <span
+                      data-tauri-drag-region={macDesktop ? '' : undefined}
+                      className="shrink-0 text-xs text-muted-foreground tabular-nums"
+                    >
+                      {(folderContent?.childFolderCount ?? 0) > 0
+                        ? `${folderContent?.childFolderCount} 个子目录 · `
+                        : ''}
+                      {folderContent?.totalInFolder ?? 0} 本书
+                    </span>
+                  </div>
+                </nav>
               </div>
             ) : (
               <div
@@ -1329,18 +1448,16 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                 </ToggleGroupItem>
               </ToggleGroup>
 
-              {!activeShelf ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="新建目录"
-                  title="新建目录"
-                  onClick={() => openCreateShelfDialog()}
-                >
-                  <FolderPlus className="size-4" />
-                </Button>
-              ) : null}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={activeShelf ? '新建子目录' : '新建目录'}
+                title={activeShelf ? '新建子目录' : '新建目录'}
+                onClick={() => openCreateShelfDialog()}
+              >
+                <FolderPlus className="size-4" />
+              </Button>
 
               {importIconButton}
 
@@ -1381,6 +1498,13 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                       <Pencil className="size-4 text-muted-foreground" />
                       <span>重命名目录…</span>
                     </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="gap-2 px-2 py-1.5"
+                      onSelect={() => setMovingShelf(activeShelf)}
+                    >
+                      <FolderInput className="size-4 text-muted-foreground" />
+                      <span>移动到目录…</span>
+                    </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       variant="destructive"
@@ -1388,7 +1512,8 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                       onSelect={() =>
                         setDeletingShelf({
                           shelf: activeShelf,
-                          bookCount: folderContent?.totalInFolder ?? 0,
+                          bookCount: folderContent?.directBookCount ?? 0,
+                          childFolderCount: folderContent?.childFolderCount ?? 0,
                         })
                       }
                     >
@@ -1577,12 +1702,25 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
             「{activeShelf.name}」还是空的
           </h3>
           <p className="mb-6 max-w-sm text-xs leading-relaxed text-muted-foreground">
-            可以直接导入书籍到此目录，或在书架中选择已有书籍移入。
+            可以直接导入书籍或子目录到这里，或在书架中选择已有书籍移入。
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2.5">
             {importButton}
-            <Button type="button" variant="outline" onClick={returnToRoot}>
-              返回书架
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void onImportFolder()}
+            >
+              <FolderUp className="size-4" />
+              导入目录
+            </Button>
+            <Button type="button" variant="outline" onClick={() => openCreateShelfDialog()}>
+              <FolderPlus className="size-4" />
+              新建子目录
+            </Button>
+            <Button type="button" variant="outline" onClick={goUpOneLevel}>
+              {activeParentShelfId ? '返回上一级' : '返回书架'}
             </Button>
           </div>
         </div>
@@ -1623,7 +1761,10 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
               }
               onOpen={openFolder}
               onRename={openRenameShelfDialog}
-              onDelete={(shelf, bookCount) => setDeletingShelf({ shelf, bookCount })}
+              onMove={(shelf) => setMovingShelf(shelf)}
+              onDelete={(shelf, bookCount, childFolderCount) =>
+                setDeletingShelf({ shelf, bookCount, childFolderCount })
+              }
             />
           ))}
           {displayedBooks.map((book) => {
@@ -1636,8 +1777,8 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
             const started = book.progress > 0.001
             const finished = book.progress >= 0.999
             const folderName =
-              !activeShelf && isFilteredView && menuActions.currentShelfId
-                ? shelfNameById.get(menuActions.currentShelfId)
+              isFilteredView && menuActions.currentShelfId && menuActions.currentShelfId !== activeShelf?.id
+                ? getShelfPathLabel(shelves, menuActions.currentShelfId)
                 : undefined
             return (
               <BookContextMenu key={book.id} {...menuActions}>
@@ -1758,7 +1899,10 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
               }
               onOpen={openFolder}
               onRename={openRenameShelfDialog}
-              onDelete={(shelf, bookCount) => setDeletingShelf({ shelf, bookCount })}
+              onMove={(shelf) => setMovingShelf(shelf)}
+              onDelete={(shelf, bookCount, childFolderCount) =>
+                setDeletingShelf({ shelf, bookCount, childFolderCount })
+              }
             />
           ))}
           {displayedBooks.map((book) => {
@@ -1768,8 +1912,8 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
               bookDrag?.target?.kind === 'book' && bookDrag.target.id === book.id
             const menuActions = bookMenuProps(book)
             const folderName =
-              !activeShelf && isFilteredView && menuActions.currentShelfId
-                ? shelfNameById.get(menuActions.currentShelfId)
+              isFilteredView && menuActions.currentShelfId && menuActions.currentShelfId !== activeShelf?.id
+                ? getShelfPathLabel(shelves, menuActions.currentShelfId)
                 : undefined
             return (
               <BookContextMenu key={book.id} {...menuActions}>
@@ -2018,9 +2162,9 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={ROOT_SHELF_VALUE}>未分类（书架根目录）</SelectItem>
-                    {shelves.map((shelf) => (
+                    {shelfTreeOptions.map(({ shelf, pathLabel }) => (
                       <SelectItem key={shelf.id} value={shelf.id}>
-                        {shelf.name}
+                        {pathLabel}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -2058,11 +2202,13 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>新建目录</DialogTitle>
+            <DialogTitle>{activeShelf ? '新建子目录' : '新建目录'}</DialogTitle>
             <DialogDescription>
               {pendingShelfBookIds.length > 0
                 ? '输入目录名称，创建后将自动移入所选书籍。'
-                : '在书架创建一个新的分类目录。'}
+                : activeShelf
+                  ? `在「${activeShelf.name}」下创建一个新的子目录。`
+                  : '在书架创建一个新的分类目录。'}
             </DialogDescription>
           </DialogHeader>
           <div className="py-2">
@@ -2158,8 +2304,20 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
             <DialogTitle>解散目录？</DialogTitle>
             <DialogDescription>
               {deletingShelf
-                ? deletingShelf.bookCount > 0
-                  ? `解散后，「${deletingShelf.shelf.name}」将被移除，里面的 ${deletingShelf.bookCount} 本书会回到书架根目录，不会被删除。`
+                ? deletingShelf.bookCount > 0 || deletingShelf.childFolderCount > 0
+                  ? `解散后，「${deletingShelf.shelf.name}」将被移除，里面的${
+                      deletingShelf.childFolderCount > 0
+                        ? ` ${deletingShelf.childFolderCount} 个子目录`
+                        : ''
+                    }${
+                      deletingShelf.childFolderCount > 0 && deletingShelf.bookCount > 0 ? '和' : ''
+                    }${
+                      deletingShelf.bookCount > 0 ? ` ${deletingShelf.bookCount} 本书` : ''
+                    }会移到${
+                      normalizedShelfParentId(shelves, deletingShelf.shelf.id)
+                        ? '上一级目录'
+                        : '书架根目录'
+                    }，不会被删除。`
                   : `确认要移除空目录「${deletingShelf.shelf.name}」吗？`
                 : ''}
             </DialogDescription>
@@ -2195,9 +2353,9 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-2">
-            {shelves.length > 0 ? (
+            {shelfTreeOptions.length > 0 ? (
               <div className="grid max-h-56 gap-1.5 overflow-y-auto pr-0.5">
-                {shelves.map((shelf) => {
+                {shelfTreeOptions.map(({ shelf, depth, pathLabel }) => {
                   const isCurrent = activeShelf?.id === shelf.id
                   return (
                     <Button
@@ -2206,7 +2364,9 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                       variant="outline"
                       disabled={isCurrent}
                       className="justify-start gap-2.5 font-normal"
+                      style={depth > 0 ? { paddingLeft: `${depth * 14 + 12}px` } : undefined}
                       onClick={() => void handleBatchMoveToShelf(shelf.id)}
+                      title={pathLabel}
                     >
                       <Folder className="size-4 shrink-0 text-muted-foreground" />
                       <span className="truncate">{shelf.name}</span>
@@ -2256,6 +2416,83 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Move Shelf Dialog */}
+      <Dialog open={Boolean(movingShelf)} onOpenChange={(open) => !open && setMovingShelf(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>移动目录</DialogTitle>
+            <DialogDescription>
+              {movingShelf ? `选择「${movingShelf.name}」的新上级目录。` : ''}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid max-h-64 gap-1.5 overflow-y-auto py-2 pr-0.5">
+            {movingShelf ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={normalizedShelfParentId(shelves, movingShelf.id) === null}
+                  className="justify-start gap-2.5 font-normal"
+                  onClick={() => void handleMoveShelf(null)}
+                >
+                  <FolderOpen className="size-4 shrink-0 text-muted-foreground" />
+                  <span>书架根目录</span>
+                  {normalizedShelfParentId(shelves, movingShelf.id) === null ? (
+                    <span className="ml-auto text-xs text-muted-foreground">当前位置</span>
+                  ) : null}
+                </Button>
+                {moveShelfOptions.map(({ shelf, depth, pathLabel }) => {
+                  const isCurrentParent =
+                    normalizedShelfParentId(shelves, movingShelf.id) === shelf.id
+                  return (
+                    <Button
+                      key={shelf.id}
+                      type="button"
+                      variant="outline"
+                      disabled={isCurrentParent}
+                      className="justify-start gap-2.5 font-normal"
+                      style={depth > 0 ? { paddingLeft: `${depth * 14 + 12}px` } : undefined}
+                      onClick={() => void handleMoveShelf(shelf.id)}
+                      title={pathLabel}
+                    >
+                      <Folder className="size-4 shrink-0 text-muted-foreground" />
+                      <span className="truncate">{shelf.name}</span>
+                      {isCurrentParent ? (
+                        <span className="ml-auto text-xs text-muted-foreground">当前位置</span>
+                      ) : null}
+                    </Button>
+                  )
+                })}
+              </>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setMovingShelf(null)}>
+              取消
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Folder Import Checklist Dialog */}
+      <FolderImportDialog
+        open={Boolean(pendingFolderImport)}
+        folderName={pendingFolderImport?.folderName ?? ''}
+        files={pendingFolderImport?.files ?? []}
+        parentShelfName={activeShelf?.name ?? null}
+        busy={busy}
+        onCancel={() => setPendingFolderImport(null)}
+        onConfirm={(selectedFiles, preserveHierarchy) => {
+          const pending = pendingFolderImport
+          setPendingFolderImport(null)
+          if (!pending || selectedFiles.length === 0) return
+          void importFolderGroups(
+            [{ folderName: pending.folderName, files: selectedFiles }],
+            { preserveHierarchy },
+          )
+        }}
+      />
 
       {/* Delete Book Confirmation Dialog */}
       <Dialog

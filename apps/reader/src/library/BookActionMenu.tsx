@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import type { Book, Shelf } from '../api'
 import type { ExcerptExportFormat } from '../notes/exportExcerpts'
+import { buildShelfTreeOptions } from './libraryFolders'
 import { Button } from '@/components/ui/button'
 import {
   ContextMenu,
@@ -135,6 +136,7 @@ function BookMenuItems({
   const finished = isBookFinished(book.progress)
   const hasProgress = hasBookProgress(book.progress)
   const revealLabel = revealFileLabel()
+  const shelfOptions = buildShelfTreeOptions(shelves)
 
   return (
     <>
@@ -167,13 +169,14 @@ function BookMenuItems({
             <span>移入目录</span>
           </M.SubTrigger>
           <M.SubContent className="max-h-64 min-w-44 overflow-y-auto p-1">
-            {shelves.length > 0 ? (
-              shelves.map((shelf) => {
+            {shelfOptions.length > 0 ? (
+              shelfOptions.map(({ shelf, depth }) => {
                 const inShelf = currentShelfId === shelf.id
                 return (
                   <M.CheckboxItem
                     key={shelf.id}
                     className="py-1.5 pr-8 pl-2"
+                    style={depth > 0 ? { paddingLeft: `${depth * 14 + 8}px` } : undefined}
                     checked={inShelf}
                     onCheckedChange={(checked) =>
                       onMoveToShelf(book, checked ? shelf.id : null)

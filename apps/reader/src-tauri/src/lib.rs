@@ -359,6 +359,15 @@ fn rename_shelf(state: State<AppState>, id: String, name: String) -> Result<(), 
 }
 
 #[tauri::command]
+fn move_shelf(
+    state: State<AppState>,
+    id: String,
+    parent_id: Option<String>,
+) -> Result<(), String> {
+    db::move_shelf(&state, &id, parent_id.as_deref(), 0)
+}
+
+#[tauri::command]
 fn delete_shelf(state: State<AppState>, id: String) -> Result<(), String> {
     db::delete_shelf(&state, &id)
 }
@@ -768,6 +777,7 @@ pub fn run() {
             list_shelves,
             create_shelf,
             rename_shelf,
+            move_shelf,
             delete_shelf,
             move_book_to_shelf,
             add_book_to_shelf,

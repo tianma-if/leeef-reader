@@ -42,29 +42,15 @@ pub(crate) async fn probe_webview_ready<R: Runtime>(
 #[command]
 pub(crate) async fn pick_books<R: Runtime>(
     app: AppHandle<R>,
-) -> Result<Vec<crate::models::PickedBook>> {
-    #[cfg(desktop)]
-    {
-        app.native_bridge().pick_books().await
-    }
-    #[cfg(mobile)]
-    {
-        app.native_bridge().pick_books()
-    }
+) -> Result<Vec<crate::models::PickedFolderFile>> {
+    app.native_bridge().pick_books().await
 }
 
 #[command]
 pub(crate) async fn pick_book_folder<R: Runtime>(
     app: AppHandle<R>,
 ) -> Result<crate::models::PickedBookFolder> {
-    #[cfg(desktop)]
-    {
-        app.native_bridge().pick_book_folder().await
-    }
-    #[cfg(mobile)]
-    {
-        app.native_bridge().pick_book_folder().await
-    }
+    app.native_bridge().pick_book_folder().await
 }
 
 #[command]
@@ -72,7 +58,7 @@ pub(crate) async fn read_staged_import_file<R: Runtime>(
     app: AppHandle<R>,
     token: String,
 ) -> Result<tauri::ipc::Response> {
-    let bytes = app.native_bridge().read_staged_import_file(&token)?;
+    let bytes = app.native_bridge().read_staged_import_file(&token).await?;
     Ok(tauri::ipc::Response::new(bytes))
 }
 

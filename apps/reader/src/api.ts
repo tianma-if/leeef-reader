@@ -174,6 +174,7 @@ export type BackupPreview = { books: number; excerpts: number; bookmarks: number
 
 export type PickedFolderFile = {
   name: string
+  relativePath?: string[]
   data?: string
   token?: string
 }
@@ -319,6 +320,8 @@ export const api = {
   createShelf: (name: string, parentId?: string) =>
     invoke<string>('create_shelf', { name, parentId: parentId ?? null }),
   renameShelf: (id: string, name: string) => invoke<void>('rename_shelf', { id, name }),
+  moveShelf: (id: string, parentId: string | null) =>
+    invoke<void>('move_shelf', { id, parentId }),
   deleteShelf: (id: string) => invoke<void>('delete_shelf', { id }),
   moveBookToShelf: (bookId: string, shelfId: string | null) =>
     invoke<void>('move_book_to_shelf', { bookId, shelfId }),
@@ -376,6 +379,8 @@ export const api = {
     invoke<BackupPreview>('library_backup_preview', { package: packageText, password }),
   libraryBackupRestore: (packageText: string, password: string, preferBackup: boolean) =>
     invoke<number>('library_backup_restore', { package: packageText, password, preferBackup }),
+  pickBooks: () =>
+    invoke<PickedFolderFile[]>('plugin:native-bridge|pick_books'),
   pickBookFolder: () =>
     invoke<PickedBookFolder>('plugin:native-bridge|pick_book_folder'),
   readStagedImportFile: async (token: string) =>
@@ -403,3 +408,5 @@ export const api = {
 export const isAndroid = () => /Android/i.test(navigator.userAgent)
 export const isMobile = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
 export const isMacOS = () => !isMobile() && /Mac|Macintosh/i.test(navigator.userAgent)
+export const isTauriRuntime = () =>
+  typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window

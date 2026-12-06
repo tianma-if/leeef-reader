@@ -2,8 +2,13 @@ import { describe, expect, it } from 'vitest'
 import type { Book, Shelf } from '../api'
 import {
   buildFolderSummaries,
+  buildShelfTreeOptions,
   ensureShelfByName,
+  ensureShelfPath,
   findShelfByName,
+  getDescendantShelfIds,
+  getShelfAncestors,
+  getShelfPathLabel,
   matchesReadingStatus,
   primaryShelfId,
   resolveFolderBooks,
@@ -181,5 +186,102 @@ describe('libraryFolders', () => {
     const reusedSecondTime = await ensureShelfByName('历史传记', working, createShelf)
     expect(reusedSecondTime).toEqual({ id: 'created-1', name: '历史传记', created: false })
     expect(createdNames).toEqual(['历史传记'])
+  })
+
+  it('supports multi-level nested shelves, breadcrumbs, recursive counts, and tree options', () => {
+    const nestedShelves: Shelf[] = [
+      { id: 'a', parentId: null, name: 'A', sortOrder: 0 },
+      { id: 'b', parentId: 'a', name: '小说', sortOrder: 0 },
+      { id: 'c', parentId: 'b', name: '科幻', sortOrder: 0 },
+      { id: 'd', parentId: 'a', name: '历史', sortOrder: 1 },
+      { id: 'e', parentId: null, name: '技术', sortOrder: 1 },
+    ]
+    const books = [
+      makeBook({ id: 'book-a', title: 'A卷', shelfIds: ['a'] }),
+      makeBook({ id: 'book-c', title: '三体', shelfIds: ['c'] }),
+      makeBook({ id: 'book-d', title: '史记', shelfIds: ['d'] }),
+      makeBook({ id: 'book-root', title: '散落书', shelfIds: [] }),
+    ]
+
+    expect(getShelfAncestors(nestedShelves, 'c').map((s) => s.name)).toEqual(['A', '小说', '科幻'])
+    expect(getShelfPathLabel(nestedShelves, 'c')).toBe('A / 小说 / 科幻')
+    expect([...getDescendantShelfIds(nestedShelves, 'a')].sort()).toEqual(['a', 'b', 'c', 'd'])
+
+    const root = resolveRootContent({
+      books,
+      shelves: nestedShelves,
+      query: '',
+      status: 'all',
+      sort: 'updated',
+    })
+    expect(root.folders.map((f) => f.shelf.id)).toEqual(['a', 'e'])
+    expect(root.folders[0].books.map((b) => b.id)).toEqual(['book-a', 'book-c', 'book-d'])
+    expect(root.folders[0].childFolderCount).toBe(2)
+    expect(root.books.map((b) => b.id)).toEqual(['book-root'])
+
+    const insideA = resolveFolderBooks({
+      books,
+      shelves: nestedShelves,
+      shelfId: 'a',
+      query: '',
+      status: 'all',
+      sort: 'updated',
+    })
+    expect(insideA.folders.map((f) => f.shelf.id)).toEqual(['b', 'd'])
+    expect(insideA.books.map((b) => b.id)).toEqual(['book-a'])
+    expect(insideA.totalInFolder).toBe(3)
+    expect(insideA.childFolderCount).toBe(2)
+
+    const searchInA = resolveFolderBooks({
+      books,
+      shelves: nestedShelves,
+      shelfId: 'a',
+      query: '三体',
+      status: 'all',
+      sort: 'updated',
+    })
+    expect(searchInA.books.map((b) => b.id)).toEqual(['book-c'])
+
+    const treeOptions = buildShelfTreeOptions(nestedShelves, getDescendantShelfIds(nestedShelves, 'b'))
+    expect(treeOptions.map((o) => `${o.depth}:${o.pathLabel}`)).toEqual([
+      '0:A',
+      '1:A / 历史',
+      '0:技术',
+    ])
+  })
+
+  it('creates and reuses multi-level shelf paths under an optional parent', async () => {
+    const working: Shelf[] = [{ id: 'existing-a', parentId: null, name: 'A', sortOrder: 0 }]
+    const created: Array<{ name: string; parentId?: string }> = []
+    const createShelf = async (name: string, parentId?: string) => {
+      created.push({ name, parentId })
+      return `s-${created.length}`
+    }
+
+    const first = await ensureShelfPath(['A', '小说', '科幻'], null, working, createShelf)
+    expect(first).toEqual({
+      id: 's-2',
+      name: '科幻',
+      pathLabel: 'A / 小说 / 科幻',
+      createdCount: 2,
+    })
+    expect(created).toEqual([
+      { name: '小说', parentId: 'existing-a' },
+      { name: '科幻', parentId: 's-1' },
+    ])
+
+    const sibling = await ensureShelfPath(['A', '小说', '武侠'], null, working, createShelf)
+    expect(sibling).toEqual({
+      id: 's-3',
+      name: '武侠',
+      pathLabel: 'A / 小说 / 武侠',
+      createdCount: 1,
+    })
+    expect(created[2]).toEqual({ name: '武侠', parentId: 's-1' })
+
+    // Same name under a different parent creates a distinct child shelf
+    const sameNameElsewhere = await ensureShelfPath(['B', '小说'], null, working, createShelf)
+    expect(sameNameElsewhere?.id).toBe('s-5')
+    expect(created[4]).toEqual({ name: '小说', parentId: 's-4' })
   })
 })
