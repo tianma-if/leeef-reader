@@ -6,7 +6,12 @@ import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
-import { excerptChapterGroupKey, excerptChapterTitle, sortExcerptsByBookOrder } from '../lib/excerptOrder'
+import {
+  excerptChapterHeadings,
+  excerptChapterTitle,
+  hasNestedExcerptChapters,
+  sortExcerptsByBookOrder,
+} from '../lib/excerptOrder'
 import { isMacOS, type Bookmark, type Excerpt, type Settings } from '../api'
 import { labelOf } from './bookStyles'
 import type { SidebarTab } from './useReaderChrome'
@@ -205,28 +210,38 @@ function ExcerptsList({
   }
 
   const hasChapters = excerpts.some((item) => Boolean(excerptChapterTitle(item)))
+  const hasNestedChapters = hasChapters && hasNestedExcerptChapters(excerpts)
 
   return (
     <ul className="grid gap-2">
       {excerpts.map((item, index) => {
         const active = Boolean(activeExcerptId && item.id === activeExcerptId)
-        const groupKey = excerptChapterGroupKey(item)
-        const previousKey = index > 0 ? excerptChapterGroupKey(excerpts[index - 1]) : null
-        const showChapterHeading = hasChapters && (index === 0 || groupKey !== previousKey)
-        const chapterHeading = excerptChapterTitle(item) || '未分章'
+        const headings = hasChapters ? excerptChapterHeadings(excerpts, index) : []
         return (
           <Fragment key={item.id}>
-            {showChapterHeading ? (
+            {headings.map((heading, headingIndex) => (
               <li
+                key={`${heading.level}:${heading.label}`}
                 role="presentation"
                 className={cn(
-                  'truncate px-2 text-xs font-medium text-muted-foreground',
-                  index > 0 ? 'pt-2.5 pb-0.5' : 'py-0.5',
+                  'truncate text-xs',
+                  heading.level === 0
+                    ? cn(
+                      'px-2',
+                      hasNestedChapters
+                        ? 'font-semibold text-foreground/85'
+                        : 'font-medium text-muted-foreground',
+                      index > 0 ? 'pt-2.5 pb-0.5' : 'py-0.5',
+                    )
+                    : cn(
+                      'pr-2 pl-4 font-medium text-muted-foreground',
+                      index > 0 && headingIndex === 0 ? 'pt-2 pb-0.5' : 'py-0.5',
+                    ),
                 )}
               >
-                {chapterHeading}
+                {heading.label}
               </li>
-            ) : null}
+            ))}
             <li
               className={cn(
                 'flex min-w-0 items-start rounded-lg transition-colors',

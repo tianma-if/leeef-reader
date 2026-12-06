@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { excerptChapter, formatTocChapterTitle, isVolumeHeading } from './excerptChapters'
+import {
+  excerptChapter,
+  formatTocChapterPath,
+  formatTocChapterTitle,
+  isVolumeHeading,
+} from './excerptChapters'
 
 describe('isVolumeHeading', () => {
   it('recognizes Chinese and English volume/part headings', () => {
@@ -35,6 +40,12 @@ describe('formatTocChapterTitle', () => {
     expect(formatTocChapterTitle(ch34, toc, '绍宋')).toBe('第一卷 靖康耻 · 第三十四章 通宝')
     expect(formatTocChapterTitle(ch2, toc, '绍宋')).toBe('第二卷 飞龙在天 · 第二章 恨别鸟惊心')
     expect(formatTocChapterTitle(vol1, toc, '绍宋')).toBe('第一卷 靖康耻')
+    expect(formatTocChapterPath(ch34, toc, '绍宋')).toEqual(['第一卷 靖康耻', '第三十四章 通宝'])
+    expect(excerptChapter(ch34, toc, '绍宋')).toEqual({
+      key: 'c34.xhtml',
+      title: '第一卷 靖康耻 · 第三十四章 通宝',
+      path: ['第一卷 靖康耻', '第三十四章 通宝'],
+    })
   })
 
   it('skips redundant single root book-title or generic TOC wrappers', () => {
@@ -65,6 +76,27 @@ describe('formatTocChapterTitle', () => {
     expect(excerptChapter(ch2, [ch1, ch2])).toEqual({
       key: 'c2.xhtml',
       title: '第二章 启程',
+      path: ['第二章 启程'],
     })
+  })
+
+  it('does not invent a volume level for flat essay lists, back-matter, or extended book-title wrappers', () => {
+    const p1: TocItem = { id: 1, label: '第一篇 论自由', href: 'p1.xhtml' }
+    const p2: TocItem = { id: 2, label: '第二篇 论平等', href: 'p2.xhtml' }
+    const closing: TocItem = { id: 3, label: '写在最后', href: 'end.xhtml' }
+    const afterword: TocItem = { id: 4, label: '后记', href: 'after.xhtml' }
+    const essayToc = [p1, p2, closing, afterword]
+
+    expect(formatTocChapterPath(closing, essayToc)).toEqual(['写在最后'])
+    expect(formatTocChapterPath(afterword, essayToc)).toEqual(['后记'])
+
+    const vol1: TocItem = { id: 10, label: '第一卷 潜龙在渊', href: 'v1.xhtml' }
+    const ch1: TocItem = { id: 11, label: '第一章 初入汴京', href: 'c1.xhtml' }
+    const bookAfterword: TocItem = { id: 12, label: '完本感言', href: 'end.xhtml' }
+    expect(formatTocChapterPath(bookAfterword, [vol1, ch1, bookAfterword])).toEqual(['完本感言'])
+
+    const wrappedCh1: TocItem = { id: 21, label: '第一章 科学边界', href: 'c1.xhtml' }
+    const wrappedToc: TocItem[] = [{ id: 20, label: '《三体》全集', subitems: [wrappedCh1] }]
+    expect(formatTocChapterPath(wrappedCh1, wrappedToc, '三体')).toEqual(['第一章 科学边界'])
   })
 })

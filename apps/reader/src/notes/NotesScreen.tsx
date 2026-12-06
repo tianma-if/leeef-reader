@@ -55,8 +55,9 @@ import { useLibraryRefresh } from '../lib/useLibraryRefresh'
 import {
   compareExcerptsByBookOrder,
   compareExcerptsByTime,
-  excerptChapterGroupKey,
+  excerptChapterHeadings,
   excerptChapterTitle,
+  hasNestedExcerptChapters,
   type ExcerptSortOrder,
 } from '../lib/excerptOrder'
 import {
@@ -638,6 +639,8 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
         const groupByChapter =
           sortOrder === 'book' &&
           visibleExcerpts.some((item) => Boolean(excerptChapterTitle(item)))
+        const hasNestedChapters =
+          groupByChapter && hasNestedExcerptChapters(visibleExcerpts)
 
         return (
           <section key={document.bookId}>
@@ -716,18 +719,26 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
             <div className="divide-y divide-border/45 overflow-hidden rounded-2xl border border-border/55 bg-card/85 shadow-2xs">
               {visibleExcerpts.map((item, index) => {
                 const chapterTitle = excerptChapterTitle(item)
-                const groupKey = excerptChapterGroupKey(item)
-                const previousKey =
-                  index > 0 ? excerptChapterGroupKey(visibleExcerpts[index - 1]) : null
-                const showChapterHeading =
-                  groupByChapter && (index === 0 || groupKey !== previousKey)
+                const headings = groupByChapter
+                  ? excerptChapterHeadings(visibleExcerpts, index)
+                  : []
                 return (
                   <Fragment key={item.id}>
-                    {showChapterHeading ? (
-                      <div className="bg-muted/35 px-5 py-2 text-xs font-medium text-muted-foreground sm:px-6">
-                        {chapterTitle || '未分章'}
+                    {headings.map((heading) => (
+                      <div
+                        key={`${heading.level}:${heading.label}`}
+                        className={cn(
+                          'text-xs',
+                          heading.level === 0
+                            ? hasNestedChapters
+                              ? 'bg-muted/50 px-5 py-2 font-semibold text-foreground/85 sm:px-6'
+                              : 'bg-muted/35 px-5 py-2 font-medium text-muted-foreground sm:px-6'
+                            : 'bg-muted/25 py-1.5 pr-5 pl-7 font-medium text-muted-foreground sm:pr-6 sm:pl-8',
+                        )}
+                      >
+                        {heading.label}
                       </div>
-                    ) : null}
+                    ))}
                     <article className="group px-5 py-5 transition-colors hover:bg-muted/25 sm:px-6">
                       <div className="flex gap-3.5">
                         <span

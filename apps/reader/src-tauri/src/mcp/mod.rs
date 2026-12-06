@@ -597,6 +597,7 @@ mod tests {
                 db::ExcerptChapter {
                     key: "chapter".into(),
                     title: "Opening".into(),
+                    path: Vec::new(),
                 },
             )],
         )

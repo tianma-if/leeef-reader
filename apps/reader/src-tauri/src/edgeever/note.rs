@@ -1,5 +1,5 @@
 use crate::cfi::position;
-use crate::db::{parse_stored_time, Excerpt};
+use crate::db::{parse_stored_time, Excerpt, ExcerptChapter};
 use serde_json::{json, Value};
 use std::{cmp::Ordering, ops::Range};
 use time::{macros::format_description, UtcOffset};
@@ -59,6 +59,190 @@ fn one_line(value: &str) -> String {
     value.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+fn is_legacy_volume_segment(value: &str) -> bool {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    if lower.contains("chapter ") || trimmed.contains('章') || trimmed.contains('节') || trimmed.contains('回')
+    {
+        return false;
+    }
+    if let Some(rest) = trimmed.strip_prefix('第') {
+        let rest = rest.trim_start();
+        let num_len = rest
+            .char_indices()
+            .take_while(|(_, ch)| {
+                ch.is_ascii_digit()
+                    || matches!(
+                        ch,
+                        '零' | '〇'
+                            | '一'
+                            | '二'
+                            | '三'
+                            | '四'
+                            | '五'
+                            | '六'
+                            | '七'
+                            | '八'
+                            | '九'
+                            | '十'
+                            | '百'
+                            | '千'
+                            | '万'
+                            | '两'
+                    )
+            })
+            .map(|(index, ch)| index + ch.len_utf8())
+            .last()
+            .unwrap_or(0);
+        if num_len > 0 {
+            let after_num = rest[num_len..].trim_start();
+            if let Some(after_unit) = after_num
+                .strip_prefix('卷')
+                .or_else(|| after_num.strip_prefix('部'))
+                .or_else(|| after_num.strip_prefix('册'))
+                .or_else(|| after_num.strip_prefix('辑'))
+                .or_else(|| after_num.strip_prefix('篇'))
+            {
+                let tail = after_unit.trim_start();
+                let is_afterword = [
+                    "后记", "後記", "感言", "总结", "總結", "小结", "小結", "尾声", "尾聲", "序",
+                    "前言", "引子", "说明", "說明", "番外",
+                ]
+                .iter()
+                .any(|suffix| tail.starts_with(suffix));
+                return !is_afterword;
+            }
+        }
+    }
+    for prefix in ["卷", "部", "册", "辑"] {
+        if let Some(rest) = trimmed.strip_prefix(prefix) {
+            let rest = rest.trim_start();
+            if rest.chars().next().is_some_and(|ch| {
+                ch.is_ascii_digit()
+                    || matches!(
+                        ch,
+                        '零' | '〇'
+                            | '一'
+                            | '二'
+                            | '三'
+                            | '四'
+                            | '五'
+                            | '六'
+                            | '七'
+                            | '八'
+                            | '九'
+                            | '十'
+                            | '百'
+                            | '千'
+                            | '万'
+                            | '两'
+                    )
+            }) {
+                return true;
+            }
+        }
+    }
+    if let Some(after_part) = trimmed
+        .strip_prefix(['上', '中', '下'])
+        .and_then(|rest| rest.strip_prefix('部'))
+    {
+        return after_part.is_empty()
+            || after_part.chars().next().is_some_and(|ch| {
+                ch.is_whitespace()
+                    || matches!(
+                        ch,
+                        ':' | '：'
+                            | '、'
+                            | '，'
+                            | ','
+                            | '·'
+                            | '.'
+                            | '-'
+                            | '—'
+                            | '（'
+                            | '('
+                            | '【'
+                            | '['
+                    )
+            });
+    }
+    for prefix in ["book ", "part ", "volume ", "vol ", "vol. ", "act "] {
+        if lower.starts_with(prefix) {
+            return true;
+        }
+    }
+    false
+}
+
+fn split_legacy_title(title: &str) -> Vec<String> {
+    title
+        .split(" · ")
+        .map(one_line)
+        .filter(|segment| !segment.is_empty())
+        .collect()
+}
+
+fn shared_legacy_prefixes(excerpts: &[&Excerpt]) -> std::collections::HashSet<String> {
+    let mut keys_by_prefix: std::collections::HashMap<String, std::collections::HashSet<String>> =
+        std::collections::HashMap::new();
+    for excerpt in excerpts {
+        let Some(chapter) = excerpt.chapter.as_ref() else {
+            continue;
+        };
+        if !chapter.path.is_empty() {
+            continue;
+        }
+        let title = one_line(&chapter.title);
+        let parts = split_legacy_title(&title);
+        if parts.len() > 1 {
+            let key = if chapter.key.trim().is_empty() {
+                title
+            } else {
+                chapter.key.trim().to_string()
+            };
+            keys_by_prefix
+                .entry(parts[0].clone())
+                .or_default()
+                .insert(key);
+        }
+    }
+    keys_by_prefix
+        .into_iter()
+        .filter(|(_, keys)| keys.len() > 1)
+        .map(|(prefix, _)| prefix)
+        .collect()
+}
+
+fn chapter_segments(
+    chapter: &ExcerptChapter,
+    shared_prefixes: &std::collections::HashSet<String>,
+) -> Vec<String> {
+    let from_path: Vec<String> = chapter
+        .path
+        .iter()
+        .map(|segment| one_line(segment))
+        .filter(|segment| !segment.is_empty())
+        .collect();
+    if !from_path.is_empty() {
+        return from_path;
+    }
+    let title = one_line(&chapter.title);
+    if title.is_empty() {
+        return Vec::new();
+    }
+    let split = split_legacy_title(&title);
+    if split.len() > 1
+        && (is_legacy_volume_segment(&split[0]) || shared_prefixes.contains(&split[0]))
+    {
+        split
+    } else {
+        vec![title]
+    }
+}
+
 fn escape_markdown(value: &str) -> String {
     let mut escaped = String::new();
     for ch in value.chars() {
@@ -101,22 +285,56 @@ impl ExcerptNote {
             .map(one_line)
             .filter(|value| !value.is_empty())
             .map(|value| format!("作者：{value}"));
+        let ordered_refs: Vec<&Excerpt> = ordered.iter().map(|(_, excerpt)| *excerpt).collect();
+        let shared_prefixes = shared_legacy_prefixes(&ordered_refs);
         let mut nodes = vec![json!({ "type": DIVIDER }), heading(2, HEADING)];
         let mut markdown = vec![MARKDOWN_DIVIDER.to_owned(), format!("## {HEADING}")];
-        let mut previous_chapter = None;
+        let mut previous_chapter_key: Option<&str> = None;
+        let mut previous_path: Vec<String> = Vec::new();
         for (_, excerpt) in ordered {
             let chapter = excerpt
                 .chapter
                 .as_ref()
-                .filter(|chapter| !chapter.title.trim().is_empty());
-            let chapter_key = chapter.map(|chapter| chapter.key.as_str());
-            if chapter_key != previous_chapter {
-                let label = chapter
-                    .map(|chapter| one_line(&chapter.title))
-                    .unwrap_or_else(|| "未分章".into());
-                nodes.push(heading(3, &label));
-                markdown.push(format!("### {}", escape_markdown(&label)));
-                previous_chapter = chapter_key;
+                .map(|chapter| {
+                    (
+                        chapter.key.as_str(),
+                        chapter_segments(chapter, &shared_prefixes),
+                    )
+                })
+                .filter(|(_, segments)| !segments.is_empty());
+            match chapter {
+                Some((chapter_key, path)) => {
+                    let same_chapter =
+                        previous_chapter_key == Some(chapter_key) && previous_path == path;
+                    if !same_chapter {
+                        let common = previous_path
+                            .iter()
+                            .zip(&path)
+                            .take_while(|(left, right)| left == right)
+                            .count();
+                        let start = if common == path.len() {
+                            path.len() - 1
+                        } else {
+                            common
+                        };
+                        for (depth, label) in path.iter().enumerate().skip(start) {
+                            let level = (3 + depth).min(6) as u8;
+                            nodes.push(heading(level, label));
+                            let hashes = "#".repeat(level as usize);
+                            markdown.push(format!("{hashes} {}", escape_markdown(label)));
+                        }
+                        previous_chapter_key = Some(chapter_key);
+                        previous_path = path;
+                    }
+                }
+                None => {
+                    if previous_chapter_key.is_some() {
+                        nodes.push(heading(3, "未分章"));
+                        markdown.push(format!("### {}", escape_markdown("未分章")));
+                        previous_chapter_key = None;
+                        previous_path.clear();
+                    }
+                }
             }
 
             let quote = lines(&excerpt.quote);

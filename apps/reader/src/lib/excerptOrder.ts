@@ -146,3 +146,120 @@ export function excerptChapterGroupKey(excerpt: Pick<Excerpt, 'chapter'>): strin
   if (!title) return ''
   return excerpt.chapter?.key?.trim() || title
 }
+
+const LEGACY_CHAPTER_MARKER_RE =
+  /(?:第\s*[零〇一二三四五六七八九十百千万两\d]+\s*[章节回]|chapter\s+\d+)/iu
+
+const LEGACY_VOLUME_AFTERWORD_RE =
+  /^(?:第\s*[零〇一二三四五六七八九十百千万两\d]+\s*[卷部册辑]|(?:卷|部|册|辑)\s*[零〇一二三四五六七八九十百千万两\d]+)\s*(?:后记|後記|感言|总结|總結|小结|小結|尾声|尾聲|序|前言|引子|说明|說明|番外)/u
+
+const LEGACY_VOLUME_HEADING_RE =
+  /^(?:第\s*[零〇一二三四五六七八九十百千万两\d]+\s*[卷部册辑]|(?:卷|部|册|辑)\s*[零〇一二三四五六七八九十百千万两\d]+|(?:第\s*[零〇一二三四五六七八九十百千万两\d]+\s*篇|[上中下]部|(?:book|part|volume|vol\.?|act)\s+(?:[ivxlcdm]+|\d+|one|two|three|four|five|six|seven|eight|nine|ten))(?:$|\s|[:：、，,·.\-—（(【\[]))/iu
+
+function isLegacyVolumeSegment(label: string): boolean {
+  const trimmed = label.replace(/\s+/g, ' ').trim()
+  if (!trimmed) return false
+  if (LEGACY_CHAPTER_MARKER_RE.test(trimmed)) return false
+  if (LEGACY_VOLUME_AFTERWORD_RE.test(trimmed)) return false
+  return LEGACY_VOLUME_HEADING_RE.test(trimmed)
+}
+
+function splitLegacyTitle(title: string): string[] {
+  return title
+    .split(' · ')
+    .map((segment) => segment.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+}
+
+function sharedLegacyPrefixes(excerpts: readonly Pick<Excerpt, 'chapter'>[]): Set<string> {
+  const keysByPrefix = new Map<string, Set<string>>()
+  for (const excerpt of excerpts) {
+    const chapter = excerpt.chapter
+    if (!chapter || chapter.path?.some((segment) => segment.trim())) continue
+    const title = excerptChapterTitle(excerpt)
+    const parts = splitLegacyTitle(title)
+    if (parts.length <= 1) continue
+    const key = excerptChapterGroupKey(excerpt) || title
+    let keys = keysByPrefix.get(parts[0])
+    if (!keys) {
+      keys = new Set()
+      keysByPrefix.set(parts[0], keys)
+    }
+    keys.add(key)
+  }
+  const shared = new Set<string>()
+  for (const [prefix, keys] of keysByPrefix) {
+    if (keys.size > 1) shared.add(prefix)
+  }
+  return shared
+}
+
+export function excerptChapterPath(
+  excerpt: Pick<Excerpt, 'chapter'>,
+  sharedPrefixes?: ReadonlySet<string>,
+): string[] {
+  const chapter = excerpt.chapter
+  if (!chapter) return []
+  const fromPath = chapter.path
+    ?.map((segment) => segment.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+  if (fromPath?.length) return fromPath
+  const title = excerptChapterTitle(excerpt)
+  if (!title) return []
+  const split = splitLegacyTitle(title)
+  if (split.length > 1 && (isLegacyVolumeSegment(split[0]) || sharedPrefixes?.has(split[0]))) {
+    return split
+  }
+  return [title]
+}
+
+export function hasNestedExcerptChapters(excerpts: readonly Pick<Excerpt, 'chapter'>[]): boolean {
+  const sharedPrefixes = sharedLegacyPrefixes(excerpts)
+  return excerpts.some((excerpt) => excerptChapterPath(excerpt, sharedPrefixes).length > 1)
+}
+
+export type ExcerptChapterHeading = {
+  level: number
+  label: string
+}
+
+function sameChapterPath(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((segment, index) => segment === right[index])
+}
+
+export function excerptChapterHeadings(
+  excerpts: readonly Pick<Excerpt, 'chapter'>[],
+  index: number,
+): ExcerptChapterHeading[] {
+  const item = excerpts[index]
+  if (!item) return []
+  const sharedPrefixes = sharedLegacyPrefixes(excerpts)
+  const currentPath = excerptChapterPath(item, sharedPrefixes)
+  const currentKey = excerptChapterGroupKey(item)
+  if (index === 0) {
+    if (!currentPath.length) return [{ level: 0, label: '未分章' }]
+    return currentPath.map((label, level) => ({ level, label }))
+  }
+  const previous = excerpts[index - 1]
+  const previousPath = excerptChapterPath(previous, sharedPrefixes)
+  const previousKey = excerptChapterGroupKey(previous)
+  if (currentKey === previousKey && sameChapterPath(currentPath, previousPath)) {
+    return []
+  }
+  if (!currentPath.length) {
+    return previousPath.length ? [{ level: 0, label: '未分章' }] : []
+  }
+  let common = 0
+  while (
+    common < previousPath.length &&
+    common < currentPath.length &&
+    previousPath[common] === currentPath[common]
+  ) {
+    common += 1
+  }
+  const start = common === currentPath.length ? currentPath.length - 1 : common
+  return currentPath.slice(start).map((label, offset) => ({
+    level: start + offset,
+    label,
+  }))
+}

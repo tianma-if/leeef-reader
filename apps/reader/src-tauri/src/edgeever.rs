@@ -720,6 +720,7 @@ mod tests {
                     db::ExcerptChapter {
                         key: chapter.into(),
                         title: chapter.into(),
+                        path: Vec::new(),
                     },
                 )],
             )
@@ -765,6 +766,221 @@ mod tests {
         for omitted in ["页码", "读后感"] {
             assert!(!output.contains(omitted));
         }
+    }
+
+    #[test]
+    fn edgeever_markdown_groups_volumes_without_repeating_volume_on_each_chapter() {
+        let root = tempfile::tempdir().expect("temporary app data directory");
+        let state = db::open(root.path().to_path_buf()).expect("open database");
+        let book = db::import_book(
+            &state,
+            "volume.txt",
+            b"book",
+            "大道争锋",
+            Some("误道者"),
+            "text/plain",
+            None,
+        )
+        .expect("import book");
+
+        let entries: Vec<(&str, &str, &str, &str, Vec<&str>)> = vec![
+            (
+                "epubcfi(/6/2!/4,/1:0,/1:5)",
+                "卷一引言",
+                "v1.xhtml",
+                "第一卷 斩落金锁听玄音",
+                vec!["第一卷 斩落金锁听玄音"],
+            ),
+            (
+                "epubcfi(/6/4!/4,/1:0,/1:5)",
+                "第三章第一条",
+                "c3.xhtml",
+                "第一卷 斩落金锁听玄音 · 第三章 凝气筑元神意为乾",
+                vec!["第一卷 斩落金锁听玄音", "第三章 凝气筑元神意为乾"],
+            ),
+            (
+                "epubcfi(/6/4!/4,/1:8,/1:12)",
+                "第三章第二条",
+                "c3.xhtml",
+                "第一卷 斩落金锁听玄音 · 第三章 凝气筑元神意为乾",
+                vec!["第一卷 斩落金锁听玄音", "第三章 凝气筑元神意为乾"],
+            ),
+            // Legacy cached title without structured path should still split cleanly.
+            (
+                "epubcfi(/6/6!/4,/1:0,/1:5)",
+                "第六章书摘",
+                "c6.xhtml",
+                "第一卷 斩落金锁听玄音 · 第六章 前尘因果定阳周门",
+                vec![],
+            ),
+            (
+                "epubcfi(/6/8!/4,/1:0,/1:5)",
+                "卷二第一章",
+                "v2c1.xhtml",
+                "第二卷 飞龙在天 · 第一章 新征程",
+                vec!["第二卷 飞龙在天", "第一章 新征程"],
+            ),
+            (
+                "epubcfi(/6/10!/4,/1:0,/1:5)",
+                "卷二第二章",
+                "v2c2.xhtml",
+                "第二卷 飞龙在天 · 第二章 剑气纵横",
+                vec!["第二卷 飞龙在天", "第二章 剑气纵横"],
+            ),
+            // Structured single-segment title containing a literal middle dot is not split.
+            (
+                "epubcfi(/6/12!/4,/1:0,/1:5)",
+                "番外内容",
+                "extra.xhtml",
+                "番外 · 后记",
+                vec!["番外 · 后记"],
+            ),
+        ];
+
+        for (locator, quote, key, title, path) in entries {
+            db::upsert_excerpt(&state, &book.id, locator, quote, None, "yellow").unwrap();
+            db::save_excerpt_chapters(
+                &state,
+                &book.id,
+                &[(
+                    locator.into(),
+                    db::ExcerptChapter {
+                        key: key.into(),
+                        title: title.into(),
+                        path: path.into_iter().map(str::to_string).collect(),
+                    },
+                )],
+            )
+            .unwrap();
+        }
+
+        let excerpts = db::list_excerpts(&state, Some(&book.id)).unwrap();
+        let note = ExcerptNote::new(book.author.as_deref(), &excerpts);
+        let headings: Vec<(u64, String)> = note
+            .nodes
+            .iter()
+            .filter(|node| node["type"] == "heading")
+            .map(|node| {
+                (
+                    node["attrs"]["level"].as_u64().unwrap(),
+                    node["content"][0]["text"].as_str().unwrap().to_string(),
+                )
+            })
+            .collect();
+
+        assert_eq!(
+            headings,
+            vec![
+                (2, "书摘".into()),
+                (3, "第一卷 斩落金锁听玄音".into()),
+                (4, "第三章 凝气筑元神意为乾".into()),
+                (4, "第六章 前尘因果定阳周门".into()),
+                (3, "第二卷 飞龙在天".into()),
+                (4, "第一章 新征程".into()),
+                (4, "第二章 剑气纵横".into()),
+                (3, "番外 · 后记".into()),
+            ]
+        );
+        assert!(note
+            .markdown
+            .contains("### 第一卷 斩落金锁听玄音\n\n> 卷一引言"));
+        assert!(note
+            .markdown
+            .contains("#### 第三章 凝气筑元神意为乾\n\n> 第三章第一条"));
+        assert!(note
+            .markdown
+            .contains("#### 第六章 前尘因果定阳周门\n\n> 第六章书摘"));
+        assert!(note
+            .markdown
+            .contains("### 第二卷 飞龙在天\n\n#### 第一章 新征程\n\n> 卷二第一章"));
+        assert!(note
+            .markdown
+            .contains("#### 第二章 剑气纵横\n\n> 卷二第二章"));
+        assert!(!note.markdown.contains("第一卷 斩落金锁听玄音 · "));
+        assert_eq!(note.markdown.matches("第一卷 斩落金锁听玄音").count(), 1);
+        assert_eq!(note.markdown.matches("第二卷 飞龙在天").count(), 1);
+    }
+
+    #[test]
+    fn edgeever_markdown_keeps_flat_no_volume_chapters_at_level_three() {
+        let root = tempfile::tempdir().expect("temporary app data directory");
+        let state = db::open(root.path().to_path_buf()).expect("open database");
+        let book = db::import_book(
+            &state,
+            "flat.txt",
+            b"book",
+            "无分卷书",
+            None,
+            "text/plain",
+            None,
+        )
+        .expect("import book");
+
+        let entries: Vec<(&str, &str, &str, &str, Vec<&str>)> = vec![
+            (
+                "epubcfi(/6/2!/4,/1:0,/1:5)",
+                "导读内容",
+                "intro.xhtml",
+                "导读 · 写在前面",
+                vec![],
+            ),
+            (
+                "epubcfi(/6/4!/4,/1:0,/1:5)",
+                "第一章内容",
+                "c1.xhtml",
+                "第一章 · 时间的起点",
+                vec![],
+            ),
+            (
+                "epubcfi(/6/6!/4,/1:0,/1:5)",
+                "第二章内容",
+                "c2.xhtml",
+                "第二章 空间的本质",
+                vec!["第二章 空间的本质"],
+            ),
+        ];
+
+        for (locator, quote, key, title, path) in entries {
+            db::upsert_excerpt(&state, &book.id, locator, quote, None, "yellow").unwrap();
+            db::save_excerpt_chapters(
+                &state,
+                &book.id,
+                &[(
+                    locator.into(),
+                    db::ExcerptChapter {
+                        key: key.into(),
+                        title: title.into(),
+                        path: path.into_iter().map(str::to_string).collect(),
+                    },
+                )],
+            )
+            .unwrap();
+        }
+
+        let excerpts = db::list_excerpts(&state, Some(&book.id)).unwrap();
+        let note = ExcerptNote::new(None, &excerpts);
+        let headings: Vec<(u64, String)> = note
+            .nodes
+            .iter()
+            .filter(|node| node["type"] == "heading")
+            .map(|node| {
+                (
+                    node["attrs"]["level"].as_u64().unwrap(),
+                    node["content"][0]["text"].as_str().unwrap().to_string(),
+                )
+            })
+            .collect();
+
+        assert_eq!(
+            headings,
+            vec![
+                (2, "书摘".into()),
+                (3, "导读 · 写在前面".into()),
+                (3, "第一章 · 时间的起点".into()),
+                (3, "第二章 空间的本质".into()),
+            ]
+        );
+        assert!(!note.markdown.contains("#### "));
     }
 
     #[test]

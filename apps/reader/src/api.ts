@@ -53,7 +53,7 @@ export type Excerpt = {
   chapter?: ExcerptChapter | null
 }
 
-export type ExcerptChapter = { key: string; title: string }
+export type ExcerptChapter = { key: string; title: string; path?: string[] }
 
 export type Bookmark = {
   id: string

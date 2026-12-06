@@ -2,7 +2,7 @@ import { api, type Excerpt, type ExcerptChapter } from '../api'
 import { labelOf } from './bookStyles'
 import { loadBookSource, loadFoliate } from './bookSource'
 
-const CHAPTER_CACHE_VERSION_KEY = 'leeef_excerpt_chapters_v2_books'
+const CHAPTER_CACHE_VERSION_KEY = 'leeef_excerpt_chapters_v3_books'
 
 const GENERIC_TOC_WRAPPERS = new Set([
   '目录',
@@ -22,6 +22,9 @@ const VOLUME_AFTERWORD_RE =
 
 const VOLUME_HEADING_RE =
   /^(?:第\s*[零〇一二三四五六七八九十百千万两\d]+\s*[卷部册辑]|(?:卷|部|册|辑)\s*[零〇一二三四五六七八九十百千万两\d]+|(?:第\s*[零〇一二三四五六七八九十百千万两\d]+\s*篇|[上中下]部|(?:book|part|volume|vol\.?|act)\s+(?:[ivxlcdm]+|\d+|one|two|three|four|five|six|seven|eight|nine|ten))(?:$|\s|[:：、，,·.\-—（(【\[]))/iu
+
+const STANDALONE_BOOK_MATTER_RE =
+  /^(?:后记|後記|跋|尾声|尾聲|完本感言|全书完|全書完|结语|結語|致谢|致謝|谢辞|謝辭|附录|附錄|参考文献|參考文獻|参考书目|索引|注释|注釋|版权|版權|封底|番外|epilogue|afterword|appendix|acknowledgments?|bibliography|references|index|colophon|copyright)(?:$|\s|[:：、，,·.\-—（(【\[]|\d|[零〇一二三四五六七八九十])/iu
 
 function cleanLabel(value: unknown): string {
   return labelOf(value as string | undefined).replace(/\s+/g, ' ').trim()
@@ -69,7 +72,52 @@ function findTocPath(items: readonly TocItem[], target: TocItem): TocItem[] | nu
   return null
 }
 
+function isStandaloneBookMatter(label: string): boolean {
+  const trimmed = cleanLabel(label)
+  if (!trimmed) return false
+  return STANDALONE_BOOK_MATTER_RE.test(trimmed)
+}
+
+function flatSiblingsUseVolumes(siblings: readonly TocItem[]): boolean {
+  const volumeIndices: number[] = []
+  for (let index = 0; index < siblings.length; index += 1) {
+    if (isVolumeHeading(cleanLabel(siblings[index].label))) {
+      volumeIndices.push(index)
+    }
+  }
+  if (!volumeIndices.length) return false
+
+  // Multiple consecutive volume headings with no chapters between them (e.g. 第一篇, 第二篇, 第三篇)
+  // are flat top-level chapters rather than volume dividers.
+  if (volumeIndices.length >= 2) {
+    const hasChapterBetweenVolumes = volumeIndices.slice(0, -1).some((start, idx) => {
+      const end = volumeIndices[idx + 1]
+      for (let cursor = start + 1; cursor < end; cursor += 1) {
+        const label = cleanLabel(siblings[cursor].label)
+        if (label && !isStandaloneBookMatter(label)) return true
+      }
+      return false
+    })
+    if (hasChapterBetweenVolumes) return true
+    const lastVolume = volumeIndices[volumeIndices.length - 1]
+    for (let cursor = lastVolume + 1; cursor < siblings.length; cursor += 1) {
+      if (CHAPTER_MARKER_RE.test(cleanLabel(siblings[cursor].label))) return true
+    }
+    return false
+  }
+
+  const onlyVolume = volumeIndices[0]
+  for (let cursor = onlyVolume + 1; cursor < siblings.length; cursor += 1) {
+    const label = cleanLabel(siblings[cursor].label)
+    if (label && !isStandaloneBookMatter(label)) return true
+  }
+  return false
+}
+
 function findPrecedingVolumeLabel(siblings: readonly TocItem[], target: TocItem): string | null {
+  const targetLabel = cleanLabel(target.label)
+  if (isStandaloneBookMatter(targetLabel)) return null
+  if (!flatSiblingsUseVolumes(siblings)) return null
   let latestVolume: string | null = null
   for (const sibling of siblings) {
     if (sameTocItem(sibling, target)) return latestVolume
@@ -83,26 +131,33 @@ function shouldSkipRootWrapper(root: TocItem, toc: readonly TocItem[], bookTitle
   if (toc.length !== 1 || !root.subitems?.length) return false
   const label = cleanLabel(root.label)
   if (!label) return true
+  if (isVolumeHeading(label)) return false
   if (GENERIC_TOC_WRAPPERS.has(label.toLowerCase())) return true
   const normalizedBook = normalizeBookTitle(bookTitle)
   const normalizedLabel = normalizeBookTitle(label)
-  if (normalizedBook && normalizedLabel && (normalizedBook === normalizedLabel || normalizedBook.startsWith(normalizedLabel))) {
+  if (
+    normalizedBook &&
+    normalizedLabel &&
+    (normalizedBook === normalizedLabel ||
+      normalizedBook.startsWith(normalizedLabel) ||
+      normalizedLabel.startsWith(normalizedBook))
+  ) {
     return true
   }
   return false
 }
 
-export function formatTocChapterTitle(
+export function formatTocChapterPath(
   item?: TocItem | null,
   toc?: readonly TocItem[] | null,
   bookTitle?: string | null,
-): string {
+): string[] {
   const leafTitle = cleanLabel(item?.label)
-  if (!item || !leafTitle) return ''
-  if (!toc?.length) return leafTitle
+  if (!item || !leafTitle) return []
+  if (!toc?.length) return [leafTitle]
 
   const path = findTocPath(toc, item)
-  if (!path?.length) return leafTitle
+  if (!path?.length) return [leafTitle]
 
   const ancestors = path.slice(0, -1)
   const visibleAncestors = ancestors.filter((ancestor, index) => {
@@ -132,7 +187,15 @@ export function formatTocChapterTitle(
   }
 
   parts.push(leafTitle)
-  return parts.join(' · ')
+  return parts
+}
+
+export function formatTocChapterTitle(
+  item?: TocItem | null,
+  toc?: readonly TocItem[] | null,
+  bookTitle?: string | null,
+): string {
+  return formatTocChapterPath(item, toc, bookTitle).join(' · ')
 }
 
 export function excerptChapter(
@@ -142,8 +205,28 @@ export function excerptChapter(
 ): ExcerptChapter {
   const leafTitle = cleanLabel(item?.label)
   if (!leafTitle) return { key: '', title: '' }
-  const title = formatTocChapterTitle(item, toc, bookTitle) || leafTitle
-  return { key: tocItemKey(item), title }
+  const path = formatTocChapterPath(item, toc, bookTitle)
+  const normalizedPath = path.length ? path : [leafTitle]
+  return {
+    key: tocItemKey(item),
+    title: normalizedPath.join(' · '),
+    path: normalizedPath,
+  }
+}
+
+function sameChapterPath(left?: readonly string[], right?: readonly string[]): boolean {
+  const a = left ?? []
+  const b = right ?? []
+  return a.length === b.length && a.every((segment, index) => segment === b[index])
+}
+
+function chapterChanged(existing: ExcerptChapter, resolved: ExcerptChapter): boolean {
+  return Boolean(
+    resolved.title &&
+      (resolved.title !== existing.title ||
+        resolved.key !== existing.key ||
+        !sameChapterPath(resolved.path, existing.path)),
+  )
 }
 
 function indexTocByKey(toc: readonly TocItem[]): Map<string, TocItem[]> {
@@ -222,7 +305,7 @@ export async function cacheExcerptChapters(
     const matches = cachedKey ? byKey.get(cachedKey) : undefined
     if (matches?.length === 1) {
       const resolved = excerptChapter(matches[0], toc, bookTitle)
-      if (resolved.title && (resolved.title !== excerpt.chapter.title || resolved.key !== excerpt.chapter.key)) {
+      if (chapterChanged(excerpt.chapter, resolved)) {
         chaptersByLocator.set(excerpt.locator, resolved)
       }
     } else if (matches && matches.length > 1) {
@@ -234,7 +317,7 @@ export async function cacheExcerptChapters(
     const item = toc.length ? await view.getTOCItemOf(locator) : undefined
     const resolved = excerptChapter(item, toc, bookTitle)
     const existing = excerpts.find((excerpt) => excerpt.locator === locator)?.chapter
-    if (!existing || (resolved.title && (resolved.title !== existing.title || resolved.key !== existing.key))) {
+    if (!existing || chapterChanged(existing, resolved)) {
       chaptersByLocator.set(locator, resolved)
     }
   }

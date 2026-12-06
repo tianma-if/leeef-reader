@@ -4,7 +4,10 @@ import {
   compareExcerptsByBookOrder,
   compareExcerptsByTime,
   excerptChapterGroupKey,
+  excerptChapterHeadings,
+  excerptChapterPath,
   excerptChapterTitle,
+  hasNestedExcerptChapters,
   parseCfiPosition,
   sortExcerptsByBookOrder,
 } from './excerptOrder'
@@ -125,5 +128,81 @@ describe('chapter helpers', () => {
     expect(excerptChapterGroupKey({ chapter: { key: '', title: '第一章' } })).toBe('第一章')
     expect(excerptChapterGroupKey({ chapter: { key: 'ch1.xhtml', title: '   ' } })).toBe('')
     expect(excerptChapterGroupKey({ chapter: null })).toBe('')
+  })
+
+  it('extracts structured or legacy chapter paths and deduplicates volume headings', () => {
+    const items = [
+      {
+        chapter: {
+          key: 'v1.xhtml',
+          title: '第一卷 斩落金锁听玄音',
+          path: ['第一卷 斩落金锁听玄音'],
+        },
+      },
+      {
+        chapter: {
+          key: 'c3.xhtml',
+          title: '第一卷 斩落金锁听玄音 · 第三章 凝气筑元神意为乾',
+          path: ['第一卷 斩落金锁听玄音', '第三章 凝气筑元神意为乾'],
+        },
+      },
+      {
+        chapter: {
+          key: 'c3.xhtml',
+          title: '第一卷 斩落金锁听玄音 · 第三章 凝气筑元神意为乾',
+          path: ['第一卷 斩落金锁听玄音', '第三章 凝气筑元神意为乾'],
+        },
+      },
+      {
+        chapter: {
+          key: 'c6.xhtml',
+          title: '第一卷 斩落金锁听玄音 · 第六章 前尘因果定阳周门',
+        },
+      },
+      {
+        chapter: {
+          key: 'v2c1.xhtml',
+          title: '第二卷 飞龙在天 · 第一章 新征程',
+          path: ['第二卷 飞龙在天', '第一章 新征程'],
+        },
+      },
+      {
+        chapter: {
+          key: 'extra.xhtml',
+          title: '番外 · 后记',
+          path: ['番外 · 后记'],
+        },
+      },
+    ]
+
+    expect(excerptChapterPath(items[3])).toEqual(['第一卷 斩落金锁听玄音', '第六章 前尘因果定阳周门'])
+    expect(excerptChapterPath(items[5])).toEqual(['番外 · 后记'])
+    expect(hasNestedExcerptChapters(items)).toBe(true)
+    expect(items.map((_, index) => excerptChapterHeadings(items, index))).toEqual([
+      [{ level: 0, label: '第一卷 斩落金锁听玄音' }],
+      [{ level: 1, label: '第三章 凝气筑元神意为乾' }],
+      [],
+      [{ level: 1, label: '第六章 前尘因果定阳周门' }],
+      [
+        { level: 0, label: '第二卷 飞龙在天' },
+        { level: 1, label: '第一章 新征程' },
+      ],
+      [{ level: 0, label: '番外 · 后记' }],
+    ])
+  })
+
+  it('keeps flat books without volumes single-level even when chapter titles contain middle dots', () => {
+    const flatItems = [
+      { chapter: { key: 'intro.xhtml', title: '导读 · 写在前面' } },
+      { chapter: { key: 'c1.xhtml', title: '第一章 · 时间的起点' } },
+      { chapter: { key: 'c2.xhtml', title: '第二章 空间的本质', path: ['第二章 空间的本质'] } },
+    ]
+
+    expect(hasNestedExcerptChapters(flatItems)).toBe(false)
+    expect(flatItems.map((_, index) => excerptChapterHeadings(flatItems, index))).toEqual([
+      [{ level: 0, label: '导读 · 写在前面' }],
+      [{ level: 0, label: '第一章 · 时间的起点' }],
+      [{ level: 0, label: '第二章 空间的本质' }],
+    ])
   })
 })

@@ -73,6 +73,8 @@ pub struct Excerpt {
 pub struct ExcerptChapter {
     pub key: String,
     pub title: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub path: Vec<String>,
 }
 
 #[derive(Clone)]
@@ -269,6 +271,7 @@ pub fn open(root: PathBuf) -> Result<AppState, String> {
           locator TEXT NOT NULL,
           chapter_key TEXT NOT NULL,
           title TEXT NOT NULL,
+          path_json TEXT,
           PRIMARY KEY(book_id, locator)
         );
         CREATE TABLE IF NOT EXISTS edgeever_pending_books (
@@ -290,6 +293,8 @@ pub fn open(root: PathBuf) -> Result<AppState, String> {
         "#,
     )
     .map_err(|e| e.to_string())?;
+
+    ensure_column(&db, "excerpt_chapters", "path_json", "TEXT")?;
 
     let device_id = {
         let existing: Option<String> = db
@@ -635,7 +640,7 @@ pub fn list_excerpts(state: &AppState, book_id: Option<&str>) -> Result<Vec<Exce
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let select =
         "SELECT e.id, e.book_id, e.locator, e.quote, e.note, e.color, e.created_at, b.title,
-                         c.chapter_key, c.title
+                         c.chapter_key, c.title, c.path_json
                   FROM excerpts e JOIN books b ON b.id = e.book_id
                   LEFT JOIN excerpt_chapters c ON c.book_id = e.book_id AND c.locator = e.locator
                   WHERE e.is_deleted = 0";
@@ -647,10 +652,17 @@ pub fn list_excerpts(state: &AppState, book_id: Option<&str>) -> Result<Vec<Exce
     let mut stmt = db.prepare(&sql).map_err(|e| e.to_string())?;
     let map_row = |row: &rusqlite::Row| {
         let chapter = match row.get::<_, Option<String>>(8)? {
-            Some(key) => Some(ExcerptChapter {
-                key,
-                title: row.get(9)?,
-            }),
+            Some(key) => {
+                let path = row
+                    .get::<_, Option<String>>(10)?
+                    .and_then(|raw| serde_json::from_str::<Vec<String>>(&raw).ok())
+                    .unwrap_or_default();
+                Some(ExcerptChapter {
+                    key,
+                    title: row.get(9)?,
+                    path,
+                })
+            }
             None => None,
         };
         Ok(Excerpt {
@@ -688,6 +700,43 @@ pub fn excerpt_location(state: &AppState, id: &str) -> Result<(String, String), 
     .ok_or_else(|| "此书摘已删除或不在此书库中".into())
 }
 
+fn ensure_column(
+    db: &Connection,
+    table: &str,
+    column: &str,
+    definition: &str,
+) -> Result<(), String> {
+    let mut stmt = db
+        .prepare(&format!("PRAGMA table_info({table})"))
+        .map_err(|e| e.to_string())?;
+    let existing = stmt
+        .query_map([], |row| row.get::<_, String>(1))
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
+    if !existing.iter().any(|name| name == column) {
+        db.execute(
+            &format!("ALTER TABLE {table} ADD COLUMN {column} {definition}"),
+            [],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+fn normalized_chapter_path_json(path: &[String]) -> Option<String> {
+    let normalized: Vec<String> = path
+        .iter()
+        .map(|segment| segment.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|segment| !segment.is_empty())
+        .collect();
+    if normalized.is_empty() {
+        None
+    } else {
+        serde_json::to_string(&normalized).ok()
+    }
+}
+
 pub fn save_excerpt_chapters(
     state: &AppState,
     book_id: &str,
@@ -699,17 +748,34 @@ pub fn save_excerpt_chapters(
     {
         let mut insert = tx
             .prepare_cached(
-                "INSERT INTO excerpt_chapters(book_id, locator, chapter_key, title)
-             VALUES (?1, ?2, ?3, ?4)
+                "INSERT INTO excerpt_chapters(book_id, locator, chapter_key, title, path_json)
+             VALUES (?1, ?2, ?3, ?4, ?5)
              ON CONFLICT(book_id, locator) DO UPDATE SET
-               chapter_key = excluded.chapter_key, title = excluded.title
+               chapter_key = excluded.chapter_key,
+               title = excluded.title,
+               path_json = CASE
+                 WHEN excluded.path_json IS NOT NULL THEN excluded.path_json
+                 WHEN title <> excluded.title THEN NULL
+                 ELSE path_json
+               END
              WHERE excluded.title <> ''
-               AND (chapter_key <> excluded.chapter_key OR title <> excluded.title)",
+               AND (
+                 chapter_key <> excluded.chapter_key
+                 OR title <> excluded.title
+                 OR (excluded.path_json IS NOT NULL AND COALESCE(path_json, '') <> excluded.path_json)
+               )",
             )
             .map_err(|e| e.to_string())?;
         for (locator, chapter) in chapters {
+            let path_json = normalized_chapter_path_json(&chapter.path);
             let affected = insert
-                .execute(params![book_id, locator, chapter.key, chapter.title])
+                .execute(params![
+                    book_id,
+                    locator,
+                    chapter.key,
+                    chapter.title,
+                    path_json
+                ])
                 .map_err(|e| e.to_string())?;
             if affected > 0 && !chapter.title.trim().is_empty() {
                 updated_titles = true;
@@ -1665,6 +1731,7 @@ mod tests {
                 ExcerptChapter {
                     key: String::new(),
                     title: String::new(),
+                    path: Vec::new(),
                 },
             )],
         )
@@ -1679,6 +1746,7 @@ mod tests {
                 ExcerptChapter {
                     key: "ch1.xhtml".into(),
                     title: "第三十四章 通宝".into(),
+                    path: Vec::new(),
                 },
             )],
         )
@@ -1693,6 +1761,7 @@ mod tests {
                 ExcerptChapter {
                     key: "ch1.xhtml".into(),
                     title: "第三十四章 通宝".into(),
+                    path: Vec::new(),
                 },
             )],
         )
@@ -1707,10 +1776,56 @@ mod tests {
                 ExcerptChapter {
                     key: "ch1.xhtml".into(),
                     title: "第一卷 潜龙在渊 · 第三十四章 通宝".into(),
+                    path: Vec::new(),
                 },
             )],
         )
         .expect("upgrade chapter title with volume");
         assert!(upgraded_changed);
+
+        let structured_path_changed = save_excerpt_chapters(
+            &state,
+            &book.id,
+            &[(
+                "epubcfi(/6/2!/4/2/1:0)".into(),
+                ExcerptChapter {
+                    key: "ch1.xhtml".into(),
+                    title: "第一卷 潜龙在渊 · 第三十四章 通宝".into(),
+                    path: vec!["第一卷 潜龙在渊".into(), "第三十四章 通宝".into()],
+                },
+            )],
+        )
+        .expect("upgrade chapter with structured path");
+        assert!(structured_path_changed);
+
+        let identical_path_changed = save_excerpt_chapters(
+            &state,
+            &book.id,
+            &[(
+                "epubcfi(/6/2!/4/2/1:0)".into(),
+                ExcerptChapter {
+                    key: "ch1.xhtml".into(),
+                    title: "第一卷 潜龙在渊 · 第三十四章 通宝".into(),
+                    path: vec!["第一卷 潜龙在渊".into(), "第三十四章 通宝".into()],
+                },
+            )],
+        )
+        .expect("save identical structured path");
+        assert!(!identical_path_changed);
+
+        upsert_excerpt(
+            &state,
+            &book.id,
+            "epubcfi(/6/2!/4/2/1:0)",
+            "测试书摘",
+            None,
+            "yellow",
+        )
+        .expect("create excerpt");
+        let saved = list_excerpts(&state, Some(&book.id)).expect("list excerpts");
+        assert_eq!(
+            saved[0].chapter.as_ref().map(|chapter| chapter.path.clone()),
+            Some(vec!["第一卷 潜龙在渊".into(), "第三十四章 通宝".into()])
+        );
     }
 }
