@@ -2708,10 +2708,26 @@ mod tests {
     };
     use std::collections::HashMap;
     use std::net::Ipv4Addr;
-    use tempfile::tempdir;
+    use std::ops::Deref;
+    use tempfile::{tempdir, TempDir};
 
-    fn state(name: &str) -> AppState {
-        db::open(tempdir().unwrap().keep().join(name)).unwrap()
+    struct TestState {
+        app: AppState,
+        _dir: TempDir,
+    }
+
+    impl Deref for TestState {
+        type Target = AppState;
+
+        fn deref(&self) -> &Self::Target {
+            &self.app
+        }
+    }
+
+    fn state(name: &str) -> TestState {
+        let dir = tempdir().unwrap();
+        let app = db::open(dir.path().join(name)).unwrap();
+        TestState { app, _dir: dir }
     }
 
     #[test]
