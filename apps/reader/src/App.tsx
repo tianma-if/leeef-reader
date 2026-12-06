@@ -64,7 +64,33 @@ function App() {
       .catch(() => preloadReadingFont(DEFAULT_FONT_ID))
   }, [])
 
+  const openingBookRef = useRef<string | null>(null)
+
   const openBook = (book: Book, locator?: string, excerptNav: ExcerptNavState | null = null) => {
+    if (!book.isAvailableLocally) {
+      if (openingBookRef.current === book.id) return
+      openingBookRef.current = book.id
+      const toastId = toast.loading(`正在下载《${book.title}》…`)
+      void api
+        .syncDownloadBook(book.id)
+        .then((downloaded) => {
+          toast.dismiss(toastId)
+          setBooks((current) =>
+            current.map((item) => (item.id === downloaded.id ? downloaded : item)),
+          )
+          openBook(downloaded, locator, excerptNav)
+        })
+        .catch((cause) => {
+          toast.dismiss(toastId)
+          const message = String(cause)
+          if (message.includes('仍在从其他设备上传')) toast.info(message)
+          else toast.error(message)
+        })
+        .finally(() => {
+          if (openingBookRef.current === book.id) openingBookRef.current = null
+        })
+      return
+    }
     setOpenLocator(locator)
     setOpenExcerptNav(excerptNav)
     setOpen(book)
@@ -110,7 +136,7 @@ function App() {
         const lastId = localStorage.getItem(LAST_OPENED_BOOK_STORAGE_KEY)
         if (!lastId) return
         const target = list.find((book) => book.id === lastId)
-        if (target) {
+        if (target && target.isAvailableLocally) {
           setOpen((current) => current ?? target)
         }
       } catch {

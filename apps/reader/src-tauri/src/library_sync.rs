@@ -146,6 +146,15 @@ pub struct Asset {
     pub cover_bytes: Option<u64>,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct CoverAsset {
+    pub book_hash: String,
+    pub cover_hash: String,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub cover_bytes: u64,
+}
+
 fn is_zero(value: &u64) -> bool {
     *value == 0
 }
@@ -159,6 +168,8 @@ pub struct Snapshot {
     pub devices: Vec<String>,
     pub records: Vec<Record>,
     pub assets: Vec<Asset>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cover_assets: Vec<CoverAsset>,
 }
 
 fn expression(table: &Table, column: &str, row: &str) -> String {
@@ -371,6 +382,90 @@ pub fn local_assets(state: &AppState) -> Result<Vec<(Asset, Vec<(String, PathBuf
     Ok(result)
 }
 
+/// Hashes of live books whose local file is marked available on this device.
+pub fn local_owned_book_hashes(
+    state: &AppState,
+) -> Result<std::collections::BTreeSet<String>, String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    let mut stmt = db
+        .prepare("SELECT sha256 FROM books WHERE is_deleted=0 AND is_available_locally=1")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |row| row.get::<_, String>(0))
+        .map_err(|e| e.to_string())?;
+    rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
+}
+
+/// Hashes of all non-deleted books currently on this device's bookshelf (including placeholders).
+pub fn live_book_hashes(state: &AppState) -> Result<std::collections::BTreeSet<String>, String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    let mut stmt = db
+        .prepare("SELECT sha256 FROM books WHERE is_deleted=0")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |row| row.get::<_, String>(0))
+        .map_err(|e| e.to_string())?;
+    rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
+}
+
+/// Attach an already-stored book asset (and optional cover) without re-merging all records.
+pub fn attach_book_asset(
+    state: &AppState,
+    book_hash: &str,
+    cover_hash: Option<&str>,
+) -> Result<usize, String> {
+    let file = asset_path(state, book_hash)?;
+    if !file.is_file() {
+        return Ok(0);
+    }
+    let cover = cover_hash
+        .map(|hash| asset_path(state, hash))
+        .transpose()?
+        .filter(|path| path.is_file())
+        .map(|path| path.to_string_lossy().into_owned());
+    let mut db = state.db.lock().map_err(|e| e.to_string())?;
+    let tx = db.transaction().map_err(|e| e.to_string())?;
+    tx.execute("UPDATE library_sync_control SET applying=1 WHERE id=1", [])
+        .map_err(|e| e.to_string())?;
+    let changed = tx
+        .execute(
+            "UPDATE books SET file_path=?2,cover_path=COALESCE(?3,cover_path),is_available_locally=1 WHERE sha256=?1 AND (is_available_locally=0 OR file_path IS NOT ?2 OR (cover_path IS NULL AND ?3 IS NOT NULL))",
+            params![book_hash, file.to_string_lossy(), cover],
+        )
+        .map_err(|e| e.to_string())?;
+    tx.execute("UPDATE library_sync_control SET applying=0 WHERE id=1", [])
+        .map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(changed)
+}
+
+/// Attach a downloaded cover to a book (including placeholders whose book file is still syncing).
+pub fn attach_cover_asset(
+    state: &AppState,
+    book_hash: &str,
+    cover_hash: &str,
+) -> Result<usize, String> {
+    let cover = asset_path(state, cover_hash)?;
+    if !cover.is_file() {
+        return Ok(0);
+    }
+    let cover = cover.to_string_lossy().into_owned();
+    let mut db = state.db.lock().map_err(|e| e.to_string())?;
+    let tx = db.transaction().map_err(|e| e.to_string())?;
+    tx.execute("UPDATE library_sync_control SET applying=1 WHERE id=1", [])
+        .map_err(|e| e.to_string())?;
+    let changed = tx
+        .execute(
+            "UPDATE books SET cover_path=?2 WHERE sha256=?1 AND (cover_path IS NULL OR cover_path = '')",
+            params![book_hash, cover],
+        )
+        .map_err(|e| e.to_string())?;
+    tx.execute("UPDATE library_sync_control SET applying=0 WHERE id=1", [])
+        .map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(changed)
+}
+
 fn sql_value(value: &Value) -> Result<SqlValue, String> {
     Ok(match value {
         Value::Null => SqlValue::Null,
@@ -531,18 +626,23 @@ fn merge_transaction(
     }
     for asset in assets {
         let file = asset_path(state, &asset.book_hash)?;
-        if !file.is_file() {
-            continue;
-        }
         let cover = asset
             .cover_hash
             .as_ref()
             .map(|hash| asset_path(state, hash))
-            .transpose()?;
-        let cover = cover
+            .transpose()?
             .filter(|path| path.is_file())
             .map(|path| path.to_string_lossy().into_owned());
-        changed += tx.execute("UPDATE books SET file_path=?2,cover_path=COALESCE(?3,cover_path),is_available_locally=1 WHERE sha256=?1 AND (is_available_locally=0 OR file_path IS NOT ?2 OR (cover_path IS NULL AND ?3 IS NOT NULL))",params![asset.book_hash,file.to_string_lossy(),cover]).map_err(|e|e.to_string())?;
+        if file.is_file() {
+            changed += tx.execute("UPDATE books SET file_path=?2,cover_path=COALESCE(?3,cover_path),is_available_locally=1 WHERE sha256=?1 AND (is_available_locally=0 OR file_path IS NOT ?2 OR (cover_path IS NULL AND ?3 IS NOT NULL))",params![asset.book_hash,file.to_string_lossy(),cover]).map_err(|e|e.to_string())?;
+        } else if let Some(cover) = cover {
+            changed += tx
+                .execute(
+                    "UPDATE books SET cover_path=?2 WHERE sha256=?1 AND (cover_path IS NULL OR cover_path = '')",
+                    params![asset.book_hash, cover],
+                )
+                .map_err(|e| e.to_string())?;
+        }
     }
     tx.execute("UPDATE library_sync_control SET applying=0 WHERE id=1", [])
         .map_err(|e| e.to_string())?;

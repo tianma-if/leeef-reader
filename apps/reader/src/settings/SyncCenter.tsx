@@ -11,10 +11,10 @@ const phases: Record<string, string> = {
   configuration: '同步配置',
   preparing: '检查本机书库',
   uploading: '上传文件',
-  publishing: '发布书库更新',
+  publishing: '发布书架目录',
   discovering: '读取其它设备的书库',
   downloading: '下载文件',
-  merging: '合并阅读数据',
+  merging: '同步书架目录与阅读数据',
   complete: '同步完成',
 }
 
@@ -163,7 +163,7 @@ export function SyncCenter({
             {phases[progress?.phase ?? ''] ?? '同步'}失败：{status.lastError}
           </p>
           <p className="mt-1 text-destructive/85">
-            已传完的文件会复用，已完成的书籍会先进入书架，失败的文件将在下一轮重试。
+            书名与目录已优先同步到书架，已传完的文件会复用，失败的文件将在下一轮重试。
           </p>
         </div>
       )}

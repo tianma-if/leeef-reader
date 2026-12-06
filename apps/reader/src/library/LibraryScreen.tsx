@@ -12,6 +12,7 @@ import {
   ArrowLeft,
   BookOpen,
   Check,
+  CloudDownload,
   FilePlus,
   Folder,
   FolderInput,
@@ -25,6 +26,7 @@ import {
   MoreVertical,
   Pencil,
   Plus,
+  RefreshCw,
   Search,
   SlidersHorizontal,
   SquareCheck,
@@ -41,6 +43,7 @@ import {
   type Book,
   type DroppedImportGroup,
   type PickedFolderFile,
+  type SettingsSyncStatus,
   type Shelf,
 } from '../api'
 import { prepareBookFile } from '../lib/bookFile'
@@ -102,7 +105,13 @@ import {
 } from './bookDragMerge'
 import { ShelfFolderGridCard, ShelfFolderListRow } from './ShelfFolderCard'
 import { attachScrollHoverGuard } from './scrollHoverGuard'
+import { isBookDownloading, resolveLibrarySyncBanner } from './syncBanner'
 import { useLibraryRefresh } from '../lib/useLibraryRefresh'
+import {
+  fetchSyncStatus,
+  readCachedSyncStatus,
+  writeCachedSyncStatus,
+} from '../lib/runtimeCache'
 import { importBatch, type ImportFailure } from './importBatch'
 import {
   excerptExportContent,
@@ -188,6 +197,11 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
   const [editing, setEditing] = useState<Book | null>(null)
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [syncStatus, setSyncStatus] = useState<SettingsSyncStatus | null>(() =>
+    readCachedSyncStatus(),
+  )
+  const [downloadingBookIds, setDownloadingBookIds] = useState<Set<string>>(() => new Set())
+  const [triggeringSync, setTriggeringSync] = useState(false)
 
   // Shelf management dialogs
   const [newShelfOpen, setNewShelfOpen] = useState(false)
@@ -366,6 +380,87 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
   }, [])
 
   useLibraryRefresh(reload)
+
+  useEffect(() => {
+    if (!isTauriRuntime()) return
+    let disposed = false
+    let observed = 0
+    let unlisten: (() => void) | undefined
+    void listen<SettingsSyncStatus>('settings-sync-status', (event) => {
+      observed += 1
+      writeCachedSyncStatus(event.payload)
+      if (!disposed) setSyncStatus(event.payload)
+    })
+      .then((stop) => {
+        if (disposed) {
+          stop()
+          return
+        }
+        unlisten = stop
+        const seen = observed
+        void fetchSyncStatus()
+          .then((status) => {
+            if (!disposed && seen === observed) setSyncStatus(status)
+          })
+          .catch(() => undefined)
+      })
+      .catch(() => undefined)
+    return () => {
+      disposed = true
+      unlisten?.()
+    }
+  }, [])
+
+  const handleTriggerSync = async () => {
+    if (triggeringSync || syncStatus?.running) return
+    setTriggeringSync(true)
+    try {
+      const next = await api.settingsSyncNow()
+      writeCachedSyncStatus(next)
+      setSyncStatus(next)
+    } catch (cause) {
+      toast.error(String(cause))
+      void fetchSyncStatus({ force: true })
+        .then((next) => setSyncStatus(next))
+        .catch(() => undefined)
+    } finally {
+      setTriggeringSync(false)
+    }
+  }
+
+  const handleOpenBook = (book: Book) => {
+    if (book.isAvailableLocally) {
+      onOpen(book)
+      return
+    }
+    if (downloadingBookIds.has(book.id)) {
+      toast.info(`正在同步《${book.title}》，请稍候…`)
+      return
+    }
+    setDownloadingBookIds((current) => {
+      const next = new Set(current)
+      next.add(book.id)
+      return next
+    })
+    void api
+      .syncDownloadBook(book.id)
+      .then(async (downloaded) => {
+        await reload().catch(() => undefined)
+        onOpen(downloaded)
+      })
+      .catch((cause) => {
+        const message = String(cause)
+        if (message.includes('仍在从其他设备上传')) toast.info(message)
+        else toast.error(message)
+      })
+      .finally(() => {
+        setDownloadingBookIds((current) => {
+          const next = new Set(current)
+          next.delete(book.id)
+          return next
+        })
+      })
+  }
 
   const readFolderFileBytes = (file: PickedFolderFile): (() => Promise<Uint8Array>) => {
     if (file.token) {
@@ -1091,7 +1186,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
     desktop,
     selecting,
     selected: selected.has(book.id),
-    onOpen,
+    onOpen: handleOpenBook,
     onSelect: handleSelectBook,
     onMoveToShelf: (target, shelfId) => void handleMoveBookToShelf(target, shelfId),
     onCreateShelfForBook: (target) => openCreateShelfDialog([target.id]),
@@ -1193,6 +1288,15 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
     displayedBooks.length === 0
 
   const editingShelfId = editing ? primaryShelfId(editing, validShelfIds) : null
+  const pendingFileCount = useMemo(
+    () => books.reduce((count, book) => count + (book.isAvailableLocally ? 0 : 1), 0),
+    [books],
+  )
+  const syncBanner = useMemo(
+    () => resolveLibrarySyncBanner(syncStatus, pendingFileCount),
+    [syncStatus, pendingFileCount],
+  )
+  const canManualSync = Boolean(syncStatus?.paired && syncStatus?.configured)
 
   return (
     <main
@@ -1592,6 +1696,58 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
 
       <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-7xl px-5 pt-4 pb-10 md:px-8 md:pt-5">
+        {syncBanner ? (
+          <section
+            role="status"
+            aria-live="polite"
+            className="mb-4 flex flex-col gap-2 rounded-xl border border-border/70 bg-card/85 px-3.5 py-2.5 shadow-2xs"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                  {syncBanner.mode === 'syncing' ? (
+                    <RefreshCw className="size-3.5 animate-spin" />
+                  ) : (
+                    <CloudDownload className="size-3.5" />
+                  )}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-medium text-foreground">
+                    {syncBanner.title}
+                  </p>
+                  <p className="truncate text-[11px] text-muted-foreground">
+                    {syncBanner.detail}
+                  </p>
+                </div>
+              </div>
+              {syncBanner.mode === 'pending' && canManualSync ? (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  className="shrink-0"
+                  disabled={triggeringSync || Boolean(syncStatus?.running)}
+                  onClick={() => void handleTriggerSync()}
+                >
+                  <RefreshCw className={`size-3 ${triggeringSync ? 'animate-spin' : ''}`} />
+                  立即同步
+                </Button>
+              ) : syncBanner.percent !== null ? (
+                <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
+                  {syncBanner.percent}%
+                </span>
+              ) : null}
+            </div>
+            {syncBanner.percent !== null ? (
+              <Progress
+                value={syncBanner.percent}
+                aria-label={syncBanner.title}
+                className="h-1"
+              />
+            ) : null}
+          </section>
+        ) : null}
+
         {busy && importProgress.total > 0 ? (
           <p role="status" className="mb-3 text-sm text-muted-foreground">
             {importProgress.label
@@ -1669,12 +1825,21 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
       ) : isRootEmpty ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/70 bg-card/40 px-4 py-20 text-center">
           <div className="mb-4 flex size-16 items-center justify-center rounded-2xl bg-muted/70 text-muted-foreground shadow-inner">
-            <BookOpen className="size-8 stroke-[1.4]" />
+            {syncStatus?.running && syncStatus.libraryEnabled ? (
+              <RefreshCw className="size-7 animate-spin text-primary stroke-[1.6]" />
+            ) : (
+              <BookOpen className="size-8 stroke-[1.4]" />
+            )}
           </div>
-          <h3 className="font-heading mb-1.5 text-lg font-semibold">书架还是空的</h3>
+          <h3 className="font-heading mb-1.5 text-lg font-semibold">
+            {syncStatus?.running && syncStatus.libraryEnabled ? '正在同步云端书架…' : '书架还是空的'}
+          </h3>
           <p className="mb-6 max-w-sm text-xs leading-relaxed text-muted-foreground">
-            支持导入 EPUB、TXT、MOBI、AZW3、FB2、PDF 电子书
-            {desktop ? '，也可以直接将文件或文件夹拖拽到此窗口。' : '，或直接导入整个目录。'}
+            {syncStatus?.running && syncStatus.libraryEnabled
+              ? '书名与目录会优先同步显示，书籍文件随后在后台自动下载。'
+              : `支持导入 EPUB、TXT、MOBI、AZW3、FB2、PDF 电子书${
+                  desktop ? '，也可以直接将文件或文件夹拖拽到此窗口。' : '，或直接导入整个目录。'
+                }`}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2.5">
             {importButton}
@@ -1776,6 +1941,8 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
             const pct = Math.round(book.progress * 100)
             const started = book.progress > 0.001
             const finished = book.progress >= 0.999
+            const isPlaceholder = !book.isAvailableLocally
+            const isDownloading = isBookDownloading(book, syncStatus, downloadingBookIds)
             const folderName =
               isFilteredView && menuActions.currentShelfId && menuActions.currentShelfId !== activeShelf?.id
                 ? getShelfPathLabel(shelves, menuActions.currentShelfId)
@@ -1786,7 +1953,9 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                   className={`group relative [contain:layout_style] ${bookDrag ? 'transition-transform duration-150' : ''} ${
                     isDraggedSource ? 'scale-[0.97] opacity-30' : ''
                   } ${isMergeTarget ? 'z-20 scale-[1.04]' : ''}`}
-                  title={`${book.title}${book.author ? ` — ${book.author}` : ''}${folderName ? `（${folderName}）` : ''}`}
+                  title={`${book.title}${book.author ? ` — ${book.author}` : ''}${folderName ? `（${folderName}）` : ''}${
+                    isPlaceholder ? (isDownloading ? ' · 正在同步文件' : ' · 等待同步文件') : ''
+                  }`}
                 >
                   <div
                     data-drop-book-id={canDragMerge ? book.id : undefined}
@@ -1808,7 +1977,11 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                       aria-label={
                         selecting
                           ? `${isSelected ? '取消选择' : '选择'}《${book.title}》`
-                          : `打开《${book.title}》${book.author ? `，作者 ${book.author}` : ''}`
+                          : isPlaceholder
+                            ? `${isDownloading ? '正在同步' : '下载并打开'}《${book.title}》${
+                                book.author ? `，作者 ${book.author}` : ''
+                              }`
+                            : `打开《${book.title}》${book.author ? `，作者 ${book.author}` : ''}`
                       }
                       aria-pressed={selecting ? isSelected : undefined}
                       onClick={() => {
@@ -1817,12 +1990,29 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                           return
                         }
                         if (selecting) toggleSelected(book.id)
-                        else onOpen(book)
+                        else handleOpenBook(book)
                       }}
                     >
-                      <div className="aspect-[2/3]">
+                      <div className={`aspect-[2/3] ${isPlaceholder ? 'opacity-80' : ''}`}>
                         <CoverImage book={book} />
                       </div>
+                      {isPlaceholder && !isMergeTarget ? (
+                        <span
+                          aria-hidden="true"
+                          className={`pointer-events-none absolute right-1.5 bottom-1.5 z-10 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium shadow-xs ring-1 backdrop-blur-xs ${
+                            isDownloading
+                              ? 'bg-background/92 text-primary ring-primary/30'
+                              : 'bg-background/88 text-muted-foreground ring-border/70'
+                          }`}
+                        >
+                          {isDownloading ? (
+                            <Loader2 className="size-2.5 animate-spin" />
+                          ) : (
+                            <CloudDownload className="size-2.5" />
+                          )}
+                          <span>{isDownloading ? '同步中' : '待同步'}</span>
+                        </span>
+                      ) : null}
                       {isMergeTarget ? (
                         <div
                           aria-hidden="true"
@@ -1876,6 +2066,10 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                           {finished ? '已读完' : `${pct}%`}
                         </span>
                       </>
+                    ) : isPlaceholder ? (
+                      <span className={isDownloading ? 'text-primary' : 'text-muted-foreground/75'}>
+                        {isDownloading ? '同步文件中…' : '等待同步文件'}
+                      </span>
                     ) : (
                       <span className="text-muted-foreground/65">未读</span>
                     )}
@@ -1911,6 +2105,8 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
             const isMergeTarget =
               bookDrag?.target?.kind === 'book' && bookDrag.target.id === book.id
             const menuActions = bookMenuProps(book)
+            const isPlaceholder = !book.isAvailableLocally
+            const isDownloading = isBookDownloading(book, syncStatus, downloadingBookIds)
             const folderName =
               isFilteredView && menuActions.currentShelfId && menuActions.currentShelfId !== activeShelf?.id
                 ? getShelfPathLabel(shelves, menuActions.currentShelfId)
@@ -1939,7 +2135,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                       return
                     }
                     if (selecting) toggleSelected(book.id)
-                    else onOpen(book)
+                    else handleOpenBook(book)
                   }}
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3.5">
@@ -1955,7 +2151,11 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                         {isSelected ? <Check className="size-3.5 stroke-[3]" /> : null}
                       </span>
                     ) : null}
-                    <div className="h-14 w-10 shrink-0 overflow-hidden rounded-[4px] shadow-sm ring-1 ring-inset ring-black/8 dark:ring-white/10">
+                    <div
+                      className={`h-14 w-10 shrink-0 overflow-hidden rounded-[4px] shadow-sm ring-1 ring-inset ring-black/8 dark:ring-white/10 ${
+                        isPlaceholder ? 'opacity-75' : ''
+                      }`}
+                    >
                       <CoverImage book={book} compact />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -1963,6 +2163,21 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                         <strong className="font-heading block truncate text-[15px] font-semibold leading-snug">
                           {book.title}
                         </strong>
+                        {isPlaceholder ? (
+                          <Badge
+                            variant={isDownloading ? 'secondary' : 'outline'}
+                            className={`shrink-0 gap-1 px-1.5 py-0 text-[10px] font-normal ${
+                              isDownloading ? 'text-primary' : 'text-muted-foreground'
+                            }`}
+                          >
+                            {isDownloading ? (
+                              <Loader2 className="size-2.5 animate-spin" />
+                            ) : (
+                              <CloudDownload className="size-2.5" />
+                            )}
+                            <span>{isDownloading ? '同步中' : '等待文件'}</span>
+                          </Badge>
+                        ) : null}
                         {folderName ? (
                           <Badge
                             variant="secondary"

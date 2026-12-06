@@ -152,7 +152,13 @@ export type SettingsSyncStatus = {
   lastAttemptAt?: number
   libraryEnabled: boolean
   pendingRecords?: number
-  progress: { phase: string; completed: number; total: number; currentItem?: string }
+  progress: {
+    phase: string
+    completed: number
+    total: number
+    currentItem?: string
+    currentBookHash?: string
+  }
 }
 
 export type LibraryRevision = { modifiedAt: number; deviceId: string }
@@ -366,6 +372,7 @@ export const api = {
   settingsSyncStatus: () => invoke<SettingsSyncStatus>('settings_sync_status'),
   setDeviceName: (name: string | null) => invoke<SettingsSyncStatus>('set_device_name', { name }),
   settingsSyncNow: () => invoke<SettingsSyncStatus>('settings_sync_now'),
+  syncDownloadBook: (id: string) => invoke<Book>('sync_download_book', { id }),
   settingsRecoveryExport: (password: string) =>
     invoke<string>('settings_recovery_export', { password }),
   settingsRecoveryImport: (packageText: string, password: string, replaceExisting: boolean) =>

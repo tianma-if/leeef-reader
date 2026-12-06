@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import {
   BookCheck,
   BookOpen,
+  CloudDownload,
   Download,
   Folder,
   FolderOpen,
@@ -147,8 +148,12 @@ function BookMenuItems({
 
       <M.Group>
         <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onOpen(book)}>
-          <BookOpen className="size-4 text-muted-foreground" />
-          <span>打开阅读</span>
+          {book.isAvailableLocally ? (
+            <BookOpen className="size-4 text-muted-foreground" />
+          ) : (
+            <CloudDownload className="size-4 text-muted-foreground" />
+          )}
+          <span>{book.isAvailableLocally ? '打开阅读' : '下载并阅读'}</span>
         </M.Item>
         <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onSelect(book)}>
           {selecting && selected ? (

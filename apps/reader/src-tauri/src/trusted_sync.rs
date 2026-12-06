@@ -15,7 +15,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     error::Error as _,
     sync::{Arc, Mutex},
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tauri::{AppHandle, Emitter};
 use tokio::sync::Notify;
@@ -24,7 +24,7 @@ use tokio_util::sync::CancellationToken;
 use x25519_dalek::{PublicKey, StaticSecret};
 
 use crate::db::{self, AppState};
-use crate::library_sync::{self, Snapshot};
+use crate::library_sync::{self, CoverAsset, Snapshot};
 
 mod pairing;
 mod pairing_transport;
@@ -61,6 +61,8 @@ const OBJECT_TRANSFER_DEADLINE: Duration = Duration::from_secs(3 * 60 * 60);
 /// Books this large wait until smaller files are published and remote devices
 /// have been merged. A single upload of this size would otherwise hold the round.
 const LARGE_BOOK_BYTES: u64 = 100 * 1024 * 1024;
+/// Minimum interval between incremental snapshot publishes during an upload batch.
+const INCREMENTAL_SNAPSHOT_INTERVAL: Duration = Duration::from_secs(3);
 
 fn request_error(error: reqwest::Error) -> String {
     let mut message = error.to_string();
@@ -222,6 +224,8 @@ pub struct SyncProgress {
     pub completed: usize,
     pub total: usize,
     pub current_item: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current_book_hash: Option<String>,
 }
 
 type ProgressReporter<'a> = &'a (dyn Fn(SyncProgress) + Send + Sync);
@@ -232,12 +236,14 @@ fn progress(
     completed: usize,
     total: usize,
     item: Option<String>,
+    book_hash: Option<String>,
 ) {
     report(SyncProgress {
         phase: phase.into(),
         completed,
         total,
         current_item: item,
+        current_book_hash: book_hash,
     });
 }
 
@@ -334,6 +340,84 @@ pub async fn sync_now(
     } else {
         Ok(status)
     }
+}
+
+pub async fn download_book(
+    app: &AppHandle,
+    state: &AppState,
+    runtime: &SyncRuntime,
+    book_id: &str,
+) -> Result<db::Book, String> {
+    match download_book_file(state, book_id).await {
+        Ok((book, changed)) => {
+            if changed {
+                let _ = app.emit("library-synced", ());
+            }
+            Ok(book)
+        }
+        Err((message, trigger_sync)) => {
+            if trigger_sync {
+                runtime.trigger();
+            }
+            Err(message)
+        }
+    }
+}
+
+async fn download_book_file(state: &AppState, book_id: &str) -> Result<(db::Book, bool), (String, bool)> {
+    let book = db::list_books(state)
+        .map_err(|e| (e, false))?
+        .into_iter()
+        .find(|item| item.id == book_id)
+        .ok_or_else(|| ("未找到该书籍".to_string(), false))?;
+    if book.is_available_locally
+        && book
+            .file_path
+            .as_deref()
+            .is_some_and(|path| std::path::Path::new(path).is_file())
+    {
+        return Ok((book, false));
+    }
+    let asset_file = library_sync::asset_path(state, &book.sha256).map_err(|e| (e, false))?;
+    if !asset_file.is_file() {
+        let space = load_space(state)
+            .map_err(|e| (e, false))?
+            .ok_or_else(|| ("同步空间尚未配置，无法下载书籍文件".to_string(), false))?;
+        let backend = configured_backend(state).map_err(|e| (e, false))?;
+        let key = space.key_bytes().map_err(|e| (e, false))?;
+        let fingerprint =
+            backend_fingerprint(&settings_object(state).map_err(|e| (e, false))?);
+        let path = format!("trusted/{}/library/objects/{}", space.id, book.sha256);
+        match backend.get(&path).await {
+            Ok(Some(encrypted)) => {
+                let bytes = decrypt_library_object(&encrypted, &key).map_err(|e| (e, false))?;
+                library_sync::store_asset(state, &book.sha256, &bytes).map_err(|e| (e, false))?;
+                let cache_key =
+                    format!("library-upload:{}:{fingerprint}:{}", space.id, book.sha256);
+                let _ = db::kv_set(state, &cache_key, "1");
+            }
+            Ok(None) => {
+                return Err((
+                    format!(
+                        "《{}》的书籍文件仍在从其他设备上传，完成后将自动同步到本机",
+                        book.title
+                    ),
+                    true,
+                ));
+            }
+            Err(error) => {
+                return Err((format!("下载《{}》失败：{error}", book.title), false));
+            }
+        }
+    }
+    let changed =
+        library_sync::attach_book_asset(state, &book.sha256, None).map_err(|e| (e, false))?;
+    let updated = db::list_books(state)
+        .map_err(|e| (e, false))?
+        .into_iter()
+        .find(|item| item.id == book_id)
+        .ok_or_else(|| ("未找到该书籍".to_string(), false))?;
+    Ok((updated, changed > 0))
 }
 
 async fn run_and_publish(app: &AppHandle, state: &AppState, runtime: &SyncRuntime) {
@@ -713,6 +797,8 @@ async fn synchronize(state: &AppState) -> Result<usize, String> {
 struct ObjectUpload {
     size: u64,
     hash: String,
+    book_hash: String,
+    is_cover: bool,
     path: std::path::PathBuf,
     cache_key: String,
     label: String,
@@ -722,7 +808,10 @@ struct LibraryQueue {
     records: Vec<library_sync::Record>,
     assets: Vec<library_sync::Asset>,
     uploaded: BTreeSet<String>,
-    local_book_hashes: BTreeSet<String>,
+    /// Books that are locally available on this device (excluding cloud placeholders).
+    local_owned_hashes: BTreeSet<String>,
+    pending_covers: usize,
+    pending_ordinary: usize,
     deferred: Vec<ObjectUpload>,
     failures: Vec<(String, String)>,
     done: usize,
@@ -737,12 +826,14 @@ async fn publish_library(
 ) -> Result<LibraryQueue, String> {
     let key = space.key_bytes()?;
     let fingerprint = backend_fingerprint(&settings_object(state)?);
-    // Capture records before enumerating files. A concurrent new import is included
-    // in the next snapshot; this manifest never advertises a file before upload.
+    // Capture records before enumerating files. Metadata is published immediately so
+    // paired devices show book titles and placeholders right away, before file transfers finish.
     let records = library_sync::records(state)?;
-    progress(report, "preparing", 0, 0, None);
+    let local_owned_hashes = library_sync::local_owned_book_hashes(state)?;
+    progress(report, "preparing", 0, 0, None, None);
     let local_assets = library_sync::local_assets(state)?;
-    let mut uploads = Vec::new();
+    let mut covers = Vec::new();
+    let mut book_uploads = Vec::new();
     let mut assets = Vec::new();
     let mut uploaded = BTreeSet::new();
     for (asset, objects) in local_assets {
@@ -753,47 +844,90 @@ async fn publish_library(
                 continue;
             }
             let size = std::fs::metadata(&path).map(|info| info.len()).unwrap_or(0);
-            let label = book_label(&records, &asset.book_hash, hash != asset.book_hash);
-            uploads.push(ObjectUpload {
+            let is_cover = hash != asset.book_hash;
+            let label = book_label(&records, &asset.book_hash, is_cover);
+            let upload = ObjectUpload {
                 size,
                 hash,
+                book_hash: asset.book_hash.clone(),
+                is_cover,
                 path,
                 cache_key,
                 label,
-            });
+            };
+            if is_cover {
+                covers.push(upload);
+            } else {
+                book_uploads.push(upload);
+            }
         }
         assets.push(asset);
     }
-    // Under 100 MiB, smallest first. Larger books stay out of this batch so their
-    // transfer cannot delay the snapshot or the pull from other devices.
-    let (ordinary, deferred) = split_uploads(uploads);
-    let total = ordinary.len() + deferred.len();
-    let local_book_hashes: BTreeSet<_> =
+    sort_uploads(&mut covers);
+    // Under 100 MiB, smallest first. Larger books wait until smaller files and remote pulls finish.
+    let (ordinary, deferred) = split_uploads(book_uploads);
+    let total = covers.len() + ordinary.len() + deferred.len();
+    let present_local_hashes: BTreeSet<_> =
         assets.iter().map(|asset| asset.book_hash.clone()).collect();
     let mut queue = LibraryQueue {
         records,
         assets,
         uploaded,
-        local_book_hashes,
+        local_owned_hashes,
+        pending_covers: covers.len(),
+        pending_ordinary: ordinary.len(),
         deferred,
         failures: Vec::new(),
         done: 0,
         total,
     };
-    if queue.records.iter().any(|record| {
-        live_book(record)
-            && !queue
-                .local_book_hashes
-                .contains(record.data["sha256"].as_str().unwrap_or_default())
-    }) {
+    // Only locally-owned books whose files vanished from disk count as missing-file failures.
+    // Cloud placeholders (is_available_locally = 0) are legitimately waiting for download.
+    if queue
+        .local_owned_hashes
+        .iter()
+        .any(|hash| !present_local_hashes.contains(hash))
+    {
         queue.failures.push((
             "书库".into(),
             "书库文件尚未齐全，补全文件后将继续同步".into(),
         ));
     }
-    progress(report, "uploading", 0, total, None);
-    upload_batch(state, backend, space, &key, report, ordinary, &mut queue).await;
+
+    // 1. Publish metadata snapshot immediately so paired devices display titles & folders first.
     put_library_snapshot(state, space, backend, &key, report, &queue).await?;
+
+    // 2. Upload tiny cover images next so placeholders quickly get their covers.
+    if !covers.is_empty() {
+        progress(report, "uploading", queue.done, queue.total, None, None);
+        let covers_uploaded =
+            upload_batch(state, backend, space, &key, report, covers, &mut queue, None).await?;
+        queue.pending_covers = 0;
+        if covers_uploaded > 0 || queue.pending_ordinary == 0 {
+            put_library_snapshot(state, space, backend, &key, report, &queue).await?;
+        }
+    }
+
+    // 3. Upload ordinary book files (< 100 MiB) smallest-first, publishing incrementally
+    // so peers can start downloading completed books without waiting for the entire batch.
+    if !ordinary.is_empty() {
+        progress(report, "uploading", queue.done, queue.total, None, None);
+        let books_uploaded = upload_batch(
+            state,
+            backend,
+            space,
+            &key,
+            report,
+            ordinary,
+            &mut queue,
+            Some(INCREMENTAL_SNAPSHOT_INTERVAL),
+        )
+        .await?;
+        queue.pending_ordinary = 0;
+        if books_uploaded > 0 || (queue.failures.is_empty() && queue.deferred.is_empty()) {
+            put_library_snapshot(state, space, backend, &key, report, &queue).await?;
+        }
+    }
     Ok(queue)
 }
 
@@ -827,7 +961,10 @@ async fn upload_batch(
     report: ProgressReporter<'_>,
     uploads: Vec<ObjectUpload>,
     queue: &mut LibraryQueue,
-) {
+    incremental_publish: Option<Duration>,
+) -> Result<usize, String> {
+    let mut succeeded = 0;
+    let mut last_publish = Instant::now();
     for upload in uploads {
         progress(
             report,
@@ -835,16 +972,38 @@ async fn upload_batch(
             queue.done,
             queue.total,
             Some(upload.label.clone()),
+            Some(upload.book_hash.clone()),
         );
+        let is_cover = upload.is_cover;
         match upload_library_object(state, backend, space, key, &upload).await {
             Ok(()) => {
                 queue.uploaded.insert(upload.hash);
                 queue.done += 1;
-                progress(report, "uploading", queue.done, queue.total, None);
+                succeeded += 1;
+                if is_cover {
+                    queue.pending_covers = queue.pending_covers.saturating_sub(1);
+                } else {
+                    queue.pending_ordinary = queue.pending_ordinary.saturating_sub(1);
+                }
+                progress(report, "uploading", queue.done, queue.total, None, None);
+                if let Some(interval) = incremental_publish {
+                    if last_publish.elapsed() >= interval {
+                        put_library_snapshot(state, space, backend, key, report, queue).await?;
+                        last_publish = Instant::now();
+                    }
+                }
             }
-            Err(error) => queue.failures.push((upload.label, error)),
+            Err(error) => {
+                if is_cover {
+                    queue.pending_covers = queue.pending_covers.saturating_sub(1);
+                } else {
+                    queue.pending_ordinary = queue.pending_ordinary.saturating_sub(1);
+                }
+                queue.failures.push((upload.label, error));
+            }
         }
     }
+    Ok(succeeded)
 }
 
 async fn upload_deferred_books(
@@ -859,8 +1018,33 @@ async fn upload_deferred_books(
         return Ok(());
     }
     let deferred = std::mem::take(&mut queue.deferred);
-    progress(report, "uploading", queue.done, queue.total, None);
-    upload_batch(state, backend, space, key, report, deferred, queue).await;
+    progress(report, "uploading", queue.done, queue.total, None, None);
+    let mut remaining = deferred.len();
+    for upload in deferred {
+        remaining -= 1;
+        progress(
+            report,
+            "uploading",
+            queue.done,
+            queue.total,
+            Some(upload.label.clone()),
+            Some(upload.book_hash.clone()),
+        );
+        match upload_library_object(state, backend, space, key, &upload).await {
+            Ok(()) => {
+                queue.uploaded.insert(upload.hash);
+                queue.done += 1;
+                progress(report, "uploading", queue.done, queue.total, None, None);
+                if remaining > 0 {
+                    // Temporarily keep deferred non-empty semantics by publishing without advancing
+                    // revision until the final deferred book completes.
+                    put_library_snapshot_inner(state, space, backend, key, report, queue, false)
+                        .await?;
+                }
+            }
+            Err(error) => queue.failures.push((upload.label, error)),
+        }
+    }
     put_library_snapshot(state, space, backend, key, report, queue).await
 }
 
@@ -872,8 +1056,43 @@ async fn put_library_snapshot(
     report: ProgressReporter<'_>,
     queue: &LibraryQueue,
 ) -> Result<(), String> {
+    let may_advance_revision = queue.failures.is_empty()
+        && queue.pending_covers == 0
+        && queue.pending_ordinary == 0
+        && queue.deferred.is_empty();
+    put_library_snapshot_inner(
+        state,
+        space,
+        backend,
+        key,
+        report,
+        queue,
+        may_advance_revision,
+    )
+    .await
+}
+
+async fn put_library_snapshot_inner(
+    state: &AppState,
+    space: &SpaceState,
+    backend: &RemoteBackend,
+    key: &[u8; 32],
+    report: ProgressReporter<'_>,
+    queue: &LibraryQueue,
+    may_advance_revision: bool,
+) -> Result<(), String> {
     let mut published_assets = Vec::new();
+    let mut published_covers = Vec::new();
     for asset in &queue.assets {
+        if let Some(cover_hash) = asset.cover_hash.as_ref() {
+            if queue.uploaded.contains(cover_hash) {
+                published_covers.push(CoverAsset {
+                    book_hash: asset.book_hash.clone(),
+                    cover_hash: cover_hash.clone(),
+                    cover_bytes: asset.cover_bytes.unwrap_or(0),
+                });
+            }
+        }
         if !queue.uploaded.contains(&asset.book_hash) {
             continue;
         }
@@ -888,20 +1107,16 @@ async fn put_library_snapshot(
         }
         published_assets.push(asset);
     }
-    let ready = published_assets
-        .iter()
-        .map(|asset| asset.book_hash.clone())
-        .collect();
-    let published_records = records_with_ready_books(&queue.records, &ready);
     let snapshot = Snapshot {
         version: 1,
         space_id: space.id.clone(),
         device_id: state.device_id.clone(),
         devices: load_devices(state)?,
-        records: published_records.clone(),
-        assets: published_assets,
+        records: queue.records.clone(),
+        assets: published_assets.clone(),
+        cover_assets: published_covers,
     };
-    progress(report, "publishing", queue.done, queue.total, None);
+    progress(report, "publishing", queue.done, queue.total, None, None);
     backend
         .put(
             &format!(
@@ -911,8 +1126,23 @@ async fn put_library_snapshot(
             encrypt_document(&snapshot, key)?,
         )
         .await?;
-    if queue.failures.is_empty() && queue.deferred.is_empty() {
-        if let Some(revision) = uploaded_revision(&queue.records, &published_records) {
+    if may_advance_revision {
+        let mut ready: BTreeSet<String> = published_assets
+            .iter()
+            .map(|asset| asset.book_hash.clone())
+            .collect();
+        // Cloud placeholders owned by other devices should not pin this device's uploaded revision.
+        for record in &queue.records {
+            if live_book(record) {
+                if let Some(hash) = linked_book_hash(record) {
+                    if !queue.local_owned_hashes.contains(hash) {
+                        ready.insert(hash.to_owned());
+                    }
+                }
+            }
+        }
+        let ready_records = records_with_ready_books(&queue.records, &ready);
+        if let Some(revision) = uploaded_revision(&queue.records, &ready_records) {
             db::kv_set(
                 state,
                 "library_last_uploaded_revision",
@@ -970,9 +1200,10 @@ async fn synchronize_library_with_progress(
     };
     let backend = configured_backend(state)?;
     let key = space.key_bytes()?;
+    let fingerprint = backend_fingerprint(&settings_object(state)?);
     let mut queue = publish_library(state, &space, &backend, report).await?;
     let mut remote_failures = Vec::new();
-    progress(report, "discovering", 0, 0, None);
+    progress(report, "discovering", 0, 0, None, None);
     let mut devices: BTreeSet<String> = load_devices(state)?.into_iter().collect();
     devices.insert(state.device_id.clone());
     let mut visited = BTreeSet::new();
@@ -1003,50 +1234,151 @@ async fn synchronize_library_with_progress(
         }
         snapshots.push(snapshot);
     }
+    update_roster(state, &space, |known, _, _| {
+        known.extend(devices);
+        Ok(())
+    })?;
+
     // Preserve losing remote versions as well as the winning version.
     let records: Vec<_> = snapshots
         .iter()
         .flat_map(|s| s.records.iter().cloned())
         .collect();
-    let mut assets = BTreeMap::new();
+    let mut assets: BTreeMap<String, library_sync::Asset> = BTreeMap::new();
+    let mut covers: BTreeMap<String, CoverAsset> = BTreeMap::new();
     for snapshot in &snapshots {
+        for cover in &snapshot.cover_assets {
+            covers
+                .entry(cover.book_hash.clone())
+                .or_insert_with(|| cover.clone());
+        }
         for asset in &snapshot.assets {
+            if let Some(cover_hash) = &asset.cover_hash {
+                covers
+                    .entry(asset.book_hash.clone())
+                    .or_insert_with(|| CoverAsset {
+                        book_hash: asset.book_hash.clone(),
+                        cover_hash: cover_hash.clone(),
+                        cover_bytes: asset.cover_bytes.unwrap_or(0),
+                    });
+            }
             assets
                 .entry(asset.book_hash.clone())
+                .and_modify(|existing| {
+                    if existing.cover_hash.is_none() && asset.cover_hash.is_some() {
+                        existing.cover_hash = asset.cover_hash.clone();
+                        existing.cover_bytes = asset.cover_bytes;
+                    }
+                    if existing.book_bytes == 0 && asset.book_bytes > 0 {
+                        existing.book_bytes = asset.book_bytes;
+                    }
+                })
                 .or_insert_with(|| asset.clone());
         }
     }
+
+    // 1. Merge ALL metadata records FIRST so book titles, folders, reading progress and notes
+    // appear immediately on the bookshelf as placeholders before downloading book files.
+    let mut applied = 0;
+    if !records.is_empty() || !assets.is_empty() || !covers.is_empty() {
+        progress(report, "merging", 0, 0, None, None);
+        let mut initial_assets: Vec<library_sync::Asset> = assets.values().cloned().collect();
+        for cover in covers.values() {
+            if !assets.contains_key(&cover.book_hash) {
+                initial_assets.push(library_sync::Asset {
+                    book_hash: cover.book_hash.clone(),
+                    cover_hash: Some(cover.cover_hash.clone()),
+                    book_bytes: 0,
+                    cover_bytes: (cover.cover_bytes > 0).then_some(cover.cover_bytes),
+                });
+            }
+        }
+        let changed = library_sync::merge(state, &records, &initial_assets)?;
+        if changed > 0 {
+            applied += changed;
+            on_library();
+        }
+    }
+
+    // Only download covers and book files for books that are currently live on the bookshelf.
+    let live_books = library_sync::live_book_hashes(state)?;
     // Existing locally imported copies are reused rather than downloaded again.
     let local_hashes: BTreeSet<String> = library_sync::local_assets(state)?
         .into_iter()
         .flat_map(|(_, objects)| objects.into_iter().map(|(hash, _)| hash))
         .collect();
-    let mut ordered: Vec<_> = assets.values().cloned().collect();
-    ordered.sort_by(|left, right| {
+
+    let mut ordered_covers: Vec<_> = covers
+        .into_values()
+        .filter(|cover| live_books.contains(&cover.book_hash))
+        .collect();
+    ordered_covers.sort_by(|left, right| {
+        transfer_rank(left.cover_bytes)
+            .cmp(&transfer_rank(right.cover_bytes))
+            .then_with(|| left.book_hash.cmp(&right.book_hash))
+    });
+
+    let mut ordered_books: Vec<_> = assets
+        .into_values()
+        .filter(|asset| live_books.contains(&asset.book_hash))
+        .collect();
+    ordered_books.sort_by(|left, right| {
         transfer_rank(left.book_bytes)
             .cmp(&transfer_rank(right.book_bytes))
             .then_with(|| left.book_hash.cmp(&right.book_hash))
     });
-    let total =
-        ordered
-            .iter()
-            .map(|asset| {
-                usize::from(object_missing(state, &asset.book_hash, &local_hashes).unwrap_or(true))
-                    + usize::from(asset.cover_hash.as_ref().is_some_and(|hash| {
-                        object_missing(state, hash, &local_hashes).unwrap_or(true)
-                    }))
-            })
-            .sum();
-    progress(report, "downloading", 0, total, None);
+
+    let missing_cover_count = ordered_covers
+        .iter()
+        .filter(|cover| object_missing(state, &cover.cover_hash, &local_hashes).unwrap_or(true))
+        .count();
+    let missing_book_count = ordered_books
+        .iter()
+        .filter(|asset| object_missing(state, &asset.book_hash, &local_hashes).unwrap_or(true))
+        .count();
+    let total = missing_cover_count + missing_book_count;
+    progress(report, "downloading", 0, total, None, None);
     let mut done = 0;
-    let mut applied = 0;
-    for asset in &ordered {
+
+    // 2. Download missing covers first (tiny files) so placeholder cards get real covers quickly.
+    for cover in &ordered_covers {
+        let label = book_label(&records, &cover.book_hash, true);
+        if download_object(
+            state,
+            &backend,
+            &space,
+            &fingerprint,
+            &key,
+            &cover.cover_hash,
+            &cover.book_hash,
+            &label,
+            &local_hashes,
+            report,
+            &mut done,
+            total,
+            &mut remote_failures,
+        )
+        .await?
+        {
+            let changed =
+                library_sync::attach_cover_asset(state, &cover.book_hash, &cover.cover_hash)?;
+            if changed > 0 {
+                applied += changed;
+                on_library();
+            }
+        }
+    }
+
+    // 3. Download actual book files (smallest first), marking each book locally available as it completes.
+    for asset in &ordered_books {
         let label = book_label(&records, &asset.book_hash, false);
         if !download_object(
             state,
             &backend,
             &space,
+            &fingerprint,
             &key,
+            &asset.book_hash,
             &asset.book_hash,
             &label,
             &local_hashes,
@@ -1059,55 +1391,17 @@ async fn synchronize_library_with_progress(
         {
             continue;
         }
-        let mut merged_asset = asset.clone();
-        if let Some(cover_hash) = asset.cover_hash.clone() {
-            let label = book_label(&records, &asset.book_hash, true);
-            if !download_object(
-                state,
-                &backend,
-                &space,
-                &key,
-                &cover_hash,
-                &label,
-                &local_hashes,
-                report,
-                &mut done,
-                total,
-                &mut remote_failures,
-            )
-            .await?
-            {
-                merged_asset.cover_hash = None;
-                merged_asset.cover_bytes = None;
-            }
-        }
-        let changed = library_sync::merge(
+        let changed = library_sync::attach_book_asset(
             state,
-            &records_for_book(&records, &asset.book_hash),
-            &[merged_asset],
+            &asset.book_hash,
+            asset.cover_hash.as_deref(),
         )?;
         if changed > 0 {
             applied += changed;
             on_library();
         }
     }
-    update_roster(state, &space, |known, _, _| {
-        known.extend(devices);
-        Ok(())
-    })?;
-    let ready = local_ready_hashes(state, &local_hashes)?;
-    let safe_records = records_with_ready_books(&records, &ready);
-    if (queue.failures.is_empty() && remote_failures.is_empty())
-        || applied > 0
-        || !safe_records.is_empty()
-    {
-        progress(report, "merging", 0, 0, None);
-        // The next snapshot relays merged versions with their original clocks.
-        applied += library_sync::merge(state, &safe_records, &ordered)?;
-        if applied > 0 {
-            on_library();
-        }
-    }
+
     // Books of 100 MiB or more start only after the rest of this round is public.
     let deferred = upload_deferred_books(state, &space, &backend, &key, report, &mut queue).await;
     queue.failures.append(&mut remote_failures);
@@ -1135,36 +1429,17 @@ fn object_missing(
     Ok(!path.is_file() && !local_hashes.contains(hash))
 }
 
-fn local_ready_hashes(
-    state: &AppState,
-    local_hashes: &BTreeSet<String>,
-) -> Result<BTreeSet<String>, String> {
-    let mut ready = local_hashes.clone();
-    let root = library_sync::asset_path(state, &"0".repeat(64))
-        .ok()
-        .and_then(|path| path.parent().map(std::path::Path::to_path_buf));
-    if let Some(root) = root {
-        if let Ok(entries) = std::fs::read_dir(root) {
-            for entry in entries.flatten() {
-                let name = entry.file_name();
-                let Some(name) = name.to_str() else { continue };
-                if library_sync::valid_hash(name) && entry.path().is_file() {
-                    ready.insert(name.to_owned());
-                }
-            }
-        }
-    }
-    Ok(ready)
-}
-
 /// Returns true when the object is stored locally. A missing or failed object
 /// is recorded and does not stop the rest of the round.
+#[allow(clippy::too_many_arguments)]
 async fn download_object(
     state: &AppState,
     backend: &RemoteBackend,
     space: &SpaceState,
+    fingerprint: &str,
     key: &[u8; 32],
     hash: &str,
+    book_hash: &str,
     label: &str,
     local_hashes: &BTreeSet<String>,
     report: ProgressReporter<'_>,
@@ -1175,14 +1450,23 @@ async fn download_object(
     if !object_missing(state, hash, local_hashes)? {
         return Ok(true);
     }
-    progress(report, "downloading", *done, total, Some(label.to_owned()));
+    progress(
+        report,
+        "downloading",
+        *done,
+        total,
+        Some(label.to_owned()),
+        Some(book_hash.to_owned()),
+    );
     let path = format!("trusted/{}/library/objects/{hash}", space.id);
     match backend.get(&path).await {
         Ok(Some(encrypted)) => match decrypt_library_object(&encrypted, key) {
             Ok(bytes) => match library_sync::store_asset(state, hash, &bytes) {
                 Ok(()) => {
+                    let cache_key = format!("library-upload:{}:{fingerprint}:{hash}", space.id);
+                    let _ = db::kv_set(state, &cache_key, "1");
                     *done += 1;
-                    progress(report, "downloading", *done, total, None);
+                    progress(report, "downloading", *done, total, None, None);
                     Ok(true)
                 }
                 Err(error) => {
@@ -1225,16 +1509,8 @@ fn linked_book_hash(record: &library_sync::Record) -> Option<&str> {
     record.data.get(field).and_then(Value::as_str)
 }
 
-fn records_for_book(records: &[library_sync::Record], hash: &str) -> Vec<library_sync::Record> {
-    records
-        .iter()
-        .filter(|record| linked_book_hash(record) == Some(hash))
-        .cloned()
-        .collect()
-}
-
-/// Books whose file is not ready stay out of the snapshot, together with their
-/// live notes and progress. Tombstones and shelf/tag definitions still travel.
+/// Filter out live books whose file is not yet ready when advancing the uploaded
+/// revision cursor. Snapshots themselves always publish all metadata records first.
 fn records_with_ready_books(
     records: &[library_sync::Record],
     ready: &BTreeSet<String>,
@@ -2451,6 +2727,7 @@ mod tests {
                 completed: 1,
                 total: 2,
                 current_item: Some("Book".into()),
+                current_book_hash: None,
             },
             ..Default::default()
         };
@@ -2792,7 +3069,14 @@ mod tests {
             .unwrap()
             .current_item
             .is_some());
-        assert!(db::list_books(&phone).unwrap().is_empty());
+        let placeholder_books = db::list_books(&phone).unwrap();
+        assert_eq!(placeholder_books.len(), 1);
+        assert_eq!(placeholder_books[0].title, "Book");
+        assert!(!placeholder_books[0].is_available_locally);
+        assert_eq!(
+            db::book_cover(&phone, &placeholder_books[0].id).unwrap(),
+            b"cover bytes"
+        );
         documents.lock().unwrap().insert(object_path, ciphertext);
         reports.lock().unwrap().clear();
         assert!(
@@ -2801,13 +3085,25 @@ mod tests {
                 .unwrap()
                 > 0
         );
+        let phases: Vec<_> = reports
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|p| p.phase.clone())
+            .collect();
+        let merge_at = phases.iter().position(|phase| phase == "merging").unwrap();
+        let download_at = phases
+            .iter()
+            .position(|phase| phase == "downloading")
+            .unwrap();
+        assert!(merge_at < download_at, "{phases:?}");
         assert!(reports
             .lock()
             .unwrap()
             .iter()
             .any(|p| p.phase == "downloading" && p.completed == p.total && p.total > 0));
-        assert_eq!(reports.lock().unwrap().last().unwrap().phase, "merging");
         let phone_book = db::list_books(&phone).unwrap().remove(0);
+        assert!(phone_book.is_available_locally);
         assert_eq!(
             db::book_bytes(&phone, &phone_book.id).unwrap(),
             b"private book content"
@@ -3072,12 +3368,30 @@ mod tests {
 
         synchronize_library(&phone).await.unwrap();
         let phone_books = db::list_books(&phone).unwrap();
-        assert_eq!(phone_books.len(), 1);
-        assert_eq!(phone_books[0].title, "Small");
+        assert_eq!(phone_books.len(), 2);
+        let phone_small = phone_books
+            .iter()
+            .find(|book| book.title == "Small")
+            .unwrap();
+        let phone_large = phone_books
+            .iter()
+            .find(|book| book.title == "Large")
+            .unwrap();
+        assert!(phone_small.is_available_locally);
+        assert!(!phone_large.is_available_locally);
         assert_eq!(
-            db::book_bytes(&phone, &phone_books[0].id).unwrap(),
+            db::book_bytes(&phone, &phone_small.id).unwrap(),
             b"small-book-content"
         );
+        // Phone's placeholder book must not trigger a false missing-file error on subsequent syncs.
+        synchronize_library(&phone).await.unwrap();
+        assert_eq!(library_sync::pending_count(&phone).unwrap(), 0);
+        let (wait_msg, trigger_sync) = download_book_file(&phone, &phone_large.id)
+            .await
+            .err()
+            .unwrap();
+        assert!(wait_msg.contains("仍在从其他设备上传"), "{wait_msg}");
+        assert!(trigger_sync);
 
         *blocked.lock().unwrap() = String::new();
         synchronize_library(&desktop).await.unwrap();
@@ -3095,6 +3409,7 @@ mod tests {
             .into_iter()
             .find(|book| book.title == "Large")
             .unwrap();
+        assert!(large_book.is_available_locally);
         assert_eq!(db::book_bytes(&phone, &large_book.id).unwrap(), large_bytes);
     }
 
@@ -3102,6 +3417,8 @@ mod tests {
         ObjectUpload {
             size,
             hash: hash.into(),
+            book_hash: hash.into(),
+            is_cover: false,
             path: std::path::PathBuf::new(),
             cache_key: String::new(),
             label: hash.into(),
@@ -3128,7 +3445,7 @@ mod tests {
         #[derive(Default)]
         struct Trace {
             order: Vec<String>,
-            first_snapshot: Option<Vec<u8>>,
+            snapshots: Vec<Vec<u8>>,
         }
         type Traces = Arc<Mutex<Trace>>;
         async fn read(
@@ -3148,8 +3465,8 @@ mod tests {
             body: Bytes,
         ) -> StatusCode {
             let mut trace = trace.lock().unwrap();
-            if path.ends_with(".json") && trace.first_snapshot.is_none() {
-                trace.first_snapshot = Some(body.to_vec());
+            if path.ends_with(".json") {
+                trace.snapshots.push(body.to_vec());
             }
             trace.order.push(path.clone());
             drop(trace);
@@ -3203,31 +3520,164 @@ mod tests {
         synchronize_library(&desktop).await.unwrap();
 
         let trace = trace.lock().unwrap();
+        let snapshot_positions: Vec<_> = trace
+            .order
+            .iter()
+            .enumerate()
+            .filter_map(|(index, path)| path.ends_with(".json").then_some(index))
+            .collect();
         let small_at = trace
             .order
             .iter()
             .position(|path| path.ends_with(&small.sha256))
-            .unwrap();
-        let snapshot_at = trace
-            .order
-            .iter()
-            .position(|path| path.ends_with(".json"))
             .unwrap();
         let large_at = trace
             .order
             .iter()
             .position(|path| path.ends_with(&large.sha256))
             .unwrap();
-        assert!(small_at < snapshot_at && snapshot_at < large_at);
-        let snapshot: Snapshot = decrypt_document(
-            trace.first_snapshot.as_ref().unwrap(),
-            &space.key_bytes().unwrap(),
+        // Metadata snapshot goes first (before any book file), then small book + snapshot, then huge book.
+        assert!(snapshot_positions.len() >= 3, "{snapshot_positions:?}");
+        assert!(snapshot_positions[0] < small_at);
+        assert!(small_at < snapshot_positions[1]);
+        assert!(snapshot_positions[1] < large_at);
+
+        let initial_snapshot: Snapshot =
+            decrypt_document(&trace.snapshots[0], &space.key_bytes().unwrap()).unwrap();
+        let initial_records = serde_json::to_string(&initial_snapshot.records).unwrap();
+        assert!(initial_records.contains(&small.sha256));
+        assert!(initial_records.contains(&large.sha256));
+        assert!(initial_snapshot.assets.is_empty());
+
+        let mid_snapshot: Snapshot =
+            decrypt_document(&trace.snapshots[1], &space.key_bytes().unwrap()).unwrap();
+        assert!(mid_snapshot
+            .assets
+            .iter()
+            .any(|asset| asset.book_hash == small.sha256));
+        assert!(mid_snapshot
+            .assets
+            .iter()
+            .all(|asset| asset.book_hash != large.sha256));
+        assert_eq!(library_sync::pending_count(&desktop).unwrap(), 0);
+    }
+
+    #[tokio::test]
+    async fn receiver_shows_placeholders_and_covers_before_downloading_book_files() {
+        type Documents = Arc<Mutex<HashMap<String, Vec<u8>>>>;
+        type BlockedGet = Arc<Mutex<String>>;
+        async fn read(
+            AxumState((documents, blocked_get)): AxumState<(Documents, BlockedGet)>,
+            Path(path): Path<String>,
+        ) -> Result<Vec<u8>, StatusCode> {
+            let blocked = blocked_get.lock().unwrap().clone();
+            if !blocked.is_empty() && path.ends_with(&blocked) {
+                return Err(StatusCode::INTERNAL_SERVER_ERROR);
+            }
+            documents
+                .lock()
+                .unwrap()
+                .get(&path)
+                .cloned()
+                .ok_or(StatusCode::NOT_FOUND)
+        }
+        async fn write(
+            AxumState((documents, _)): AxumState<(Documents, BlockedGet)>,
+            Path(path): Path<String>,
+            body: Bytes,
+        ) -> StatusCode {
+            documents.lock().unwrap().insert(path, body.to_vec());
+            StatusCode::NO_CONTENT
+        }
+
+        let documents: Documents = Arc::new(Mutex::new(HashMap::new()));
+        let blocked_get: BlockedGet = Arc::new(Mutex::new(String::new()));
+        let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .await
+            .unwrap();
+        let address = listener.local_addr().unwrap();
+        let router = Router::new()
+            .route("/{*path}", get(read).put(write))
+            .with_state((documents.clone(), blocked_get.clone()));
+        tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+        let desktop = state("placeholder-desktop");
+        let phone = state("placeholder-phone");
+        let endpoint = format!("http://{address}");
+        save_settings(
+            &desktop,
+            serde_json::json!({
+                "syncBackend": "webdav",
+                "syncEndpoint": endpoint,
+                "syncLibrary": true
+            }),
         )
         .unwrap();
-        let published = serde_json::to_string(&snapshot).unwrap();
-        assert!(published.contains(&small.sha256));
-        assert!(!published.contains(&large.sha256));
-        assert_eq!(library_sync::pending_count(&desktop).unwrap(), 0);
+        let space = ensure_space(&desktop).unwrap();
+        let devices = serde_json::to_string(&[&desktop.device_id, &phone.device_id]).unwrap();
+        db::kv_set(&desktop, DEVICES_KEY, &devices).unwrap();
+        db::kv_set(&phone, SPACE_KEY, &serde_json::to_string(&space).unwrap()).unwrap();
+        db::kv_set(&phone, DEVICES_KEY, &devices).unwrap();
+        save_settings(
+            &phone,
+            serde_json::json!({
+                "syncBackend": "webdav",
+                "syncEndpoint": endpoint,
+                "syncLibrary": true
+            }),
+        )
+        .unwrap();
+
+        let imported = db::import_book(
+            &desktop,
+            "novel.txt",
+            b"full-novel-contents",
+            "三体",
+            Some("刘慈欣"),
+            "text/plain",
+            Some(b"fake-cover-png-bytes"),
+        )
+        .unwrap();
+        synchronize_library(&desktop).await.unwrap();
+
+        // Block downloading the actual book file while allowing snapshot and cover download.
+        *blocked_get.lock().unwrap() = imported.sha256.clone();
+        let observed_states = Mutex::new(Vec::<(String, bool, bool)>::new());
+        let on_library = || {
+            let books = db::list_books(&phone).unwrap();
+            if let Some(book) = books.first() {
+                observed_states.lock().unwrap().push((
+                    book.title.clone(),
+                    book.is_available_locally,
+                    book.cover_path.is_some(),
+                ));
+            }
+        };
+        let err = synchronize_library_with_progress(&phone, &|_| {}, &on_library)
+            .await
+            .unwrap_err();
+        assert!(err.contains("三体"), "{err}");
+
+        let states = observed_states.lock().unwrap().clone();
+        // First notification: book title appears immediately as placeholder before cover/file download.
+        assert_eq!(states[0], ("三体".into(), false, false));
+        // Second notification: cover attaches to placeholder even though book file download failed.
+        assert!(states.contains(&("三体".into(), false, true)), "{states:?}");
+
+        let placeholder = db::list_books(&phone).unwrap().remove(0);
+        assert_eq!(placeholder.title, "三体");
+        assert!(!placeholder.is_available_locally);
+        assert!(placeholder.cover_path.is_some());
+
+        // Now unblock and trigger on-demand download for this specific book.
+        *blocked_get.lock().unwrap() = String::new();
+        let (downloaded, changed) = download_book_file(&phone, &placeholder.id).await.unwrap();
+        assert!(changed);
+        assert!(downloaded.is_available_locally);
+        assert_eq!(
+            db::book_bytes(&phone, &downloaded.id).unwrap(),
+            b"full-novel-contents"
+        );
     }
 
     #[test]

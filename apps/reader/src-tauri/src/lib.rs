@@ -602,6 +602,16 @@ async fn settings_sync_now(
 }
 
 #[tauri::command]
+async fn sync_download_book(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    runtime: State<'_, trusted_sync::SyncRuntime>,
+    id: String,
+) -> Result<db::Book, String> {
+    trusted_sync::download_book(&app, &state, &runtime, &id).await
+}
+
+#[tauri::command]
 fn library_history(
     state: State<AppState>,
     before_id: Option<i64>,
@@ -811,6 +821,7 @@ pub fn run() {
             library_history,
             library_history_restore,
             settings_sync_now,
+            sync_download_book,
             settings_recovery_export,
             settings_recovery_import,
             library_backup_export,
