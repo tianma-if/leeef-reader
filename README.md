@@ -50,9 +50,9 @@
 <a id="reading"></a>
 ## 1. Reading Experience
 
-- Finger-following slide page turns on mobile, animated paging on desktop, plus continuous scrolling.
-- Built-in reading fonts (Noto Serif SC, Noto Sans SC, LXGW WenKai, Zhuque Fangsong, Literata) and Simplified / Traditional Chinese conversion; Chinese TXT auto-detects encoding and chapters.
-- Supports EPUB, PDF, TXT, MOBI, AZW3, and FB2.
+- **Ultra-smooth page turning**: Powered by GPU compositing and native iOS/Android rendering, supporting interruptible rapid swipes and chapter preloading for stutter-free reading—with finger-following slide turns on mobile, animated paging on desktop, plus continuous scrolling.
+- **Typography & Chinese text**: Built-in reading fonts (Noto Serif SC, Noto Sans SC, LXGW WenKai, Zhuque Fangsong, Literata) and Simplified / Traditional Chinese conversion; Chinese TXT auto-detects encoding and chapters.
+- **Broad format support**: Supports EPUB, PDF, TXT, MOBI, AZW3, and FB2.
 
 <a id="sync"></a>
 ## 2. Private-Cloud Multi-Device Sync
