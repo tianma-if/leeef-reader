@@ -3,7 +3,7 @@
     <img src="assets/brand/leeef-reader-logo.png" alt="Leeef Reader logo" width="48" align="absmiddle" /> Leeef Reader
   </h1>
   <p>
-    <b>Open-source, cross-platform ebook reader focused on reading experience, multi-device sync, and AI integration.</b>
+    <b>Open-source, cross-platform ebook reader with private-cloud E2EE sync and native MCP—turning your library into an AI-accessible knowledge base.</b>
   </p>
   <p>
     <a href="https://github.com/tianma-if/leeef-reader/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/leeef-reader?style=social" alt="GitHub Stars" /></a>
@@ -19,8 +19,8 @@
   <p>
     <a href="#downloads">📥 Downloads</a> &nbsp;|&nbsp;
     <a href="#reading">📖 Reading Experience</a> &nbsp;|&nbsp;
-    <a href="#sync">🔄 Multi-Device Sync</a> &nbsp;|&nbsp;
-    <a href="#ai">🤖 AI Integration</a> &nbsp;|&nbsp;
+    <a href="#sync">☁️ Private-Cloud Sync</a> &nbsp;|&nbsp;
+    <a href="#ai">🔌 MCP &amp; AI</a> &nbsp;|&nbsp;
     <a href="#setup">⚡ Quick Setup</a> &nbsp;|&nbsp;
     <a href="#developer-guide">🛠️ Developer Guide</a> &nbsp;|&nbsp;
     <a href="#community">💬 Community</a>
@@ -55,14 +55,20 @@
 - Supports EPUB, PDF, TXT, MOBI, AZW3, and FB2.
 
 <a id="sync"></a>
-## 2. Multi-Device Sync for Books & Excerpts
+## 2. Private-Cloud Multi-Device Sync
 
 - **Own-cloud sync**: Connect your own S3-compatible bucket or WebDAV server for end-to-end encrypted sync of books, progress, and highlights.
 - **LAN pairing**: Pair desktop and mobile over local Wi-Fi to transfer settings without typing keys on mobile ([docs](docs/trusted-device-sync.md)).
 - **EdgeEver sync**: Auto-sync highlights and notes by book and chapter to [EdgeEver](https://github.com/tianma-if/edgeever) without overwriting your own notes ([docs](docs/edgeever-excerpt-sync.md)).
 
+<p align="center">
+  <img src="assets/example/sync-edgeever-notes.png" alt="Example of Leeef Reader highlights auto-synced to EdgeEver, organized by book and chapter with a document outline" width="820" />
+  <br />
+  <sub>Example: Highlights and notes auto-synced from Leeef Reader to EdgeEver by book and chapter</sub>
+</p>
+
 <a id="ai"></a>
-## 3. AI Integration
+## 3. Native MCP & AI
 
 - **Built-in MCP**: Enabled automatically on desktop—copy the connection config from Settings to connect Claude Code, Codex, Antigravity, and other agents to manage your bookshelves, bulk-import books, and read your library metadata, book text, and highlights on demand as a personal external knowledge base (mutations require confirmation; can be disabled anytime).
 - **Bring-your-own model**: Configure any OpenAI-compatible model once on desktop (auto-synced to mobile after pairing) for cross-book Q&A and in-reader passage explanation, translation, and summarization.

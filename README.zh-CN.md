@@ -3,7 +3,7 @@
     <img src="assets/brand/leeef-reader-logo.png" alt="Leeef Reader Logo" width="48" align="absmiddle" /> Leeef Reader
   </h1>
   <p>
-    <b>开源跨平台电子书阅读器，专注阅读体验、多端同步与 AI 接入。</b>
+    <b>开源跨平台电子书阅读器：私有云端到端多端同步，原生 MCP 让你的书库成为外部 AI 可管理、可检索的知识库。</b>
   </p>
   <p>
     <a href="https://github.com/tianma-if/leeef-reader/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/leeef-reader?style=social" alt="GitHub Stars" /></a>
@@ -19,8 +19,8 @@
   <p>
     <a href="#downloads">📥 客户端下载</a> &nbsp;|&nbsp;
     <a href="#reading">📖 阅读体验</a> &nbsp;|&nbsp;
-    <a href="#sync">🔄 多端同步</a> &nbsp;|&nbsp;
-    <a href="#ai">🤖 AI 接入</a> &nbsp;|&nbsp;
+    <a href="#sync">☁️ 私有云同步</a> &nbsp;|&nbsp;
+    <a href="#ai">🔌 MCP 与 AI</a> &nbsp;|&nbsp;
     <a href="#setup">⚡ 快速配置</a> &nbsp;|&nbsp;
     <a href="#developer-guide">🛠️ 开发者指南</a> &nbsp;|&nbsp;
     <a href="#community">💬 社区与反馈</a>
@@ -55,14 +55,20 @@
 - 支持 EPUB、PDF、TXT、MOBI、AZW3、FB2。
 
 <a id="sync"></a>
-## 2. 书籍与书摘的多端同步
+## 2. 私有云多端同步
 
 - **自有云同步**：接入自己的 S3 兼容存储或 WebDAV，端到端加密同步书籍、进度与书摘。
 - **局域网配对**：同一 Wi-Fi 下电脑与手机一键配对同步配置，无需在手机重复填写密钥（[说明](docs/trusted-device-sync.md)）。
 - **EdgeEver 同步**：将高亮与批注按书、按章自动同步至 [EdgeEver](https://github.com/tianma-if/edgeever)，不覆盖你的手写正文（[说明](docs/edgeever-excerpt-sync.md)）。
 
+<p align="center">
+  <img src="assets/example/sync-edgeever-notes.png" alt="Leeef Reader 同步至 EdgeEver 的书摘示例：按书建档、按章节自动分组并生成目录大纲" width="820" />
+  <br />
+  <sub>示例：高亮与批注按书、按章自动同步至 EdgeEver，并生成章节大纲</sub>
+</p>
+
 <a id="ai"></a>
-## 3. AI 接入
+## 3. 原生 MCP 与 AI
 
 - **内置 MCP**：桌面端默认自动开启，设置中一键复制连接配置即可接入 Claude Code、Codex、Antigravity 等 Agent，既能代管书架与批量导入/整理书籍，也能按需读取书架书籍信息、正文与书摘，将整座个人书库变成 AI Agent 的外部知识库（改库前需确认，可随时停用）。
 - **自带模型**：在桌面端接入任意 OpenAI 兼容模型（配对后自动同步至手机），全端支持跨书问答，以及阅读时划词解释、翻译与总结。
