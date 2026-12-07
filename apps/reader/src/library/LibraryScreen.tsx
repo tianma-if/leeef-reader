@@ -726,6 +726,32 @@ export function LibraryScreen({ showAiShortcut = false, onOpen, onOpenNotes, onN
   const displayedBooks = activeShelf ? (folderContent?.books ?? []) : rootContent.books
   const isFilteredView = activeShelf ? Boolean(folderContent?.isFiltered) : rootContent.isFiltered
   const canDragMerge = !selecting && !isFilteredView && !busy
+  const shelfSummary = useMemo(() => {
+    if (isFilteredView) {
+      const parts: string[] = []
+      if (displayedFolders.length > 0) parts.push(`${displayedFolders.length} 个目录`)
+      parts.push(`${displayedBooks.length} 本书`)
+      return `匹配 ${parts.join(' · ')}`
+    }
+    if (activeShelf) {
+      const childFolderCount = folderContent?.childFolderCount ?? 0
+      const totalInFolder = folderContent?.totalInFolder ?? 0
+      return `${childFolderCount > 0 ? `${childFolderCount} 个子目录 · ` : ''}${totalInFolder} 本书`
+    }
+    const parts: string[] = []
+    if (books.length > 0) parts.push(`${books.length} 本藏书`)
+    if (shelves.length > 0) parts.push(`${shelves.length} 个目录`)
+    return parts.join(' · ')
+  }, [
+    isFilteredView,
+    displayedFolders.length,
+    displayedBooks.length,
+    activeShelf,
+    folderContent?.childFolderCount,
+    folderContent?.totalInFolder,
+    books.length,
+    shelves.length,
+  ])
 
   const selectedInAnyShelf = useMemo(() => {
     if (activeShelf) return selected.size > 0
@@ -1402,12 +1428,12 @@ export function LibraryScreen({ showAiShortcut = false, onOpen, onOpenNotes, onN
         >
           <header
             data-tauri-drag-region={macDesktop ? '' : undefined}
-            className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5 md:flex-nowrap"
+            className="flex flex-wrap items-center gap-x-3 gap-y-2.5 md:flex-nowrap md:gap-x-3.5"
           >
             {activeShelf ? (
               <div
                 data-tauri-drag-region={macDesktop ? '' : undefined}
-                className="flex min-w-0 items-center gap-1 md:flex-1"
+                className="flex min-w-0 flex-1 items-center gap-1 md:flex-initial"
               >
                 <Button
                   type="button"
@@ -1452,53 +1478,28 @@ export function LibraryScreen({ showAiShortcut = false, onOpen, onOpenNotes, onN
                       <span className="shrink-0 text-muted-foreground/50">/</span>
                     </Fragment>
                   ))}
-                  <div
+                  <h1
                     data-tauri-drag-region={macDesktop ? '' : undefined}
-                    className="flex min-w-0 items-baseline gap-2"
+                    className="font-heading truncate text-lg font-semibold tracking-tight md:text-xl"
+                    title={activeShelf.name}
                   >
-                    <h1
-                      data-tauri-drag-region={macDesktop ? '' : undefined}
-                      className="font-heading truncate text-lg font-semibold tracking-tight md:text-xl"
-                      title={activeShelf.name}
-                    >
-                      {activeShelf.name}
-                    </h1>
-                    <span
-                      data-tauri-drag-region={macDesktop ? '' : undefined}
-                      className="shrink-0 text-xs text-muted-foreground tabular-nums"
-                    >
-                      {(folderContent?.childFolderCount ?? 0) > 0
-                        ? `${folderContent?.childFolderCount} 个子目录 · `
-                        : ''}
-                      {folderContent?.totalInFolder ?? 0} 本书
-                    </span>
-                  </div>
+                    {activeShelf.name}
+                  </h1>
                 </nav>
               </div>
             ) : (
-              <div
+              <h1
                 data-tauri-drag-region={macDesktop ? '' : undefined}
-                className="flex min-w-0 items-baseline gap-2 md:flex-1"
+                className="font-heading shrink-0 text-xl font-semibold tracking-tight md:text-[1.375rem]"
               >
-                <h1
-                  data-tauri-drag-region={macDesktop ? '' : undefined}
-                  className="font-heading shrink-0 text-xl font-semibold tracking-tight md:text-[1.375rem]"
-                >
-                  书架
-                </h1>
-                {books.length > 0 || shelves.length > 0 ? (
-                  <span
-                    data-tauri-drag-region={macDesktop ? '' : undefined}
-                    className="truncate text-xs text-muted-foreground tabular-nums"
-                  >
-                    {books.length} 本藏书
-                    {shelves.length > 0 ? ` · ${shelves.length} 个目录` : ''}
-                  </span>
-                ) : null}
-              </div>
+                书架
+              </h1>
             )}
 
-            <div className="order-last flex w-full min-w-0 items-center gap-1.5 md:order-0 md:w-52 lg:w-72">
+            <div
+              data-tauri-drag-region={macDesktop ? '' : undefined}
+              className="order-last flex w-full min-w-0 items-center gap-1.5 md:order-0 md:w-60 md:min-w-44 lg:w-72 xl:w-80"
+            >
               <div className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground/80" />
                 <Input
@@ -1542,7 +1543,7 @@ export function LibraryScreen({ showAiShortcut = false, onOpen, onOpenNotes, onN
               </Button>
             </div>
 
-            <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+            <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
               <ToggleGroup
                 type="single"
                 variant="outline"
@@ -1733,58 +1734,69 @@ export function LibraryScreen({ showAiShortcut = false, onOpen, onOpenNotes, onN
       </div>
 
       <div className="mx-auto max-w-7xl px-5 pt-4 pb-10 md:px-8 md:pt-5">
-        {syncBanner ? (
-          <section
-            role="status"
-            aria-live="polite"
-            className="mb-4 flex flex-col gap-2 rounded-xl border border-border/70 bg-card/85 px-3.5 py-2.5 shadow-2xs"
-          >
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                  {syncBanner.mode === 'syncing' ? (
-                    <RefreshCw className="size-3.5 animate-spin" />
-                  ) : (
-                    <CloudDownload className="size-3.5" />
-                  )}
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-medium text-foreground">
-                    {syncBanner.title}
-                  </p>
-                  {syncBanner.detail ? (
-                    <p className="truncate text-[11px] text-muted-foreground">
+        {!isLoading &&
+        !isRootEmpty &&
+        ((!isFolderEmpty && !isNoMatches && Boolean(shelfSummary)) || Boolean(syncBanner)) ? (
+          <div className="-mt-2 mb-1.5 flex h-4 items-center justify-between gap-3 px-0.5 text-[11px] leading-none text-muted-foreground md:-mt-3">
+            {!isFolderEmpty && !isNoMatches && shelfSummary ? (
+              <p className="shrink-0 text-muted-foreground/75 tabular-nums select-none">
+                {shelfSummary}
+              </p>
+            ) : (
+              <span />
+            )}
+
+            {syncBanner ? (
+              <div
+                role="status"
+                aria-live="polite"
+                title={
+                  syncBanner.detail ? `${syncBanner.title} · ${syncBanner.detail}` : syncBanner.title
+                }
+                className="ml-auto flex min-w-0 items-center gap-1.5"
+              >
+                {syncBanner.mode === 'syncing' ? (
+                  <RefreshCw className="size-3 shrink-0 animate-spin text-primary" />
+                ) : (
+                  <CloudDownload className="size-3 shrink-0 text-muted-foreground/80" />
+                )}
+                <span className="truncate">
+                  {syncBanner.title}
+                  {syncBanner.detail && syncBanner.mode === 'syncing' ? (
+                    <span className="hidden text-muted-foreground/70 sm:inline">
+                      {' · '}
                       {syncBanner.detail}
-                    </p>
+                    </span>
                   ) : null}
-                </div>
-              </div>
-              {syncBanner.mode === 'pending' && canManualSync ? (
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="outline"
-                  className="shrink-0"
-                  disabled={triggeringSync || Boolean(syncStatus?.running)}
-                  onClick={() => void handleTriggerSync()}
-                >
-                  <RefreshCw className={`size-3 ${triggeringSync ? 'animate-spin' : ''}`} />
-                  立即同步
-                </Button>
-              ) : syncBanner.percent !== null ? (
-                <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
-                  {syncBanner.percent}%
                 </span>
-              ) : null}
-            </div>
-            {syncBanner.percent !== null ? (
-              <Progress
-                value={syncBanner.percent}
-                aria-label={syncBanner.title}
-                className="h-1"
-              />
+                {syncBanner.percent !== null ? (
+                  <>
+                    <Progress
+                      value={syncBanner.percent}
+                      aria-label={syncBanner.title}
+                      className="h-1 w-14 shrink-0 sm:w-20"
+                    />
+                    <span className="shrink-0 font-mono tabular-nums">
+                      {syncBanner.percent}%
+                    </span>
+                  </>
+                ) : null}
+                {syncBanner.mode === 'pending' && canManualSync ? (
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    className="h-4 shrink-0 gap-1 rounded-full px-1.5 text-[11px] leading-none text-primary hover:bg-primary/10 hover:text-primary"
+                    disabled={triggeringSync || Boolean(syncStatus?.running)}
+                    onClick={() => void handleTriggerSync()}
+                  >
+                    <RefreshCw className={`size-2.5 ${triggeringSync ? 'animate-spin' : ''}`} />
+                    立即同步
+                  </Button>
+                ) : null}
+              </div>
             ) : null}
-          </section>
+          </div>
         ) : null}
 
         {busy && importProgress.total > 0 ? (
