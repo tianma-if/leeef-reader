@@ -121,8 +121,8 @@ describe('bookCss', () => {
     expect(charcoalCss).toContain('color-scheme: dark')
 
     const sageCss = bookCss({ theme: 'sage' })
-    expect(sageCss).toContain('#d6dbbd')
-    expect(sageCss).toContain('#232815')
+    expect(sageCss).toContain('#e6f0e8')
+    expect(sageCss).toContain('#233027')
     expect(sageCss).toContain('color-scheme: light')
   })
 })

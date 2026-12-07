@@ -80,7 +80,6 @@ import {
   resolvePageMargin,
   resolveParagraphSpacing,
   resolveThemeName,
-  themeOf,
   type ThemeName,
 } from '../reader/bookStyles'
 import { mountReadingFont } from '../reader/fontLoader'
@@ -171,85 +170,6 @@ function ThemeSwatchDot({ themeKey }: { themeKey: ThemeName }) {
       )}
       style={{ backgroundColor: swatch.bg }}
     />
-  )
-}
-
-function ReadingPreview({
-  value,
-  onReset,
-}: {
-  value: Settings
-  onReset: () => void
-}) {
-  const themeKey = resolveThemeName(value.theme)
-  const palette = themeOf(value)
-  const font = resolveFont(value.fontFamily)
-  const fontSize = value.fontSize ?? DEFAULT_FONT_SIZE
-  const fontWeight = resolveFontWeight(value.fontWeight)
-  const lineHeight = value.lineHeight ?? DEFAULT_LINE_HEIGHT
-  const paragraphSpacing = resolveParagraphSpacing(value.paragraphSpacing)
-  const pageMargin = resolvePageMargin(value.pageMargin)
-  const isTraditional = value.chinese === 'traditional'
-  const customized =
-    themeKey !== 'paper' ||
-    (value.fontFamily ?? DEFAULT_FONT_FAMILY) !== DEFAULT_FONT_FAMILY ||
-    fontSize !== DEFAULT_FONT_SIZE ||
-    fontWeight !== DEFAULT_FONT_WEIGHT ||
-    Math.abs(lineHeight - DEFAULT_LINE_HEIGHT) > 1e-6 ||
-    Math.abs(paragraphSpacing - DEFAULT_PARAGRAPH_SPACING) > 1e-6 ||
-    pageMargin !== DEFAULT_PAGE_MARGIN
-
-  const sampleParagraphs = isTraditional
-    ? [
-        '讀書之法，在循序而漸進，熟讀而精思。字求其訓，句索其旨，未得乎前，則不敢求其後。',
-        '心既在此，則眼口必專，久而自然與紙墨相安。',
-      ]
-    : [
-        '读书之法，在循序而渐进，熟读而精思。字求其训，句索其旨，未得乎前，则不敢求其后。',
-        '心既在此，则眼口必专，久而自然与纸墨相安。',
-      ]
-
-  return (
-    <div
-      className="overflow-hidden rounded-xl border border-border/80 transition-colors"
-      style={{ backgroundColor: palette.bg, color: palette.fg }}
-    >
-      <div
-        className="flex items-center justify-between gap-2 border-b px-4 py-2 text-[11px]"
-        style={{ borderColor: `color-mix(in srgb, ${palette.fg} 10%, transparent)` }}
-      >
-        <span className="truncate opacity-60">
-          预览 · {palette.name} · {font.label} · {fontSize}px / {lineHeight.toFixed(2)}
-        </span>
-        {customized && (
-          <button
-            type="button"
-            onClick={onReset}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[11px] opacity-65 transition-opacity hover:opacity-100"
-          >
-            <RotateCcw className="size-3" />
-            恢复默认
-          </button>
-        )}
-      </div>
-      <div className="py-3.5" style={{ paddingInline: `${pageMargin}%` }}>
-        {sampleParagraphs.map((paragraph, index) => (
-          <p
-            key={index}
-            className="transition-[font-size,line-height,margin-bottom] duration-150"
-            style={{
-              fontFamily: font.family ? `"${font.family}", ${font.stack}` : font.stack,
-              fontSize: `${fontSize}px`,
-              fontWeight,
-              lineHeight,
-              marginBottom: index === sampleParagraphs.length - 1 ? 0 : `${paragraphSpacing}em`,
-            }}
-          >
-            {paragraph}
-          </p>
-        ))}
-      </div>
-    </div>
   )
 }
 
@@ -434,6 +354,14 @@ export function SettingsScreen({
   }
 
   const currentReadingTheme = resolveThemeName(value.theme)
+  const readingCustomized =
+    currentReadingTheme !== 'paper' ||
+    (value.fontFamily ?? DEFAULT_FONT_FAMILY) !== DEFAULT_FONT_FAMILY ||
+    (value.fontSize ?? DEFAULT_FONT_SIZE) !== DEFAULT_FONT_SIZE ||
+    resolvedWeight !== DEFAULT_FONT_WEIGHT ||
+    Math.abs((value.lineHeight ?? DEFAULT_LINE_HEIGHT) - DEFAULT_LINE_HEIGHT) > 1e-6 ||
+    Math.abs(resolveParagraphSpacing(value.paragraphSpacing) - DEFAULT_PARAGRAPH_SPACING) > 1e-6 ||
+    resolvePageMargin(value.pageMargin) !== DEFAULT_PAGE_MARGIN
   const aiConfigured = hasAiCredentials(value)
   const edgeEverConfigured = Boolean(
     value.edgeEverEnabled && value.edgeEverEndpoint?.trim() && value.edgeEverToken?.trim(),
@@ -452,24 +380,35 @@ export function SettingsScreen({
       case 'reading':
         return (
           <div className="grid gap-6">
-            <ReadingPreview
-              value={value}
-              onReset={() => {
-                rememberReadingTheme('paper')
-                setAppTheme('light')
-                patchInstant({
-                  theme: 'paper',
-                  fontFamily: DEFAULT_FONT_FAMILY,
-                  fontSize: DEFAULT_FONT_SIZE,
-                  fontWeight: DEFAULT_FONT_WEIGHT,
-                  lineHeight: DEFAULT_LINE_HEIGHT,
-                  paragraphSpacing: DEFAULT_PARAGRAPH_SPACING,
-                  pageMargin: DEFAULT_PAGE_MARGIN,
-                })
-              }}
-            />
-
-            <SettingGroup title="外观">
+            <SettingGroup
+              title="外观"
+              action={
+                readingCustomized ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="h-6 px-1.5 text-xs font-normal text-muted-foreground hover:text-foreground"
+                    onClick={() => {
+                      rememberReadingTheme('paper')
+                      setAppTheme('light')
+                      patchInstant({
+                        theme: 'paper',
+                        fontFamily: DEFAULT_FONT_FAMILY,
+                        fontSize: DEFAULT_FONT_SIZE,
+                        fontWeight: DEFAULT_FONT_WEIGHT,
+                        lineHeight: DEFAULT_LINE_HEIGHT,
+                        paragraphSpacing: DEFAULT_PARAGRAPH_SPACING,
+                        pageMargin: DEFAULT_PAGE_MARGIN,
+                      })
+                    }}
+                  >
+                    <RotateCcw className="size-3" />
+                    恢复默认
+                  </Button>
+                ) : undefined
+              }
+            >
               <SettingRow title="外观模式" icon={<SunMoon />}>
                 <SettingSegmented
                   ariaLabel="应用外观"

@@ -6,7 +6,7 @@ export const THEMES = {
   paper: { fg: '#292b29', bg: '#fbf8f1', name: '纸张', dark: false },
   snow: { fg: '#1f2328', bg: '#ffffff', name: '素白', dark: false },
   sepia: { fg: '#5b4636', bg: '#f4ecd8', name: '护眼', dark: false },
-  sage: { fg: '#232815', bg: '#d6dbbd', name: '豆沙绿', dark: false },
+  sage: { fg: '#233027', bg: '#e6f0e8', name: '豆沙绿', dark: false },
   mist: { fg: '#263238', bg: '#eceff1', name: '冷灰', dark: false },
   blush: { fg: '#3f2c2c', bg: '#f7eceb', name: '浅樱', dark: false },
   charcoal: { fg: '#cfd4dc', bg: '#25272a', name: '深灰', dark: true },
