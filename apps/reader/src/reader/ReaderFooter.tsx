@@ -868,12 +868,12 @@ export const ReaderFooter = memo(function ReaderFooter({
       className={cn(
         'reader-footer reader-chrome-surface absolute z-12 transition-[opacity,transform] duration-200 ease-out',
         mobile
-          ? 'inset-x-0 bottom-0 rounded-t-2xl border-t pb-[max(env(safe-area-inset-bottom,0px),0px)] shadow-[0_-8px_30px_-12px_rgba(20,16,10,0.18)]'
+          ? 'inset-x-0 bottom-0 rounded-t-3xl border-t pb-[max(env(safe-area-inset-bottom,0px),0px)] shadow-[0_-10px_32px_-12px_rgba(20,16,10,0.2),inset_0_1px_0_rgba(255,255,255,0.22)]'
           : cn(
-              'left-1/2 max-h-[calc(100dvh-2.75rem)] w-[min(36rem,calc(100%-0.75rem))] -translate-x-1/2 overflow-y-auto border shadow-[0_16px_42px_-12px_rgba(20,16,10,0.28)] sm:bottom-4 sm:w-[min(36rem,calc(100%-2.5rem))]',
+              'left-1/2 max-h-[calc(100dvh-2.75rem)] w-[min(36rem,calc(100%-0.75rem))] -translate-x-1/2 overflow-y-auto border shadow-[0_18px_46px_-12px_rgba(20,16,10,0.28),inset_0_1px_0_rgba(255,255,255,0.22)] sm:bottom-4 sm:w-[min(36rem,calc(100%-2.5rem))]',
               microHeight ? 'bottom-1 rounded-xl' : 'bottom-2 rounded-2xl',
             ),
-        !visible && 'is-hidden pointer-events-none translate-y-2 opacity-0',
+        !visible && 'is-hidden pointer-events-none translate-y-2 scale-[0.985] opacity-0',
       )}
       onMouseEnter={!mobile ? onKeepVisible : undefined}
       onMouseLeave={

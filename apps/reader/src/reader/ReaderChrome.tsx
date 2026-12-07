@@ -65,7 +65,7 @@ const ReaderHeaderBar = memo(function ReaderHeaderBar({
     <header
       data-tauri-drag-region={macDesktop ? '' : undefined}
       className={cn(
-        'reader-chrome-surface absolute inset-x-0 top-0 z-12 flex items-center gap-1.5 border-b px-3 pt-[max(env(safe-area-inset-top,0px),0.45rem)] pb-2 transition-[opacity,transform] duration-200 ease-out',
+        'reader-chrome-surface absolute inset-x-0 top-0 z-12 flex items-center gap-1.5 border-b px-3 pt-[max(env(safe-area-inset-top,0px),0.45rem)] pb-2 shadow-[0_6px_22px_-12px_rgba(20,16,10,0.18),inset_0_-1px_0_rgba(255,255,255,0.16)] transition-[opacity,transform] duration-200 ease-out',
         narrowWidth && 'gap-1 px-2',
         macDesktop && 'pl-[4.75rem]',
         !visible && 'is-hidden pointer-events-none -translate-y-2 opacity-0',

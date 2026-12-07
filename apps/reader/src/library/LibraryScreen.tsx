@@ -1381,10 +1381,11 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
         </div>
       ) : null}
 
-      <div
-        data-tauri-drag-region={macDesktop ? '' : undefined}
-        className="z-30 shrink-0 border-b border-border/70 bg-gradient-to-b from-card/80 to-background/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] backdrop-blur-md dark:from-card/75 dark:to-background/85 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
-      >
+      <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto">
+        <div
+          data-tauri-drag-region={macDesktop ? '' : undefined}
+          className="sticky top-0 z-30 border-b border-black/[0.06] bg-background/72 shadow-[0_1px_12px_-4px_rgba(20,24,36,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/[0.08] dark:bg-background/68 dark:shadow-[0_1px_16px_-4px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)]"
+        >
         <div
           data-tauri-drag-region={macDesktop ? '' : undefined}
           className="mx-auto flex min-h-[58px] max-w-7xl flex-col justify-center px-5 py-2.5 md:px-8 md:py-3"
@@ -1491,7 +1492,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
               <div className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground/80" />
                 <Input
-                  className="h-8.5 rounded-full border-border/60 bg-card/85 pr-8 pl-8.5 text-sm shadow-2xs"
+                  className="h-8.5 rounded-full border-black/[0.07] bg-card/75 pr-8 pl-8.5 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_1px_2px_rgba(20,24,36,0.03)] backdrop-blur-sm dark:border-white/[0.1] dark:bg-card/65 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder={
@@ -1514,7 +1515,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                 type="button"
                 size="icon"
                 variant={filtersOpen || filtersActive ? 'secondary' : 'outline'}
-                className="relative size-8.5 shrink-0 rounded-full border-border/60 bg-card/85 shadow-2xs"
+                className="relative size-8.5 shrink-0 rounded-full border-black/[0.07] bg-card/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_1px_2px_rgba(20,24,36,0.03)] backdrop-blur-sm dark:border-white/[0.1] dark:bg-card/65 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
                 aria-expanded={filtersOpen}
                 aria-controls="library-filters"
                 title="排序与阅读状态"
@@ -1635,7 +1636,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
           {filtersOpen ? (
             <div
               id="library-filters"
-              className="mt-2.5 flex flex-wrap items-center gap-2.5 rounded-xl border border-border/60 bg-card/80 px-3.5 py-2 shadow-2xs"
+              className="mt-2.5 flex flex-wrap items-center gap-2.5 rounded-2xl border border-black/[0.06] bg-card/75 px-3.5 py-2 shadow-[0_6px_20px_-8px_rgba(20,24,36,0.12),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-md dark:border-white/[0.08] dark:bg-card/70 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
             >
               <div className="flex items-center gap-1.5">
                 <span className="text-xs text-muted-foreground">排序</span>
@@ -1694,8 +1695,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
         </div>
       </div>
 
-      <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto max-w-7xl px-5 pt-4 pb-10 md:px-8 md:pt-5">
+      <div className="mx-auto max-w-7xl px-5 pt-4 pb-24 md:px-8 md:pt-5 md:pb-10">
         {syncBanner ? (
           <section
             role="status"
@@ -1966,10 +1966,10 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                       canDragMerge ? (event) => handleBookPointerDown(book, event) : undefined
                     }
                     onDragStart={canDragMerge ? (event) => event.preventDefault() : undefined}
-                    className={`relative overflow-hidden rounded-[6px] shadow-[0_4px_12px_-4px_rgba(30,24,16,0.18),0_1px_3px_rgba(30,24,16,0.08)] transition-shadow duration-150 ease-out group-data-[scrolling=true]/library:transition-none dark:shadow-[0_6px_16px_-6px_rgba(0,0,0,0.45)] ${
+                    className={`relative overflow-hidden rounded-[6px] shadow-[0_4px_12px_-4px_rgba(30,24,16,0.18),0_1px_3px_rgba(30,24,16,0.08)] transition-[transform,box-shadow] duration-200 ease-out group-data-[scrolling=true]/library:transition-none dark:shadow-[0_6px_16px_-6px_rgba(0,0,0,0.45)] ${
                       isMergeTarget || (selecting && isSelected)
                         ? 'ring-[2.5px] ring-primary ring-offset-2 ring-offset-background'
-                        : 'ring-1 ring-black/8 group-data-[scrolling=false]/library:group-hover:shadow-[0_6px_16px_-6px_rgba(30,24,16,0.24),0_2px_6px_-2px_rgba(30,24,16,0.12)] group-data-[scrolling=false]/library:group-hover:ring-2 group-data-[scrolling=false]/library:group-hover:ring-primary/35 dark:ring-white/10 dark:group-data-[scrolling=false]/library:group-hover:ring-primary/45'
+                        : 'ring-1 ring-black/8 group-data-[scrolling=false]/library:group-hover:-translate-y-0.5 group-data-[scrolling=false]/library:group-hover:shadow-[0_10px_22px_-8px_rgba(30,24,16,0.26),0_2px_6px_-2px_rgba(30,24,16,0.12)] group-data-[scrolling=false]/library:group-hover:ring-2 group-data-[scrolling=false]/library:group-hover:ring-primary/35 dark:ring-white/10 dark:group-data-[scrolling=false]/library:group-hover:ring-primary/45'
                     }`}
                   >
                     <button
@@ -2259,7 +2259,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
 
       {/* Floating Batch Actions Bar */}
       {selecting ? (
-        <div className="sticky bottom-3 z-30 mt-6 flex flex-wrap items-center gap-2.5 rounded-xl border border-border bg-card/95 px-4 py-2.5 shadow-lg">
+        <div className="sticky bottom-[5.25rem] z-[32] mt-6 flex flex-wrap items-center gap-2.5 rounded-2xl border border-white/75 bg-card/80 px-4 py-2.5 shadow-[0_14px_34px_-10px_rgba(20,24,36,0.22),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/12 dark:bg-card/75 dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.1)] md:bottom-4">
           <span className="text-sm font-medium">已选 {selected.size} 本书</span>
           <Button
             type="button"

@@ -64,7 +64,7 @@ export function AiScreen({ onNavigateToSettings }: AiScreenProps) {
       <main
         aria-busy="true"
         aria-label="正在加载 AI 助手"
-        className="mx-auto max-w-3xl space-y-5 px-5 pt-5 pb-6 md:px-8"
+        className="mx-auto max-w-3xl space-y-5 px-5 pt-5 pb-24 md:px-8 md:pb-6"
       >
         <Skeleton className="h-8 w-28 rounded-lg bg-muted/70" />
         <Skeleton className="h-32 w-full rounded-2xl bg-muted/50" />
@@ -129,7 +129,7 @@ function AiChat({ settings }: { settings: Settings }) {
   }
 
   return (
-    <main className="mx-auto flex h-full max-w-3xl flex-col px-5 pt-4 pb-5 md:px-8 md:pt-5">
+    <main className="mx-auto flex h-full max-w-3xl flex-col px-5 pt-4 pb-24 md:px-8 md:pt-5 md:pb-5">
       <header className="mb-4 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <span className="grid size-8 place-items-center rounded-full bg-primary/12 text-primary">
@@ -273,7 +273,7 @@ function AiChat({ settings }: { settings: Settings }) {
       </div>
 
       <form
-        className="rounded-2xl border border-border/60 bg-card/90 p-2 shadow-sm transition-all focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/15"
+        className="rounded-2xl border border-black/[0.07] bg-card/85 p-2 shadow-[0_8px_24px_-12px_rgba(20,24,36,0.14),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-md transition-all focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/15 dark:border-white/[0.1] dark:bg-card/80 dark:shadow-[0_10px_28px_-12px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.06)]"
         onSubmit={(event) => {
           event.preventDefault()
           submit(input)

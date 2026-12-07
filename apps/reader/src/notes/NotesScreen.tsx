@@ -503,7 +503,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
       <main aria-busy="true" aria-label="正在加载书摘" className="min-h-full">
         <div
           data-tauri-drag-region={macDesktop ? '' : undefined}
-          className="sticky top-0 z-30 border-b border-border/45 bg-background/80 backdrop-blur-md"
+          className="sticky top-0 z-30 border-b border-black/[0.06] bg-background/72 shadow-[0_1px_12px_-4px_rgba(20,24,36,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/[0.08] dark:bg-background/68 dark:shadow-[0_1px_16px_-4px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)]"
         >
           <div
             data-tauri-drag-region={macDesktop ? '' : undefined}
@@ -517,7 +517,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
             </h1>
           </div>
         </div>
-        <div className="mx-auto max-w-5xl px-4 pt-4 pb-10 md:px-8">
+        <div className="mx-auto max-w-5xl px-4 pt-4 pb-24 md:px-8 md:pb-10">
           <div className="grid gap-4 md:grid-cols-[240px_minmax(0,1fr)]">
             <div className="hidden space-y-2.5 md:block" aria-hidden="true">
               {Array.from({ length: 6 }, (_, index) => (
@@ -543,7 +543,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
       <main className="flex min-h-full flex-col">
         <div
           data-tauri-drag-region={macDesktop ? '' : undefined}
-          className="sticky top-0 z-30 border-b border-border/45 bg-background/80 backdrop-blur-md"
+          className="sticky top-0 z-30 border-b border-black/[0.06] bg-background/72 shadow-[0_1px_12px_-4px_rgba(20,24,36,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/[0.08] dark:bg-background/68 dark:shadow-[0_1px_16px_-4px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)]"
         >
           <div
             data-tauri-drag-region={macDesktop ? '' : undefined}
@@ -1027,7 +1027,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
       {/* Mobile Book List Landing View */}
       {showingMobileBookList ? (
         <div className="min-w-0 flex-1">
-          <div className="sticky top-0 z-30 border-b border-border/45 bg-background/80 backdrop-blur-md">
+          <div className="sticky top-0 z-30 border-b border-black/[0.06] bg-background/72 shadow-[0_1px_12px_-4px_rgba(20,24,36,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/[0.08] dark:bg-background/68 dark:shadow-[0_1px_16px_-4px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)]">
             <div className="mx-auto max-w-3xl space-y-2.5 px-4 py-2.5">
               <header className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-baseline gap-2">
@@ -1064,7 +1064,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
             </div>
           </div>
 
-          <div className="mx-auto max-w-3xl px-4 pt-3.5 pb-12">
+          <div className="mx-auto max-w-3xl px-4 pt-3.5 pb-24">
 
             {normalizedQuery ? (
               mobileSearchBooks.length === 0 && documents.length === 0 ? (
@@ -1142,7 +1142,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
         <div ref={desktopContentRef} className="min-w-0 flex-1 md:overflow-y-auto">
           <div
             data-tauri-drag-region={macDesktop ? '' : undefined}
-            className="sticky top-0 z-30 border-b border-border/45 bg-background/80 backdrop-blur-md"
+            className="sticky top-0 z-30 border-b border-black/[0.06] bg-background/72 shadow-[0_1px_12px_-4px_rgba(20,24,36,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/[0.08] dark:bg-background/68 dark:shadow-[0_1px_16px_-4px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)]"
           >
             <div
               data-tauri-drag-region={macDesktop ? '' : undefined}
@@ -1396,7 +1396,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
             </div>
           </div>
 
-          <div className="mx-auto max-w-3xl px-4 pt-4 pb-12 md:px-8 md:pt-5">
+          <div className="mx-auto max-w-3xl px-4 pt-4 pb-24 md:px-8 md:pt-5 md:pb-12">
 
             {/* Excerpt List */}
             {documents.length === 0 ? (

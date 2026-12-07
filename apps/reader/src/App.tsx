@@ -227,12 +227,16 @@ function App() {
           onClose={closeReader}
         />
       ) : (
-        <div className="flex h-full min-h-0 flex-col bg-background md:flex-row">
+        <div className="relative flex h-full min-h-0 flex-col bg-background md:flex-row">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-[25] h-20 bg-gradient-to-t from-background/60 via-background/18 to-transparent md:hidden"
+          />
           <nav
             aria-label="主导航"
             data-tauri-drag-region={macDesktop ? '' : undefined}
             className={cn(
-              'order-2 flex border-t border-sidebar-border/75 bg-sidebar/80 px-1.5 py-1 text-sidebar-foreground backdrop-blur-xl md:order-0 md:w-[76px] md:flex-col md:gap-1.5 md:border-t-0 md:border-r md:bg-sidebar/75 md:px-2 md:pb-3 md:shadow-[inset_-1px_0_0_rgba(255,255,255,0.5)] dark:md:shadow-[inset_-1px_0_0_rgba(255,255,255,0.04)]',
+              'absolute inset-x-3 bottom-3 z-[35] mx-auto flex max-w-md items-center gap-1 rounded-[26px] border border-white/75 bg-card/74 p-1.5 text-sidebar-foreground shadow-[0_14px_34px_-10px_rgba(20,24,36,0.22),0_2px_10px_-2px_rgba(20,24,36,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/12 dark:bg-card/70 dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.12)] md:static md:inset-auto md:z-auto md:mx-0 md:w-[76px] md:max-w-none md:flex-col md:items-stretch md:gap-1.5 md:rounded-none md:border-0 md:border-r md:border-sidebar-border/65 md:bg-sidebar/80 md:p-0 md:px-2 md:pb-3 md:shadow-[inset_-1px_0_0_rgba(255,255,255,0.65)] md:backdrop-blur-xl dark:md:border-white/[0.07] dark:md:bg-sidebar/75 dark:md:shadow-[inset_-1px_0_0_rgba(255,255,255,0.04)]',
               macDesktop ? 'md:pt-11' : 'md:pt-4',
             )}
           >
@@ -246,10 +250,10 @@ function App() {
                   variant="ghost"
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'relative h-auto flex-1 flex-col gap-1 rounded-xl py-2 transition-all duration-150 md:flex-none md:py-2.5',
+                    'relative h-auto flex-1 flex-col gap-0.5 rounded-[20px] py-1.5 transition-all duration-200 active:scale-[0.96] md:flex-none md:gap-1 md:rounded-2xl md:py-2.5',
                     active
-                      ? 'bg-card/90 text-primary font-medium shadow-xs ring-1 ring-white/75 hover:bg-card/95 hover:text-primary dark:bg-card/85 dark:ring-white/10'
-                      : 'text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground',
+                      ? 'bg-primary/11 text-primary font-medium shadow-[0_2px_8px_-2px_rgba(20,24,36,0.12),inset_0_1px_0_rgba(255,255,255,0.85)] ring-1 ring-primary/14 hover:bg-primary/14 hover:text-primary md:bg-card/90 md:shadow-[0_4px_14px_-4px_rgba(20,24,36,0.14),inset_0_1px_0_rgba(255,255,255,0.9)] md:ring-white/80 dark:bg-white/11 dark:text-foreground dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] dark:ring-white/12 dark:hover:bg-white/14 dark:md:bg-card/88 dark:md:text-primary dark:md:ring-white/12'
+                      : 'text-muted-foreground/90 hover:bg-foreground/[0.05] hover:text-foreground md:hover:bg-sidebar-accent/70 md:hover:text-sidebar-foreground',
                   )}
                   onClick={() => {
                     if (item.id === 'settings') setSettingsSection(undefined)
@@ -257,8 +261,15 @@ function App() {
                     setTab(item.id)
                   }}
                 >
-                  <Icon className={cn('size-[18px]', active && 'stroke-[2.1]')} />
-                  <span className="text-[11px] leading-none">{item.label}</span>
+                  <Icon
+                    className={cn(
+                      'size-[18px] transition-transform duration-200',
+                      active && 'scale-[1.06] stroke-[2.15]',
+                    )}
+                  />
+                  <span className="text-[10.5px] leading-none tracking-tight md:text-[11px]">
+                    {item.label}
+                  </span>
                 </Button>
               )
             })}

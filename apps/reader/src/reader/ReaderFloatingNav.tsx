@@ -50,7 +50,7 @@ export function ReaderFloatingNav({
       role="navigation"
       aria-label={label}
     >
-      <div className="reader-chrome-surface flex items-center gap-0.5 rounded-full border p-1 shadow-lg">
+      <div className="reader-chrome-surface flex items-center gap-0.5 rounded-full border p-1 shadow-[0_14px_34px_-10px_rgba(20,16,10,0.26),inset_0_1px_0_rgba(255,255,255,0.24)]">
         <Button
           type="button"
           variant="ghost"
@@ -79,7 +79,7 @@ export function ReaderFloatingNav({
           <ChevronRight className={stepIconClass} />
         </Button>
       </div>
-      <div className="reader-chrome-surface flex items-center rounded-full border p-1 shadow-lg">
+      <div className="reader-chrome-surface flex items-center rounded-full border p-1 shadow-[0_14px_34px_-10px_rgba(20,16,10,0.26),inset_0_1px_0_rgba(255,255,255,0.24)]">
         <Button
           type="button"
           variant="ghost"

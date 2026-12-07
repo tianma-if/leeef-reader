@@ -132,7 +132,7 @@ export function StatsScreen({ onOpenBook }: Props = {}) {
   ]
 
   return (
-    <main className="mx-auto max-w-4xl px-5 pt-4 pb-10 md:px-8 md:pt-5">
+    <main className="mx-auto max-w-4xl px-5 pt-4 pb-24 md:px-8 md:pt-5 md:pb-10">
       <header className="mb-7 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-heading text-2xl font-semibold tracking-tight md:text-[1.75rem]">

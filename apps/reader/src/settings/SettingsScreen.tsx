@@ -1082,8 +1082,8 @@ export function SettingsScreen({
   }
 
   const unsavedBar = dirty ? (
-    <div className="pointer-events-none sticky bottom-4 z-20 pt-2">
-      <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-2.5 shadow-sm">
+    <div className="pointer-events-none sticky bottom-[5.25rem] z-20 pt-2 md:bottom-4">
+      <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/75 bg-card/82 px-4 py-2.5 shadow-[0_12px_30px_-10px_rgba(20,24,36,0.18),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/12 dark:bg-card/78 dark:shadow-[0_14px_36px_-10px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.1)]">
         <div className="flex items-center gap-2 text-xs text-foreground">
           <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
           <span>有未保存的配置更改</span>
@@ -1167,71 +1167,73 @@ export function SettingsScreen({
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
-      <header className="flex h-13 shrink-0 items-center gap-2 border-b border-border/80 bg-card px-4">
-        {activeMobileMeta ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="返回设置"
-            onClick={() => setMobileSection(null)}
-            className="-ml-1.5 text-muted-foreground hover:text-foreground"
-          >
-            <ChevronLeft className="size-4.5" />
-          </Button>
-        ) : null}
-        <h1 className="flex min-w-0 items-center gap-2 text-sm font-medium text-foreground">
-          <MobileHeaderIcon className="size-4 shrink-0 text-foreground" />
-          <span className="truncate">{activeMobileMeta ? activeMobileMeta.label : '设置'}</span>
-        </h1>
-      </header>
+      <main className="relative min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+        <header className="sticky top-0 z-20 flex h-13 items-center gap-2 border-b border-black/[0.06] bg-background/72 px-4 shadow-[0_1px_12px_-4px_rgba(20,24,36,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/[0.08] dark:bg-background/68 dark:shadow-[0_1px_16px_-4px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)]">
+          {activeMobileMeta ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="返回设置"
+              onClick={() => setMobileSection(null)}
+              className="-ml-1.5 text-muted-foreground hover:text-foreground"
+            >
+              <ChevronLeft className="size-4.5" />
+            </Button>
+          ) : null}
+          <h1 className="flex min-w-0 items-center gap-2 text-sm font-medium text-foreground">
+            <MobileHeaderIcon className="size-4 shrink-0 text-foreground" />
+            <span className="truncate">{activeMobileMeta ? activeMobileMeta.label : '设置'}</span>
+          </h1>
+        </header>
 
-      <main className="relative min-h-0 flex-1 overflow-y-auto px-4 py-4 [scrollbar-gutter:stable]">
-        {mobileSection === null ? (
-          <nav
-            aria-label="设置分类"
-            className="divide-y divide-border/45 overflow-hidden rounded-xl border border-border/80 bg-card"
-          >
-            {SECTIONS.map((item) => {
-              const Icon = item.icon
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setSection(item.id)
-                    setMobileSection(item.id)
-                  }}
-                  className="flex w-full cursor-pointer items-center justify-between gap-4 px-4 py-3.5 text-left transition-colors hover:bg-muted/40"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="relative flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/80">
-                      <Icon className="size-4" />
-                      {item.id === 'sync' && syncDot && (
-                        <span
-                          className={cn(
-                            'absolute top-1 right-1 size-1.5 rounded-full ring-2 ring-card',
-                            syncDot,
-                          )}
-                          aria-hidden="true"
-                        />
-                      )}
+        <div className="px-4 pt-4 pb-24">
+          {mobileSection === null ? (
+            <nav
+              aria-label="设置分类"
+              className="divide-y divide-border/45 overflow-hidden rounded-2xl border border-border/75 bg-card/90 shadow-2xs"
+            >
+              {SECTIONS.map((item) => {
+                const Icon = item.icon
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setSection(item.id)
+                      setMobileSection(item.id)
+                    }}
+                    className="flex w-full cursor-pointer items-center justify-between gap-4 px-4 py-3.5 text-left transition-colors hover:bg-muted/40"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="relative flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/80">
+                        <Icon className="size-4" />
+                        {item.id === 'sync' && syncDot && (
+                          <span
+                            className={cn(
+                              'absolute top-1 right-1 size-1.5 rounded-full ring-2 ring-card',
+                              syncDot,
+                            )}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </div>
+                      <span className="truncate text-[13px] font-normal leading-5 text-foreground">
+                        {item.label}
+                      </span>
                     </div>
-                    <span className="truncate text-[13px] font-normal leading-5 text-foreground">
-                      {item.label}
-                    </span>
-                  </div>
-                  <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
-                </button>
-              )
-            })}
-          </nav>
-        ) : (
-          <>
-            <div className="pb-20">{renderSectionContent(mobileSection)}</div>
-            {unsavedBar}
-          </>
-        )}
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
+                  </button>
+                )
+              })}
+            </nav>
+          ) : (
+            <>
+              <div className="pb-14">{renderSectionContent(mobileSection)}</div>
+              {unsavedBar}
+            </>
+          )}
+        </div>
       </main>
     </div>
   )

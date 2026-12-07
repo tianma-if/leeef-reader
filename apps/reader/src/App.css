@@ -17,10 +17,10 @@
 
 .reader-chrome-surface {
   color: var(--reader-fg, var(--foreground));
-  background: color-mix(in srgb, var(--reader-bg, var(--background)) 84%, transparent);
-  border-color: color-mix(in srgb, var(--reader-fg, var(--foreground)) 11%, transparent);
-  backdrop-filter: blur(18px) saturate(1.15);
-  -webkit-backdrop-filter: blur(18px) saturate(1.15);
+  background: color-mix(in srgb, var(--reader-bg, var(--background)) 76%, transparent);
+  border-color: color-mix(in srgb, var(--reader-fg, var(--foreground)) 12%, transparent);
+  backdrop-filter: blur(22px) saturate(1.45);
+  -webkit-backdrop-filter: blur(22px) saturate(1.45);
 }
 
 /* Avoid keeping GPU backdrop-filter passes alive over the reader while chrome is hidden. */

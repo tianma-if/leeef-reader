@@ -160,7 +160,7 @@ export function SelectionPopup({
   return (
     <div
       ref={popupRef}
-      className="fixed z-30 grid w-[min(21.5rem,calc(100vw-1rem))] gap-1.5 rounded-2xl border border-border/60 bg-popover/95 p-2 text-popover-foreground shadow-[0_16px_44px_-12px_rgba(20,16,10,0.28)] backdrop-blur-xl"
+      className="fixed z-30 grid w-[min(21.5rem,calc(100vw-1rem))] gap-1.5 rounded-2xl border border-white/65 bg-popover/82 p-2 text-popover-foreground shadow-[0_18px_48px_-12px_rgba(20,24,36,0.28),0_2px_8px_-2px_rgba(20,24,36,0.08),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/12 dark:bg-popover/80 dark:shadow-[0_20px_52px_-12px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.1)]"
       aria-label={editor ? '书摘批注' : '选中文字操作'}
       onMouseDown={(event) => {
         if ((event.target as Element).closest('button')) event.preventDefault()
