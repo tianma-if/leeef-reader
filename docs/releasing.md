@@ -11,7 +11,7 @@
 - 以上一个正式 Release 为基线审计变更，并使用中英文说明公开的用户可感知变化；构建、签名和公证细节留在 Actions 或关联 Issue。
 - 先创建 Draft Release，在 Draft 内准备并核验 macOS、Windows 与 Android 资产，资产齐全后立即公开，不得停下来询问确认。Release 的 `published` 事件只审计已有资产；审计失败会尝试把 Release 恢复为 Draft。
 - 正式发版默认交付 Google Play production（`completed`），并将 iOS 构建上传 App Store Connect、关联正式版本、提交审核，设置为审核通过后自动发布。internal、draft、TestFlight 测试分发和移动端真机回归均不是项目强制前置条件。平台自身的构建处理、资料与审核要求仍适用。
-- Windows 在没有可信 Authenticode 证书时按预览版交付。安装包可以未签名，但必须带 Tauri Updater 签名、`SHA256SUMS-windows.txt`，并通过资产审计。公开说明必须写明 SmartScreen 可能拦截，不得宣称发布者签名。新增平台需选择 minor 或 major。
+- Windows 在没有可信 Authenticode 证书时按预览版交付。安装包可以未签名，但必须带 Tauri Updater 签名、`SHA256SUMS-windows.txt`，并通过资产审计。无需在每次 Release 公开说明中重复写 SmartScreen 拦截提示（README 已统一说明），但不得宣称发布者签名。新增平台需选择 minor 或 major。
 
 ## 标准发布命令
 
@@ -129,7 +129,7 @@ gh secret set TAURI_SIGNING_PRIVATE_KEY \
 
 Windows 使用 `windows-2022` Runner，从正式 Tag 构建 NSIS 安装器。`tauri.windows.conf.json` 自动覆盖打包目标，不改变 macOS 的 DMG/App 配置。当前覆盖 x64，不宣称提供 ARM64 原生包。CI 会在 Windows 上运行前端测试、Rust 库测试和不带 Authenticode 的 NSIS 构建；CI 包不上传正式 Release。
 
-当前没有可购买的可信 Authenticode 证书，做法与 EdgeEver 的 Windows 预览版相同：安装包和主程序不做发布者签名，SmartScreen、杀毒软件或组织策略可能提示风险或阻止安装。这是预览阶段的预期现象。公开说明必须要求只从 `tianma-if/leeef-reader` 的官方 Release 下载，并不得建议用户关闭系统安全控制。
+当前没有可购买的可信 Authenticode 证书，做法与 EdgeEver 的 Windows 预览版相同：安装包和主程序不做发布者签名，SmartScreen、杀毒软件或组织策略可能提示风险或阻止安装。这是预览阶段的预期现象，已在 README 中统一说明；无需在每次 Release 公开说明中重复附加该提示，但仍不得宣称发布者签名或建议用户关闭系统安全控制。
 
 更新通道不依赖未签名文件。Tauri Updater 使用已经配置在 `macos-distribution` 的固定私钥为安装包生成 `.sig`，公钥内置在客户端。`finalize` 用这把公钥验证签名，并核对 `SHA256SUMS-windows.txt` 与安装包字节一致后，才把 `windows-x86_64` 写入 `latest.json`。签名缺失、公钥不匹配或校验和不一致时，Release 保持 Draft。不要新生成这把私钥。
 
