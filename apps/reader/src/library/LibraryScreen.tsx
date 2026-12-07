@@ -132,6 +132,10 @@ type Props = {
 
 const ACCEPT = '.epub,.txt,.mobi,.azw3,.fb2,.pdf,application/epub+zip,text/plain,application/pdf'
 const ROOT_SHELF_VALUE = '__root__'
+const DESKTOP_SHELF_GRID_CLASS =
+  'grid grid-cols-1 gap-x-6 gap-y-7 min-[240px]:grid-cols-[repeat(auto-fill,164px)]'
+const MOBILE_SHELF_GRID_CLASS =
+  'grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-x-4 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(116px,1fr))] sm:gap-x-5 sm:gap-y-6'
 
 type ViewMode = 'grid' | 'list'
 
@@ -237,6 +241,7 @@ export function LibraryScreen({ showAiShortcut = false, onOpen, onOpenNotes, onN
 
   const desktop = !isMobile()
   const macDesktop = isMacOS()
+  const shelfGridClass = desktop ? DESKTOP_SHELF_GRID_CLASS : MOBILE_SHELF_GRID_CLASS
 
   const validShelfIds = useMemo(() => new Set(shelves.map((shelf) => shelf.id)), [shelves])
   const shelfNameById = useMemo(
@@ -1820,7 +1825,7 @@ export function LibraryScreen({ showAiShortcut = false, onOpen, onOpenNotes, onN
           <ul
             aria-busy="true"
             aria-label="正在加载书架"
-            className="grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-x-4 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(112px,1fr))] sm:gap-x-5 sm:gap-y-6 md:grid-cols-[repeat(auto-fill,minmax(116px,1fr))]"
+            className={shelfGridClass}
           >
             {Array.from({ length: 14 }, (_, index) => (
               <li key={index} aria-hidden="true">
@@ -1947,7 +1952,7 @@ export function LibraryScreen({ showAiShortcut = false, onOpen, onOpenNotes, onN
         </div>
       ) : viewMode === 'grid' ? (
         /* Unified Cover & Folder Grid Layout */
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-x-4 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(112px,1fr))] sm:gap-x-5 sm:gap-y-6 md:grid-cols-[repeat(auto-fill,minmax(116px,1fr))]">
+        <ul className={shelfGridClass}>
           {displayedFolders.map((folder) => (
             <ShelfFolderGridCard
               key={folder.shelf.id}

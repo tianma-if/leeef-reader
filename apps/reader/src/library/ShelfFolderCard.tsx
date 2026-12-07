@@ -111,16 +111,18 @@ function ShelfMenuItems({
 function FolderThumbnailGrid({
   folder,
   compact = false,
+  desktop = false,
 }: {
   folder: FolderSummary
   compact?: boolean
+  desktop?: boolean
 }) {
   if (folder.previewBooks.length === 0) {
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-muted-foreground/65">
-        <Folder className={compact ? 'size-5 stroke-[1.6]' : 'size-9 stroke-[1.35]'} />
+        <Folder className={compact ? 'size-5 stroke-[1.6]' : 'size-10 stroke-[1.35]'} />
         {!compact ? (
-          <span className="text-[11px] font-medium">
+          <span className="text-xs font-medium">
             {folder.childFolderCount > 0 ? `${folder.childFolderCount} 个子目录` : '空目录'}
           </span>
         ) : null}
@@ -131,7 +133,7 @@ function FolderThumbnailGrid({
   return (
     <div
       className={`grid h-full w-full grid-cols-2 grid-rows-2 ${
-        compact ? 'gap-0.5 p-0.5' : 'gap-1.5 p-2'
+        compact ? 'gap-0.5 p-0.5' : desktop ? 'gap-2 p-2.5' : 'gap-1.5 p-2'
       }`}
     >
       {Array.from({ length: 4 }, (_, index) => {
@@ -140,7 +142,7 @@ function FolderThumbnailGrid({
           <div
             key={preview.id}
             className={`overflow-hidden bg-muted shadow-2xs ring-1 ring-black/6 dark:ring-white/10 ${
-              compact ? 'rounded-[2px]' : 'rounded-[3px]'
+              compact ? 'rounded-[2px]' : desktop ? 'rounded-[4px]' : 'rounded-[3px]'
             }`}
           >
             <CoverImage book={preview} compact />
@@ -150,7 +152,7 @@ function FolderThumbnailGrid({
             key={index}
             aria-hidden="true"
             className={`bg-background/45 ring-1 ring-border/35 ${
-              compact ? 'rounded-[2px]' : 'rounded-[3px]'
+              compact ? 'rounded-[2px]' : desktop ? 'rounded-[4px]' : 'rounded-[3px]'
             }`}
           />
         )
@@ -188,21 +190,21 @@ export function ShelfFolderGridCard({
       <div
         data-drop-shelf-id={folder.shelf.id}
         data-drop-label={folder.shelf.name}
-        className={`relative overflow-hidden rounded-[8px] bg-muted/60 shadow-[0_4px_12px_-4px_rgba(30,24,16,0.14),0_1px_3px_rgba(30,24,16,0.06)] transition-shadow duration-150 ease-out group-data-[scrolling=true]/library:transition-none dark:bg-muted/40 dark:shadow-[0_6px_16px_-6px_rgba(0,0,0,0.4)] ${
+        className={`relative overflow-hidden rounded-[8px] bg-muted/60 shadow-[0_4px_12px_-4px_rgba(30,24,16,0.14),0_1px_3px_rgba(30,24,16,0.06)] transition-[transform,box-shadow] duration-200 ease-out group-data-[scrolling=true]/library:transition-none dark:bg-muted/40 dark:shadow-[0_6px_16px_-6px_rgba(0,0,0,0.4)] ${
           isDropTarget
             ? 'ring-[2.5px] ring-primary ring-offset-2 ring-offset-background'
-            : 'ring-1 ring-border/75 group-data-[scrolling=false]/library:group-hover:ring-2 group-data-[scrolling=false]/library:group-hover:ring-primary/35'
+            : 'ring-1 ring-border/75 group-data-[scrolling=false]/library:group-hover:-translate-y-0.5 group-data-[scrolling=false]/library:group-hover:shadow-[0_10px_22px_-8px_rgba(30,24,16,0.22),0_2px_6px_-2px_rgba(30,24,16,0.1)] group-data-[scrolling=false]/library:group-hover:ring-2 group-data-[scrolling=false]/library:group-hover:ring-primary/35 dark:group-data-[scrolling=false]/library:group-hover:ring-primary/45'
         }`}
       >
         <button
           type="button"
           disabled={disabled}
           className="block w-full cursor-pointer text-left disabled:cursor-default group-data-[scrolling=true]/library:cursor-default"
-          aria-label={`打开目录「${folder.shelf.name}」，共 ${count} 本书`}
+          aria-label={`打开目录「${folder.shelf.name}」，${summaryLabel}`}
           onClick={() => onOpen(folder.shelf)}
         >
           <div className="aspect-[2/3]">
-            <FolderThumbnailGrid folder={folder} />
+            <FolderThumbnailGrid folder={folder} desktop={desktop} />
           </div>
           {isDropTarget ? (
             <div
@@ -255,14 +257,18 @@ export function ShelfFolderGridCard({
         ) : null}
       </div>
 
-      <div className="mt-2 flex items-center justify-between gap-1.5 px-0.5 text-[11px] leading-none">
-        <span className="flex min-w-0 items-center gap-1 font-medium text-foreground/90">
-          <Folder className="size-3 shrink-0 text-muted-foreground" />
+      <div className="mt-2 px-0.5">
+        <div
+          className={`flex items-center gap-1 font-medium leading-snug text-foreground/90 ${
+            desktop ? 'text-[13px]' : 'text-xs'
+          }`}
+        >
+          <Folder className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="truncate">{folder.shelf.name}</span>
-        </span>
-        <span className="shrink-0 text-muted-foreground tabular-nums">
-          {count > 0 ? `${count} 本` : subCount > 0 ? `${subCount} 目录` : '0 本'}
-        </span>
+        </div>
+        <p className="mt-0.5 truncate text-[11px] leading-none text-muted-foreground tabular-nums">
+          {summaryLabel}
+        </p>
       </div>
     </li>
   )
