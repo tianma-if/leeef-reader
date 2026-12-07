@@ -515,6 +515,8 @@ mod tests {
             "get_reading_progress",
             "get_reading_recap",
             "get_reading_activity",
+            "get_reading_stats",
+            "list_reading_sessions",
             "update_reading_progress",
             "confirm_write",
             "apply_write",
@@ -720,9 +722,16 @@ mod tests {
         assert_eq!(report["readingSeconds"], 70);
         assert_eq!(report["sessionCount"], 2);
         assert_eq!(report["booksRead"], 1);
+        assert_eq!(report["activeDays"], 2);
+        assert_eq!(report["daily"].as_array().unwrap().len(), 2);
+        assert_eq!(report["daily"][0]["date"], "2026-11-16");
+        assert_eq!(report["daily"][0]["readingSeconds"], 20);
+        assert_eq!(report["daily"][1]["date"], "2026-11-22");
+        assert_eq!(report["daily"][1]["readingSeconds"], 50);
         assert_eq!(report["excerptCount"], 2);
         assert_eq!(report["noteCount"], 2);
         assert_eq!(report["books"][0]["title"], "First");
+        assert_eq!(report["books"][0]["status"], "reading");
         assert_eq!(report["nextOffset"], 1);
         let (_, report) = call(
             "get_reading_activity",
@@ -1050,6 +1059,313 @@ mod tests {
             structured(&retried)["operationId"],
             structured(&applied)["operationId"]
         );
+        cancel.cancel();
+    }
+
+    #[tokio::test]
+    async fn reading_stats_sessions_and_library_summary() {
+        use super::reading;
+        use time::{format_description::well_known::Rfc3339, OffsetDateTime};
+
+        let (endpoint, cancel, state) = spawn_server().await;
+        let finished = db::import_book(
+            &state,
+            "finished.txt",
+            b"finished book",
+            "Finished Book",
+            Some("Author A"),
+            "text/plain",
+            None,
+        )
+        .unwrap();
+        let reading = db::import_book(
+            &state,
+            "reading.txt",
+            b"reading book",
+            "Reading Book",
+            Some("Author B"),
+            "text/plain",
+            None,
+        )
+        .unwrap();
+        let unread = db::import_book(
+            &state,
+            "unread.txt",
+            b"unread book",
+            "Unread Book",
+            None,
+            "text/plain",
+            None,
+        )
+        .unwrap();
+        let deleted = db::import_book(
+            &state,
+            "deleted.txt",
+            b"deleted book",
+            "Deleted Book",
+            None,
+            "text/plain",
+            None,
+        )
+        .unwrap();
+
+        db::save_progress(&state, &finished.id, "loc-end", 1.0, Some("End"), None).unwrap();
+        db::save_progress(&state, &reading.id, "loc-mid", 0.45, Some("Mid"), None).unwrap();
+        db::upsert_excerpt(
+            &state,
+            &finished.id,
+            "loc-1",
+            "Quote 1",
+            Some("My note"),
+            "yellow",
+        )
+        .unwrap();
+        db::upsert_excerpt(&state, &reading.id, "loc-2", "Quote 2", None, "blue").unwrap();
+        db::add_bookmark(&state, &reading.id, "loc-2", Some("Mark"), None).unwrap();
+        db::delete_book(&state, &deleted.id).unwrap();
+
+        // Insert sessions with explicit +08:00 timestamps:
+        // Longest streak: 2026-11-01, 2026-11-02, 2026-11-03 (3 days)
+        // Current streak (with now = 2026-11-10T12:00:00+08:00): 2026-11-09, 2026-11-10 (2 days)
+        let sessions = [
+            (
+                "s1",
+                &finished.id,
+                "2026-11-01T08:30:00+08:00",
+                "2026-11-01T09:00:00+08:00",
+                1800i64,
+            ),
+            (
+                "s2",
+                &finished.id,
+                "2026-11-02T21:00:00+08:00",
+                "2026-11-02T21:20:00+08:00",
+                1200i64,
+            ),
+            (
+                "s3",
+                &reading.id,
+                "2026-11-03T21:15:00+08:00",
+                "2026-11-03T21:25:00+08:00",
+                600i64,
+            ),
+            (
+                "s4",
+                &reading.id,
+                "2026-11-09T14:00:00+08:00",
+                "2026-11-09T14:15:00+08:00",
+                900i64,
+            ),
+            (
+                "s5",
+                &finished.id,
+                "2026-11-10T08:10:00+08:00",
+                "2026-11-10T08:20:00+08:00",
+                600i64,
+            ),
+            (
+                "s-deleted",
+                &deleted.id,
+                "2026-11-10T10:00:00+08:00",
+                "2026-11-10T11:00:00+08:00",
+                3600i64,
+            ),
+        ];
+        {
+            let conn = state.db.lock().unwrap();
+            for (id, book_id, started, ended, duration) in sessions {
+                let start_ts = OffsetDateTime::parse(started, &Rfc3339)
+                    .unwrap()
+                    .unix_timestamp()
+                    .to_string();
+                let end_ts = OffsetDateTime::parse(ended, &Rfc3339)
+                    .unwrap()
+                    .unix_timestamp()
+                    .to_string();
+                conn.execute(
+                    "INSERT INTO reading_sessions(id,book_id,device_id,started_at,ended_at,duration_seconds,updated_at)
+                     VALUES(?1,?2,?3,?4,?5,?6,?5)",
+                    (id, book_id, &state.device_id, start_ts, end_ts, duration),
+                )
+                .unwrap();
+            }
+        }
+
+        // Deterministic streak checks via reading::stats_at
+        let now_today = OffsetDateTime::parse("2026-11-10T12:00:00+08:00", &Rfc3339).unwrap();
+        let fixed_stats = serde_json::to_value(
+            reading::stats_at(
+                &state,
+                reading::ReadingStatsInput {
+                    utc_offset: Some("+08:00".into()),
+                    ..Default::default()
+                },
+                now_today,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(fixed_stats["utcOffset"], "+08:00");
+        assert_eq!(fixed_stats["library"]["totalBooks"], 3);
+        assert_eq!(fixed_stats["library"]["finishedBooks"], 1);
+        assert_eq!(fixed_stats["library"]["readingBooks"], 1);
+        assert_eq!(fixed_stats["library"]["unreadBooks"], 1);
+        assert_eq!(fixed_stats["library"]["excerpts"], 2);
+        assert_eq!(fixed_stats["library"]["notes"], 1);
+        assert_eq!(fixed_stats["library"]["bookmarks"], 1);
+        assert_eq!(fixed_stats["totals"]["readingSeconds"], 5100);
+        assert_eq!(fixed_stats["totals"]["sessionCount"], 5);
+        assert_eq!(fixed_stats["totals"]["activeDays"], 5);
+        assert_eq!(fixed_stats["totals"]["booksRead"], 2);
+        assert_eq!(fixed_stats["totals"]["averageDailySeconds"], 1020);
+        assert_eq!(fixed_stats["totals"]["averageSessionSeconds"], 1020);
+        assert_eq!(fixed_stats["streaks"]["currentStreakDays"], 2);
+        assert_eq!(fixed_stats["streaks"]["longestStreakDays"], 3);
+        assert_eq!(fixed_stats["streaks"]["longestStreakStart"], "2026-11-01");
+        assert_eq!(fixed_stats["streaks"]["longestStreakEnd"], "2026-11-03");
+        assert_eq!(fixed_stats["streaks"]["readToday"], true);
+        assert_eq!(fixed_stats["byWeekday"].as_array().unwrap().len(), 7);
+        assert_eq!(fixed_stats["byHour"].as_array().unwrap().len(), 24);
+        assert_eq!(fixed_stats["byHour"][8]["readingSeconds"], 2400);
+        assert_eq!(fixed_stats["byHour"][8]["sessionCount"], 2);
+        assert_eq!(fixed_stats["byHour"][21]["readingSeconds"], 1800);
+        assert_eq!(fixed_stats["daily"].as_array().unwrap().len(), 5);
+        assert_eq!(fixed_stats["topBooks"][0]["bookId"], finished.id);
+        assert_eq!(fixed_stats["topBooks"][0]["readingSeconds"], 3600);
+        assert_eq!(fixed_stats["topBooks"][0]["status"], "finished");
+        assert_eq!(fixed_stats["topBooks"][1]["bookId"], reading.id);
+        assert_eq!(fixed_stats["topBooks"][1]["readingSeconds"], 1500);
+        assert_eq!(fixed_stats["topBooks"][1]["status"], "reading");
+
+        // Streak continues if reader read yesterday (2026-11-11 with no session today)
+        let now_next_day = OffsetDateTime::parse("2026-11-11T12:00:00+08:00", &Rfc3339).unwrap();
+        let yesterday_streak = serde_json::to_value(
+            reading::stats_at(
+                &state,
+                reading::ReadingStatsInput {
+                    utc_offset: Some("+08:00".into()),
+                    ..Default::default()
+                },
+                now_next_day,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(yesterday_streak["streaks"]["readToday"], false);
+        assert_eq!(yesterday_streak["streaks"]["currentStreakDays"], 2);
+
+        // Streak resets after missing a full day (2026-11-12)
+        let now_broken = OffsetDateTime::parse("2026-11-12T12:00:00+08:00", &Rfc3339).unwrap();
+        let broken_streak = serde_json::to_value(
+            reading::stats_at(
+                &state,
+                reading::ReadingStatsInput {
+                    utc_offset: Some("+08:00".into()),
+                    ..Default::default()
+                },
+                now_broken,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(broken_streak["streaks"]["currentStreakDays"], 0);
+        assert_eq!(broken_streak["streaks"]["longestStreakDays"], 3);
+
+        // HTTP MCP calls
+        let session = initialize(&endpoint).await;
+        let call = |name: &str, arguments: Value| {
+            post(
+                &endpoint,
+                Some("secret"),
+                &session,
+                json!({
+                    "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                    "params": {"name": name, "arguments": arguments}
+                }),
+            )
+        };
+
+        let (_, lib_stats) = call("library_stats", json!({})).await;
+        let lib_stats = structured(&lib_stats);
+        assert_eq!(lib_stats["books"], 3);
+        assert_eq!(lib_stats["finishedBooks"], 1);
+        assert_eq!(lib_stats["readingBooks"], 1);
+        assert_eq!(lib_stats["unreadBooks"], 1);
+        assert_eq!(lib_stats["totalReadingSeconds"], 5100);
+        assert_eq!(lib_stats["readingDays"], 5);
+
+        let (_, listed_books) = call("list_books", json!({})).await;
+        let books_json = structured(&listed_books)["books"].as_array().unwrap();
+        let unread_item = books_json
+            .iter()
+            .find(|item| item["id"] == unread.id)
+            .unwrap();
+        assert_eq!(unread_item["status"], "unread");
+        assert_eq!(unread_item["progress"], 0.0);
+
+        let (_, scoped_stats) = call(
+            "get_reading_stats",
+            json!({
+                "from": "2026-11-02T00:00:00+08:00",
+                "to": "2026-11-10T00:00:00+08:00",
+                "topBooksLimit": 1
+            }),
+        )
+        .await;
+        let scoped_stats = structured(&scoped_stats);
+        assert_eq!(scoped_stats["utcOffset"], "+08:00");
+        assert_eq!(scoped_stats["totals"]["readingSeconds"], 2700);
+        assert_eq!(scoped_stats["totals"]["sessionCount"], 3);
+        assert_eq!(scoped_stats["totals"]["activeDays"], 3);
+        assert_eq!(scoped_stats["daily"].as_array().unwrap().len(), 3);
+        assert_eq!(scoped_stats["topBooks"].as_array().unwrap().len(), 1);
+        assert_eq!(scoped_stats["topBooks"][0]["bookId"], reading.id);
+
+        let (_, bad_offset) = call("get_reading_stats", json!({"utcOffset": "UTC+8"})).await;
+        assert!(bad_offset["result"]["isError"] == true || bad_offset.get("error").is_some());
+
+        let (_, sessions_page1) = call(
+            "list_reading_sessions",
+            json!({
+                "from": "2026-11-02T00:00:00+08:00",
+                "to": "2026-11-10T00:00:00+08:00",
+                "limit": 2
+            }),
+        )
+        .await;
+        let sessions_page1 = structured(&sessions_page1);
+        assert_eq!(sessions_page1["sessions"].as_array().unwrap().len(), 2);
+        assert_eq!(sessions_page1["sessions"][0]["id"], "s4");
+        assert_eq!(sessions_page1["sessions"][1]["id"], "s3");
+        assert_eq!(sessions_page1["nextOffset"], 2);
+
+        let (_, sessions_book) = call(
+            "list_reading_sessions",
+            json!({"bookId": finished.id}),
+        )
+        .await;
+        let sessions_book = structured(&sessions_book);
+        assert_eq!(sessions_book["sessions"].as_array().unwrap().len(), 3);
+        assert!(sessions_book["nextOffset"].is_null());
+
+        let (_, resource_resp) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 9,
+                "method": "resources/read",
+                "params": {"uri": "leeef://stats"}
+            }),
+        )
+        .await;
+        let resource_text = resource_resp["result"]["contents"][0]["text"]
+            .as_str()
+            .unwrap();
+        let resource_json: Value = serde_json::from_str(resource_text).unwrap();
+        assert_eq!(resource_json["totals"]["readingSeconds"], 5100);
+
         cancel.cancel();
     }
 }

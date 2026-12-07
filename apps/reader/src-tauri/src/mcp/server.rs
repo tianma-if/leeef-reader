@@ -32,7 +32,8 @@ use super::content::extract_book_text;
 use super::import::{BookImport, ImportBookInput};
 use super::reading::{
     self, ExcerptSearchInput, ExcerptSearchOutput, ExcerptSummary, ReadingActivityInput,
-    ReadingActivityOutput, ReadingProgressOutput, ReadingRecapOutput,
+    ReadingActivityOutput, ReadingProgressOutput, ReadingRecapOutput, ReadingSessionsInput,
+    ReadingSessionsOutput, ReadingStatsInput, ReadingStatsOutput,
 };
 
 const PLAN_TTL: Duration = Duration::from_secs(300);
@@ -71,6 +72,11 @@ struct LibraryStatsOutput {
     excerpts: i64,
     bookmarks: i64,
     pending_sync_operations: i64,
+    reading_books: usize,
+    finished_books: usize,
+    unread_books: usize,
+    total_reading_seconds: i64,
+    reading_days: usize,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -80,6 +86,8 @@ struct BookSummary {
     title: String,
     author: Option<String>,
     media_type: String,
+    progress: f64,
+    status: String,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -97,6 +105,8 @@ struct BookDetails {
     description: Option<String>,
     media_type: String,
     rating: Option<f64>,
+    progress: f64,
+    status: String,
     available_locally: bool,
     created_at: String,
     updated_at: String,
@@ -348,6 +358,8 @@ impl LeeefMcp {
             description: book.description.clone(),
             media_type: book.media_type.clone(),
             rating: book.rating,
+            progress: book.progress,
+            status: reading::book_reading_status(book.progress).to_string(),
             available_locally: book.is_available_locally,
             created_at: book.created_at.clone(),
             updated_at: book.updated_at.clone(),
@@ -599,27 +611,40 @@ impl LeeefMcp {
         }))
     }
 
-    #[tool(description = "Return non-deleted library counts and pending sync operation count.")]
+    #[tool(
+        description = "Return non-deleted library counts, reading status breakdown (reading, finished, unread), cumulative reading seconds/days, and pending sync operation count."
+    )]
     fn library_stats(&self) -> Result<Json<LibraryStatsOutput>, McpError> {
         let stats = db::library_stats(&self.state).map_err(err)?;
+        let snapshot = reading::library_reading_snapshot(&self.state).map_err(err)?;
         Ok(Json(LibraryStatsOutput {
             books: stats.books,
             excerpts: stats.excerpts,
             bookmarks: stats.bookmarks,
             pending_sync_operations: stats.pending_sync_operations,
+            reading_books: snapshot.reading_books,
+            finished_books: snapshot.finished_books,
+            unread_books: snapshot.unread_books,
+            total_reading_seconds: snapshot.total_reading_seconds,
+            reading_days: snapshot.reading_days,
         }))
     }
 
-    #[tool(description = "List the visible books in the Leeef library.")]
+    #[tool(description = "List the visible books in the Leeef library with current reading progress and status.")]
     fn list_books(&self) -> Result<Json<ListBooksOutput>, McpError> {
         let books = db::list_books(&self.state)
             .map_err(err)?
             .into_iter()
-            .map(|book| BookSummary {
-                id: book.id,
-                title: book.title,
-                author: book.author,
-                media_type: book.media_type,
+            .map(|book| {
+                let status = reading::book_reading_status(book.progress).to_string();
+                BookSummary {
+                    id: book.id,
+                    title: book.title,
+                    author: book.author,
+                    media_type: book.media_type,
+                    progress: book.progress,
+                    status,
+                }
             })
             .collect();
         Ok(Json(ListBooksOutput { books }))
@@ -753,13 +778,35 @@ impl LeeefMcp {
     }
 
     #[tool(
-        description = "Summarize reading sessions, reading time, highlights and notes by book for an explicit date range. For a weekly recap, use the reader's timezone to set the start and end of the week. Totals cover the full period, including books on later pages."
+        description = "Summarize reading sessions, reading time, active days, daily breakdown, highlights and notes by book for an explicit date range. For a weekly recap, use the reader's timezone to set the start and end of the week. Totals cover the full period, including books on later pages."
     )]
     fn get_reading_activity(
         &self,
         Parameters(input): Parameters<ReadingActivityInput>,
     ) -> Result<Json<ReadingActivityOutput>, McpError> {
         reading::activity(&self.state, input).map(Json).map_err(err)
+    }
+
+    #[tool(
+        description = "Get comprehensive reading statistics: library completion breakdown, cumulative or date-scoped reading totals, current and longest reading streaks, weekday and hourly reading habits, daily breakdown (heatmap/trend data), and top books by reading time. All parameters are optional."
+    )]
+    fn get_reading_stats(
+        &self,
+        Parameters(input): Parameters<ReadingStatsInput>,
+    ) -> Result<Json<ReadingStatsOutput>, McpError> {
+        reading::stats(&self.state, input).map(Json).map_err(err)
+    }
+
+    #[tool(
+        description = "List individual reading sessions ordered newest first, optionally filtered by bookId and/or RFC 3339 date range [from, to). Paginated."
+    )]
+    fn list_reading_sessions(
+        &self,
+        Parameters(input): Parameters<ReadingSessionsInput>,
+    ) -> Result<Json<ReadingSessionsOutput>, McpError> {
+        reading::list_sessions(&self.state, input)
+            .map(Json)
+            .map_err(err)
     }
 
     #[tool(
@@ -1216,7 +1263,7 @@ impl ServerHandler for LeeefMcp {
         .with_server_info(Implementation::new("leeef", env!("CARGO_PKG_VERSION")))
         .with_protocol_version(ProtocolVersion::V_2024_11_05)
         .with_instructions(
-            "Leeef library MCP. Read tools query the same SQLite database as the reader. Cite the book, chapter when known, and openUrl when quoting highlights. Use get_reading_recap for the latest saved position and get_reading_activity for weekly reviews. Write tools return a plan that must be confirmed and applied.",
+            "Leeef library MCP. Read tools query the same SQLite database as the reader. Cite the book, chapter when known, and openUrl when quoting highlights. Use get_reading_recap for the latest saved position, get_reading_stats for overall reading statistics, streaks, habits, and daily trends, get_reading_activity for date-scoped reviews with excerpts, and list_reading_sessions for raw session history. Write tools return a plan that must be confirmed and applied.",
         )
     }
 
@@ -1226,7 +1273,10 @@ impl ServerHandler for LeeefMcp {
         _: rmcp::service::RequestContext<RoleServer>,
     ) -> Result<ListResourcesResult, McpError> {
         Ok(ListResourcesResult {
-            resources: vec![Resource::new("leeef://library", "Leeef library")],
+            resources: vec![
+                Resource::new("leeef://library", "Leeef library"),
+                Resource::new("leeef://stats", "Leeef reading statistics"),
+            ],
             ..Default::default()
         })
     }
@@ -1270,6 +1320,11 @@ impl ServerHandler for LeeefMcp {
                     .map(Self::book_details)
                     .collect::<Vec<_>>();
                 Self::json_resource(&uri, SearchBooksOutput { books })
+            }
+            ["stats"] => {
+                let output = reading::stats(&self.state, ReadingStatsInput::default())
+                    .map_err(err)?;
+                Self::json_resource(&uri, output)
             }
             ["books", book_id] => {
                 let book = self.require_book(book_id)?;
