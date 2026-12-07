@@ -155,7 +155,7 @@ export function PairedDevicesList({
               </div>
             ) : (
               <div className="flex min-w-0 items-center gap-2">
-                <span className="truncate font-medium text-foreground">{displayName}</span>
+                <span className="truncate text-[13px] font-normal text-foreground">{displayName}</span>
                 {isCurrent && (
                   <Badge variant="secondary" className="h-5 shrink-0 px-1.5 text-[11px] font-normal">
                     本机
@@ -196,13 +196,11 @@ export function PairedDevicesList({
   }
 
   return (
-    <ul className="divide-y divide-border/60" aria-label="已配对设备">
+    <ul className="divide-y divide-border/45" aria-label="已配对设备">
       {currentDevice && renderRow(currentDevice, true)}
       {pairedDevices.map((device) => renderRow(device, false))}
       {pairedDevices.length === 0 && (
-        <li className="px-4 py-3 text-xs text-muted-foreground">
-          暂无其他已配对设备，点击右上角「配对新设备」开始连接。
-        </li>
+        <li className="px-4 py-3 text-xs text-muted-foreground">暂无其他已配对设备</li>
       )}
     </ul>
   )

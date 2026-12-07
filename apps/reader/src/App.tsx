@@ -47,7 +47,7 @@ const tabs: { id: Tab; label: string; icon: typeof BookOpen }[] = [
 
 function App() {
   const [tab, setTab] = useState<Tab>('library')
-  const [settingsSection, setSettingsSection] = useState<SettingsSection>('reading')
+  const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>(undefined)
   const [notesBookId, setNotesBookId] = useState<string | undefined>()
   const [open, setOpen] = useState<Book | null>(null)
   const [openLocator, setOpenLocator] = useState<string | undefined>()
@@ -227,7 +227,7 @@ function App() {
           onClose={closeReader}
         />
       ) : (
-        <div className="flex h-full min-h-0 flex-col bg-gradient-to-br from-background via-background to-secondary/50 md:flex-row">
+        <div className="flex h-full min-h-0 flex-col bg-background md:flex-row">
           <nav
             aria-label="主导航"
             data-tauri-drag-region={macDesktop ? '' : undefined}
@@ -252,7 +252,7 @@ function App() {
                       : 'text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground',
                   )}
                   onClick={() => {
-                    if (item.id === 'settings') setSettingsSection('reading')
+                    if (item.id === 'settings') setSettingsSection(undefined)
                     if (item.id === 'notes') setNotesBookId(undefined)
                     setTab(item.id)
                   }}
@@ -277,7 +277,7 @@ function App() {
             <div
               className={cn(
                 'min-h-0 flex-1',
-                tab === 'library' ? 'overflow-hidden' : 'overflow-y-auto',
+                tab === 'library' || tab === 'settings' ? 'overflow-hidden' : 'overflow-y-auto',
               )}
             >
               {tab === 'library' ? (
@@ -289,7 +289,7 @@ function App() {
                   }}
                   onNavigate={(nextTab, nextSettingsSection) => {
                     if (nextTab === 'settings') {
-                      setSettingsSection(nextSettingsSection ?? 'reading')
+                      setSettingsSection(nextSettingsSection)
                     }
                     if (nextTab === 'notes') {
                       setNotesBookId(undefined)

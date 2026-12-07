@@ -86,26 +86,21 @@ export function AboutCard() {
   }
 
   return (
-    <div className="space-y-6" role="region" aria-labelledby="about-title">
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border/80 bg-card p-5 shadow-2xs">
+    <div className="grid gap-6" role="region" aria-labelledby="about-title">
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border/80 bg-card p-4">
         <div className="flex items-center gap-3.5">
-          <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-primary/12 text-primary ring-1 ring-primary/20">
-            <BookOpen className="size-6 stroke-[1.75]" aria-hidden="true" />
+          <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-muted text-foreground">
+            <BookOpen className="size-5 stroke-[1.75]" aria-hidden="true" />
           </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 id="about-title" className="font-heading text-lg font-semibold tracking-tight">
-                Leeef Reader
-              </h2>
-              {info && (
-                <Badge variant="secondary" className="font-mono text-xs font-normal">
-                  v{info.version}
-                </Badge>
-              )}
-            </div>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              本地优先的跨平台电子书阅读与知识沉淀工具
-            </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="about-title" className="text-sm font-medium tracking-tight text-foreground">
+              Leeef Reader
+            </h2>
+            {info && (
+              <Badge variant="secondary" className="font-mono text-[11px] font-normal">
+                v{info.version}
+              </Badge>
+            )}
           </div>
         </div>
         {info && (
@@ -116,17 +111,17 @@ export function AboutCard() {
         )}
       </section>
 
-      <SettingGroup title="应用更新" description="检查并安装最新版本。">
+      <SettingGroup title="应用更新">
         <UpdateStatus />
       </SettingGroup>
 
-      <SettingGroup title="运行环境" description="反馈问题时可点击上方“复制诊断信息”附带以下参数。">
+      <SettingGroup title="运行环境">
         {info ? (
-          <dl className="grid select-text grid-cols-2 gap-px bg-border/60 text-sm sm:grid-cols-3">
+          <dl className="grid select-text grid-cols-2 gap-px bg-border/45 text-sm sm:grid-cols-3">
             {fields.map(({ label, value }) => (
               <div key={label} className="min-w-0 bg-card px-4 py-3">
                 <dt className="text-[11px] text-muted-foreground">{label}</dt>
-                <dd className="mt-1 wrap-break-word font-mono text-xs font-medium text-foreground">
+                <dd className="mt-1 wrap-break-word font-mono text-xs font-normal text-foreground">
                   {value}
                 </dd>
               </div>

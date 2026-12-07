@@ -22,15 +22,15 @@ export function SettingGroup({
   className?: string
 }) {
   return (
-    <section className={cn('space-y-2.5', className)}>
+    <section className={cn('grid gap-2', className)}>
       {(title || description || action) && (
-        <div className="flex flex-wrap items-end justify-between gap-2 px-0.5">
+        <div className="flex flex-wrap items-end justify-between gap-2 px-1">
           <div className="min-w-0">
             {title && (
-              <h3 className="text-sm font-medium text-foreground">{title}</h3>
+              <h3 className="text-xs font-normal leading-5 text-muted-foreground">{title}</h3>
             )}
             {description && (
-              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground/80">
                 {description}
               </p>
             )}
@@ -38,7 +38,7 @@ export function SettingGroup({
           {action && <div className="shrink-0">{action}</div>}
         </div>
       )}
-      <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/55 bg-card/85 shadow-2xs">
+      <div className="divide-y divide-border/45 overflow-hidden rounded-xl border border-border/80 bg-card">
         {children}
       </div>
     </section>
@@ -48,6 +48,7 @@ export function SettingGroup({
 export function SettingRow({
   title,
   description,
+  icon,
   htmlFor,
   children,
   vertical = false,
@@ -55,6 +56,7 @@ export function SettingRow({
 }: {
   title: string
   description?: string
+  icon?: ReactNode
   htmlFor?: string
   children: ReactNode
   vertical?: boolean
@@ -63,28 +65,39 @@ export function SettingRow({
   return (
     <div
       className={cn(
-        'px-4 py-3.5',
+        'px-4 py-3',
         vertical
           ? 'space-y-3'
-          : 'flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6',
+          : 'flex min-h-15 flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4',
         className,
       )}
     >
-      <div className="min-w-0">
-        {htmlFor ? (
-          <Label htmlFor={htmlFor} className="text-sm font-medium text-foreground">
-            {title}
-          </Label>
-        ) : (
-          <div className="text-sm font-medium text-foreground">{title}</div>
+      <div className={cn('flex min-w-0 gap-3', description ? 'items-start' : 'items-center')}>
+        {icon && (
+          <span
+            aria-hidden="true"
+            className={cn(
+              'flex size-4 shrink-0 items-center justify-center text-muted-foreground [&>svg]:size-4',
+              description && 'mt-0.5',
+            )}
+          >
+            {icon}
+          </span>
         )}
-        {description && (
-          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-            {description}
-          </p>
-        )}
+        <div className="min-w-0">
+          {htmlFor ? (
+            <Label htmlFor={htmlFor} className="text-[13px] font-normal leading-5 text-foreground">
+              {title}
+            </Label>
+          ) : (
+            <div className="text-[13px] font-normal leading-5 text-foreground">{title}</div>
+          )}
+          {description && (
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{description}</p>
+          )}
+        </div>
       </div>
-      <div className={cn(!vertical && 'shrink-0')}>{children}</div>
+      <div className={cn(vertical ? 'w-full' : 'w-full shrink-0 sm:w-auto')}>{children}</div>
     </div>
   )
 }
@@ -92,26 +105,47 @@ export function SettingRow({
 export function SettingSwitchRow({
   title,
   description,
+  icon,
   checked,
   disabled,
   onChange,
 }: {
   title: string
   description?: string
+  icon?: ReactNode
   checked: boolean
   disabled?: boolean
   onChange: (checked: boolean) => void
 }) {
   const id = useId()
   return (
-    <div className="flex items-center justify-between gap-4 px-4 py-3.5">
-      <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer">
-        <span className="block text-sm font-medium text-foreground">{title}</span>
-        {description && (
-          <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
-            {description}
+    <div className="flex min-h-15 items-center justify-between gap-4 px-4 py-3">
+      <label
+        htmlFor={id}
+        className={cn(
+          'flex min-w-0 flex-1 cursor-pointer gap-3',
+          description ? 'items-start' : 'items-center',
+        )}
+      >
+        {icon && (
+          <span
+            aria-hidden="true"
+            className={cn(
+              'flex size-4 shrink-0 items-center justify-center text-muted-foreground [&>svg]:size-4',
+              description && 'mt-0.5',
+            )}
+          >
+            {icon}
           </span>
         )}
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13px] font-normal leading-5 text-foreground">{title}</span>
+          {description && (
+            <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+              {description}
+            </span>
+          )}
+        </span>
       </label>
       <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
     </div>
@@ -155,7 +189,7 @@ export function SettingSegmented<Value extends string | number>({
         if (matched) onChange(matched.value)
       }}
       className={cn(
-        'inline-flex w-full gap-0.5 rounded-lg border border-border/60 bg-muted/60 p-0.5 sm:w-auto',
+        'inline-flex w-full gap-0.5 rounded-lg bg-muted/80 p-0.5 sm:w-auto',
         className,
       )}
     >
@@ -164,10 +198,10 @@ export function SettingSegmented<Value extends string | number>({
           key={String(index)}
           value={String(index)}
           className={cn(
-            'h-7 flex-1 rounded-md px-2.5 text-xs font-normal text-muted-foreground transition-all sm:flex-none',
+            'h-8 flex-1 rounded-md px-2.5 text-xs font-normal text-muted-foreground transition-all',
             'hover:bg-transparent hover:text-foreground',
-            'aria-pressed:bg-background data-[state=on]:bg-background data-[state=on]:font-medium data-[state=on]:text-foreground data-[state=on]:shadow-xs',
-            'dark:aria-pressed:bg-card dark:data-[state=on]:bg-card',
+            'aria-pressed:bg-card data-[state=on]:bg-card data-[state=on]:font-normal data-[state=on]:text-foreground data-[state=on]:shadow-2xs',
+            'dark:aria-pressed:bg-background dark:data-[state=on]:bg-background',
           )}
         >
           {option.icon}
@@ -181,6 +215,7 @@ export function SettingSegmented<Value extends string | number>({
 export function SettingSliderRow({
   title,
   description,
+  icon,
   value,
   valueLabel,
   min,
@@ -191,6 +226,7 @@ export function SettingSliderRow({
 }: {
   title: string
   description?: string
+  icon?: ReactNode
   value: number
   valueLabel: string
   min: number
@@ -201,41 +237,53 @@ export function SettingSliderRow({
 }) {
   const isModified = defaultValue !== undefined && Math.abs(value - defaultValue) > 1e-6
   return (
-    <div className="space-y-2.5 px-4 py-3.5">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-sm font-medium text-foreground">{title}</div>
-          {description && (
-            <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
-          )}
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {isModified && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              className="text-muted-foreground hover:text-foreground"
-              aria-label={`恢复${title}默认值`}
-              title="恢复默认"
-              onClick={() => onChange(defaultValue)}
-            >
-              <RotateCcw className="size-3" />
-            </Button>
-          )}
-          <span className="min-w-13 rounded-md bg-muted/70 px-2 py-0.5 text-center font-mono text-xs tabular-nums text-foreground">
-            {valueLabel}
+    <div className="flex min-h-15 flex-col justify-center gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className={cn('flex min-w-0 gap-3', description ? 'items-start' : 'items-center')}>
+        {icon && (
+          <span
+            aria-hidden="true"
+            className={cn(
+              'flex size-4 shrink-0 items-center justify-center text-muted-foreground [&>svg]:size-4',
+              description && 'mt-0.5',
+            )}
+          >
+            {icon}
           </span>
+        )}
+        <div className="min-w-0">
+          <div className="text-[13px] font-normal leading-5 text-foreground">{title}</div>
+          {description && (
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{description}</p>
+          )}
         </div>
       </div>
-      <Slider
-        thumbLabel={title}
-        min={min}
-        max={max}
-        step={step}
-        value={[value]}
-        onValueChange={([next]) => onChange(next)}
-      />
+      <div className="flex w-full shrink-0 items-center gap-2.5 sm:w-72">
+        <Slider
+          thumbLabel={title}
+          min={min}
+          max={max}
+          step={step}
+          value={[value]}
+          onValueChange={([next]) => onChange(next)}
+          className="flex-1"
+        />
+        {isModified && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            className="shrink-0 text-muted-foreground hover:text-foreground"
+            aria-label={`恢复${title}默认值`}
+            title="恢复默认"
+            onClick={() => onChange(defaultValue)}
+          >
+            <RotateCcw className="size-3" />
+          </Button>
+        )}
+        <span className="w-12 shrink-0 text-right font-mono text-xs tabular-nums text-muted-foreground">
+          {valueLabel}
+        </span>
+      </div>
     </div>
   )
 }
@@ -268,7 +316,7 @@ export function PasswordInput({
         placeholder={placeholder}
         disabled={disabled}
         autoComplete={autoComplete}
-        className={cn('pr-9', className)}
+        className={cn('h-9 bg-card pr-9 dark:bg-input/30', className)}
       />
       <Button
         type="button"
@@ -311,7 +359,7 @@ export function SettingChoices<Value extends string | number>({
   if (layout === 'segments') {
     return (
       <div className="space-y-2">
-        <div className="text-xs font-medium text-muted-foreground">{label}</div>
+        <div className="text-xs font-normal text-muted-foreground">{label}</div>
         <SettingSegmented
           ariaLabel={label}
           options={options}
@@ -326,7 +374,7 @@ export function SettingChoices<Value extends string | number>({
 
   return (
     <fieldset disabled={disabled} className="min-w-0 disabled:opacity-60">
-      <legend className="mb-2 text-sm font-medium">{label}</legend>
+      <legend className="mb-2 text-[13px] font-normal text-foreground">{label}</legend>
       <div className="grid gap-2">
         {options.map((option) => (
           <label key={String(option.value)} className="relative min-w-0">
@@ -340,8 +388,8 @@ export function SettingChoices<Value extends string | number>({
             />
             <span
               className={cn(
-                'flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm text-muted-foreground transition-colors',
-                'hover:bg-muted/60 peer-checked:border-primary peer-checked:bg-primary/5 peer-checked:font-medium peer-checked:text-foreground',
+                'flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg border border-border/80 bg-card px-3 py-2 text-[13px] text-muted-foreground transition-colors',
+                'hover:bg-muted/50 peer-checked:border-primary peer-checked:bg-primary/5 peer-checked:text-foreground',
                 'peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background peer-disabled:cursor-default',
               )}
             >

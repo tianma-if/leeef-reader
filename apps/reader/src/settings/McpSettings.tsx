@@ -90,7 +90,6 @@ export function McpSettings() {
   return (
     <SettingGroup
       title="本机 MCP 服务"
-      description="桌面端默认随应用自动启动，允许本机 AI Agent（如 Claude Code、Codex、Antigravity）通过 Streamable HTTP 管理书架并按需读取书籍与书摘。"
       action={
         <Badge variant={statusBadge.variant} className="text-[11px] font-normal">
           {statusBadge.text}
@@ -99,14 +98,13 @@ export function McpSettings() {
     >
       <SettingRow
         title="服务状态"
+        icon={<Terminal />}
         description={
           status?.endpoint
-            ? `Streamable HTTP · ${status.endpoint}`
+            ? status.endpoint
             : loadFailed
               ? '无法读取本机 MCP 服务状态'
-              : status?.running
-                ? '本机服务运行正常'
-                : '停用后外部 AI 工具将无法连接本地书库'
+              : undefined
         }
       >
         <div className="flex flex-wrap items-center gap-2">
@@ -153,10 +151,7 @@ export function McpSettings() {
                 <ChevronDown className={cn('size-3.5 transition-transform', configOpen && 'rotate-180')} />
               </Button>
             </CollapsibleTrigger>
-            <CollapsibleContent className="mt-2.5 space-y-2">
-              <p className="text-xs text-muted-foreground">
-                此配置适用于 Claude Code 等支持 HTTP MCP 的客户端，包含访问令牌，请勿公开分享。
-              </p>
+            <CollapsibleContent className="mt-2.5">
               <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-border/60 bg-muted/50 p-3 font-mono text-[11px] leading-relaxed">
                 {config}
               </pre>

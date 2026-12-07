@@ -70,17 +70,17 @@ export function SyncCenter({
   return (
     <section
       aria-label="同步状态"
-      className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-2xs"
+      className="overflow-hidden rounded-xl border border-border/80 bg-card"
     >
       <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-start gap-3" role="status" aria-live="polite">
           <div
             className={cn(
-              'mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg border',
-              state.tone === 'ok' && 'border-primary/25 bg-primary/10 text-primary',
-              state.tone === 'active' && 'border-primary/25 bg-primary/10 text-primary',
-              state.tone === 'error' && 'border-destructive/30 bg-destructive/10 text-destructive',
-              state.tone === 'muted' && 'border-border/70 bg-muted/60 text-muted-foreground',
+              'mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg',
+              state.tone === 'ok' && 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+              state.tone === 'active' && 'bg-primary/10 text-primary',
+              state.tone === 'error' && 'bg-destructive/10 text-destructive',
+              state.tone === 'muted' && 'bg-muted text-muted-foreground',
             )}
           >
             {state.tone === 'error' ? (
@@ -95,7 +95,7 @@ export function SyncCenter({
           </div>
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-medium text-foreground">{state.label}</span>
+              <span className="text-[13px] font-normal text-foreground">{state.label}</span>
               {status?.paired && status.configured && (
                 <Badge variant="secondary" className="text-[11px] font-normal">
                   {status.autoSync ? '自动同步' : '手动同步'}
@@ -129,7 +129,7 @@ export function SyncCenter({
       </div>
 
       {((busy || status?.lastError) && (progress?.currentItem || transfer)) && (
-        <div className="space-y-2 border-t border-border/60 bg-muted/25 px-4 py-3 text-xs">
+        <div className="space-y-2 border-t border-border/45 bg-muted/25 px-4 py-3 text-xs">
           {progress?.currentItem && (
             <p className="truncate text-muted-foreground">当前文件：{progress.currentItem}</p>
           )}

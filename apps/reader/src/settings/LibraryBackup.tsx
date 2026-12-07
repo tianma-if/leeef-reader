@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Check, Download, FileArchive, Upload } from 'lucide-react'
+import { Check, Download, FileArchive, KeyRound, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type BackupPreview } from '../api'
 import { Badge } from '@/components/ui/badge'
@@ -39,13 +39,10 @@ export function LibraryBackup() {
 
   return (
     <>
-      <SettingGroup
-        title="书库加密备份"
-        description="离线打包书籍、封面、分类、进度、书摘、书签和阅读时长（上限 128 MiB）。服务凭据可在多端同步的配对窗口中单独导出。"
-      >
+      <SettingGroup title="书库加密备份">
         <SettingRow
           title="独立备份密码"
-          description="导出和恢复都需要同一密码（至少 12 位），请与备份文件分开妥善保管。"
+          icon={<KeyRound />}
           htmlFor="library-backup-password"
           vertical
         >
@@ -79,10 +76,7 @@ export function LibraryBackup() {
           </div>
         </SettingRow>
 
-        <SettingRow
-          title="导出本地备份"
-          description="将当前书库加密保存为 .leeef-backup 文件，无需云服务或设备配对。"
-        >
+        <SettingRow title="导出本地备份" icon={<Download />}>
           <Button
             size="sm"
             disabled={busy || !passwordValid}
@@ -104,11 +98,7 @@ export function LibraryBackup() {
 
         <SettingRow
           title="从备份恢复"
-          description={
-            fileName
-              ? undefined
-              : '选择本地 .leeef-backup 文件，输入上方密码后可先预览内容再决定合并策略。'
-          }
+          icon={<Upload />}
           vertical={Boolean(fileName)}
         >
           <Input

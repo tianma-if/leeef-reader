@@ -49,7 +49,7 @@ export function UpdateStatus() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 space-y-0.5" role="status" aria-live="polite">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-medium text-foreground">{view.detail}</span>
+            <span className="text-[13px] font-normal text-foreground">{view.detail}</span>
             {view.percentLabel && (
               <span className="font-mono text-xs tabular-nums text-muted-foreground">
                 {view.percentLabel}

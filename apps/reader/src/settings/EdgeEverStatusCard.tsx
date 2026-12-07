@@ -68,7 +68,6 @@ export function EdgeEverStatusCard() {
   return (
     <SettingGroup
       title="EdgeEver 笔记同步"
-      description="在桌面端配置，手机通过可信设备同步接收设置。"
       action={
         status ? (
           <Badge variant={status.enabled && status.configured ? 'default' : 'secondary'} className="text-[11px] font-normal">
@@ -79,21 +78,21 @@ export function EdgeEverStatusCard() {
     >
       <div aria-live="polite">
         {status ? (
-          <dl className="divide-y divide-border/60 text-sm">
+          <dl className="divide-y divide-border/45 text-[13px]">
             <div className="flex items-center justify-between gap-3 px-4 py-3">
               <dt className="shrink-0 text-muted-foreground">书摘同步</dt>
-              <dd className="text-right font-medium">{enabledLabel}</dd>
+              <dd className="text-right font-normal text-foreground">{enabledLabel}</dd>
             </div>
             <div className="flex items-center justify-between gap-3 px-4 py-3">
               <dt className="shrink-0 text-muted-foreground">目标笔记本</dt>
-              <dd className="min-w-0 break-words text-right font-medium">
+              <dd className="min-w-0 break-words text-right font-normal text-foreground">
                 {status.notebookName ?? '名称暂不可用'}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-3 px-4 py-3">
               <dt className="shrink-0 text-muted-foreground">本机最近一次同步</dt>
               <dd className="text-right">
-                <span className={attempt && !attempt.succeeded ? 'font-medium text-destructive' : 'font-medium'}>
+                <span className={attempt && !attempt.succeeded ? 'font-normal text-destructive' : 'font-normal text-foreground'}>
                   {attempt ? (attempt.succeeded ? '成功' : '失败') : '暂无同步记录'}
                 </span>
                 {attempt && (
