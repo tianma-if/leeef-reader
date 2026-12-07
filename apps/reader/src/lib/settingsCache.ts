@@ -32,6 +32,14 @@ const READING_SETTING_KEYS = [
 let memorySettings: Settings | null = null
 let inflightSettings: Promise<Settings> | null = null
 let settingsSeq = 0
+const settingsListeners = new Set<(settings: Settings) => void>()
+
+export function subscribeSettingsCache(listener: (settings: Settings) => void): () => void {
+  settingsListeners.add(listener)
+  return () => {
+    settingsListeners.delete(listener)
+  }
+}
 
 function defaultStorage(): Storage | null {
   try {
@@ -124,6 +132,9 @@ export function writeCachedSettings(
 ): void {
   if (storage === undefined) {
     memorySettings = settings
+    for (const listener of settingsListeners) {
+      listener(settings)
+    }
   }
   writePersistedReadingSettings(settings, storage)
 }
@@ -163,4 +174,5 @@ export function resetSettingsCacheForTest(): void {
   memorySettings = null
   inflightSettings = null
   settingsSeq = 0
+  settingsListeners.clear()
 }

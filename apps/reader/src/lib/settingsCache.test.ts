@@ -8,6 +8,7 @@ import {
   readCachedSettings,
   resetSettingsCacheForTest,
   saveSettingsCached,
+  subscribeSettingsCache,
   writeCachedSettings,
 } from './settingsCache'
 
@@ -135,5 +136,21 @@ describe('settingsCache deduplication and updates', () => {
 
     expect(saveSpy).toHaveBeenCalledWith(next)
     expect(readCachedSettings()).toEqual(next)
+  })
+
+  it('notifies subscribers when settings cache is updated and stops after unsubscribe', async () => {
+    vi.spyOn(api, 'saveSettings').mockResolvedValue(undefined)
+    const received: Settings[] = []
+    const unsubscribe = subscribeSettingsCache((settings) => {
+      received.push(settings)
+    })
+
+    const first: Settings = { aiEndpoint: 'https://api.example.com/v1', aiKey: 'sk-test' }
+    await saveSettingsCached(first)
+    expect(received).toEqual([first])
+
+    unsubscribe()
+    await saveSettingsCached({ theme: 'night' })
+    expect(received).toEqual([first])
   })
 })

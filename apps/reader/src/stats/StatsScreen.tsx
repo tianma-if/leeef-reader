@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  ArrowLeft,
   BookCheck,
   BookOpen,
   Calendar,
@@ -7,7 +8,8 @@ import {
   Flame,
   TrendingUp,
 } from 'lucide-react'
-import { type Book, type Session } from '../api'
+import { isMacOS, type Book, type Session } from '../api'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { buildReadingHeatmap, countReadingDays } from './readingDays'
 import { useLibraryRefresh } from '../lib/useLibraryRefresh'
@@ -17,6 +19,7 @@ import { CoverImage } from '../library/CoverImage'
 import { cn } from '@/lib/utils'
 
 type Props = {
+  onBack?: () => void
   onOpenBook?: (bookId: string) => void
 }
 
@@ -30,11 +33,30 @@ const HEATMAP_LEVEL_CLASS = [
 
 const WEEKDAY_LABELS = ['一', '', '三', '', '五', '', '日'] as const
 
-export function StatsScreen({ onOpenBook }: Props = {}) {
+export function StatsScreen({ onBack, onOpenBook }: Props = {}) {
   const [initialSessions] = useState(() => readCachedSessions())
   const [sessions, setSessions] = useState<Session[]>(() => initialSessions ?? [])
   const [books, setBooks] = useState<Book[]>(() => readLibrarySnapshot()?.books ?? [])
   const [loaded, setLoaded] = useState(() => initialSessions !== null)
+  const macDesktop = isMacOS()
+
+  useEffect(() => {
+    if (!onBack) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
+      if (
+        document.querySelector(
+          '[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"]',
+        )
+      ) {
+        return
+      }
+      event.preventDefault()
+      onBack()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onBack])
 
   useEffect(() => {
     let active = true
@@ -132,25 +154,61 @@ export function StatsScreen({ onOpenBook }: Props = {}) {
   ]
 
   return (
-    <main className="mx-auto max-w-4xl px-5 pt-4 pb-24 md:px-8 md:pt-5 md:pb-10">
-      <header className="mb-7 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold tracking-tight md:text-[1.75rem]">
-            阅读统计
-          </h1>
-          <p className="mt-1 text-xs text-muted-foreground">记录你的阅读旅程与时间沉淀</p>
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div
+          data-tauri-drag-region={macDesktop ? '' : undefined}
+          className="sticky top-0 z-30 border-b border-black/[0.06] bg-background/72 shadow-[0_1px_12px_-4px_rgba(20,24,36,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/[0.08] dark:bg-background/68 dark:shadow-[0_1px_16px_-4px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)]"
+        >
+          <div
+            data-tauri-drag-region={macDesktop ? '' : undefined}
+            className={cn(
+              'mx-auto flex min-h-[58px] max-w-4xl items-center justify-between gap-3 px-5 py-2.5 md:px-8 md:py-3',
+              macDesktop && 'pl-[5rem] lg:pl-8',
+            )}
+          >
+            <header
+              data-tauri-drag-region={macDesktop ? '' : undefined}
+              className="flex min-w-0 items-center gap-1"
+            >
+              {onBack ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="-ml-2 h-8 shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
+                    onClick={onBack}
+                    aria-label="返回书架"
+                  >
+                    <ArrowLeft className="size-4" />
+                    <span>书架</span>
+                  </Button>
+                  <span className="shrink-0 text-muted-foreground/50">/</span>
+                </>
+              ) : null}
+              <h1
+                data-tauri-drag-region={macDesktop ? '' : undefined}
+                className="font-heading truncate text-lg font-semibold tracking-tight md:text-xl"
+              >
+                阅读统计
+              </h1>
+            </header>
+
+            <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border/55 bg-card/85 px-3 py-1.5 text-xs text-foreground/80 shadow-2xs">
+              <Flame className="size-3.5 fill-highlight-gold text-highlight-gold" />
+              <span className="tabular-nums">
+                {heatmap.currentStreak > 0
+                  ? `连续阅读 ${heatmap.currentStreak} 天`
+                  : days > 0
+                    ? `累计阅读 ${days} 天`
+                    : '开启第一天阅读'}
+              </span>
+            </div>
+          </div>
         </div>
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-border/55 bg-card/85 px-3.5 py-1.5 text-xs text-foreground/80 shadow-2xs">
-          <Flame className="size-3.5 fill-highlight-gold text-highlight-gold" />
-          <span className="tabular-nums">
-            {heatmap.currentStreak > 0
-              ? `连续阅读 ${heatmap.currentStreak} 天`
-              : days > 0
-                ? `累计阅读 ${days} 天`
-                : '开启第一天阅读'}
-          </span>
-        </div>
-      </header>
+
+        <main className="mx-auto max-w-4xl px-5 pt-5 pb-10 md:px-8 md:pt-6">
 
       {/* Warm Metric Cards Grid */}
       <div className="mb-6 grid grid-cols-2 gap-3.5 sm:grid-cols-4">
@@ -348,6 +406,8 @@ export function StatsScreen({ onOpenBook }: Props = {}) {
           </div>
         )}
       </section>
-    </main>
+        </main>
+      </div>
+    </div>
   )
 }

@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  ArrowLeft,
   ArrowUpDown,
   BookOpen,
   ChevronLeft,
@@ -12,6 +13,7 @@ import {
   Pencil,
   Search,
   SlidersHorizontal,
+  Sparkles,
   StickyNote,
   Trash2,
   X,
@@ -82,6 +84,8 @@ import { createExcerptNav, type ExcerptNavState } from '../reader/excerptNav'
 type Props = {
   initialBookId?: string
   onSelectedBookChange?: (bookId: string | undefined) => void
+  onBack?: () => void
+  onOpenAi?: () => void
   onOpenBook: (bookId: string, locator?: string, excerptNav?: ExcerptNavState | null) => void
 }
 
@@ -159,7 +163,7 @@ function BookMiniCover({
   )
 }
 
-export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }: Props) {
+export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpenAi, onOpenBook }: Props) {
   const isDesktop = useIsDesktopLayout()
   const macDesktop = isMacOS()
   const mainRef = useRef<HTMLElement>(null)
@@ -213,6 +217,29 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
     setSelectedScopeState(next)
     onSelectedBookChange?.(next ?? undefined)
   }
+
+  useEffect(() => {
+    if (!onBack && (isDesktop || selectedScope === null)) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
+      if (editing || deleteTarget || sharingQuote) return
+      if (
+        document.querySelector(
+          '[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"]',
+        )
+      ) {
+        return
+      }
+      event.preventDefault()
+      if (!isDesktop && selectedScope !== null) {
+        setSelectedScope(null, { clearQuery: true })
+      } else {
+        onBack?.()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [deleteTarget, editing, isDesktop, onBack, selectedScope, sharingQuote])
 
   const reload = async (forceBooks = true) => {
     const [nextItems, nextBooks] = await Promise.all([
@@ -507,17 +534,36 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
         >
           <div
             data-tauri-drag-region={macDesktop ? '' : undefined}
-            className="mx-auto flex min-h-[58px] max-w-5xl items-center px-4 py-2.5 md:px-8 md:py-3"
+            className={cn(
+              'mx-auto flex min-h-[58px] max-w-5xl items-center gap-1 px-4 py-2.5 md:px-8 md:py-3',
+              macDesktop && 'pl-[5rem] xl:pl-8',
+            )}
           >
+            {onBack ? (
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="-ml-2 h-8 shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
+                  onClick={onBack}
+                  aria-label="返回书架"
+                >
+                  <ArrowLeft className="size-4" />
+                  <span>书架</span>
+                </Button>
+                <span className="shrink-0 text-muted-foreground/50">/</span>
+              </>
+            ) : null}
             <h1
               data-tauri-drag-region={macDesktop ? '' : undefined}
-              className="font-heading text-xl font-semibold tracking-tight md:text-[1.375rem]"
+              className="font-heading text-lg font-semibold tracking-tight md:text-xl"
             >
               书摘
             </h1>
           </div>
         </div>
-        <div className="mx-auto max-w-5xl px-4 pt-4 pb-24 md:px-8 md:pb-10">
+        <div className="mx-auto max-w-5xl px-4 pt-4 pb-10 md:px-8">
           <div className="grid gap-4 md:grid-cols-[240px_minmax(0,1fr)]">
             <div className="hidden space-y-2.5 md:block" aria-hidden="true">
               {Array.from({ length: 6 }, (_, index) => (
@@ -547,11 +593,30 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
         >
           <div
             data-tauri-drag-region={macDesktop ? '' : undefined}
-            className="mx-auto flex min-h-[58px] max-w-3xl items-center px-4 py-2.5 md:px-8 md:py-3"
+            className={cn(
+              'mx-auto flex min-h-[58px] max-w-3xl items-center gap-1 px-4 py-2.5 md:px-8 md:py-3',
+              macDesktop && 'pl-[5rem] lg:pl-8',
+            )}
           >
+            {onBack ? (
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="-ml-2 h-8 shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
+                  onClick={onBack}
+                  aria-label="返回书架"
+                >
+                  <ArrowLeft className="size-4" />
+                  <span>书架</span>
+                </Button>
+                <span className="shrink-0 text-muted-foreground/50">/</span>
+              </>
+            ) : null}
             <h1
               data-tauri-drag-region={macDesktop ? '' : undefined}
-              className="font-heading text-xl font-semibold tracking-tight md:text-[1.375rem]"
+              className="font-heading text-lg font-semibold tracking-tight md:text-xl"
             >
               书摘
             </h1>
@@ -887,16 +952,40 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
           aria-label="按书籍浏览书摘"
           className="flex w-64 shrink-0 flex-col border-r border-border/55 bg-sidebar/45 lg:w-72"
         >
+          {macDesktop ? (
+            <div data-tauri-drag-region="" className="h-7 shrink-0 select-none" aria-hidden="true" />
+          ) : null}
           <div
             data-tauri-drag-region={macDesktop ? '' : undefined}
-            className="flex min-h-[58px] shrink-0 items-center justify-between gap-2 border-b border-border/45 px-4 py-2.5"
+            className="flex min-h-[52px] shrink-0 items-center justify-between gap-2 border-b border-border/45 px-4 py-2"
           >
-            <h1
+            <div
               data-tauri-drag-region={macDesktop ? '' : undefined}
-              className="font-heading shrink-0 text-xl font-semibold tracking-tight md:text-[1.375rem]"
+              className="flex min-w-0 items-center gap-1"
             >
-              书摘
-            </h1>
+              {onBack ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="-ml-2 h-8 shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
+                    onClick={onBack}
+                    aria-label="返回书架"
+                  >
+                    <ArrowLeft className="size-4" />
+                    <span>书架</span>
+                  </Button>
+                  <span className="shrink-0 text-muted-foreground/50">/</span>
+                </>
+              ) : null}
+              <h1
+                data-tauri-drag-region={macDesktop ? '' : undefined}
+                className="font-heading shrink-0 text-lg font-semibold tracking-tight"
+              >
+                书摘
+              </h1>
+            </div>
             <span
               data-tauri-drag-region={macDesktop ? '' : undefined}
               className="truncate text-xs text-muted-foreground tabular-nums"
@@ -1027,18 +1116,59 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
       {/* Mobile Book List Landing View */}
       {showingMobileBookList ? (
         <div className="min-w-0 flex-1">
-          <div className="sticky top-0 z-30 border-b border-black/[0.06] bg-background/72 shadow-[0_1px_12px_-4px_rgba(20,24,36,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/[0.08] dark:bg-background/68 dark:shadow-[0_1px_16px_-4px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)]">
+          <div
+            data-tauri-drag-region={macDesktop ? '' : undefined}
+            className="sticky top-0 z-30 border-b border-black/[0.06] bg-background/72 shadow-[0_1px_12px_-4px_rgba(20,24,36,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/[0.08] dark:bg-background/68 dark:shadow-[0_1px_16px_-4px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)]"
+          >
             <div className="mx-auto max-w-3xl space-y-2.5 px-4 py-2.5">
-              <header className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 items-baseline gap-2">
-                  <h1 className="font-heading shrink-0 text-xl font-semibold tracking-tight">
-                    书摘
-                  </h1>
-                  <p className="truncate text-xs text-muted-foreground tabular-nums">
-                    {bookSummaries.length} 本书 · {items.length} 条书摘
-                  </p>
+              <header
+                data-tauri-drag-region={macDesktop ? '' : undefined}
+                className={cn(
+                  'flex items-center justify-between gap-3',
+                  macDesktop && 'pl-[4.25rem]',
+                )}
+              >
+                <div className="flex min-w-0 items-center gap-1">
+                  {onBack ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="-ml-2 h-8 shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
+                        onClick={onBack}
+                        aria-label="返回书架"
+                      >
+                        <ArrowLeft className="size-4" />
+                        <span>书架</span>
+                      </Button>
+                      <span className="shrink-0 text-muted-foreground/50">/</span>
+                    </>
+                  ) : null}
+                  <div className="flex min-w-0 items-baseline gap-2">
+                    <h1 className="font-heading shrink-0 text-lg font-semibold tracking-tight">
+                      书摘
+                    </h1>
+                    <p className="truncate text-xs text-muted-foreground tabular-nums">
+                      {bookSummaries.length} 本书 · {items.length} 条
+                    </p>
+                  </div>
                 </div>
-                {exportMenu}
+                <div className="flex shrink-0 items-center gap-1">
+                  {onOpenAi ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="AI 助手"
+                      title="AI 助手"
+                      onClick={onOpenAi}
+                    >
+                      <Sparkles className="size-4" />
+                    </Button>
+                  ) : null}
+                  {exportMenu}
+                </div>
               </header>
 
               <div className="relative">
@@ -1064,7 +1194,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
             </div>
           </div>
 
-          <div className="mx-auto max-w-3xl px-4 pt-3.5 pb-24">
+          <div className="mx-auto max-w-3xl px-4 pt-3.5 pb-10">
 
             {normalizedQuery ? (
               mobileSearchBooks.length === 0 && documents.length === 0 ? (
@@ -1150,7 +1280,13 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
             >
               {/* Mobile Top Back Bar */}
               {!isDesktop ? (
-                <div className="mb-2 flex items-center justify-between gap-2">
+                <div
+                  data-tauri-drag-region={macDesktop ? '' : undefined}
+                  className={cn(
+                    'mb-2 flex items-center justify-between gap-2',
+                    macDesktop && 'pl-[4.25rem]',
+                  )}
+                >
                   <Button
                     type="button"
                     size="sm"
@@ -1161,7 +1297,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
                     <ChevronLeft className="size-4" />
                     书摘
                   </Button>
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-1.5">
                     {activeSummary?.book ? (
                       <Button
                         type="button"
@@ -1171,6 +1307,18 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
                       >
                         <BookOpen className="size-3.5" />
                         阅读
+                      </Button>
+                    ) : null}
+                    {onOpenAi ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="AI 助手"
+                        title="AI 助手"
+                        onClick={onOpenAi}
+                      >
+                        <Sparkles className="size-4" />
                       </Button>
                     ) : null}
                     {exportMenu}
@@ -1292,6 +1440,18 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
                         打开书籍
                       </Button>
                     ) : null}
+                    {onOpenAi ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="AI 助手"
+                        title="AI 助手"
+                        onClick={onOpenAi}
+                      >
+                        <Sparkles className="size-4" />
+                      </Button>
+                    ) : null}
                     {exportMenu}
                   </div>
                 ) : null}
@@ -1396,7 +1556,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onOpenBook }:
             </div>
           </div>
 
-          <div className="mx-auto max-w-3xl px-4 pt-4 pb-24 md:px-8 md:pt-5 md:pb-12">
+          <div className="mx-auto max-w-3xl px-4 pt-4 pb-10 md:px-8 md:pt-5 md:pb-12">
 
             {/* Excerpt List */}
             {documents.length === 0 ? (

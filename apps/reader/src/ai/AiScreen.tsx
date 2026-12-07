@@ -16,8 +16,16 @@ import { readCachedAiMessages, writeCachedAiMessages } from '../lib/runtimeCache
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
+import { cn } from '@/lib/utils'
 import { createLeeefTransport, type LeeefUIMessage } from './agent'
 import { hasAiCredentials } from './provider'
 import { TOOL_LABELS } from './tools'
@@ -30,9 +38,65 @@ const SUGGESTED_PROMPTS = [
 
 type AiScreenProps = {
   onNavigateToSettings?: () => void
+  inSheet?: boolean
 }
 
-export function AiScreen({ onNavigateToSettings }: AiScreenProps) {
+export type AiAssistantSheetProps = {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onNavigateToSettings?: () => void
+}
+
+function useCompactSheetViewport(): boolean {
+  const [compact, setCompact] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 767px)').matches
+      : isMobile(),
+  )
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const media = window.matchMedia('(max-width: 767px)')
+    const onChange = (event: MediaQueryListEvent) => setCompact(event.matches)
+    setCompact(media.matches)
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
+  }, [])
+
+  return compact
+}
+
+export function AiAssistantSheet({
+  open,
+  onOpenChange,
+  onNavigateToSettings,
+}: AiAssistantSheetProps) {
+  const compact = useCompactSheetViewport()
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side={compact ? 'bottom' : 'right'}
+        className={cn(
+          'gap-0 p-0',
+          compact
+            ? 'reader-nav-sheet reader-nav-sheet-mobile rounded-t-2xl'
+            : 'data-[side=right]:w-full data-[side=right]:sm:max-w-lg',
+        )}
+      >
+        <AiScreen
+          inSheet
+          onNavigateToSettings={() => {
+            onOpenChange(false)
+            onNavigateToSettings?.()
+          }}
+        />
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+export function AiScreen({ onNavigateToSettings, inSheet = false }: AiScreenProps) {
   const [settings, setSettings] = useState<Settings | null>(() => readCachedSettings())
 
   useEffect(() => {
@@ -61,43 +125,68 @@ export function AiScreen({ onNavigateToSettings }: AiScreenProps) {
 
   if (settings == null) {
     return (
-      <main
-        aria-busy="true"
-        aria-label="正在加载 AI 助手"
-        className="mx-auto max-w-3xl space-y-5 px-5 pt-5 pb-24 md:px-8 md:pb-6"
-      >
-        <Skeleton className="h-8 w-28 rounded-lg bg-muted/70" />
-        <Skeleton className="h-32 w-full rounded-2xl bg-muted/50" />
-        <Skeleton className="h-24 w-4/5 rounded-2xl bg-muted/40" />
-      </main>
+      <div className="flex min-h-0 flex-1 flex-col">
+        {inSheet ? (
+          <SheetHeader className="border-b border-border/50 px-5 pt-4 pb-3 pr-12">
+            <SheetTitle className="flex items-center gap-2">
+              <Sparkles className="size-4 text-primary" />
+              AI 助手
+            </SheetTitle>
+            <SheetDescription className="sr-only">与你的书库和书摘对话</SheetDescription>
+          </SheetHeader>
+        ) : null}
+        <main
+          aria-busy="true"
+          aria-label="正在加载 AI 助手"
+          className={cn(
+            'mx-auto w-full max-w-3xl space-y-5',
+            inSheet ? 'px-5 py-5' : 'px-5 pt-5 pb-24 md:px-8 md:pb-6',
+          )}
+        >
+          <Skeleton className="h-8 w-28 rounded-lg bg-muted/70" />
+          <Skeleton className="h-32 w-full rounded-2xl bg-muted/50" />
+          <Skeleton className="h-24 w-4/5 rounded-2xl bg-muted/40" />
+        </main>
+      </div>
     )
   }
 
   if (!hasAiCredentials(settings)) {
     return (
-      <main className="mx-auto flex h-full max-w-md flex-col items-center justify-center px-5 py-16 text-center">
-        <div className="mb-4 flex size-16 items-center justify-center rounded-2xl bg-muted/70 text-muted-foreground shadow-inner">
-          <Bot className="size-8 stroke-[1.4]" />
-        </div>
-        <h2 className="font-heading mb-2 text-xl font-semibold tracking-tight">未配置 AI 凭据</h2>
-        <p className="mb-6 text-xs leading-relaxed text-muted-foreground">
-          {isMobile()
-            ? '请在桌面设置里填写 OpenAI 兼容 Endpoint 和 API Key，再通过配对同步到手机。'
-            : '请在设置里填写 OpenAI 兼容 Endpoint 和 API Key。支持 DeepSeek、OpenRouter、ChatGPT 等各类模型。'}
-        </p>
-        {onNavigateToSettings ? (
-          <Button className="rounded-full px-5" onClick={onNavigateToSettings}>
-            前往设置配置
-          </Button>
+      <div className="flex min-h-0 flex-1 flex-col">
+        {inSheet ? (
+          <SheetHeader className="border-b border-border/50 px-5 pt-4 pb-3 pr-12">
+            <SheetTitle className="flex items-center gap-2">
+              <Sparkles className="size-4 text-primary" />
+              AI 助手
+            </SheetTitle>
+            <SheetDescription className="sr-only">配置 AI 凭据以启用书库问答</SheetDescription>
+          </SheetHeader>
         ) : null}
-      </main>
+        <main className="mx-auto flex flex-1 max-w-md flex-col items-center justify-center px-5 py-12 text-center">
+          <div className="mb-4 flex size-16 items-center justify-center rounded-2xl bg-muted/70 text-muted-foreground shadow-inner">
+            <Bot className="size-8 stroke-[1.4]" />
+          </div>
+          <h2 className="font-heading mb-2 text-xl font-semibold tracking-tight">未配置 AI 凭据</h2>
+          <p className="mb-6 text-xs leading-relaxed text-muted-foreground">
+            {isMobile()
+              ? '请在桌面设置里填写 OpenAI 兼容 Endpoint 和 API Key，再通过配对同步到手机。'
+              : '请在设置里填写 OpenAI 兼容 Endpoint 和 API Key。支持 DeepSeek、OpenRouter、ChatGPT 等各类模型。'}
+          </p>
+          {onNavigateToSettings ? (
+            <Button className="rounded-full px-5" onClick={onNavigateToSettings}>
+              前往设置配置
+            </Button>
+          ) : null}
+        </main>
+      </div>
     )
   }
 
-  return <AiChat settings={settings} />
+  return <AiChat settings={settings} inSheet={inSheet} />
 }
 
-function AiChat({ settings }: { settings: Settings }) {
+function AiChat({ settings, inSheet = false }: { settings: Settings; inSheet?: boolean }) {
   const [input, setInput] = useState('')
   const [initialMessages] = useState(() => readCachedAiMessages())
   const bottomRef = useRef<HTMLDivElement>(null)
@@ -129,31 +218,38 @@ function AiChat({ settings }: { settings: Settings }) {
   }
 
   return (
-    <main className="mx-auto flex h-full max-w-3xl flex-col px-5 pt-4 pb-24 md:px-8 md:pt-5 md:pb-5">
-      <header className="mb-4 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <span className="grid size-8 place-items-center rounded-full bg-primary/12 text-primary">
-            <Sparkles className="size-4" />
-          </span>
-          <h1 className="font-heading text-2xl font-semibold tracking-tight md:text-[1.75rem]">
-            AI 助手
-          </h1>
-        </div>
-        <div className="flex items-center gap-2">
-          {settings.aiModel ? (
-            <Badge
-              variant="outline"
-              className="rounded-full border-border/60 bg-card/80 px-2.5 font-mono text-[11px] font-normal text-muted-foreground"
-            >
-              {settings.aiModel}
-            </Badge>
-          ) : null}
+    <main
+      className={cn(
+        'flex min-h-0 flex-1 flex-col',
+        inSheet
+          ? 'h-full'
+          : 'mx-auto h-full w-full max-w-3xl px-5 pt-4 pb-24 md:px-8 md:pt-5 md:pb-5',
+      )}
+    >
+      {inSheet ? (
+        <SheetHeader className="flex-row items-center justify-between gap-2 border-b border-border/50 px-5 pt-4 pb-3 pr-12">
+          <div className="flex min-w-0 items-center gap-2">
+            <SheetTitle className="flex shrink-0 items-center gap-2">
+              <Sparkles className="size-4 text-primary" />
+              AI 助手
+            </SheetTitle>
+            {settings.aiModel ? (
+              <Badge
+                variant="outline"
+                className="max-w-36 truncate rounded-full border-border/60 bg-card/80 px-2 font-mono text-[10.5px] font-normal text-muted-foreground"
+                title={settings.aiModel}
+              >
+                {settings.aiModel}
+              </Badge>
+            ) : null}
+          </div>
+          <SheetDescription className="sr-only">与你的书库和书摘对话</SheetDescription>
           {messages.length > 0 ? (
             <Button
               type="button"
-              size="sm"
+              size="xs"
               variant="ghost"
-              className="rounded-full text-xs text-muted-foreground hover:text-foreground"
+              className="shrink-0 rounded-full text-xs text-muted-foreground hover:text-foreground"
               disabled={busy}
               onClick={() => {
                 setMessages([])
@@ -161,25 +257,83 @@ function AiChat({ settings }: { settings: Settings }) {
               }}
               title="开启新对话"
             >
-              <RotateCcw className="size-3.5" />
+              <RotateCcw className="size-3" />
               新对话
             </Button>
           ) : null}
-        </div>
-      </header>
+        </SheetHeader>
+      ) : (
+        <header className="mb-4 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className="grid size-8 place-items-center rounded-full bg-primary/12 text-primary">
+              <Sparkles className="size-4" />
+            </span>
+            <h1 className="font-heading text-2xl font-semibold tracking-tight md:text-[1.75rem]">
+              AI 助手
+            </h1>
+          </div>
+          <div className="flex items-center gap-2">
+            {settings.aiModel ? (
+              <Badge
+                variant="outline"
+                className="rounded-full border-border/60 bg-card/80 px-2.5 font-mono text-[11px] font-normal text-muted-foreground"
+              >
+                {settings.aiModel}
+              </Badge>
+            ) : null}
+            {messages.length > 0 ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="rounded-full text-xs text-muted-foreground hover:text-foreground"
+                disabled={busy}
+                onClick={() => {
+                  setMessages([])
+                  writeCachedAiMessages([])
+                }}
+                title="开启新对话"
+              >
+                <RotateCcw className="size-3.5" />
+                新对话
+              </Button>
+            ) : null}
+          </div>
+        </header>
+      )}
 
-      <div className="mb-3 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+      <div
+        className={cn(
+          'min-h-0 flex-1 space-y-4 overflow-y-auto',
+          inSheet ? 'px-4 py-4' : 'mb-3 pr-1',
+        )}
+      >
         {messages.length === 0 ? (
-          <div className="flex min-h-full flex-col items-center justify-center py-10">
+          <div
+            className={cn(
+              'flex min-h-full flex-col items-center justify-center',
+              inSheet ? 'py-6' : 'py-10',
+            )}
+          >
             <div className="mb-6 space-y-1.5 text-center">
-              <h2 className="font-heading text-xl font-semibold tracking-tight">
+              <h2
+                className={cn(
+                  'font-heading font-semibold tracking-tight',
+                  inSheet ? 'text-lg' : 'text-xl',
+                )}
+              >
                 与你的书库和书摘对话
               </h2>
               <p className="text-xs text-muted-foreground">
                 可随时检索书籍、查询在读进度、梳理书摘主题；涉及修改操作时会先向你确认。
               </p>
             </div>
-            <div className="grid w-full max-w-xl gap-2.5 sm:grid-cols-3">
+            <div
+              className={cn(
+                'grid w-full gap-2.5',
+                inSheet ? 'max-w-md grid-cols-1' : 'max-w-xl sm:grid-cols-3',
+              )}
+            >
               {SUGGESTED_PROMPTS.map((item) => (
                 <button
                   key={item.prompt}
@@ -272,6 +426,7 @@ function AiChat({ settings }: { settings: Settings }) {
         <div ref={bottomRef} />
       </div>
 
+      <div className={cn(inSheet && 'px-4 pt-2 pb-4')}>
       <form
         className="rounded-2xl border border-black/[0.07] bg-card/85 p-2 shadow-[0_8px_24px_-12px_rgba(20,24,36,0.14),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-md transition-all focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/15 dark:border-white/[0.1] dark:bg-card/80 dark:shadow-[0_10px_28px_-12px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.06)]"
         onSubmit={(event) => {
@@ -323,6 +478,7 @@ function AiChat({ settings }: { settings: Settings }) {
           )}
         </div>
       </form>
+      </div>
     </main>
   )
 }

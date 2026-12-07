@@ -1,15 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { toast } from 'sonner'
-import {
-  BarChart3,
-  BookOpen,
-  Bot,
-  Settings,
-  StickyNote,
-} from 'lucide-react'
-import { api, isMacOS, type Book, type ReadingDestination } from './api'
-import { Button } from '@/components/ui/button'
+import { api, type Book, type ReadingDestination } from './api'
 import { cn } from '@/lib/utils'
 import { preloadReadingFont } from './reader/fontLoader'
 import { DEFAULT_FONT_ID } from './reader/fonts'
@@ -24,29 +16,32 @@ import { NotesScreen } from './notes/NotesScreen'
 import { ReaderView } from './reader/ReaderView'
 import { SettingsScreen, type SettingsSection } from './settings/SettingsScreen'
 import { StatsScreen } from './stats/StatsScreen'
+import { hasAiCredentials } from './ai/provider'
 import { UpdateCoordinator } from './update/UpdateCoordinator'
 import { AppThemeCoordinator } from './lib/appTheme'
-import { fetchSettings } from './lib/settingsCache'
+import {
+  fetchSettings,
+  readCachedSettings,
+  subscribeSettingsCache,
+} from './lib/settingsCache'
 import { fetchSyncStatus } from './lib/runtimeCache'
 import './App.css'
 import { useLibraryRefresh } from './lib/useLibraryRefresh'
 
-const AiScreen = lazy(() =>
-  import('./ai/AiScreen').then((module) => ({ default: module.AiScreen })),
+const AiAssistantSheet = lazy(() =>
+  import('./ai/AiScreen').then((module) => ({ default: module.AiAssistantSheet })),
 )
 
-type Tab = 'library' | 'notes' | 'stats' | 'ai' | 'settings'
-
-const tabs: { id: Tab; label: string; icon: typeof BookOpen }[] = [
-  { id: 'library', label: '书架', icon: BookOpen },
-  { id: 'notes', label: '书摘', icon: StickyNote },
-  { id: 'stats', label: '统计', icon: BarChart3 },
-  { id: 'ai', label: 'AI', icon: Bot },
-  { id: 'settings', label: '设置', icon: Settings },
-]
+type View = 'library' | 'notes' | 'stats' | 'settings'
 
 function App() {
-  const [tab, setTab] = useState<Tab>('library')
+  const [view, setView] = useState<View>('library')
+  const [aiMounted, setAiMounted] = useState(false)
+  const [aiOpen, setAiOpen] = useState(false)
+  const [aiConfigured, setAiConfigured] = useState(() => {
+    const cached = readCachedSettings()
+    return cached ? hasAiCredentials(cached) : false
+  })
   const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>(undefined)
   const [notesBookId, setNotesBookId] = useState<string | undefined>()
   const [open, setOpen] = useState<Book | null>(null)
@@ -56,13 +51,36 @@ function App() {
   const [readerVersion, setReaderVersion] = useState(0)
   const [books, setBooks] = useState<Book[]>(() => readLibrarySnapshot()?.books ?? [])
   const autoOpenedLastBook = useRef(false)
-  const macDesktop = isMacOS()
 
   useEffect(() => {
+    const unsubscribe = subscribeSettingsCache((settings) => {
+      setAiConfigured(hasAiCredentials(settings))
+    })
     void fetchSettings()
-      .then((settings) => preloadReadingFont(settings.fontFamily, settings.fontWeight))
+      .then((settings) => {
+        setAiConfigured(hasAiCredentials(settings))
+        preloadReadingFont(settings.fontFamily, settings.fontWeight)
+      })
       .catch(() => preloadReadingFont(DEFAULT_FONT_ID))
+    let disposed = false
+    let unlisten: (() => void) | undefined
+    void listen('settings-synced', () => {
+      void fetchSettings({ force: true }).catch(() => undefined)
+    }).then((stop) => {
+      if (disposed) stop()
+      else unlisten = stop
+    }).catch(() => undefined)
+    return () => {
+      disposed = true
+      unsubscribe()
+      unlisten?.()
+    }
   }, [])
+
+  const openAiSheet = () => {
+    setAiMounted(true)
+    setAiOpen(true)
+  }
 
   const openingBookRef = useRef<string | null>(null)
 
@@ -143,7 +161,7 @@ function App() {
         // Ignore storage errors.
       }
     }).catch(() => undefined)
-  }, [open, tab])
+  }, [open, view])
 
   useEffect(() => {
     let disposed = false
@@ -223,131 +241,86 @@ function App() {
           book={open}
           initialLocator={openLocator}
           initialExcerptNav={openExcerptNav}
-          backLabel={tab === 'notes' ? '书摘' : tab === 'stats' ? '统计' : '书架'}
+          backLabel={
+            view === 'notes'
+              ? '书摘'
+              : view === 'stats'
+                ? '统计'
+                : '书架'
+          }
           onClose={closeReader}
         />
       ) : (
-        <div className="relative flex h-full min-h-0 flex-col bg-background md:flex-row">
+        <div className="relative flex h-full min-h-0 flex-col bg-background">
           <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-[25] h-20 bg-gradient-to-t from-background/60 via-background/18 to-transparent md:hidden"
-          />
-          <nav
-            aria-label="主导航"
-            data-tauri-drag-region={macDesktop ? '' : undefined}
             className={cn(
-              'absolute inset-x-3 bottom-3 z-[35] mx-auto flex max-w-md items-center gap-1 rounded-[26px] border border-white/75 bg-card/74 p-1.5 text-sidebar-foreground shadow-[0_14px_34px_-10px_rgba(20,24,36,0.22),0_2px_10px_-2px_rgba(20,24,36,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/12 dark:bg-card/70 dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.12)] md:static md:inset-auto md:z-auto md:mx-0 md:w-[76px] md:max-w-none md:flex-col md:items-stretch md:gap-1.5 md:rounded-none md:border-0 md:border-r md:border-sidebar-border/65 md:bg-sidebar/80 md:p-0 md:px-2 md:pb-3 md:shadow-[inset_-1px_0_0_rgba(255,255,255,0.65)] md:backdrop-blur-xl dark:md:border-white/[0.07] dark:md:bg-sidebar/75 dark:md:shadow-[inset_-1px_0_0_rgba(255,255,255,0.04)]',
-              macDesktop ? 'md:pt-11' : 'md:pt-4',
+              'min-h-0 flex-1',
+              view === 'notes' ? 'overflow-y-auto md:overflow-hidden' : 'overflow-hidden',
             )}
           >
-            {tabs.map((item) => {
-              const Icon = item.icon
-              const active = tab === item.id
-              return (
-                <Button
-                  key={item.id}
-                  type="button"
-                  variant="ghost"
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'relative h-auto flex-1 flex-col gap-0.5 rounded-[20px] py-1.5 transition-all duration-200 active:scale-[0.96] md:flex-none md:gap-1 md:rounded-2xl md:py-2.5',
-                    active
-                      ? 'bg-primary/11 text-primary font-medium shadow-[0_2px_8px_-2px_rgba(20,24,36,0.12),inset_0_1px_0_rgba(255,255,255,0.85)] ring-1 ring-primary/14 hover:bg-primary/14 hover:text-primary md:bg-card/90 md:shadow-[0_4px_14px_-4px_rgba(20,24,36,0.14),inset_0_1px_0_rgba(255,255,255,0.9)] md:ring-white/80 dark:bg-white/11 dark:text-foreground dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] dark:ring-white/12 dark:hover:bg-white/14 dark:md:bg-card/88 dark:md:text-primary dark:md:ring-white/12'
-                      : 'text-muted-foreground/90 hover:bg-foreground/[0.05] hover:text-foreground md:hover:bg-sidebar-accent/70 md:hover:text-sidebar-foreground',
-                  )}
-                  onClick={() => {
-                    if (item.id === 'settings') setSettingsSection(undefined)
-                    if (item.id === 'notes') setNotesBookId(undefined)
-                    setTab(item.id)
-                  }}
-                >
-                  <Icon
-                    className={cn(
-                      'size-[18px] transition-transform duration-200',
-                      active && 'scale-[1.06] stroke-[2.15]',
-                    )}
-                  />
-                  <span className="text-[10.5px] leading-none tracking-tight md:text-[11px]">
-                    {item.label}
-                  </span>
-                </Button>
-              )
-            })}
-          </nav>
-          <div className="flex min-h-0 flex-1 flex-col">
-            {macDesktop ? (
-              <div
-                data-tauri-drag-region=""
-                className={cn(
-                  'h-7 w-full shrink-0 select-none',
-                  tab === 'library' || tab === 'notes' ? 'block md:hidden' : 'block',
-                )}
-                aria-hidden="true"
+            {view === 'library' ? (
+              <LibraryScreen
+                showAiShortcut={aiConfigured}
+                onOpen={(book) => openBook(book)}
+                onOpenNotes={(bookId) => {
+                  setNotesBookId(bookId)
+                  setView('notes')
+                }}
+                onNavigate={(nextTarget, nextSettingsSection) => {
+                  if (nextTarget === 'ai') {
+                    openAiSheet()
+                    return
+                  }
+                  if (nextTarget === 'settings') {
+                    setSettingsSection(nextSettingsSection)
+                  }
+                  if (nextTarget === 'notes') {
+                    setNotesBookId(undefined)
+                  }
+                  setView(nextTarget)
+                }}
               />
             ) : null}
-            <div
-              className={cn(
-                'min-h-0 flex-1',
-                tab === 'library' || tab === 'settings' ? 'overflow-hidden' : 'overflow-y-auto',
-              )}
-            >
-              {tab === 'library' ? (
-                <LibraryScreen
-                  onOpen={(book) => openBook(book)}
-                  onOpenNotes={(bookId) => {
-                    setNotesBookId(bookId)
-                    setTab('notes')
-                  }}
-                  onNavigate={(nextTab, nextSettingsSection) => {
-                    if (nextTab === 'settings') {
-                      setSettingsSection(nextSettingsSection)
-                    }
-                    if (nextTab === 'notes') {
-                      setNotesBookId(undefined)
-                    }
-                    setTab(nextTab)
-                  }}
-                />
-              ) : null}
-              {tab === 'notes' ? (
-                <NotesScreen
-                  initialBookId={notesBookId}
-                  onSelectedBookChange={setNotesBookId}
-                  onOpenBook={(id, locator, excerptNav) => {
-                    const book = books.find((item) => item.id === id)
-                    if (book) openBook(book, locator, excerptNav)
-                  }}
-                />
-              ) : null}
-              {tab === 'stats' ? (
-                <StatsScreen
-                  onOpenBook={(id) => {
-                    const book = books.find((item) => item.id === id)
-                    if (book) openBook(book)
-                  }}
-                />
-              ) : null}
-              {tab === 'ai' ? (
-                <Suspense
-                  fallback={
-                    <div className="mx-auto max-w-3xl space-y-4 px-5 pt-6">
-                      <div className="h-7 w-32 animate-pulse rounded-lg bg-muted/70" />
-                      <div className="h-28 w-full animate-pulse rounded-2xl bg-muted/50" />
-                      <div className="h-20 w-4/5 animate-pulse rounded-2xl bg-muted/40" />
-                    </div>
-                  }
-                >
-                  <AiScreen
-                    onNavigateToSettings={() => {
-                      setSettingsSection('integrations')
-                      setTab('settings')
-                    }}
-                  />
-                </Suspense>
-              ) : null}
-              {tab === 'settings' ? <SettingsScreen initialSection={settingsSection} /> : null}
-            </div>
+            {view === 'notes' ? (
+              <NotesScreen
+                initialBookId={notesBookId}
+                onSelectedBookChange={setNotesBookId}
+                onBack={() => setView('library')}
+                onOpenAi={aiConfigured ? openAiSheet : undefined}
+                onOpenBook={(id, locator, excerptNav) => {
+                  const book = books.find((item) => item.id === id)
+                  if (book) openBook(book, locator, excerptNav)
+                }}
+              />
+            ) : null}
+            {view === 'stats' ? (
+              <StatsScreen
+                onBack={() => setView('library')}
+                onOpenBook={(id) => {
+                  const book = books.find((item) => item.id === id)
+                  if (book) openBook(book)
+                }}
+              />
+            ) : null}
+            {view === 'settings' ? (
+              <SettingsScreen
+                initialSection={settingsSection}
+                onBack={() => setView('library')}
+              />
+            ) : null}
           </div>
+          {aiMounted ? (
+            <Suspense fallback={null}>
+              <AiAssistantSheet
+                open={aiOpen}
+                onOpenChange={setAiOpen}
+                onNavigateToSettings={() => {
+                  setSettingsSection('integrations')
+                  setView('settings')
+                }}
+              />
+            </Suspense>
+          ) : null}
         </div>
       )}
     </>

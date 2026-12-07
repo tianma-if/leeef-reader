@@ -29,7 +29,9 @@ import {
   RefreshCw,
   Search,
   SlidersHorizontal,
+  Sparkles,
   SquareCheck,
+  StickyNote,
   Trash2,
   Upload,
   X,
@@ -122,6 +124,7 @@ import { saveTextExport } from '../notes/saveExport'
 import type { SettingsSection } from '../settings/SettingsScreen'
 
 type Props = {
+  showAiShortcut?: boolean
   onOpen: (book: Book) => void
   onOpenNotes?: (bookId: string) => void
   onNavigate?: (tab: LibraryNavTarget, settingsSection?: SettingsSection) => void
@@ -171,7 +174,7 @@ const decodeBase64 = (data: string) => {
   return bytes
 }
 
-export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
+export function LibraryScreen({ showAiShortcut = false, onOpen, onOpenNotes, onNavigate }: Props) {
   const [initialSnapshot] = useState(() => readLibrarySnapshot())
   const [books, setBooks] = useState<Book[]>(() => initialSnapshot?.books ?? [])
   const [shelves, setShelves] = useState<Shelf[]>(() => initialSnapshot?.shelves ?? [])
@@ -1388,7 +1391,9 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
         >
         <div
           data-tauri-drag-region={macDesktop ? '' : undefined}
-          className="mx-auto flex min-h-[58px] max-w-7xl flex-col justify-center px-5 py-2.5 md:px-8 md:py-3"
+          className={`mx-auto flex min-h-[58px] max-w-7xl flex-col justify-center px-5 py-2.5 md:px-8 md:py-3 ${
+            macDesktop ? 'pl-[5rem] min-[1440px]:pl-8' : ''
+          }`}
         >
           <header
             data-tauri-drag-region={macDesktop ? '' : undefined}
@@ -1532,7 +1537,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
               </Button>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1">
+            <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
               <ToggleGroup
                 type="single"
                 variant="outline"
@@ -1629,6 +1634,33 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                 </DropdownMenu>
               ) : null}
 
+              {!activeShelf && onNavigate ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="书摘"
+                    title="书摘"
+                    onClick={() => onNavigate('notes')}
+                  >
+                    <StickyNote className="size-4" />
+                  </Button>
+                  {showAiShortcut ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="AI 助手"
+                      title="AI 助手"
+                      onClick={() => onNavigate('ai')}
+                    >
+                      <Sparkles className="size-4" />
+                    </Button>
+                  ) : null}
+                </>
+              ) : null}
+
               <LibraryDrawerMenu onNavigate={onNavigate} />
             </div>
           </header>
@@ -1695,7 +1727,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
         </div>
       </div>
 
-      <div className="mx-auto max-w-7xl px-5 pt-4 pb-24 md:px-8 md:pt-5 md:pb-10">
+      <div className="mx-auto max-w-7xl px-5 pt-4 pb-10 md:px-8 md:pt-5">
         {syncBanner ? (
           <section
             role="status"
@@ -2259,7 +2291,7 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
 
       {/* Floating Batch Actions Bar */}
       {selecting ? (
-        <div className="sticky bottom-[5.25rem] z-[32] mt-6 flex flex-wrap items-center gap-2.5 rounded-2xl border border-white/75 bg-card/80 px-4 py-2.5 shadow-[0_14px_34px_-10px_rgba(20,24,36,0.22),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/12 dark:bg-card/75 dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.1)] md:bottom-4">
+        <div className="sticky bottom-4 z-[32] mt-6 flex flex-wrap items-center gap-2.5 rounded-2xl border border-white/75 bg-card/80 px-4 py-2.5 shadow-[0_14px_34px_-10px_rgba(20,24,36,0.22),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/12 dark:bg-card/75 dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.1)]">
           <span className="text-sm font-medium">已选 {selected.size} 本书</span>
           <Button
             type="button"

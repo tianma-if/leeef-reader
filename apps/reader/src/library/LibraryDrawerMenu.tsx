@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
+  BarChart3,
   Check,
   ChevronRight,
   Cloud,
@@ -16,6 +17,7 @@ import {
   Settings as SettingsIcon,
   SlidersHorizontal,
   Sparkles,
+  StickyNote,
   Sun,
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
@@ -214,6 +216,35 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
           >
             <RefreshCw className={`size-4 text-muted-foreground ${syncing ? 'animate-spin' : ''}`} />
             <span>{syncConnected ? (syncing ? '正在同步…' : '立即同步') : '配置多端同步'}</span>
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+
+        <DropdownMenuSeparator />
+
+        <DropdownMenuGroup>
+          <DropdownMenuItem
+            className="gap-2.5 px-2.5 py-1.5"
+            onSelect={() => onNavigate?.('notes')}
+          >
+            <StickyNote className="size-4 text-muted-foreground" />
+            <span className="flex-1">书摘</span>
+            <ChevronRight className="size-3.5 text-muted-foreground" />
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="gap-2.5 px-2.5 py-1.5"
+            onSelect={() => onNavigate?.('stats')}
+          >
+            <BarChart3 className="size-4 text-muted-foreground" />
+            <span className="flex-1">阅读统计</span>
+            <ChevronRight className="size-3.5 text-muted-foreground" />
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="gap-2.5 px-2.5 py-1.5"
+            onSelect={() => onNavigate?.('ai')}
+          >
+            <Sparkles className="size-4 text-muted-foreground" />
+            <span className="flex-1">AI 助手</span>
+            <ChevronRight className="size-3.5 text-muted-foreground" />
           </DropdownMenuItem>
         </DropdownMenuGroup>
 

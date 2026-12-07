@@ -3,6 +3,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import {
   ALargeSmall,
   AlignVerticalSpaceAround,
+  ArrowLeft,
   BookMarked,
   BookOpen,
   BookOpenText,
@@ -35,7 +36,7 @@ import {
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
-import { api, isMobile, type EdgeEverNotebook, type Settings, type SettingsSyncStatus } from '../api'
+import { api, isMacOS, isMobile, type EdgeEverNotebook, type Settings, type SettingsSyncStatus } from '../api'
 import { hasAiCredentials } from '../ai/provider'
 import {
   fetchSettings,
@@ -175,10 +176,13 @@ function ThemeSwatchDot({ themeKey }: { themeKey: ThemeName }) {
 
 export function SettingsScreen({
   initialSection,
+  onBack,
 }: {
   initialSection?: SettingsSection
+  onBack?: () => void
 } = {}) {
   const desktop = !isMobile()
+  const macDesktop = isMacOS()
   const desktopViewport = useSyncExternalStore(
     subscribeDesktopViewport,
     getDesktopViewportSnapshot,
@@ -1081,8 +1085,30 @@ export function SettingsScreen({
     }
   }
 
+  useEffect(() => {
+    if (!onBack) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
+      if (
+        document.querySelector(
+          '[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"]',
+        )
+      ) {
+        return
+      }
+      event.preventDefault()
+      if (!desktopViewport && mobileSection !== null) {
+        setMobileSection(null)
+      } else {
+        onBack()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [desktopViewport, mobileSection, onBack])
+
   const unsavedBar = dirty ? (
-    <div className="pointer-events-none sticky bottom-[5.25rem] z-20 pt-2 md:bottom-4">
+    <div className="pointer-events-none sticky bottom-4 z-20 pt-2">
       <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/75 bg-card/82 px-4 py-2.5 shadow-[0_12px_30px_-10px_rgba(20,24,36,0.18),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/12 dark:bg-card/78 dark:shadow-[0_14px_36px_-10px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.1)]">
         <div className="flex items-center gap-2 text-xs text-foreground">
           <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
@@ -1110,8 +1136,44 @@ export function SettingsScreen({
 
   if (desktopViewport) {
     return (
-      <div className="flex h-full min-h-0 flex-1 bg-background">
-        <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl gap-6 px-6 py-6">
+      <div className="flex h-full min-h-0 flex-1 flex-col bg-background">
+        <div
+          data-tauri-drag-region={macDesktop ? '' : undefined}
+          className="shrink-0 border-b border-black/[0.06] bg-background/72 shadow-[0_1px_12px_-4px_rgba(20,24,36,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/[0.08] dark:bg-background/68 dark:shadow-[0_1px_16px_-4px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)]"
+        >
+          <div
+            data-tauri-drag-region={macDesktop ? '' : undefined}
+            className={cn(
+              'mx-auto flex min-h-[58px] w-full max-w-4xl items-center gap-1 px-6 py-2.5',
+              macDesktop && 'pl-[5rem] lg:pl-6',
+            )}
+          >
+            {onBack ? (
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="-ml-2 h-8 shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
+                  onClick={onBack}
+                  aria-label="返回书架"
+                >
+                  <ArrowLeft className="size-4" />
+                  <span>书架</span>
+                </Button>
+                <span className="shrink-0 text-muted-foreground/50">/</span>
+              </>
+            ) : null}
+            <h1
+              data-tauri-drag-region={macDesktop ? '' : undefined}
+              className="font-heading truncate text-lg font-semibold tracking-tight md:text-xl"
+            >
+              设置
+            </h1>
+          </div>
+        </div>
+
+        <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 gap-6 px-6 py-6">
           <aside aria-label="设置分类" className="flex w-48 shrink-0 flex-col gap-1">
             {SECTIONS.map((item) => {
               const Icon = item.icon
@@ -1168,26 +1230,53 @@ export function SettingsScreen({
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
       <main className="relative min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
-        <header className="sticky top-0 z-20 flex h-13 items-center gap-2 border-b border-black/[0.06] bg-background/72 px-4 shadow-[0_1px_12px_-4px_rgba(20,24,36,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/[0.08] dark:bg-background/68 dark:shadow-[0_1px_16px_-4px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)]">
+        <header
+          data-tauri-drag-region={macDesktop ? '' : undefined}
+          className={cn(
+            'sticky top-0 z-20 flex min-h-[54px] items-center gap-1 border-b border-black/[0.06] bg-background/72 px-4 shadow-[0_1px_12px_-4px_rgba(20,24,36,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/[0.08] dark:bg-background/68 dark:shadow-[0_1px_16px_-4px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)]',
+            macDesktop && 'pl-[5rem]',
+          )}
+        >
           {activeMobileMeta ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label="返回设置"
-              onClick={() => setMobileSection(null)}
-              className="-ml-1.5 text-muted-foreground hover:text-foreground"
-            >
-              <ChevronLeft className="size-4.5" />
-            </Button>
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label="返回设置"
+                onClick={() => setMobileSection(null)}
+                className="-ml-2 h-8 shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
+              >
+                <ChevronLeft className="size-4" />
+                <span>设置</span>
+              </Button>
+              <span className="shrink-0 text-muted-foreground/50">/</span>
+            </>
+          ) : onBack ? (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label="返回书架"
+                onClick={onBack}
+                className="-ml-2 h-8 shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
+              >
+                <ArrowLeft className="size-4" />
+                <span>书架</span>
+              </Button>
+              <span className="shrink-0 text-muted-foreground/50">/</span>
+            </>
           ) : null}
-          <h1 className="flex min-w-0 items-center gap-2 text-sm font-medium text-foreground">
-            <MobileHeaderIcon className="size-4 shrink-0 text-foreground" />
-            <span className="truncate">{activeMobileMeta ? activeMobileMeta.label : '设置'}</span>
+          <h1 className="flex min-w-0 items-center gap-2 text-base font-semibold tracking-tight text-foreground">
+            {!activeMobileMeta && !onBack ? (
+              <MobileHeaderIcon className="size-4 shrink-0 text-foreground" />
+            ) : null}
+            <span className="font-heading truncate">{activeMobileMeta ? activeMobileMeta.label : '设置'}</span>
           </h1>
         </header>
 
-        <div className="px-4 pt-4 pb-24">
+        <div className="px-4 pt-4 pb-10">
           {mobileSection === null ? (
             <nav
               aria-label="设置分类"
