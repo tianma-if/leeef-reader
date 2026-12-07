@@ -6,6 +6,13 @@ const SETTLE_CLEANUP_MS = 220
 
 export type ScrollableBounds = Pick<HTMLElement, 'scrollLeft' | 'scrollTop' | 'scrollWidth' | 'clientWidth'>
 
+export type FixedLayoutSwipeHost = HTMLElement & {
+  startSwipe?: (forward: boolean, width: number) => boolean
+  moveSwipe?: (progress: number) => void
+  cancelSwipe?: () => Promise<void> | void
+  commitSwipe?: () => Promise<boolean> | boolean
+}
+
 /**
  * Determine whether a horizontal swipe in `forward` direction should turn the
  * fixed-layout page rather than pan a zoomed viewport.
@@ -41,13 +48,20 @@ export function hasFixedLayoutTarget(
   return forward ? currentIndex < totalSections - 1 : currentIndex > 0
 }
 
+const supportsNativeTwoPageSwipe = (element: FixedLayoutSwipeHost): boolean =>
+  typeof element.startSwipe === 'function'
+  && typeof element.moveSwipe === 'function'
+  && typeof element.cancelSwipe === 'function'
+  && typeof element.commitSwipe === 'function'
+
 export class FixedLayoutSwipeFeedback {
   private active: {
-    element: HTMLElement
+    element: FixedLayoutSwipeHost
     width: number
     forward: boolean
     hasTarget: boolean
     progress: number
+    nativeTwoPage: boolean
   } | null = null
   private moveRaf = 0
   private pendingProgress: number | null = null
@@ -55,12 +69,17 @@ export class FixedLayoutSwipeFeedback {
   private cleanupTarget: HTMLElement | null = null
   private onTransitionEnd: ((event: TransitionEvent) => void) | null = null
 
-  start(element: HTMLElement, width: number, forward: boolean, hasTarget: boolean) {
+  start(element: FixedLayoutSwipeHost, width: number, forward: boolean, hasTarget: boolean) {
     this.clear()
     if (width <= 0) return false
+    if (supportsNativeTwoPageSwipe(element)) {
+      if (!element.startSwipe!(forward, width)) return false
+      this.active = { element, width, forward, hasTarget, progress: 0, nativeTwoPage: true }
+      return true
+    }
     element.style.transition = ''
     element.style.willChange = 'transform'
-    this.active = { element, width, forward, hasTarget, progress: 0 }
+    this.active = { element, width, forward, hasTarget, progress: 0, nativeTwoPage: false }
     return true
   }
 
@@ -93,6 +112,10 @@ export class FixedLayoutSwipeFeedback {
     const drag = this.active
     this.active = null
     if (!drag) return
+    if (drag.nativeTwoPage) {
+      void drag.element.cancelSwipe?.()
+      return
+    }
     const { element } = drag
     this.cleanupTarget = element
     const finish = () => this.clearStyles(element)
@@ -117,6 +140,11 @@ export class FixedLayoutSwipeFeedback {
       return
     }
     this.active = null
+    if (drag.nativeTwoPage) {
+      const committed = await drag.element.commitSwipe?.()
+      if (!committed) await navigate()
+      return
+    }
     const remaining = Math.max(0, 1 - drag.progress)
     const duration = Math.max(90, Math.round(SETTLE_DURATION_MS * remaining))
     const signed = drag.forward ? -drag.width : drag.width
@@ -131,8 +159,13 @@ export class FixedLayoutSwipeFeedback {
 
   clear() {
     this.cancelMoveRaf()
-    const target = this.active?.element ?? this.cleanupTarget
+    const active = this.active
     this.active = null
+    if (active?.nativeTwoPage) {
+      void active.element.cancelSwipe?.()
+      return
+    }
+    const target = active?.element ?? this.cleanupTarget
     if (target) this.clearStyles(target)
   }
 
@@ -141,9 +174,19 @@ export class FixedLayoutSwipeFeedback {
   }
 
   private applyMove(
-    drag: { element: HTMLElement; width: number; forward: boolean; hasTarget: boolean },
+    drag: {
+      element: FixedLayoutSwipeHost
+      width: number
+      forward: boolean
+      hasTarget: boolean
+      nativeTwoPage: boolean
+    },
     clamped: number,
   ) {
+    if (drag.nativeTwoPage) {
+      drag.element.moveSwipe?.(clamped)
+      return
+    }
     const rawOffset = clamped * drag.width
     const offset = drag.hasTarget
       ? rawOffset

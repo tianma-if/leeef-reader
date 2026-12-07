@@ -19,11 +19,20 @@ declare global {
     prev?: (distance?: number) => void | Promise<void>
     nextSection?: () => void | Promise<void>
     prevSection?: () => void | Promise<void>
+    startSwipe?: (forward: boolean, width: number) => boolean
+    moveSwipe?: (progress: number) => void
+    cancelSwipe?: () => Promise<void> | void
+    commitSwipe?: () => Promise<boolean> | boolean
   }
 
   interface FoliateBook {
     metadata?: { title?: unknown; author?: unknown }
     toc?: TocItem[]
+    sections?: readonly unknown[]
+    pdfMode?: 'reflow' | 'original'
+    pdfCanReflow?: boolean
+    pdfNumPages?: number
+    resolvePdfPage?: (pageIndex: number) => unknown
     destroy?: () => void | Promise<void>
   }
 
@@ -47,12 +56,7 @@ declare global {
     getProgressOf: (index: number, range: Range) => { tocItem?: TocItem | null }
     getTOCItemOf: (locator: string) => Promise<TocItem | null | undefined>
     deselect: () => void
-    book?: {
-      metadata?: { title?: unknown; author?: unknown }
-      toc?: TocItem[]
-      sections?: readonly unknown[]
-      destroy?: () => void | Promise<void>
-    }
+    book?: FoliateBook
     lastLocation?: {
       cfi?: string
       fraction?: number

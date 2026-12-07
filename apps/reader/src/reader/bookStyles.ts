@@ -143,6 +143,9 @@ export const resolvePdfZoom = (value?: Settings['pdfZoom']): 'fit-page' | 'fit-w
 export const resolvePdfCropMargins = (value?: boolean) =>
   typeof value === 'boolean' ? value : DEFAULT_PDF_CROP_MARGINS
 
+export const resolvePdfReflow = (value: boolean | undefined, mobile: boolean) =>
+  typeof value === 'boolean' ? value : mobile
+
 export const stepPdfZoom = (currentScale: number, delta: number) => {
   const base = Number.isFinite(currentScale) && currentScale > 0 ? currentScale : 1
   const snapped = Math.round((base + delta) * 20) / 20
@@ -233,12 +236,15 @@ export const applyViewLayout = (
   const renderer = view.renderer
   if (!renderer) return
   if (view.isFixedLayout) {
+    const theme = themeOf(settings)
     const zoom = resolvePdfZoom(settings.pdfZoom)
     const spread = resolveColumnCount(settings, mobile, viewport) === 2 ? 'auto' : 'none'
     const crop = resolvePdfCropMargins(settings.pdfCropMargins) ? 'auto' : 'none'
     renderer.setAttribute('spread', spread)
     renderer.setAttribute('crop', crop)
     renderer.setAttribute('zoom', String(zoom))
+    renderer.setAttribute('paper-bg', theme.bg)
+    renderer.setAttribute('paper-dark', theme.dark ? 'true' : 'false')
     view.removeAttribute('no-swipe')
     renderer.removeAttribute('no-swipe')
     return

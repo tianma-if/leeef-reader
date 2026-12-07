@@ -121,4 +121,33 @@ describe('FixedLayoutSwipeFeedback', () => {
     expect(el.style.transform).toBe('')
     expect(el.style.transition).toBe('')
   })
+
+  it('delegates to native two-page FixedLayout swipe without redundant fallback navigate', async () => {
+    const feedback = new FixedLayoutSwipeFeedback()
+    const startSwipe = vi.fn(() => true)
+    const moveSwipe = vi.fn()
+    const cancelSwipe = vi.fn(async () => undefined)
+    const commitSwipe = vi.fn(async () => true)
+    const el = Object.assign(makeElement(), {
+      startSwipe,
+      moveSwipe,
+      cancelSwipe,
+      commitSwipe,
+    })
+
+    expect(feedback.start(el, 400, true, true)).toBe(true)
+    expect(startSwipe).toHaveBeenCalledWith(true, 400)
+
+    feedback.move(0.4)
+    expect(moveSwipe).toHaveBeenCalledWith(0.4)
+
+    const navigate = vi.fn(async () => undefined)
+    await feedback.commit(navigate)
+    expect(commitSwipe).toHaveBeenCalledTimes(1)
+    expect(navigate).not.toHaveBeenCalled()
+
+    feedback.start(el, 400, false, true)
+    feedback.settleBack()
+    expect(cancelSwipe).toHaveBeenCalledTimes(1)
+  })
 })

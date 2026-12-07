@@ -13,16 +13,30 @@ type EpubModule = {
   EPUB: new (loader: EpubLoader) => { init: () => Promise<FoliateBook> }
 }
 
-const EPUB_MODULE_URL = '/vendor/foliate-js/epub.js'
-let epubModuleLoaded: Promise<EpubModule> | undefined
+type PdfModule = {
+  makePDF: (file: File, options?: { reflow?: boolean }) => Promise<FoliateBook>
+}
 
-const resolveEpubModuleUrl = () =>
+const EPUB_MODULE_URL = '/vendor/foliate-js/epub.js'
+const PDF_MODULE_URL = '/vendor/foliate-js/pdf.js'
+let epubModuleLoaded: Promise<EpubModule> | undefined
+let pdfModuleLoaded: Promise<PdfModule> | undefined
+
+const resolveVendorModuleUrl = (path: string) =>
   typeof window !== 'undefined' && window.location?.href
-    ? new URL(EPUB_MODULE_URL, window.location.href).href
-    : EPUB_MODULE_URL
+    ? new URL(path, window.location.href).href
+    : path
 
 const loadEpubModule = () =>
-  (epubModuleLoaded ??= import(/* @vite-ignore */ resolveEpubModuleUrl()) as Promise<EpubModule>)
+  (epubModuleLoaded ??= import(/* @vite-ignore */ resolveVendorModuleUrl(EPUB_MODULE_URL)) as Promise<EpubModule>)
+
+const loadPdfModule = () =>
+  (pdfModuleLoaded ??= import(/* @vite-ignore */ resolveVendorModuleUrl(PDF_MODULE_URL)) as Promise<PdfModule>)
+
+export async function openPdfFile(file: File, options?: { reflow?: boolean }): Promise<FoliateBook> {
+  const pdfMod = await loadPdfModule()
+  return pdfMod.makePDF(file, options)
+}
 
 export function loadFoliate() {
   if (customElements.get('foliate-view')) return Promise.resolve()

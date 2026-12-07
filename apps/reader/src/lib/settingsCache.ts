@@ -24,6 +24,7 @@ const READING_SETTING_KEYS = [
   'columns',
   'pdfZoom',
   'pdfCropMargins',
+  'pdfReflow',
   'ttsRate',
   'chinese',
 ] as const

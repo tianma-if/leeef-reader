@@ -19,6 +19,7 @@ import {
   resolvePageMarginPx,
   resolveParagraphSpacing,
   resolvePdfCropMargins,
+  resolvePdfReflow,
   resolvePdfZoom,
   SPACING_PRESETS,
   stepPdfZoom,
@@ -205,14 +206,23 @@ describe('applyViewLayout', () => {
     expect(attrs.get('zoom')).toBe(DEFAULT_PDF_ZOOM)
     expect(attrs.get('spread')).toBe('none')
     expect(attrs.get('crop')).toBe('auto')
+    expect(attrs.get('paper-bg')).toBe('#fbf8f1')
+    expect(attrs.get('paper-dark')).toBe('false')
     expect(attrs.has('flow')).toBe(false)
     expect(attrs.has('view:no-swipe')).toBe(false)
 
-    applyViewLayout(view, { pdfZoom: 'fit-page', pageTurn: 'slide', columns: 2, pdfCropMargins: false }, false, { width: 1080, height: 720 })
+    applyViewLayout(view, { theme: 'night', pdfZoom: 'fit-page', pageTurn: 'slide', columns: 2, pdfCropMargins: false }, false, { width: 1080, height: 720 })
     expect(attrs.get('zoom')).toBe('fit-page')
     expect(attrs.get('spread')).toBe('auto')
     expect(attrs.get('crop')).toBe('none')
+    expect(attrs.get('paper-bg')).toBe('#121212')
+    expect(attrs.get('paper-dark')).toBe('true')
     expect(usesCapturedSlide({ pageTurn: 'slide' }, true, true)).toBe(false)
+
+    expect(resolvePdfReflow(undefined, true)).toBe(true)
+    expect(resolvePdfReflow(undefined, false)).toBe(false)
+    expect(resolvePdfReflow(false, true)).toBe(false)
+    expect(resolvePdfReflow(true, false)).toBe(true)
 
     // Narrow desktop and mobile fall back to single-page spread even when columns is 2.
     applyViewLayout(view, { columns: 2 }, false, { width: 640, height: 800 })

@@ -88,6 +88,7 @@ export type Settings = {
   columns?: 1 | 2
   pdfZoom?: 'fit-page' | 'fit-width' | number
   pdfCropMargins?: boolean
+  pdfReflow?: boolean
   ttsRate?: number
   aiEndpoint?: string
   aiKey?: string

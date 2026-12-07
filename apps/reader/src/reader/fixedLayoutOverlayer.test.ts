@@ -47,6 +47,13 @@ class FakeElement {
     this.listeners.set(type, list)
   }
 
+  removeEventListener(type: string, fn: Listener) {
+    const list = this.listeners.get(type)
+    if (!list) return
+    const idx = list.indexOf(fn)
+    if (idx >= 0) list.splice(idx, 1)
+  }
+
   dispatchEvent(event: { type: string; detail?: unknown }) {
     for (const fn of [...(this.listeners.get(event.type) ?? [])]) fn(event)
     return true
@@ -56,8 +63,16 @@ class FakeElement {
     this.#src = value
     if (value) {
       queueMicrotask(() => {
+        const cssVars = new Map<string, string>()
         this.contentDocument = {
-          documentElement: { localName: 'html' },
+          documentElement: {
+            localName: 'html',
+            dataset: {} as Record<string, string>,
+            style: {
+              setProperty: (k: string, v: string) => cssVars.set(k, v),
+              getPropertyValue: (k: string) => cssVars.get(k) ?? '',
+            },
+          },
           querySelector: (selector: string) =>
             selector === 'meta[name="viewport"]'
               ? { getAttribute: () => 'width=600, height=800' }
@@ -110,6 +125,7 @@ describe('FixedLayout overlayer lifecycle', () => {
     })
     setGlobal('HTMLElement', class {
       #listeners = new Map<string, Listener[]>()
+      style: Record<string, string> = {}
       scrollLeft = 0
       scrollTop = 0
       attachShadow() {
@@ -320,5 +336,75 @@ describe('FixedLayout overlayer lifecycle', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(fxl.index).toBe(0)
     expect(fxl.scale).toBe(0.8)
+  })
+
+  it('keeps the outgoing spread visible until incoming onZoom finishes, blends paper theme, and commits two-page swipe cleanly', async () => {
+    const modulePath = `../../public/vendor/foliate-js/fixed-layout.js?t=${Date.now()}-doublebuf`
+    const { FixedLayout } = (await import(/* @vite-ignore */ modulePath)) as {
+      FixedLayout: new () => {
+        index: number
+        open: (book: unknown) => void
+        goTo: (target: { index: number }) => Promise<void>
+        next: () => Promise<void>
+        startSwipe: (forward: boolean, width: number) => boolean
+        moveSwipe: (progress: number) => void
+        commitSwipe: () => Promise<boolean>
+        getContents: () => { index: number; overlayer: unknown; doc: { documentElement: { dataset: Record<string, string>; style: { getPropertyValue: (k: string) => string } } } }[]
+        attributeChangedCallback: (name: string, oldVal: unknown, newVal: string) => void
+        addEventListener: (type: string, fn: Listener) => void
+      }
+    }
+
+    const pendingZooms: (() => void)[] = []
+    const makeSection = (id: number, defer = false) => ({
+      id,
+      load: async () => ({
+        src: `blob:pdf-page-${id}`,
+        onZoom: defer
+          ? () => new Promise<boolean>((resolve) => { pendingZooms.push(() => resolve(true)) })
+          : () => Promise.resolve(true),
+      }),
+    })
+
+    const fxl = new FixedLayout()
+    fxl.attributeChangedCallback('paper-bg', null, '#d6dbbd')
+    fxl.attributeChangedCallback('paper-dark', null, 'false')
+    fxl.open({
+      rendition: { layout: 'pre-paginated', spread: 'none' },
+      sections: [makeSection(0, false), makeSection(1, true), makeSection(2, false)],
+    })
+
+    await fxl.goTo({ index: 0 })
+    expect(fxl.index).toBe(0)
+    expect(fxl.getContents()[0].doc.documentElement.dataset.pdfTheme).toBe('tinted')
+    expect(fxl.getContents()[0].doc.documentElement.style.getPropertyValue('--pdf-paper-bg')).toBe('#d6dbbd')
+
+    // Turning from page 0 -> page 1 keeps page 0 active until page 1's onZoom finishes (no blank flash).
+    const turnPromise = fxl.next()
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(fxl.index).toBe(0)
+    expect(fxl.getContents()[0].index).toBe(0)
+
+    while (pendingZooms.length) pendingZooms.shift()!()
+    await turnPromise
+    expect(fxl.index).toBe(1)
+    expect(fxl.getContents()[0].index).toBe(1)
+
+    // Interactive two-page swipe from page 1 -> page 2 commits atomically and emits relocate.
+    const relocated: number[] = []
+    fxl.addEventListener('relocate', (event) => {
+      relocated.push((event.detail as { index: number }).index)
+    })
+    expect(fxl.startSwipe(true, 400)).toBe(true)
+    fxl.moveSwipe(0.5)
+    const committed = await fxl.commitSwipe()
+    expect(committed).toBe(true)
+    expect(fxl.index).toBe(2)
+    expect(relocated).toEqual([2])
+
+    // Switching to dark paper theme updates the active document immediately.
+    fxl.attributeChangedCallback('paper-bg', '#d6dbbd', '#121212')
+    fxl.attributeChangedCallback('paper-dark', 'false', 'true')
+    expect(fxl.getContents()[0].doc.documentElement.dataset.pdfTheme).toBe('dark')
   })
 })

@@ -1,3 +1,14 @@
+import * as CFI from './epubcfi.js'
+import {
+    buildReflowChunks,
+    extractPageLines,
+    findChunkForPage,
+    hasReflowableText,
+    parseOriginalPdfPageFromCfi,
+    parsePdfReflowCfiRange,
+    renderChunkHtml,
+} from './pdf-reflow.js'
+
 const pdfjsPath = path => new URL(`vendor/pdfjs/${path}`, import.meta.url).toString()
 
 import './vendor/pdfjs/pdf.mjs'
@@ -40,11 +51,12 @@ const MAX_CANVAS_PIXELS = 16_777_216
 const CROP_DETECT_MAX_DIM = 280
 const CROP_DETECT_MIN_SCALE = 0.15
 const CROP_DETECT_MAX_SCALE = 0.25
-const CROP_PADDING_PT = 12
+const CROP_PADDING_PT = 8
 const CROP_COLOR_THRESHOLD = 24
 const CROP_MIN_WIDTH_RATIO = 0.55
 const CROP_MIN_HEIGHT_RATIO = 0.6
 const CROP_MIN_SAVING_RATIO = 0.04
+const REFLOW_FALLBACK_IMAGE_MAX_DIM = 1280
 
 const detectCropBox = async page => {
     const base = page.getViewport({ scale: 1 })
@@ -192,9 +204,6 @@ const render = async (page, doc, zoom) => {
 
     const run = (async () => {
         const scale = zoom * dpr
-        doc.documentElement.style.transform = `scale(${1 / dpr})`
-        doc.documentElement.style.transformOrigin = 'top left'
-        doc.documentElement.style.setProperty('--scale-factor', scale)
         const viewport = page.getViewport({ scale })
 
         // the canvas must be in the `PDFDocument`'s `ownerDocument`
@@ -214,6 +223,11 @@ const render = async (page, doc, zoom) => {
             if (state.renderTask === renderTask) state.renderTask = null
         }
         if (state.seq !== seq || isDetached(doc)) return false
+        // Apply scale transform atomically with canvas swap so existing content
+        // never briefly jumps to the wrong size while the new bitmap renders.
+        doc.documentElement.style.transform = `scale(${1 / dpr})`
+        doc.documentElement.style.transformOrigin = 'top left'
+        doc.documentElement.style.setProperty('--scale-factor', scale)
         doc.querySelector('#canvas')?.replaceChildren(doc.adoptNode(canvas))
 
         const container = doc.querySelector('.textLayer')
@@ -296,6 +310,17 @@ const renderPage = async (page, getImageBlob) => {
         html, body {
             margin: 0;
             padding: 0;
+            background: var(--pdf-paper-bg, #ffffff);
+        }
+        #canvas canvas {
+            display: block;
+        }
+        html[data-pdf-theme="tinted"] #canvas canvas {
+            mix-blend-mode: multiply;
+        }
+        html[data-pdf-theme="dark"] #canvas canvas {
+            filter: invert(1) hue-rotate(180deg) brightness(0.88) contrast(0.95);
+            mix-blend-mode: lighten;
         }
         /*
         https://github.com/mozilla/pdf.js/commit/bd05b255fabfc313b194bfe9a17ccded4d90fb5a
@@ -327,7 +352,26 @@ const makeTOCItem = item => ({
     subitems: item.items.length ? item.items.map(makeTOCItem) : null,
 })
 
-export const makePDF = async file => {
+const renderFallbackPageImage = async page => {
+    const base = page.getViewport({ scale: 1 })
+    const maxDim = Math.max(base.width, base.height) || 1
+    const scale = Math.min(2, REFLOW_FALLBACK_IMAGE_MAX_DIM / maxDim)
+    const viewport = page.getViewport({ scale })
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.ceil(viewport.width))
+    canvas.height = Math.max(1, Math.ceil(viewport.height))
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    await page.render({ canvasContext: ctx, viewport }).promise
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.88))
+    canvas.width = 0
+    canvas.height = 0
+    return blob ? URL.createObjectURL(blob) : null
+}
+
+export const makePDF = async (file, options = {}) => {
     const transport = new pdfjsLib.PDFDataRangeTransport(file.size, [])
     transport.requestDataRange = (begin, end) => {
         file.slice(begin, end).arrayBuffer().then(chunk => {
@@ -341,7 +385,18 @@ export const makePDF = async file => {
         isEvalSupported: false,
     }).promise
 
-    const book = { rendition: { layout: 'pre-paginated', spread: 'none' } }
+    const canReflow = await hasReflowableText(pdf)
+    const useReflow = Boolean(options?.reflow && canReflow)
+    const createdUrls = new Set()
+
+    const book = {
+        rendition: useReflow
+            ? { layout: 'reflowable' }
+            : { layout: 'pre-paginated', spread: 'none' },
+        pdfMode: useReflow ? 'reflow' : 'original',
+        pdfCanReflow: canReflow,
+        pdfNumPages: pdf.numPages,
+    }
 
     const { metadata, info } = await pdf.getMetadata() ?? {}
     // TODO: for better results, parse `metadata.getRaw()`
@@ -361,35 +416,165 @@ export const makePDF = async file => {
     const outline = await pdf.getOutline()
     book.toc = outline?.map(makeTOCItem)
 
-    const cache = new Map()
-    book.sections = Array.from({ length: pdf.numPages }).map((_, i) => ({
-        id: i,
-        load: async () => {
-            const cached = cache.get(i)
-            if (cached) return cached
-            const url = await renderPage(await pdf.getPage(i + 1))
-            cache.set(i, url)
-            return url
-        },
-        size: 1000,
-    }))
+    const resolveDestToPageIndex = async href => {
+        const parsed = JSON.parse(href)
+        const dest = typeof parsed === 'string'
+            ? await pdf.getDestination(parsed) : parsed
+        return await pdf.getPageIndex(dest[0])
+    }
+
     book.isExternal = uri => /^\w+:/i.test(uri)
-    book.resolveHref = async href => {
-        const parsed = JSON.parse(href)
-        const dest = typeof parsed === 'string'
-            ? await pdf.getDestination(parsed) : parsed
-        const index = await pdf.getPageIndex(dest[0])
-        return { index }
-    }
-    book.splitTOCHref = async href => {
-        const parsed = JSON.parse(href)
-        const dest = typeof parsed === 'string'
-            ? await pdf.getDestination(parsed) : parsed
-        const index = await pdf.getPageIndex(dest[0])
-        return [index, null]
-    }
-    book.getTOCFragment = doc => doc.documentElement
     book.getCover = async () => renderPage(await pdf.getPage(1), true)
-    book.destroy = () => pdf.destroy()
+
+    if (useReflow) {
+        const chapterStartPages = []
+        if (Array.isArray(outline)) {
+            await Promise.all(outline.map(async item => {
+                if (!item?.dest) return
+                try {
+                    const dest = typeof item.dest === 'string'
+                        ? await pdf.getDestination(item.dest)
+                        : item.dest
+                    if (dest?.[0]) {
+                        const pageIdx = await pdf.getPageIndex(dest[0])
+                        if (Number.isInteger(pageIdx)) chapterStartPages.push(pageIdx)
+                    }
+                } catch {
+                    // Ignore invalid outline entries.
+                }
+            }))
+        }
+        const chunks = buildReflowChunks(pdf.numPages, chapterStartPages)
+        const htmlCache = new Map()
+        const urlCache = new Map()
+
+        const buildChunkHtmlFor = async chunk => {
+            const cached = htmlCache.get(chunk.index)
+            if (cached) return cached
+            const work = (async () => {
+                const rawPages = []
+                for (let pageIndex = chunk.startPage; pageIndex <= chunk.endPage; pageIndex++) {
+                    const page = await pdf.getPage(pageIndex + 1)
+                    const viewport = page.getViewport({ scale: 1 })
+                    const textContent = await page.getTextContent()
+                    const lines = extractPageLines(textContent?.items ?? [], viewport)
+                    const nonWsChars = lines.reduce(
+                        (sum, l) => sum + l.text.replace(/\s+/g, '').length,
+                        0,
+                    )
+                    let fallbackImageUrl = null
+                    if (nonWsChars < 10) {
+                        fallbackImageUrl = await renderFallbackPageImage(page).catch(() => null)
+                        if (fallbackImageUrl) createdUrls.add(fallbackImageUrl)
+                    }
+                    rawPages.push({
+                        pageIndex,
+                        width: viewport.width,
+                        height: viewport.height,
+                        lines,
+                        fallbackImageUrl,
+                    })
+                }
+                return renderChunkHtml(rawPages, { lang: book.metadata.language || '' })
+            })()
+            htmlCache.set(chunk.index, work)
+            return work
+        }
+
+        book.sections = chunks.map(chunk => ({
+            id: chunk.index,
+            cfi: `epubcfi(/6/${(chunk.index + 1) * 2}[pdf-reflow-${chunk.startPage}-${chunk.endPage}])`,
+            load: async () => {
+                const cached = urlCache.get(chunk.index)
+                if (cached) return cached
+                const html = await buildChunkHtmlFor(chunk)
+                const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }))
+                createdUrls.add(url)
+                urlCache.set(chunk.index, url)
+                return url
+            },
+            createDocument: async () => {
+                const html = await buildChunkHtmlFor(chunk)
+                return new DOMParser().parseFromString(html, 'text/html')
+            },
+            size: chunk.pageCount * 1500,
+        }))
+
+        book.resolvePdfPage = pageIndex => {
+            const clamped = Math.max(0, Math.min(pdf.numPages - 1, pageIndex))
+            const chunk = findChunkForPage(chunks, clamped)
+            return {
+                index: chunk ? chunk.index : 0,
+                anchor: doc => doc.getElementById(`pdf-page-${clamped}`) ?? doc.documentElement,
+            }
+        }
+        book.resolveHref = async href => {
+            const pageIndex = await resolveDestToPageIndex(href)
+            return book.resolvePdfPage(pageIndex)
+        }
+        book.splitTOCHref = async href => {
+            const pageIndex = await resolveDestToPageIndex(href)
+            const chunk = findChunkForPage(chunks, pageIndex)
+            return [chunk ? chunk.index : 0, `pdf-page-${pageIndex}`]
+        }
+        book.getTOCFragment = (doc, id) =>
+            (id ? doc.getElementById(id) : null) ?? doc.documentElement
+        book.resolveCFI = cfi => {
+            const originalPage = parseOriginalPdfPageFromCfi(cfi)
+            if (originalPage !== null) {
+                return book.resolvePdfPage(originalPage)
+            }
+            const parts = CFI.parse(cfi)
+            const rawIndex = CFI.fake.toIndex((parts.parent ?? parts).shift())
+            const index = Math.max(0, Math.min(chunks.length - 1, rawIndex))
+            const anchor = doc => CFI.toRange(doc, parts)
+            return { index, anchor }
+        }
+    } else {
+        const cache = new Map()
+        book.sections = Array.from({ length: pdf.numPages }).map((_, i) => ({
+            id: i,
+            load: async () => {
+                const cached = cache.get(i)
+                if (cached) return cached
+                const url = await renderPage(await pdf.getPage(i + 1))
+                if (url?.src) createdUrls.add(url.src)
+                cache.set(i, url)
+                return url
+            },
+            size: 1000,
+        }))
+        book.resolvePdfPage = pageIndex => ({
+            index: Math.max(0, Math.min(pdf.numPages - 1, pageIndex)),
+        })
+        book.resolveHref = async href => {
+            const index = await resolveDestToPageIndex(href)
+            return { index }
+        }
+        book.splitTOCHref = async href => {
+            const index = await resolveDestToPageIndex(href)
+            return [index, null]
+        }
+        book.getTOCFragment = doc => doc.documentElement
+        book.resolveCFI = cfi => {
+            const reflowRange = parsePdfReflowCfiRange(cfi)
+            if (reflowRange) {
+                return book.resolvePdfPage(reflowRange.startPage)
+            }
+            const parts = CFI.parse(cfi)
+            const rawIndex = CFI.fake.toIndex((parts.parent ?? parts).shift())
+            const index = Math.max(0, Math.min(pdf.numPages - 1, rawIndex))
+            const anchor = doc => CFI.toRange(doc, parts)
+            return { index, anchor }
+        }
+    }
+
+    book.destroy = () => {
+        for (const url of createdUrls) {
+            try { URL.revokeObjectURL(url) } catch { /* ignore */ }
+        }
+        createdUrls.clear()
+        return pdf.destroy()
+    }
     return book
 }

@@ -61,6 +61,9 @@ type Props = {
   mobile: boolean
   microHeight?: boolean
   fixedLayout?: boolean
+  isPdf?: boolean
+  pdfCanReflow?: boolean
+  pdfMode?: 'reflow' | 'original'
   pdfScale?: number
   visible: boolean
   footerTab: FooterTab
@@ -77,6 +80,7 @@ type Props = {
   locationTotal: number | null
   onOpenTab: (tab: FooterTab) => void
   onPatch: (partial: Partial<Settings>) => void
+  onPdfReflowChange?: (reflow: boolean) => void
   onToggleDark: () => void
   onBrightnessChange: (value: number) => void
   onFollowSystemBrightnessChange: (follow: boolean) => void
@@ -431,18 +435,65 @@ function PdfZoomControls({
   )
 }
 
+function PdfModeToggle({
+  pdfMode,
+  pdfCanReflow,
+  onChange,
+}: {
+  pdfMode: 'reflow' | 'original'
+  pdfCanReflow: boolean
+  onChange?: (reflow: boolean) => void
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="flex min-w-0 items-center gap-1.5">
+        <span className="font-medium opacity-75">PDF 视图</span>
+        {!pdfCanReflow ? (
+          <span className="opacity-55">扫描版仅支持原版</span>
+        ) : null}
+      </div>
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        size="sm"
+        value={pdfMode}
+        onValueChange={(value) => {
+          if (value === 'reflow' && pdfCanReflow && pdfMode !== 'reflow') {
+            onChange?.(true)
+          } else if (value === 'original' && pdfMode !== 'original') {
+            onChange?.(false)
+          }
+        }}
+      >
+        <ToggleGroupItem value="reflow" disabled={!pdfCanReflow}>
+          重排
+        </ToggleGroupItem>
+        <ToggleGroupItem value="original">原版</ToggleGroupItem>
+      </ToggleGroup>
+    </div>
+  )
+}
+
 function ReaderSettingsPanel({
   mobile,
   fixedLayout,
+  isPdf,
+  pdfCanReflow,
+  pdfMode,
   pdfScale,
   settings,
   onPatch,
+  onPdfReflowChange,
 }: {
   mobile: boolean
   fixedLayout: boolean
+  isPdf: boolean
+  pdfCanReflow: boolean
+  pdfMode: 'reflow' | 'original'
   pdfScale: number
   settings: Settings
   onPatch: (partial: Partial<Settings>) => void
+  onPdfReflowChange?: (reflow: boolean) => void
 }) {
   const [detail, setDetail] = useState<SettingsDetail>('none')
   const theme = resolveThemeName(settings.theme)
@@ -468,6 +519,16 @@ function ReaderSettingsPanel({
   if (fixedLayout) {
     return (
       <div className="grid gap-3.5">
+        {isPdf ? (
+          <>
+            <PdfModeToggle
+              pdfMode={pdfMode}
+              pdfCanReflow={pdfCanReflow}
+              onChange={onPdfReflowChange}
+            />
+            <Separator className="bg-current/10" />
+          </>
+        ) : null}
         <PdfZoomControls
           zoom={pdfZoom}
           effectiveScale={pdfScale}
@@ -498,6 +559,16 @@ function ReaderSettingsPanel({
 
   return (
     <div className="grid gap-3">
+      {isPdf ? (
+        <>
+          <PdfModeToggle
+            pdfMode={pdfMode}
+            pdfCanReflow={pdfCanReflow}
+            onChange={onPdfReflowChange}
+          />
+          <Separator className="bg-current/10" />
+        </>
+      ) : null}
       {/* Row 1: A- / size / A+ + Font picker trigger */}
       <div className="flex items-center gap-2">
         <div className="flex shrink-0 items-center gap-1.5">
@@ -735,6 +806,9 @@ export const ReaderFooter = memo(function ReaderFooter({
   mobile,
   microHeight = false,
   fixedLayout = false,
+  isPdf = false,
+  pdfCanReflow = false,
+  pdfMode = 'original',
   pdfScale = 1,
   visible,
   footerTab,
@@ -751,6 +825,7 @@ export const ReaderFooter = memo(function ReaderFooter({
   locationTotal,
   onOpenTab,
   onPatch,
+  onPdfReflowChange,
   onToggleDark,
   onBrightnessChange,
   onFollowSystemBrightnessChange,
@@ -827,9 +902,13 @@ export const ReaderFooter = memo(function ReaderFooter({
           <ReaderSettingsPanel
             mobile={mobile}
             fixedLayout={fixedLayout}
+            isPdf={isPdf}
+            pdfCanReflow={pdfCanReflow}
+            pdfMode={pdfMode}
             pdfScale={pdfScale}
             settings={settings}
             onPatch={onPatch}
+            onPdfReflowChange={onPdfReflowChange}
           />
         </div>
       ) : (
@@ -1016,6 +1095,9 @@ export const ReaderFooter = memo(function ReaderFooter({
     && prev.mobile === next.mobile
     && prev.microHeight === next.microHeight
     && prev.fixedLayout === next.fixedLayout
+    && prev.isPdf === next.isPdf
+    && prev.pdfCanReflow === next.pdfCanReflow
+    && prev.pdfMode === next.pdfMode
     && prev.footerTab === next.footerTab
     && prev.settings === next.settings) {
     return true

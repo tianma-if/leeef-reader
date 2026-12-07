@@ -27,12 +27,13 @@ import {
   PDF_ZOOM_STEP,
   resolveColumnCount,
   resolvePageMarginPx,
+  resolvePdfReflow,
   stepPdfZoom,
   themeOf,
   usesCapturedSlide,
   type ViewportSize,
 } from './bookStyles'
-import { loadFoliate, openBookSource } from './bookSource'
+import { loadFoliate, openBookSource, openPdfFile } from './bookSource'
 import { cacheExcerptChapters, excerptChapter } from './excerptChapters'
 import { createExcerptNav, reconcileExcerptNav, stepExcerptNav, type ExcerptNavState } from './excerptNav'
 import { sortExcerptsByBookOrder } from '../lib/excerptOrder'
@@ -122,6 +123,45 @@ function spineIndexOfCfi(locator: string): number | null {
   return step >= 2 && step % 2 === 0 ? step / 2 - 1 : null
 }
 
+function detectCurrentPdfPage(view: FoliateViewElement | null, fallbackProgress: number): number {
+  const numPages = view?.book?.pdfNumPages ?? 0
+  if (!view) return numPages > 0 ? Math.round(clampFraction(fallbackProgress) * (numPages - 1)) : 0
+  if (view.isFixedLayout) {
+    const idx = view.renderer?.index
+    if (typeof idx === 'number' && Number.isInteger(idx) && idx >= 0) return idx
+  }
+  const range = view.lastLocation?.range
+  const startNode = range?.startContainer ?? null
+  const doc = startNode?.ownerDocument
+    ?? (startNode?.nodeType === Node.DOCUMENT_NODE ? (startNode as Document) : null)
+    ?? view.renderer?.getContents?.()[0]?.doc
+  if (doc) {
+    const startEl = startNode?.nodeType === Node.ELEMENT_NODE
+      ? (startNode as Element)
+      : startNode?.parentElement ?? null
+    const direct = startEl?.closest?.('[data-pdf-page]') as HTMLElement | null
+    if (direct?.dataset?.pdfPage !== undefined) {
+      const parsed = Number(direct.dataset.pdfPage)
+      if (Number.isInteger(parsed) && parsed >= 0) return parsed
+    }
+    const anchors = Array.from(doc.querySelectorAll<HTMLElement>('[data-pdf-page]'))
+    if (anchors.length > 0 && startNode) {
+      let best = Number(anchors[0].dataset.pdfPage)
+      for (const anchor of anchors) {
+        const pos = anchor.compareDocumentPosition(startNode)
+        if (pos === 0 || (pos & Node.DOCUMENT_POSITION_FOLLOWING) || (pos & Node.DOCUMENT_POSITION_CONTAINED_BY)) {
+          const parsed = Number(anchor.dataset.pdfPage)
+          if (Number.isInteger(parsed) && parsed >= 0) best = parsed
+        } else {
+          break
+        }
+      }
+      if (Number.isInteger(best) && best >= 0) return best
+    }
+  }
+  return numPages > 0 ? Math.round(clampFraction(fallbackProgress) * (numPages - 1)) : 0
+}
+
 function selectionAtRange(frame: HTMLElement, range: Range, cfi: string, text: string): SelectionState | null {
   const rect = range.getBoundingClientRect()
   if (!rect.width || !rect.height) return null
@@ -162,6 +202,7 @@ export function ReaderView({
 
   const [title, setTitle] = useState(book.title)
   const [progress, setProgress] = useState(book.progress)
+  const progressRef = useRef(book.progress)
   const [chapter, setChapter] = useState(book.chapterTitle ?? '')
   const [locator, setLocator] = useState(book.locator ?? '')
   const locatorRef = useRef(initialLocator || book.locator || '')
@@ -183,7 +224,19 @@ export function ReaderView({
   const [aiSource, setAiSource] = useState<ReadingSource | null>(null)
   const [historyNav, setHistoryNav] = useState({ back: false, forward: false })
   const [location, setLocation] = useState<{ current: number; total: number } | null>(null)
-  const [fixedLayout, setFixedLayout] = useState(book.mediaType === 'application/pdf')
+  const isPdf = book.mediaType === 'application/pdf'
+  const mobile = isMobile()
+  const [fixedLayout, setFixedLayout] = useState(
+    () => isPdf && !resolvePdfReflow(settings.pdfReflow, mobile),
+  )
+  const [pdfCanReflow, setPdfCanReflow] = useState(false)
+  const [pdfMode, setPdfMode] = useState<'reflow' | 'original'>(
+    () => (isPdf && resolvePdfReflow(settings.pdfReflow, mobile) ? 'reflow' : 'original'),
+  )
+  const [pdfReloadKey, setPdfReloadKey] = useState(0)
+  const pdfReflowOverrideRef = useRef<boolean | null>(null)
+  const pdfFileRef = useRef<File | null>(null)
+  const pendingPdfPageRef = useRef<number | null>(null)
   const [pdfScale, setPdfScale] = useState(1)
   const pdfScaleRef = useRef(1)
   const [footnote, setFootnote] = useState<string | null>(null)
@@ -200,7 +253,6 @@ export function ReaderView({
   const [lastExcerptId, setLastExcerptId] = useState<string | null>(
     () => initialExcerptNav?.items[initialExcerptNav.index]?.id ?? null,
   )
-  const mobile = isMobile()
   const [viewport, setViewport] = useState<ViewportSize>(() => ({
     width: typeof window === 'undefined' ? 1080 : window.innerWidth,
     height: typeof window === 'undefined' ? 720 : window.innerHeight,
@@ -509,9 +561,22 @@ export function ReaderView({
   reloadMarksRef.current = reloadMarks
   const lastSuggestedLocator = useRef('')
 
+  const handlePdfReflowChange = (nextReflow: boolean) => {
+    if (!isPdf) return
+    pendingPdfPageRef.current = detectCurrentPdfPage(viewRef.current, progressRef.current)
+    pdfReflowOverrideRef.current = nextReflow
+    patchSettings({ pdfReflow: nextReflow })
+    setStatus(nextReflow ? '正在切换重排视图…' : '正在切换原版视图…')
+    setPdfReloadKey((key) => key + 1)
+  }
+
   useEffect(() => {
     locatorRef.current = initialLocator || book.locator || ''
+    progressRef.current = book.progress
     lastSuggestedLocator.current = ''
+    pdfFileRef.current = null
+    pdfReflowOverrideRef.current = null
+    pendingPdfPageRef.current = null
   }, [book.id, initialLocator])
 
   useEffect(() => {
@@ -705,13 +770,29 @@ export function ReaderView({
     const readingInterval = window.setInterval(flushReadingTime, 30_000)
 
     const start = async () => {
-      const targetLocator = initialLocator || book.locator
-      const [loaded, source] = await Promise.all([
-        fetchSettings(),
-        openBookSource(book, targetLocator),
+      const pendingPage = pendingPdfPageRef.current
+      pendingPdfPageRef.current = null
+      const targetLocator = pendingPage !== null
+        ? `epubcfi(/6/${(pendingPage + 1) * 2}!)`
+        : (initialLocator || book.locator)
+      const [loaded, rawSource] = await Promise.all([
+        pdfReloadKey > 0 ? Promise.resolve(settingsRef.current) : fetchSettings(),
+        isPdf && pdfFileRef.current
+          ? Promise.resolve(pdfFileRef.current)
+          : openBookSource(book, targetLocator),
         loadFoliate(),
       ])
       if (cancelled) return
+      let source: File | FoliateBook = rawSource
+      if (isPdf && rawSource instanceof File) {
+        pdfFileRef.current = rawSource
+        const wantReflow = pdfReflowOverrideRef.current ?? resolvePdfReflow(loaded.pdfReflow, mobile)
+        source = await openPdfFile(rawSource, { reflow: wantReflow })
+        if (cancelled) {
+          void source.destroy?.()
+          return
+        }
+      }
       settingsRef.current = loaded
       setSettings(loaded)
       preloadReadingFont(loaded.fontFamily, loaded.fontWeight)
@@ -748,6 +829,7 @@ export function ReaderView({
             ? prev
             : nextLocation
         })
+        progressRef.current = fraction
         setProgress(fraction)
         const chapterTitle = labelOf(detail.tocItem?.label)
         setCurrentToc(detail.tocItem)
@@ -790,7 +872,9 @@ export function ReaderView({
         const currentView = view
         const frame = doc?.defaultView?.frameElement as HTMLElement | null
         if (!doc || !currentView || !frame) return
-        updateSelection(null)
+        if (!currentView.isFixedLayout || currentView.renderer?.index === detail.index) {
+          updateSelection(null)
+        }
         void applyReadingFont(currentView, settingsRef.current, { mobile, applyStyles: false })
         const index = detail.index ?? 0
         let mouseSelecting = false
@@ -903,6 +987,10 @@ export function ReaderView({
       await view.open(source)
       if (cancelled) return
       setFixedLayout(!!view.isFixedLayout)
+      if (isPdf) {
+        setPdfCanReflow(Boolean(view.book?.pdfCanReflow))
+        setPdfMode(view.book?.pdfMode === 'reflow' ? 'reflow' : 'original')
+      }
       if (view.isFixedLayout && view.renderer) {
         const initialScale = view.renderer.scale
         if (typeof initialScale === 'number' && Number.isFinite(initialScale) && initialScale > 0) {
@@ -976,7 +1064,7 @@ export function ReaderView({
       view?.remove()
       void api.closeEpub(book.id).catch(() => undefined)
     }
-  }, [book.id, initialLocator, preview, clearSelection, updateSelection])
+  }, [book.id, initialLocator, preview, pdfReloadKey, clearSelection, updateSelection])
 
   useEffect(() => {
     if (mobile) return
@@ -1427,6 +1515,9 @@ export function ReaderView({
         mobile={mobile}
         microHeight={microDesktopHeight}
         fixedLayout={fixedLayout}
+        isPdf={isPdf}
+        pdfCanReflow={pdfCanReflow}
+        pdfMode={pdfMode}
         pdfScale={pdfScale}
         visible={chrome.visible}
         footerTab={chrome.footerTab}
@@ -1443,6 +1534,7 @@ export function ReaderView({
         locationTotal={location?.total ?? null}
         onOpenTab={chrome.openTab}
         onPatch={patchSettings}
+        onPdfReflowChange={handlePdfReflowChange}
         onToggleDark={handleToggleDarkReadingTheme}
         onBrightnessChange={handleBrightnessChange}
         onFollowSystemBrightnessChange={handleFollowSystemBrightnessChange}
