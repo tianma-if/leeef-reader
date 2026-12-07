@@ -729,9 +729,17 @@ pub fn run() {
             #[cfg(mobile)]
             {
                 use tauri_plugin_native_bridge::NativeBridgeExt;
-                if let Ok(info) = app.native_bridge().device_info() {
-                    trusted_sync::set_native_device_info(info.name, info.model, info.os_version);
-                }
+                // Do not block the iOS/Android main thread inside `setup()`.
+                let handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Ok(info) = handle.native_bridge().device_info().await {
+                        trusted_sync::set_native_device_info(
+                            info.name,
+                            info.model,
+                            info.os_version,
+                        );
+                    }
+                });
             }
             let state = db::open(root)?;
             let runtime = trusted_sync::SyncRuntime::default();

@@ -146,7 +146,7 @@ class NativeBridgePlugin: Plugin {
   }
 
   @objc public func device_info(_ invoke: Invoke) {
-    DispatchQueue.main.async {
+    let resolveInfo = {
       let device = UIDevice.current
       var systemInfo = utsname()
       uname(&systemInfo)
@@ -166,6 +166,11 @@ class NativeBridgePlugin: Plugin {
         "model": model,
         "osVersion": device.systemVersion,
       ])
+    }
+    if Thread.isMainThread {
+      resolveInfo()
+    } else {
+      DispatchQueue.main.async(execute: resolveInfo)
     }
   }
 

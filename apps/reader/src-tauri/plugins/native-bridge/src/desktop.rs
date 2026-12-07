@@ -295,37 +295,39 @@ impl<R: Runtime> NativeBridge<R> {
         Ok(SaveTextFileResponse { saved: true })
     }
 
-    pub fn check_mobile_update(&self) -> crate::Result<crate::models::MobileUpdateStatus> {
+    pub async fn check_mobile_update(&self) -> crate::Result<crate::models::MobileUpdateStatus> {
         Err(crate::Error::UnsupportedPlatformError)
     }
 
-    pub fn start_mobile_update(&self) -> crate::Result<crate::models::MobileUpdateStatus> {
+    pub async fn start_mobile_update(&self) -> crate::Result<crate::models::MobileUpdateStatus> {
         Err(crate::Error::UnsupportedPlatformError)
     }
 
-    pub fn complete_mobile_update(&self) -> crate::Result<()> {
+    pub async fn complete_mobile_update(&self) -> crate::Result<()> {
         Err(crate::Error::UnsupportedPlatformError)
     }
 
-    pub fn open_mobile_store(&self) -> crate::Result<()> {
+    pub async fn open_mobile_store(&self) -> crate::Result<()> {
         Err(crate::Error::UnsupportedPlatformError)
     }
 
-    pub fn set_system_bars(
+    pub async fn set_system_bars(
         &self,
         _payload: crate::models::SetSystemBarsRequest,
     ) -> crate::Result<()> {
         Ok(())
     }
 
-    pub fn get_screen_brightness(&self) -> crate::Result<crate::models::ScreenBrightnessState> {
+    pub async fn get_screen_brightness(
+        &self,
+    ) -> crate::Result<crate::models::ScreenBrightnessState> {
         Ok(crate::models::ScreenBrightnessState {
             brightness: 1.0,
             supported: false,
         })
     }
 
-    pub fn set_screen_brightness(
+    pub async fn set_screen_brightness(
         &self,
         _payload: crate::models::SetScreenBrightnessRequest,
     ) -> crate::Result<()> {

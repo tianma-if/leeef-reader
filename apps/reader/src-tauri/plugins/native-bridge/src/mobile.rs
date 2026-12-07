@@ -43,8 +43,8 @@ pub struct PairingNetworks {
 }
 
 impl<R: Runtime> NativeBridge<R> {
-    pub fn device_info(&self) -> crate::Result<crate::models::NativeDeviceInfo> {
-        Ok(self.0.run_mobile_plugin("device_info", ())?)
+    pub async fn device_info(&self) -> crate::Result<crate::models::NativeDeviceInfo> {
+        Ok(self.0.run_mobile_plugin_async("device_info", ()).await?)
     }
 
     pub async fn scan_pairing_qr(&self) -> crate::Result<Option<String>> {
@@ -142,50 +142,70 @@ impl<R: Runtime> NativeBridge<R> {
             .map_err(|e| crate::Error::NativeBridgeError(format!("读取导入文件失败：{e}")))
     }
 
-    pub fn save_text_file(
+    pub async fn save_text_file(
         &self,
         payload: SaveTextFileRequest,
     ) -> crate::Result<SaveTextFileResponse> {
-        Ok(self.0.run_mobile_plugin("save_text_file", payload)?)
+        Ok(self
+            .0
+            .run_mobile_plugin_async("save_text_file", payload)
+            .await?)
     }
 
-    pub fn check_mobile_update(&self) -> crate::Result<crate::models::MobileUpdateStatus> {
-        Ok(self.0.run_mobile_plugin("check_mobile_update", ())?)
+    pub async fn check_mobile_update(&self) -> crate::Result<crate::models::MobileUpdateStatus> {
+        Ok(self
+            .0
+            .run_mobile_plugin_async("check_mobile_update", ())
+            .await?)
     }
 
-    pub fn start_mobile_update(&self) -> crate::Result<crate::models::MobileUpdateStatus> {
-        Ok(self.0.run_mobile_plugin("start_mobile_update", ())?)
+    pub async fn start_mobile_update(&self) -> crate::Result<crate::models::MobileUpdateStatus> {
+        Ok(self
+            .0
+            .run_mobile_plugin_async("start_mobile_update", ())
+            .await?)
     }
 
-    pub fn complete_mobile_update(&self) -> crate::Result<()> {
+    pub async fn complete_mobile_update(&self) -> crate::Result<()> {
         self.0
-            .run_mobile_plugin::<()>("complete_mobile_update", ())?;
+            .run_mobile_plugin_async::<()>("complete_mobile_update", ())
+            .await?;
         Ok(())
     }
 
-    pub fn open_mobile_store(&self) -> crate::Result<()> {
-        self.0.run_mobile_plugin::<()>("open_mobile_store", ())?;
+    pub async fn open_mobile_store(&self) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin_async::<()>("open_mobile_store", ())
+            .await?;
         Ok(())
     }
 
-    pub fn set_system_bars(
+    pub async fn set_system_bars(
         &self,
         payload: crate::models::SetSystemBarsRequest,
     ) -> crate::Result<()> {
-        self.0.run_mobile_plugin::<()>("set_system_bars", payload)?;
+        self.0
+            .run_mobile_plugin_async::<()>("set_system_bars", payload)
+            .await?;
         Ok(())
     }
 
-    pub fn get_screen_brightness(&self) -> crate::Result<crate::models::ScreenBrightnessState> {
-        Ok(self.0.run_mobile_plugin("get_screen_brightness", ())?)
+    pub async fn get_screen_brightness(
+        &self,
+    ) -> crate::Result<crate::models::ScreenBrightnessState> {
+        Ok(self
+            .0
+            .run_mobile_plugin_async("get_screen_brightness", ())
+            .await?)
     }
 
-    pub fn set_screen_brightness(
+    pub async fn set_screen_brightness(
         &self,
         payload: crate::models::SetScreenBrightnessRequest,
     ) -> crate::Result<()> {
         self.0
-            .run_mobile_plugin::<()>("set_screen_brightness", payload)?;
+            .run_mobile_plugin_async::<()>("set_screen_brightness", payload)
+            .await?;
         Ok(())
     }
 }

@@ -23,6 +23,11 @@ on:
         required: true
         type: boolean
         default: true
+      replace_rejected_appstore:
+        description: Allow canceling a previously REJECTED / UNRESOLVED_ISSUES App Store submission (enable only after addressing Apple's feedback)
+        required: false
+        type: boolean
+        default: false
       ios_build_number:
         description: Optional CFBundleVersion override (default major*1000000+minor*1000+patch)
         required: false
@@ -466,6 +471,7 @@ jobs:
           APPSTORE_API_PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag }}
+          REPLACE_REJECTED_APPSTORE: ${{ inputs.replace_rejected_appstore }}
         run: |
           set -euo pipefail
           submit_dir="$RUNNER_TEMP/app-store-submit"
@@ -590,14 +596,54 @@ jobs:
                 build.update(attributes: { usesNonExemptEncryption: false })
                 UI.success("Set usesNonExemptEncryption=false before selecting the build")
               end
+              live_version = begin
+                app.get_live_app_store_version(platform: platform)
+              rescue StandardError
+                nil
+              end
               edit_version = app.get_edit_app_store_version(platform: platform)
-              UI.important("editable version=#{edit_version&.version_string} state=#{edit_version&.app_version_state}")
+              live_version_label = live_version ? "#{live_version.version_string} (#{live_version.app_version_state})" : "none"
+              edit_version_label = edit_version ? "#{edit_version.version_string} (#{edit_version.app_version_state})" : "none"
+              UI.important("live version=#{live_version_label} editable version=#{edit_version_label}")
               submission = app.get_in_progress_review_submission(platform: platform, includes: "items")
+              replace_rejected = ENV["REPLACE_REJECTED_APPSTORE"] == "true"
+              rejected_version_states = %w[REJECTED METADATA_REJECTED]
+              prior_rejected = rejected_version_states.include?(edit_version&.app_version_state) ||
+                submission&.state == "UNRESOLVED_ISSUES"
+              summary_lines = [
+                "### iOS App Store Review Submission",
+                "- Live App Store version before submit: `#{live_version_label}`",
+                "- Editable version before submit: `#{edit_version_label}`",
+                "- Target version: `#{ENV.fetch("APP_VERSION")}` (build `#{ENV.fetch("IOS_BUNDLE_VERSION")}`)"
+              ]
+              if prior_rejected
+                review_url = if submission
+                  "https://appstoreconnect.apple.com/apps/#{app.id}/distribution/reviewsubmissions/details/#{submission.id}"
+                else
+                  "https://appstoreconnect.apple.com/apps/#{app.id}/distribution/reviewsubmissions"
+                end
+                if !replace_rejected
+                  msg = "Previous App Store version #{edit_version&.version_string || 'unknown'} was rejected (version_state=#{edit_version&.app_version_state || 'none'}, submission=#{submission&.id || 'none'}:#{submission&.state || 'none'}). Inspect Apple's feedback at #{review_url}, fix the issue, and re-run with replace_rejected_appstore=true."
+                  puts "::error title=Previous App Store submission rejected::#{msg}"
+                  summary_lines << "- **Blocked**: #{msg}"
+                  if ENV["GITHUB_STEP_SUMMARY"] && !ENV["GITHUB_STEP_SUMMARY"].empty?
+                    File.open(ENV["GITHUB_STEP_SUMMARY"], "a") { |f| f.puts(summary_lines.join("\n"), "") }
+                  end
+                  UI.user_error!(msg)
+                else
+                  warn_msg = "Replacing previously rejected App Store version #{edit_version&.version_string || 'unknown'} (submission=#{submission&.id || 'none'}:#{submission&.state || 'none'}) because replace_rejected_appstore=true. Review URL: #{review_url}"
+                  puts "::warning title=Replacing rejected App Store submission::#{warn_msg}"
+                  summary_lines << "- **Note**: #{warn_msg}"
+                end
+              end
               if submission
                 items_summary = Array(submission.items).map { |item| "#{item.id}:#{item.state}" }.join(",")
                 UI.important("Found in-progress submission #{submission.id} state=#{submission.state} items=[#{items_summary}]")
                 cancelable_states = %w[WAITING_FOR_REVIEW READY_FOR_REVIEW UNRESOLVED_ISSUES]
                 if cancelable_states.include?(submission.state)
+                  if submission.state == "WAITING_FOR_REVIEW"
+                    puts "::warning title=Canceling queued App Store review::Canceling WAITING_FOR_REVIEW submission #{submission.id} (live version is still #{live_version_label}) to submit #{ENV.fetch("APP_VERSION")} (#{build.version})."
+                  end
                   UI.important("Canceling submission #{submission.id} state=#{submission.state} so build #{build.version} can be submitted")
                   submission.cancel_submission
                   editable = %w[PREPARE_FOR_SUBMISSION DEVELOPER_REJECTED REJECTED METADATA_REJECTED]
@@ -654,6 +700,10 @@ jobs:
                   retry
                 end
                 raise
+              end
+              summary_lines << "- Submitted `#{ENV.fetch("APP_VERSION")}` (build `#{ENV.fetch("IOS_BUNDLE_VERSION")}`) for App Review."
+              if ENV["GITHUB_STEP_SUMMARY"] && !ENV["GITHUB_STEP_SUMMARY"].empty?
+                File.open(ENV["GITHUB_STEP_SUMMARY"], "a") { |f| f.puts(summary_lines.join("\n"), "") }
               end
             end
           end
