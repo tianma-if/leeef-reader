@@ -230,6 +230,15 @@ pub fn restore(
     password: &str,
     prefer_backup: bool,
 ) -> Result<usize, String> {
+    restore_with_outcome(state, package, password, prefer_backup).map(|outcome| outcome.changed)
+}
+
+pub fn restore_with_outcome(
+    state: &AppState,
+    package: &str,
+    password: &str,
+    prefer_backup: bool,
+) -> Result<library_sync::MergeOutcome, String> {
     let mut backup = open(package, password)?;
     if prefer_backup {
         let current = library_sync::records(state)?;
@@ -255,7 +264,7 @@ pub fn restore(
             &STANDARD.decode(encoded).map_err(|e| e.to_string())?,
         )?;
     }
-    library_sync::merge(state, &backup.records, &backup.assets)
+    library_sync::merge_with_outcome(state, &backup.records, &backup.assets)
 }
 
 #[cfg(test)]

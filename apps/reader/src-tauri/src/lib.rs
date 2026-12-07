@@ -628,8 +628,14 @@ fn library_history_restore(
     id: i64,
     expected: Option<library_sync::Revision>,
 ) -> Result<(), String> {
-    library_sync::restore_history(&state, id, expected)?;
+    let outcome = library_sync::restore_history(&state, id, expected)?;
     let _ = app.emit("library-synced", ());
+    if outcome.marks_changed {
+        let _ = app.emit("library-marks-synced", ());
+    }
+    if !outcome.updated_progress.is_empty() {
+        let _ = app.emit("reading-progress-synced", &outcome.updated_progress);
+    }
     runtime.trigger();
     Ok(())
 }
@@ -687,14 +693,20 @@ async fn library_backup_restore(
     prefer_backup: bool,
 ) -> Result<usize, String> {
     let state = state.inner().clone();
-    let changed = tauri::async_runtime::spawn_blocking(move || {
-        backup::restore(&state, &package, &password, prefer_backup)
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
+        backup::restore_with_outcome(&state, &package, &password, prefer_backup)
     })
     .await
     .map_err(|e| e.to_string())??;
     let _ = app.emit("library-synced", ());
+    if outcome.marks_changed {
+        let _ = app.emit("library-marks-synced", ());
+    }
+    if !outcome.updated_progress.is_empty() {
+        let _ = app.emit("reading-progress-synced", &outcome.updated_progress);
+    }
     runtime.trigger();
-    Ok(changed)
+    Ok(outcome.changed)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

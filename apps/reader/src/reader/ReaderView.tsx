@@ -72,8 +72,7 @@ import {
 } from './readingBrightness'
 import { createReadingTimer } from './readingTimer'
 import { createWheelTurnState, wheelTurnDirection } from './wheelTurn'
-import { useLibraryRefresh } from '../lib/useLibraryRefresh'
-import { fetchBooks } from '../library/libraryCache'
+import { pickRemoteProgressPrompt, type RemoteProgressUpdate } from './remoteProgress'
 import {
   fetchSettings,
   readCachedReadingSettings,
@@ -165,6 +164,7 @@ export function ReaderView({
   const [progress, setProgress] = useState(book.progress)
   const [chapter, setChapter] = useState(book.chapterTitle ?? '')
   const [locator, setLocator] = useState(book.locator ?? '')
+  const locatorRef = useRef(initialLocator || book.locator || '')
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState('正在打开…')
   const [toc, setToc] = useState<TocItem[]>([])
@@ -470,6 +470,8 @@ export function ReaderView({
     void viewRef.current?.goTo(target)
     chrome.closeSidebar()
   }
+  const goToRef = useRef(goTo)
+  goToRef.current = goTo
 
   const closeNavigation = () => {
     chrome.closeSidebar()
@@ -501,19 +503,42 @@ export function ReaderView({
     return hits
   }
 
+  const reloadMarksRef = useRef(reloadMarks)
+  reloadMarksRef.current = reloadMarks
   const lastSuggestedLocator = useRef('')
-  useLibraryRefresh(async () => {
-    await reloadMarks()
-    if (preview) return
-    const remote = (await fetchBooks({ force: true })).find((item) => item.id === book.id)
-    if (remote?.locator && remote.locator !== locator && remote.locator !== lastSuggestedLocator.current) {
+
+  useEffect(() => {
+    locatorRef.current = initialLocator || book.locator || ''
+    lastSuggestedLocator.current = ''
+  }, [book.id, initialLocator])
+
+  useEffect(() => {
+    let disposed = false
+    const marksSub = listen('library-marks-synced', () => {
+      if (!disposed) void reloadMarksRef.current().catch(() => undefined)
+    }).catch(() => () => undefined)
+    const progressSub = listen<RemoteProgressUpdate[]>('reading-progress-synced', (event) => {
+      if (disposed) return
+      const remote = pickRemoteProgressPrompt({
+        updates: Array.isArray(event.payload) ? event.payload : [],
+        bookId: book.id,
+        preview,
+        currentLocator: locatorRef.current,
+        lastSuggestedLocator: lastSuggestedLocator.current,
+      })
+      if (!remote) return
       lastSuggestedLocator.current = remote.locator
       toast('阅读位置已有更新', {
         description: remote.chapterTitle || `进度 ${Math.round(remote.progress * 100)}%`,
-        action: { label: '接续阅读', onClick: () => goTo(remote.locator!) },
+        action: { label: '接续阅读', onClick: () => goToRef.current(remote.locator) },
       })
+    }).catch(() => () => undefined)
+    return () => {
+      disposed = true
+      void marksSub.then((stop) => stop()).catch(() => undefined)
+      void progressSub.then((stop) => stop()).catch(() => undefined)
     }
-  })
+  }, [book.id, preview])
 
   useEffect(() => {
     void reloadMarks()
@@ -724,7 +749,9 @@ export function ReaderView({
         const chapterTitle = labelOf(detail.tocItem?.label)
         setCurrentToc(detail.tocItem)
         setChapter(chapterTitle)
-        setLocator(detail.cfi ?? '')
+        const nextLocator = detail.cfi ?? ''
+        locatorRef.current = nextLocator
+        setLocator(nextLocator)
         if (!preview) {
           progressSaver.schedule({
             locator: detail.cfi ?? '',

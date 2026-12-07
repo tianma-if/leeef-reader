@@ -5,7 +5,7 @@ use crate::db::{self, AppState};
 use rusqlite::{params, params_from_iter, types::Value as SqlValue, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use std::{fs, path::PathBuf};
+use std::{collections::BTreeMap, fs, path::PathBuf};
 
 struct Table {
     name: &'static str,
@@ -532,12 +532,36 @@ fn localize(db: &Connection, table: &Table, data: &Value) -> Result<Map<String, 
     Ok(data)
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncedProgressUpdate {
+    pub book_id: String,
+    pub locator: String,
+    pub progress: f64,
+    pub chapter_title: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MergeOutcome {
+    pub changed: usize,
+    pub marks_changed: bool,
+    pub updated_progress: Vec<SyncedProgressUpdate>,
+}
+
 pub fn merge(state: &AppState, incoming: &[Record], assets: &[Asset]) -> Result<usize, String> {
+    merge_with_outcome(state, incoming, assets).map(|outcome| outcome.changed)
+}
+
+pub fn merge_with_outcome(
+    state: &AppState,
+    incoming: &[Record],
+    assets: &[Asset],
+) -> Result<MergeOutcome, String> {
     let mut db = state.db.lock().map_err(|e| e.to_string())?;
     let tx = db.transaction().map_err(|e| e.to_string())?;
-    let changed = merge_transaction(&tx, state, incoming, assets)?;
+    let outcome = merge_transaction(&tx, state, incoming, assets)?;
     tx.commit().map_err(|e| e.to_string())?;
-    Ok(changed)
+    Ok(outcome)
 }
 
 fn merge_transaction(
@@ -545,12 +569,15 @@ fn merge_transaction(
     state: &AppState,
     incoming: &[Record],
     assets: &[Asset],
-) -> Result<usize, String> {
+) -> Result<MergeOutcome, String> {
     tx.execute_batch(
         "PRAGMA defer_foreign_keys=ON; UPDATE library_sync_control SET applying=1 WHERE id=1;",
     )
     .map_err(|e| e.to_string())?;
     let mut changed = 0;
+    let mut marks_changed = false;
+    let mut initial_locators: BTreeMap<String, Option<String>> = BTreeMap::new();
+    let mut updated_progress: BTreeMap<String, SyncedProgressUpdate> = BTreeMap::new();
     for table in TABLES {
         for record in incoming.iter().filter(|r| r.table == table.name) {
             validate(record, table)?;
@@ -571,6 +598,21 @@ fn merge_transaction(
                 }
             }
             let data = localize(&tx, table, &record.data)?;
+            if table.name == "reading_progresses" {
+                if let Some(book_id) = data.get("book_id").and_then(Value::as_str) {
+                    if !initial_locators.contains_key(book_id) {
+                        let existing: Option<String> = tx
+                            .query_row(
+                                "SELECT locator FROM reading_progresses WHERE book_id = ?1",
+                                [book_id],
+                                |row| row.get(0),
+                            )
+                            .optional()
+                            .map_err(|e| e.to_string())?;
+                        initial_locators.insert(book_id.to_owned(), existing);
+                    }
+                }
+            }
             if record.deleted {
                 let where_clause = table
                     .keys
@@ -614,6 +656,35 @@ fn merge_transaction(
                     .collect::<Result<Vec<_>, _>>()?;
                 tx.execute(&format!("INSERT INTO {} ({columns}) VALUES ({placeholders}) ON CONFLICT({}) DO UPDATE SET {updates}",table.name,table.keys.join(",")),params_from_iter(values)).map_err(|e|e.to_string())?;
             }
+            if matches!(table.name, "bookmarks" | "excerpts") {
+                marks_changed = true;
+            } else if table.name == "reading_progresses" {
+                if let Some(book_id) = data.get("book_id").and_then(Value::as_str) {
+                    if record.deleted {
+                        updated_progress.remove(book_id);
+                    } else {
+                        let locator = data
+                            .get("locator")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_owned();
+                        let progress = data.get("progress").and_then(Value::as_f64).unwrap_or(0.0);
+                        let chapter_title = data
+                            .get("chapter_title")
+                            .and_then(Value::as_str)
+                            .map(str::to_owned);
+                        updated_progress.insert(
+                            book_id.to_owned(),
+                            SyncedProgressUpdate {
+                                book_id: book_id.to_owned(),
+                                locator,
+                                progress,
+                                chapter_title,
+                            },
+                        );
+                    }
+                }
+            }
             tx.execute("INSERT INTO library_sync_records VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(entity_table,entity_key) DO UPDATE SET modified_at=excluded.modified_at,device_id=excluded.device_id,deleted=excluded.deleted,data_json=excluded.data_json",params![record.table,record.key,record.modified_at,record.device_id,record.deleted,record.data.to_string()]).map_err(|e|e.to_string())?;
             changed += 1;
         }
@@ -646,7 +717,21 @@ fn merge_transaction(
     }
     tx.execute("UPDATE library_sync_control SET applying=0 WHERE id=1", [])
         .map_err(|e| e.to_string())?;
-    Ok(changed)
+    let updated_progress = updated_progress
+        .into_values()
+        .filter(|item| {
+            !item.locator.trim().is_empty()
+                && initial_locators
+                    .get(&item.book_id)
+                    .and_then(|previous| previous.as_deref())
+                    != Some(item.locator.as_str())
+        })
+        .collect();
+    Ok(MergeOutcome {
+        changed,
+        marks_changed,
+        updated_progress,
+    })
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -736,7 +821,7 @@ pub fn restore_history(
     state: &AppState,
     id: i64,
     expected: Option<Revision>,
-) -> Result<(), String> {
+) -> Result<MergeOutcome, String> {
     let mut db = state.db.lock().map_err(|e| e.to_string())?;
     let tx = db.transaction().map_err(|e| e.to_string())?;
     let mut record = tx.query_row("SELECT * FROM library_sync_conflicts WHERE rowid=?1 AND entity_table IN ('excerpts','reading_progresses')", [id], read_record).optional().map_err(|e| e.to_string())?.ok_or("历史版本不存在，请刷新后重试")?;
@@ -768,8 +853,9 @@ pub fn restore_history(
         record.data["device_id"] = Value::from(state.device_id.clone());
     }
     record.data["updated_at"] = Value::from((record.modified_at / 1000).to_string());
-    merge_transaction(&tx, state, &[record], &[])?;
-    tx.commit().map_err(|e| e.to_string())
+    let outcome = merge_transaction(&tx, state, &[record], &[])?;
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(outcome)
 }
 
 #[cfg(test)]
@@ -1049,5 +1135,54 @@ mod tests {
             fs::read(asset_path(&state, &hash).unwrap()).unwrap(),
             b"book"
         );
+    }
+
+    #[test]
+    fn merge_with_outcome_reports_only_changed_progress_and_marks() {
+        let a_root = tempfile::tempdir().unwrap();
+        let b_root = tempfile::tempdir().unwrap();
+        let a = db::open(a_root.path().into()).unwrap();
+        let b = db::open(b_root.path().into()).unwrap();
+        let abook = book(&a);
+        let bbook = book(&b);
+        assert_ne!(abook.id, bbook.id);
+
+        // First: only unrelated metadata (shelf) changes -> no marks, no progress update.
+        let shelf = db::create_shelf(&a, "小说", None, 0).unwrap();
+        db::move_book_to_shelf(&a, &abook.id, &shelf, 0).unwrap();
+        let shelf_outcome = merge_with_outcome(&b, &records(&a).unwrap(), &[]).unwrap();
+        assert!(shelf_outcome.changed > 0);
+        assert!(!shelf_outcome.marks_changed);
+        assert!(shelf_outcome.updated_progress.is_empty());
+
+        // Second: remote reading progress advances -> reports localized local book_id.
+        db::save_progress(&a, &abook.id, "epubcfi(/6/6!/4/2)", 0.25, Some("第2章"), None).unwrap();
+        let progress_outcome = merge_with_outcome(&b, &records(&a).unwrap(), &[]).unwrap();
+        assert!(!progress_outcome.marks_changed);
+        assert_eq!(
+            progress_outcome.updated_progress,
+            vec![SyncedProgressUpdate {
+                book_id: bbook.id.clone(),
+                locator: "epubcfi(/6/6!/4/2)".into(),
+                progress: 0.25,
+                chapter_title: Some("第2章".into()),
+            }]
+        );
+
+        // Third: re-merging the same locator (even with newer timestamp) does not re-notify.
+        db::save_progress(&a, &abook.id, "epubcfi(/6/6!/4/2)", 0.25, Some("第2章"), None).unwrap();
+        let same_locator_outcome = merge_with_outcome(&b, &records(&a).unwrap(), &[]).unwrap();
+        assert!(same_locator_outcome.updated_progress.is_empty());
+
+        // Fourth: stale incoming progress loses LWW and does not notify.
+        db::save_progress(&b, &bbook.id, "epubcfi(/6/10!/4/2)", 0.5, Some("第5章"), None).unwrap();
+        let stale_outcome = merge_with_outcome(&b, &records(&a).unwrap(), &[]).unwrap();
+        assert!(stale_outcome.updated_progress.is_empty());
+
+        // Fifth: excerpt update sets marks_changed without emitting reading progress update.
+        db::upsert_excerpt(&a, &abook.id, "cfi-quote", "Quote", None, "yellow").unwrap();
+        let marks_outcome = merge_with_outcome(&b, &records(&a).unwrap(), &[]).unwrap();
+        assert!(marks_outcome.marks_changed);
+        assert!(marks_outcome.updated_progress.is_empty());
     }
 }

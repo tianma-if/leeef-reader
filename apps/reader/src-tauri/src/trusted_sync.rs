@@ -456,8 +456,14 @@ async fn run_and_publish(app: &AppHandle, state: &AppState, runtime: &SyncRuntim
     };
     let configuration = synchronize(state).await;
     let configuration_changed = configuration.as_ref().is_ok_and(|count| *count > 0);
-    let on_library = || {
+    let on_library = |notice: LibrarySyncNotice| {
         let _ = app.emit("library-synced", ());
+        if notice.marks_changed {
+            let _ = app.emit("library-marks-synced", ());
+        }
+        if !notice.updated_progress.is_empty() {
+            let _ = app.emit("reading-progress-synced", &notice.updated_progress);
+        }
     };
     let library = if configuration.is_ok() {
         synchronize_library_with_progress(state, &report, &on_library).await
@@ -1178,10 +1184,16 @@ async fn upload_library_object(
 
 #[cfg(test)]
 async fn synchronize_library(state: &AppState) -> Result<usize, String> {
-    synchronize_library_with_progress(state, &|_| {}, &|| {}).await
+    synchronize_library_with_progress(state, &|_| {}, &|_| {}).await
 }
 
-type LibraryChanged<'a> = &'a (dyn Fn() + Send + Sync);
+#[derive(Clone, Debug, Default, PartialEq)]
+struct LibrarySyncNotice {
+    marks_changed: bool,
+    updated_progress: Vec<library_sync::SyncedProgressUpdate>,
+}
+
+type LibraryChanged<'a> = &'a (dyn Fn(LibrarySyncNotice) + Send + Sync);
 
 async fn synchronize_library_with_progress(
     state: &AppState,
@@ -1293,10 +1305,13 @@ async fn synchronize_library_with_progress(
                 });
             }
         }
-        let changed = library_sync::merge(state, &records, &initial_assets)?;
-        if changed > 0 {
-            applied += changed;
-            on_library();
+        let outcome = library_sync::merge_with_outcome(state, &records, &initial_assets)?;
+        if outcome.changed > 0 {
+            applied += outcome.changed;
+            on_library(LibrarySyncNotice {
+                marks_changed: outcome.marks_changed,
+                updated_progress: outcome.updated_progress,
+            });
         }
     }
 
@@ -1364,7 +1379,7 @@ async fn synchronize_library_with_progress(
                 library_sync::attach_cover_asset(state, &cover.book_hash, &cover.cover_hash)?;
             if changed > 0 {
                 applied += changed;
-                on_library();
+                on_library(LibrarySyncNotice::default());
             }
         }
     }
@@ -1398,7 +1413,7 @@ async fn synchronize_library_with_progress(
         )?;
         if changed > 0 {
             applied += changed;
-            on_library();
+            on_library(LibrarySyncNotice::default());
         }
     }
 
@@ -3051,7 +3066,7 @@ mod tests {
         synchronize(&desktop).await.unwrap();
         let reports = Mutex::new(Vec::<SyncProgress>::new());
         let report = |p| reports.lock().unwrap().push(p);
-        synchronize_library_with_progress(&desktop, &report, &|| {})
+        synchronize_library_with_progress(&desktop, &report, &|_| {})
             .await
             .unwrap();
         assert!(reports
@@ -3074,7 +3089,7 @@ mod tests {
         );
         let ciphertext = documents.lock().unwrap().remove(&object_path).unwrap();
         assert!(!String::from_utf8_lossy(&ciphertext).contains("private book content"));
-        assert!(synchronize_library_with_progress(&phone, &report, &|| {})
+        assert!(synchronize_library_with_progress(&phone, &report, &|_| {})
             .await
             .is_err());
         assert_eq!(reports.lock().unwrap().last().unwrap().phase, "downloading");
@@ -3096,7 +3111,7 @@ mod tests {
         documents.lock().unwrap().insert(object_path, ciphertext);
         reports.lock().unwrap().clear();
         assert!(
-            synchronize_library_with_progress(&phone, &report, &|| {})
+            synchronize_library_with_progress(&phone, &report, &|_| {})
                 .await
                 .unwrap()
                 > 0
@@ -3343,7 +3358,7 @@ mod tests {
 
         let reports = Mutex::new(Vec::<SyncProgress>::new());
         let report = |progress| reports.lock().unwrap().push(progress);
-        let error = synchronize_library_with_progress(&desktop, &report, &|| {})
+        let error = synchronize_library_with_progress(&desktop, &report, &|_| {})
             .await
             .unwrap_err();
         assert!(error.contains("Large"), "{error}");
@@ -3659,7 +3674,7 @@ mod tests {
         // Block downloading the actual book file while allowing snapshot and cover download.
         *blocked_get.lock().unwrap() = imported.sha256.clone();
         let observed_states = Mutex::new(Vec::<(String, bool, bool)>::new());
-        let on_library = || {
+        let on_library = |_notice: LibrarySyncNotice| {
             let books = db::list_books(&phone).unwrap();
             if let Some(book) = books.first() {
                 observed_states.lock().unwrap().push((
@@ -3741,6 +3756,157 @@ mod tests {
         assert_ne!(
             reset.current_device.as_ref().and_then(|d| d.name.as_deref()),
             Some("书房的 MacBook")
+        );
+    }
+
+    #[tokio::test]
+    async fn downloading_other_books_does_not_emit_reading_progress_updates() {
+        type Documents = Arc<Mutex<HashMap<String, Vec<u8>>>>;
+        async fn read(
+            AxumState(documents): AxumState<Documents>,
+            Path(path): Path<String>,
+        ) -> Result<Vec<u8>, StatusCode> {
+            documents
+                .lock()
+                .unwrap()
+                .get(&path)
+                .cloned()
+                .ok_or(StatusCode::NOT_FOUND)
+        }
+        async fn write(
+            AxumState(documents): AxumState<Documents>,
+            Path(path): Path<String>,
+            body: Bytes,
+        ) -> StatusCode {
+            documents.lock().unwrap().insert(path, body.to_vec());
+            StatusCode::NO_CONTENT
+        }
+
+        let documents: Documents = Arc::new(Mutex::new(HashMap::new()));
+        let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .await
+            .unwrap();
+        let address = listener.local_addr().unwrap();
+        let router = Router::new()
+            .route("/{*path}", get(read).put(write))
+            .with_state(documents.clone());
+        tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+        let desktop = state("notice-desktop");
+        let phone = state("notice-phone");
+        let endpoint = format!("http://{address}");
+        save_settings(
+            &desktop,
+            serde_json::json!({
+                "syncBackend": "webdav",
+                "syncEndpoint": endpoint,
+                "syncLibrary": true
+            }),
+        )
+        .unwrap();
+        let space = ensure_space(&desktop).unwrap();
+        let devices = serde_json::to_string(&[&desktop.device_id, &phone.device_id]).unwrap();
+        db::kv_set(&desktop, DEVICES_KEY, &devices).unwrap();
+        db::kv_set(&phone, SPACE_KEY, &serde_json::to_string(&space).unwrap()).unwrap();
+        db::kv_set(&phone, DEVICES_KEY, &devices).unwrap();
+        save_settings(
+            &phone,
+            serde_json::json!({
+                "syncBackend": "webdav",
+                "syncEndpoint": endpoint,
+                "syncLibrary": true
+            }),
+        )
+        .unwrap();
+
+        let active_book = db::import_book(
+            &phone,
+            "jiuliu.txt",
+            b"active book content",
+            "九流闲人",
+            Some("九城君"),
+            "text/plain",
+            None,
+        )
+        .unwrap();
+        db::save_progress(
+            &phone,
+            &active_book.id,
+            "epubcfi(/6/2!/4/2)",
+            0.001,
+            Some("第1章 义庄主人"),
+            None,
+        )
+        .unwrap();
+
+        db::import_book(
+            &desktop,
+            "shangjunshu.txt",
+            b"another book content",
+            "商君书",
+            None,
+            "text/plain",
+            Some(b"cover-bytes"),
+        )
+        .unwrap();
+        synchronize_library(&desktop).await.unwrap();
+
+        let notices = Mutex::new(Vec::<LibrarySyncNotice>::new());
+        let on_library = |notice: LibrarySyncNotice| notices.lock().unwrap().push(notice);
+        synchronize_library_with_progress(&phone, &|_| {}, &on_library)
+            .await
+            .unwrap();
+
+        let captured = notices.lock().unwrap().clone();
+        assert!(
+            captured.len() >= 3,
+            "expected metadata + cover + book download notices, got {captured:?}"
+        );
+        assert!(
+            captured.iter().all(|n| n.updated_progress.is_empty()),
+            "downloading other books must not emit reading progress updates: {captured:?}"
+        );
+        assert!(
+            captured.iter().all(|n| !n.marks_changed),
+            "downloading other books must not emit marks updates: {captured:?}"
+        );
+
+        // Now desktop advances reading progress on the active book -> phone receives one targeted update.
+        synchronize_library(&desktop).await.unwrap();
+        let desktop_active = db::list_books(&desktop)
+            .unwrap()
+            .into_iter()
+            .find(|b| b.sha256 == active_book.sha256)
+            .unwrap();
+        db::save_progress(
+            &desktop,
+            &desktop_active.id,
+            "epubcfi(/6/20!/4/2)",
+            0.42,
+            Some("第10章"),
+            None,
+        )
+        .unwrap();
+        synchronize_library(&desktop).await.unwrap();
+
+        notices.lock().unwrap().clear();
+        synchronize_library_with_progress(&phone, &|_| {}, &on_library)
+            .await
+            .unwrap();
+        let progress_updates: Vec<_> = notices
+            .lock()
+            .unwrap()
+            .iter()
+            .flat_map(|n| n.updated_progress.clone())
+            .collect();
+        assert_eq!(
+            progress_updates,
+            vec![library_sync::SyncedProgressUpdate {
+                book_id: active_book.id,
+                locator: "epubcfi(/6/20!/4/2)".into(),
+                progress: 0.42,
+                chapter_title: Some("第10章".into()),
+            }]
         );
     }
 }
