@@ -346,7 +346,8 @@ pub fn list_books(state: &AppState) -> Result<Vec<Book>, String> {
         .prepare(
             "SELECT b.id, b.sha256, b.title, b.author, b.description, b.media_type, b.file_path,
                     b.cover_path, b.rating, b.is_available_locally, b.created_at, b.updated_at,
-                    COALESCE(p.progress, 0), p.locator, p.chapter_title
+                    COALESCE(p.progress, 0), p.locator, p.chapter_title,
+                    COALESCE(p.updated_at, b.updated_at)
              FROM books b
              LEFT JOIN reading_progresses p ON p.book_id = b.id
              WHERE b.is_deleted = 0
@@ -355,31 +356,43 @@ pub fn list_books(state: &AppState) -> Result<Vec<Book>, String> {
         .map_err(|e| e.to_string())?;
     let rows = stmt
         .query_map([], |row| {
-            Ok(Book {
-                id: row.get(0)?,
-                sha256: row.get(1)?,
-                title: row.get(2)?,
-                author: row.get(3)?,
-                description: row.get(4)?,
-                media_type: row.get(5)?,
-                file_path: row.get(6)?,
-                cover_path: row.get(7)?,
-                rating: row.get(8)?,
-                is_available_locally: row.get::<_, i64>(9)? != 0,
-                created_at: row.get(10)?,
-                updated_at: row.get(11)?,
-                progress: row.get(12)?,
-                locator: row.get(13)?,
-                chapter_title: row.get(14)?,
-                tags: vec![],
-                shelf_ids: vec![],
-            })
+            Ok((
+                Book {
+                    id: row.get(0)?,
+                    sha256: row.get(1)?,
+                    title: row.get(2)?,
+                    author: row.get(3)?,
+                    description: row.get(4)?,
+                    media_type: row.get(5)?,
+                    file_path: row.get(6)?,
+                    cover_path: row.get(7)?,
+                    rating: row.get(8)?,
+                    is_available_locally: row.get::<_, i64>(9)? != 0,
+                    created_at: row.get(10)?,
+                    updated_at: row.get(11)?,
+                    progress: row.get(12)?,
+                    locator: row.get(13)?,
+                    chapter_title: row.get(14)?,
+                    tags: vec![],
+                    shelf_ids: vec![],
+                },
+                row.get::<_, String>(15)?,
+            ))
         })
         .map_err(|e| e.to_string())?;
-    let mut books = Vec::new();
+    let mut book_rows = Vec::new();
     for row in rows {
-        books.push(row.map_err(|e| e.to_string())?);
+        book_rows.push(row.map_err(|e| e.to_string())?);
     }
+    book_rows.sort_by(|(_, a_ts), (_, b_ts)| {
+        match (parse_stored_time(a_ts), parse_stored_time(b_ts)) {
+            (Some(a_time), Some(b_time)) => b_time.cmp(&a_time),
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            (None, None) => b_ts.cmp(a_ts),
+        }
+    });
+    let mut books: Vec<Book> = book_rows.into_iter().map(|(book, _)| book).collect();
     let mut tags_by_book: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
     {
@@ -1777,6 +1790,52 @@ mod tests {
         assert_eq!(c.parent_id.as_deref(), Some(shelf_a.as_str()));
         let books = list_books(&state).unwrap();
         assert_eq!(books[0].shelf_ids, vec![shelf_a.clone()]);
+    }
+
+    #[test]
+    fn list_books_orders_recently_read_first_across_mixed_timestamp_formats() {
+        let root = tempfile::tempdir().expect("temporary app data directory");
+        let state = open(root.path().to_path_buf()).expect("open database");
+        let legacy = import_book(
+            &state,
+            "legacy.txt",
+            b"legacy book",
+            "Legacy Book",
+            None,
+            "text/plain",
+            None,
+        )
+        .expect("import legacy book");
+        let recent = import_book(
+            &state,
+            "recent.txt",
+            b"recent book",
+            "玩家凶猛",
+            None,
+            "text/plain",
+            None,
+        )
+        .expect("import recent book");
+
+        {
+            let db = state.db.lock().unwrap();
+            db.execute(
+                "UPDATE books SET updated_at = ?2 WHERE id = ?1",
+                params![legacy.id, "2026-01-01T00:00:00Z"],
+            )
+            .unwrap();
+            db.execute(
+                "UPDATE books SET updated_at = ?2 WHERE id = ?1",
+                params![recent.id, "1700000000"],
+            )
+            .unwrap();
+        }
+        save_progress(&state, &recent.id, "loc-1", 0.12, Some("第一章"), None)
+            .expect("save progress");
+
+        let books = list_books(&state).unwrap();
+        assert_eq!(books[0].id, recent.id);
+        assert_eq!(books[1].id, legacy.id);
     }
 
     #[test]

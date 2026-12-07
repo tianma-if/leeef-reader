@@ -284,4 +284,105 @@ describe('libraryFolders', () => {
     expect(sameNameElsewhere?.id).toBe('s-5')
     expect(created[4]).toEqual({ name: '小说', parentId: 's-4' })
   })
+
+  it('sorts folders by most recently read book including nested subfolders and updates cover previews', () => {
+    const libraryShelves: Shelf[] = [
+      { id: 'guoxue', parentId: null, name: '国学与修行', sortOrder: 0 },
+      { id: 'shici', parentId: null, name: '诗词文史', sortOrder: 1 },
+      { id: 'webnovel', parentId: null, name: '网络小说', sortOrder: 2 },
+      { id: 'webnovel-xuanhuan', parentId: 'webnovel', name: '玄幻', sortOrder: 0 },
+      { id: 'webnovel-wuxian', parentId: 'webnovel', name: '无限流', sortOrder: 1 },
+      { id: 'empty', parentId: null, name: '待读', sortOrder: 3 },
+    ]
+    // Input books are ordered by recency (COALESCE(progress.updated_at, book.updated_at) DESC).
+    const books = [
+      makeBook({ id: 'wjxm', title: '玩家凶猛', shelfIds: ['webnovel-wuxian'] }),
+      makeBook({ id: 'shici-1', title: '唐诗三百首', shelfIds: ['shici'] }),
+      makeBook({ id: 'webnovel-direct-1', title: '直接书1', shelfIds: ['webnovel'] }),
+      makeBook({ id: 'webnovel-direct-2', title: '直接书2', shelfIds: ['webnovel'] }),
+      makeBook({ id: 'webnovel-direct-3', title: '直接书3', shelfIds: ['webnovel'] }),
+      makeBook({ id: 'webnovel-direct-4', title: '直接书4', shelfIds: ['webnovel'] }),
+      makeBook({ id: 'xuanhuan-1', title: '诡秘之主', shelfIds: ['webnovel-xuanhuan'] }),
+      makeBook({ id: 'guoxue-1', title: '道德经', shelfIds: ['guoxue'] }),
+    ]
+
+    const root = resolveRootContent({
+      books,
+      shelves: libraryShelves,
+      query: '',
+      status: 'all',
+      sort: 'updated',
+    })
+    expect(root.folders.map((folder) => folder.shelf.id)).toEqual([
+      'webnovel',
+      'shici',
+      'guoxue',
+      'empty',
+    ])
+    // Parent folder preview must surface the most recently read book even when it lives in a child folder.
+    expect(root.folders[0].previewBooks.map((book) => book.id)).toEqual([
+      'wjxm',
+      'webnovel-direct-1',
+      'webnovel-direct-2',
+      'webnovel-direct-3',
+    ])
+
+    const insideWebnovel = resolveFolderBooks({
+      books,
+      shelves: libraryShelves,
+      shelfId: 'webnovel',
+      query: '',
+      status: 'all',
+      sort: 'updated',
+    })
+    expect(insideWebnovel.folders.map((folder) => folder.shelf.id)).toEqual([
+      'webnovel-wuxian',
+      'webnovel-xuanhuan',
+    ])
+  })
+
+  it('sorts folders according to title, progress, created time, and preserves order for author', () => {
+    const libraryShelves: Shelf[] = [
+      { id: 's-z', name: '哲学', sortOrder: 0 },
+      { id: 's-a', name: '传记', sortOrder: 1 },
+      { id: 's-empty', name: '空目录', sortOrder: 2 },
+    ]
+    const books = [
+      makeBook({
+        id: 'b-z',
+        title: '理想国',
+        progress: 0.2,
+        createdAt: '2026-01-01T00:00:00Z',
+        shelfIds: ['s-z'],
+      }),
+      makeBook({
+        id: 'b-a',
+        title: '史蒂夫·乔布斯传',
+        progress: 0.85,
+        createdAt: '1796636533',
+        shelfIds: ['s-a'],
+      }),
+    ]
+
+    expect(
+      resolveRootContent({ books, shelves: libraryShelves, query: '', status: 'all', sort: 'title' })
+        .folders.map((folder) => folder.shelf.id),
+    ).toEqual(['s-a', 's-empty', 's-z'])
+
+    expect(
+      resolveRootContent({ books, shelves: libraryShelves, query: '', status: 'all', sort: 'progress' })
+        .folders.map((folder) => folder.shelf.id),
+    ).toEqual(['s-a', 's-z', 's-empty'])
+
+    // Numeric Unix seconds (Dec 2026) sorts newer than RFC3339 Jan 2026.
+    expect(
+      resolveRootContent({ books, shelves: libraryShelves, query: '', status: 'all', sort: 'created' })
+        .folders.map((folder) => folder.shelf.id),
+    ).toEqual(['s-a', 's-z', 's-empty'])
+
+    expect(
+      resolveRootContent({ books, shelves: libraryShelves, query: '', status: 'all', sort: 'author' })
+        .folders.map((folder) => folder.shelf.id),
+    ).toEqual(['s-z', 's-a', 's-empty'])
+  })
 })

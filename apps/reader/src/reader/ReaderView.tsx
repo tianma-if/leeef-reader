@@ -177,6 +177,8 @@ export function ReaderView({
   const preferredHighlight = useRef(DEFAULT_HIGHLIGHT_COLOR)
   const savingBookmark = useRef(false)
   const addPageBookmarkRef = useRef<() => void>(() => undefined)
+  const progressSaverRef = useRef<ProgressSaver | null>(null)
+  const closingRef = useRef(false)
   const [bookmarkPull, setBookmarkPull] = useState<BookmarkPull | null>(null)
   const [aiSource, setAiSource] = useState<ReadingSource | null>(null)
   const [historyNav, setHistoryNav] = useState({ back: false, forward: false })
@@ -681,6 +683,7 @@ export function ReaderView({
     const progressSaver = new ProgressSaver((snapshot) =>
       api.saveProgress(book.id, snapshot.locator, snapshot.progress, snapshot.chapterTitle),
     )
+    progressSaverRef.current = progressSaver
     const readingTimer = createReadingTimer((seconds) => api.recordSession(book.id, seconds))
     const flushReadingTime = () => {
       void readingTimer.flush().catch(() => toast.error('阅读时长保存失败，将在下次记录时重试'))
@@ -962,6 +965,7 @@ export function ReaderView({
       window.removeEventListener('pageshow', onVisibility)
       readingTimer.setActive(false)
       progressSaver.dispose()
+      if (progressSaverRef.current === progressSaver) progressSaverRef.current = null
       flushReadingTime()
       fixedSwipe.dispose()
       getTurner().dispose()
@@ -1047,6 +1051,17 @@ export function ReaderView({
     void viewRef.current?.goTo(stepped.target.locator)
   }
 
+  const closeReader = () => {
+    if (closingRef.current) return
+    closingRef.current = true
+    const pending = progressSaverRef.current?.flush()
+    if (pending) {
+      void pending.finally(onClose)
+      return
+    }
+    onClose()
+  }
+
   const returnToExcerptList = () => {
     const current = excerptNavRef.current
     if (!current) return
@@ -1056,7 +1071,7 @@ export function ReaderView({
     setExcerptNav(null)
     clearSelection()
     if (current.returnTo === 'close') {
-      onClose()
+      closeReader()
       return
     }
     chrome.openSidebar('excerpts')
@@ -1106,7 +1121,7 @@ export function ReaderView({
         chromeRef.current.hide()
         return
       case 'close-reader':
-        onClose()
+        closeReader()
         return
     }
   }
@@ -1400,7 +1415,7 @@ export function ReaderView({
         compactHeight={compactDesktopHeight}
         microHeight={microDesktopHeight}
         narrowWidth={narrowDesktopWidth}
-        onBack={onClose}
+        onBack={closeReader}
         onToggleBookmark={toggleBookmark}
         onOpenExcerpts={() => chrome.openSidebar('excerpts')}
         onKeepVisible={chrome.show}

@@ -75,4 +75,25 @@ describe('ProgressSaver', () => {
     saver.flush()
     expect(save).toHaveBeenCalledTimes(2)
   })
+
+  it('returns the inflight promise from flush until persistence settles', async () => {
+    let resolveSave!: () => void
+    const save = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveSave = resolve
+        }),
+    )
+    const saver = new ProgressSaver(save)
+
+    expect(saver.flush()).toBeNull()
+    saver.schedule({ locator: 'p1', progress: 0.3, chapterTitle: 'Ch 1' })
+    const pending = saver.flush()
+    expect(pending).not.toBeNull()
+    expect(saver.flush()).toBe(pending)
+
+    resolveSave()
+    await pending
+    expect(saver.flush()).toBeNull()
+  })
 })
