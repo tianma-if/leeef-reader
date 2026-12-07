@@ -54,7 +54,7 @@ describe('resolveLibrarySyncBanner', () => {
     expect(resolveLibrarySyncBanner(null, 0)).toBeNull()
   })
 
-  it('shows metadata phase while discovering or merging', () => {
+  it('shows unified syncing copy without internal details while discovering or merging', () => {
     const banner = resolveLibrarySyncBanner(
       makeStatus({
         running: true,
@@ -64,13 +64,13 @@ describe('resolveLibrarySyncBanner', () => {
     )
     expect(banner).toEqual({
       mode: 'syncing',
-      title: '正在同步书架目录…',
-      detail: '书名与目录会优先同步到书架，文件随后在后台传输',
+      title: '正在同步书架书籍…',
+      detail: null,
       percent: null,
     })
   })
 
-  it('shows file progress and current item during download', () => {
+  it('shows progress and current item during transfer', () => {
     const banner = resolveLibrarySyncBanner(
       makeStatus({
         running: true,
@@ -86,7 +86,7 @@ describe('resolveLibrarySyncBanner', () => {
     )
     expect(banner).toEqual({
       mode: 'syncing',
-      title: '正在同步书籍文件（3 / 10）',
+      title: '正在同步书架书籍（3 / 10）',
       detail: '当前：三体',
       percent: 30,
     })
@@ -96,8 +96,8 @@ describe('resolveLibrarySyncBanner', () => {
     const banner = resolveLibrarySyncBanner(makeStatus({ running: false }), 4)
     expect(banner).toEqual({
       mode: 'pending',
-      title: '有 4 本书等待同步文件',
-      detail: '书名已同步到书架，点击书籍可优先下载阅读',
+      title: '有 4 本书等待同步',
+      detail: '点击书籍可立即下载阅读',
       percent: null,
     })
   })

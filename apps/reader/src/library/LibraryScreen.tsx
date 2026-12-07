@@ -1715,9 +1715,11 @@ export function LibraryScreen({ onOpen, onOpenNotes, onNavigate }: Props) {
                   <p className="truncate text-xs font-medium text-foreground">
                     {syncBanner.title}
                   </p>
-                  <p className="truncate text-[11px] text-muted-foreground">
-                    {syncBanner.detail}
-                  </p>
+                  {syncBanner.detail ? (
+                    <p className="truncate text-[11px] text-muted-foreground">
+                      {syncBanner.detail}
+                    </p>
+                  ) : null}
                 </div>
               </div>
               {syncBanner.mode === 'pending' && canManualSync ? (
