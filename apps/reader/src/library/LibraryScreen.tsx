@@ -161,8 +161,11 @@ type ActiveBookDrag = {
   height: number
   offsetX: number
   offsetY: number
+  initialLeft: number
+  initialTop: number
   left: number
   top: number
+  moved: boolean
   target: { kind: 'book' | 'shelf'; id: string; label: string } | null
 }
 
@@ -1028,7 +1031,7 @@ export function LibraryScreen({
     return candidates
   }
 
-  const activatePendingDrag = (clientX: number, clientY: number) => {
+  const activatePendingDrag = (clientX: number, clientY: number, moved = false) => {
     const pending = pendingBookDragRef.current
     if (!pending) return
     clearPendingDrag()
@@ -1048,8 +1051,11 @@ export function LibraryScreen({
       height: pending.height,
       offsetX: pending.offsetX,
       offsetY: pending.offsetY,
+      initialLeft: left,
+      initialTop: top,
       left,
       top,
+      moved,
       target: match ? { kind: match.kind, id: match.id, label: match.label } : null,
     }
     activeBookDragRef.current = next
@@ -1109,7 +1115,7 @@ export function LibraryScreen({
             clearPendingDrag()
           }
         } else if (dist >= MOUSE_DRAG_THRESHOLD_PX) {
-          activatePendingDrag(event.clientX, event.clientY)
+          activatePendingDrag(event.clientX, event.clientY, true)
         }
         return
       }
@@ -1118,6 +1124,9 @@ export function LibraryScreen({
       if (!active || event.pointerId !== active.pointerId) return
       const left = event.clientX - active.offsetX
       const top = event.clientY - active.offsetY
+      const moved =
+        active.moved ||
+        Math.hypot(left - active.initialLeft, top - active.initialTop) > TOUCH_CANCEL_MOVE_PX
       const dragRect: Rect = {
         left,
         top,
@@ -1133,6 +1142,7 @@ export function LibraryScreen({
         ...active,
         left,
         top,
+        moved,
         target: match ? { kind: match.kind, id: match.id, label: match.label } : null,
       }
       activeBookDragRef.current = next
@@ -1169,11 +1179,24 @@ export function LibraryScreen({
       }
     }
 
+    const onContextMenuCapture = (event: MouseEvent) => {
+      const active = activeBookDragRef.current
+      if (active?.moved) {
+        event.preventDefault()
+        event.stopPropagation()
+        return
+      }
+      if (active || pendingBookDragRef.current) {
+        cancelBookDrag()
+      }
+    }
+
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
     window.addEventListener('pointercancel', cancelBookDrag)
     window.addEventListener('blur', cancelBookDrag)
     window.addEventListener('touchmove', onTouchMove, { passive: false })
+    window.addEventListener('contextmenu', onContextMenuCapture, true)
 
     return () => {
       window.removeEventListener('pointermove', onPointerMove)
@@ -1181,6 +1204,7 @@ export function LibraryScreen({
       window.removeEventListener('pointercancel', cancelBookDrag)
       window.removeEventListener('blur', cancelBookDrag)
       window.removeEventListener('touchmove', onTouchMove)
+      window.removeEventListener('contextmenu', onContextMenuCapture, true)
       cancelBookDrag()
     }
   }, [canDragMerge])

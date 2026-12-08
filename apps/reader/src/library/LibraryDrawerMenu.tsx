@@ -65,6 +65,7 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
   const desktop = !isMobile()
   const { theme = 'system', systemTheme, setTheme } = useTheme()
   const [open, setOpen] = useState(false)
+  const [expandedSection, setExpandedSection] = useState<'theme' | 'advanced' | null>(null)
   const [syncStatus, setSyncStatus] = useState<SettingsSyncStatus | null>(() =>
     readCachedSyncStatus(),
   )
@@ -165,7 +166,13 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
   const themeLabel = THEME_LABELS[theme] ?? '自动主题'
 
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
+    <DropdownMenu
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen)
+        if (!nextOpen) setExpandedSection(null)
+      }}
+    >
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
@@ -284,34 +291,78 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
         <DropdownMenuSeparator />
 
         <DropdownMenuGroup>
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger className="gap-2.5 px-2.5 py-1.5">
-              <ThemeIcon className="size-4 text-muted-foreground" />
-              <span>{themeLabel}</span>
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="w-36 p-1">
-              <DropdownMenuRadioGroup
-                value={theme}
-                onValueChange={(nextMode) => {
-                  setTheme(nextMode)
-                  void syncReadingThemeWithAppMode(nextMode, systemTheme).catch(() => undefined)
+          {desktop ? (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="gap-2.5 px-2.5 py-1.5">
+                <ThemeIcon className="size-4 text-muted-foreground" />
+                <span>{themeLabel}</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-36 p-1">
+                <DropdownMenuRadioGroup
+                  value={theme}
+                  onValueChange={(nextMode) => {
+                    setTheme(nextMode)
+                    void syncReadingThemeWithAppMode(nextMode, systemTheme).catch(() => undefined)
+                  }}
+                >
+                  <DropdownMenuRadioItem value="system" className="gap-2 py-1.5">
+                    <Monitor className="size-3.5 text-muted-foreground" />
+                    跟随系统
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="light" className="gap-2 py-1.5">
+                    <Sun className="size-3.5 text-muted-foreground" />
+                    浅色主题
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="dark" className="gap-2 py-1.5">
+                    <Moon className="size-3.5 text-muted-foreground" />
+                    深色主题
+                  </DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ) : (
+            <>
+              <DropdownMenuItem
+                className="gap-2.5 px-2.5 py-1.5"
+                onSelect={(event) => {
+                  event.preventDefault()
+                  setExpandedSection((prev) => (prev === 'theme' ? null : 'theme'))
                 }}
               >
-                <DropdownMenuRadioItem value="system" className="gap-2 py-1.5">
-                  <Monitor className="size-3.5 text-muted-foreground" />
-                  跟随系统
-                </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="light" className="gap-2 py-1.5">
-                  <Sun className="size-3.5 text-muted-foreground" />
-                  浅色主题
-                </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="dark" className="gap-2 py-1.5">
-                  <Moon className="size-3.5 text-muted-foreground" />
-                  深色主题
-                </DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
+                <ThemeIcon className="size-4 text-muted-foreground" />
+                <span>{themeLabel}</span>
+                <ChevronRight
+                  className={`ml-auto size-4 text-muted-foreground transition-transform duration-150 ${
+                    expandedSection === 'theme' ? 'rotate-90' : ''
+                  }`}
+                />
+              </DropdownMenuItem>
+              {expandedSection === 'theme' ? (
+                <div className="my-0.5 ml-3.5 border-l border-border/70 pl-1.5">
+                  <DropdownMenuRadioGroup
+                    value={theme}
+                    onValueChange={(nextMode) => {
+                      setTheme(nextMode)
+                      void syncReadingThemeWithAppMode(nextMode, systemTheme).catch(() => undefined)
+                    }}
+                  >
+                    <DropdownMenuRadioItem value="system" className="gap-2 py-1.5">
+                      <Monitor className="size-3.5 text-muted-foreground" />
+                      跟随系统
+                    </DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="light" className="gap-2 py-1.5">
+                      <Sun className="size-3.5 text-muted-foreground" />
+                      浅色主题
+                    </DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="dark" className="gap-2 py-1.5">
+                      <Moon className="size-3.5 text-muted-foreground" />
+                      深色主题
+                    </DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                </div>
+              ) : null}
+            </>
+          )}
 
           <DropdownMenuItem
             className="gap-2.5 px-2.5 py-1.5"
@@ -325,36 +376,82 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
         <DropdownMenuSeparator />
 
         <DropdownMenuGroup>
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger className="gap-2.5 px-2.5 py-1.5">
-              <SlidersHorizontal className="size-4 text-muted-foreground" />
-              <span>高级设置</span>
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="w-40 p-1">
+          {desktop ? (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="gap-2.5 px-2.5 py-1.5">
+                <SlidersHorizontal className="size-4 text-muted-foreground" />
+                <span>高级设置</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-40 p-1">
+                <DropdownMenuItem
+                  className="gap-2 py-1.5"
+                  onSelect={() => onNavigate?.('settings', 'sync')}
+                >
+                  <Cloud className="size-3.5 text-muted-foreground" />
+                  多端同步
+                  {syncConnected ? <Check className="ml-auto size-3.5 text-primary" /> : null}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="gap-2 py-1.5"
+                  onSelect={() => onNavigate?.('settings', 'backup')}
+                >
+                  <HardDrive className="size-3.5 text-muted-foreground" />
+                  数据与备份
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="gap-2 py-1.5"
+                  onSelect={() => onNavigate?.('settings', 'integrations')}
+                >
+                  <Sparkles className="size-3.5 text-muted-foreground" />
+                  AI 与集成
+                </DropdownMenuItem>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ) : (
+            <>
               <DropdownMenuItem
-                className="gap-2 py-1.5"
-                onSelect={() => onNavigate?.('settings', 'sync')}
+                className="gap-2.5 px-2.5 py-1.5"
+                onSelect={(event) => {
+                  event.preventDefault()
+                  setExpandedSection((prev) => (prev === 'advanced' ? null : 'advanced'))
+                }}
               >
-                <Cloud className="size-3.5 text-muted-foreground" />
-                多端同步
-                {syncConnected ? <Check className="ml-auto size-3.5 text-primary" /> : null}
+                <SlidersHorizontal className="size-4 text-muted-foreground" />
+                <span>高级设置</span>
+                <ChevronRight
+                  className={`ml-auto size-4 text-muted-foreground transition-transform duration-150 ${
+                    expandedSection === 'advanced' ? 'rotate-90' : ''
+                  }`}
+                />
               </DropdownMenuItem>
-              <DropdownMenuItem
-                className="gap-2 py-1.5"
-                onSelect={() => onNavigate?.('settings', 'backup')}
-              >
-                <HardDrive className="size-3.5 text-muted-foreground" />
-                数据与备份
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="gap-2 py-1.5"
-                onSelect={() => onNavigate?.('settings', 'integrations')}
-              >
-                <Sparkles className="size-3.5 text-muted-foreground" />
-                AI 与集成
-              </DropdownMenuItem>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
+              {expandedSection === 'advanced' ? (
+                <div className="my-0.5 ml-3.5 border-l border-border/70 pl-1.5">
+                  <DropdownMenuItem
+                    className="gap-2 py-1.5"
+                    onSelect={() => onNavigate?.('settings', 'sync')}
+                  >
+                    <Cloud className="size-3.5 text-muted-foreground" />
+                    多端同步
+                    {syncConnected ? <Check className="ml-auto size-3.5 text-primary" /> : null}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="gap-2 py-1.5"
+                    onSelect={() => onNavigate?.('settings', 'backup')}
+                  >
+                    <HardDrive className="size-3.5 text-muted-foreground" />
+                    数据与备份
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="gap-2 py-1.5"
+                    onSelect={() => onNavigate?.('settings', 'integrations')}
+                  >
+                    <Sparkles className="size-3.5 text-muted-foreground" />
+                    AI 与集成
+                  </DropdownMenuItem>
+                </div>
+              ) : null}
+            </>
+          )}
         </DropdownMenuGroup>
 
         <DropdownMenuSeparator />

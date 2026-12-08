@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   BookCheck,
   BookOpen,
+  ChevronRight,
   CloudDownload,
   Download,
   Folder,
@@ -138,6 +139,57 @@ function BookMenuItems({
   const hasProgress = hasBookProgress(book.progress)
   const revealLabel = revealFileLabel()
   const shelfOptions = buildShelfTreeOptions(shelves)
+  const [expandedSection, setExpandedSection] = useState<'move' | 'export' | null>(null)
+
+  const renderMoveOptions = () => (
+    <>
+      {shelfOptions.length > 0 ? (
+        shelfOptions.map(({ shelf, depth }) => {
+          const inShelf = currentShelfId === shelf.id
+          return (
+            <M.CheckboxItem
+              key={shelf.id}
+              className="py-1.5 pr-8 pl-2"
+              style={depth > 0 ? { paddingLeft: `${depth * 14 + 8}px` } : undefined}
+              checked={inShelf}
+              onCheckedChange={(checked) => onMoveToShelf(book, checked ? shelf.id : null)}
+            >
+              <span className="truncate">{shelf.name}</span>
+            </M.CheckboxItem>
+          )
+        })
+      ) : (
+        <M.Item disabled className="px-2 py-1.5 text-xs text-muted-foreground">
+          暂无目录
+        </M.Item>
+      )}
+      {currentShelfId ? (
+        <>
+          <M.Separator />
+          <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onMoveToShelf(book, null)}>
+            <FolderOutput className="size-4 text-muted-foreground" />
+            <span>移出目录</span>
+          </M.Item>
+        </>
+      ) : null}
+      <M.Separator />
+      <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onCreateShelfForBook(book)}>
+        <FolderPlus className="size-4 text-muted-foreground" />
+        <span>新建目录并移入…</span>
+      </M.Item>
+    </>
+  )
+
+  const renderExportOptions = () => (
+    <>
+      <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onExportNotes(book, 'markdown')}>
+        <span>导出 Markdown</span>
+      </M.Item>
+      <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onExportNotes(book, 'txt')}>
+        <span>导出 TXT</span>
+      </M.Item>
+    </>
+  )
 
   return (
     <>
@@ -168,53 +220,40 @@ function BookMenuItems({
       <M.Separator />
 
       <M.Group>
-        <M.Sub>
-          <M.SubTrigger className="gap-2 px-2 py-1.5">
-            <Folder className="size-4 text-muted-foreground" />
-            <span>移入目录</span>
-          </M.SubTrigger>
-          <M.SubContent className="max-h-64 min-w-44 overflow-y-auto p-1">
-            {shelfOptions.length > 0 ? (
-              shelfOptions.map(({ shelf, depth }) => {
-                const inShelf = currentShelfId === shelf.id
-                return (
-                  <M.CheckboxItem
-                    key={shelf.id}
-                    className="py-1.5 pr-8 pl-2"
-                    style={depth > 0 ? { paddingLeft: `${depth * 14 + 8}px` } : undefined}
-                    checked={inShelf}
-                    onCheckedChange={(checked) =>
-                      onMoveToShelf(book, checked ? shelf.id : null)
-                    }
-                  >
-                    <span className="truncate">{shelf.name}</span>
-                  </M.CheckboxItem>
-                )
-              })
-            ) : (
-              <M.Item disabled className="px-2 py-1.5 text-xs text-muted-foreground">
-                暂无目录
-              </M.Item>
-            )}
-            {currentShelfId ? (
-              <>
-                <M.Separator />
-                <M.Item
-                  className="gap-2 px-2 py-1.5"
-                  onSelect={() => onMoveToShelf(book, null)}
-                >
-                  <FolderOutput className="size-4 text-muted-foreground" />
-                  <span>移出目录</span>
-                </M.Item>
-              </>
-            ) : null}
-            <M.Separator />
-            <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onCreateShelfForBook(book)}>
-              <FolderPlus className="size-4 text-muted-foreground" />
-              <span>新建目录并移入…</span>
+        {desktop ? (
+          <M.Sub>
+            <M.SubTrigger className="gap-2 px-2 py-1.5">
+              <Folder className="size-4 text-muted-foreground" />
+              <span>移入目录</span>
+            </M.SubTrigger>
+            <M.SubContent className="max-h-64 min-w-44 overflow-y-auto p-1">
+              {renderMoveOptions()}
+            </M.SubContent>
+          </M.Sub>
+        ) : (
+          <>
+            <M.Item
+              className="gap-2 px-2 py-1.5"
+              onSelect={(event) => {
+                event.preventDefault()
+                setExpandedSection((prev) => (prev === 'move' ? null : 'move'))
+              }}
+            >
+              <Folder className="size-4 text-muted-foreground" />
+              <span>移入目录</span>
+              <ChevronRight
+                className={`ml-auto size-4 text-muted-foreground transition-transform duration-150 ${
+                  expandedSection === 'move' ? 'rotate-90' : ''
+                }`}
+              />
             </M.Item>
-          </M.SubContent>
-        </M.Sub>
+            {expandedSection === 'move' ? (
+              <div className="my-0.5 ml-3.5 max-h-48 overflow-y-auto border-l border-border/70 pl-1.5">
+                {renderMoveOptions()}
+              </div>
+            ) : null}
+          </>
+        )}
 
         {!finished ? (
           <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onMarkStatus(book, 'done')}>
@@ -238,23 +277,38 @@ function BookMenuItems({
           <span>查看本书书摘</span>
         </M.Item>
 
-        <M.Sub>
-          <M.SubTrigger className="gap-2 px-2 py-1.5">
-            <Download className="size-4 text-muted-foreground" />
-            <span>导出本书书摘</span>
-          </M.SubTrigger>
-          <M.SubContent className="min-w-40 p-1">
+        {desktop ? (
+          <M.Sub>
+            <M.SubTrigger className="gap-2 px-2 py-1.5">
+              <Download className="size-4 text-muted-foreground" />
+              <span>导出本书书摘</span>
+            </M.SubTrigger>
+            <M.SubContent className="min-w-40 p-1">{renderExportOptions()}</M.SubContent>
+          </M.Sub>
+        ) : (
+          <>
             <M.Item
               className="gap-2 px-2 py-1.5"
-              onSelect={() => onExportNotes(book, 'markdown')}
+              onSelect={(event) => {
+                event.preventDefault()
+                setExpandedSection((prev) => (prev === 'export' ? null : 'export'))
+              }}
             >
-              <span>导出 Markdown</span>
+              <Download className="size-4 text-muted-foreground" />
+              <span>导出本书书摘</span>
+              <ChevronRight
+                className={`ml-auto size-4 text-muted-foreground transition-transform duration-150 ${
+                  expandedSection === 'export' ? 'rotate-90' : ''
+                }`}
+              />
             </M.Item>
-            <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onExportNotes(book, 'txt')}>
-              <span>导出 TXT</span>
-            </M.Item>
-          </M.SubContent>
-        </M.Sub>
+            {expandedSection === 'export' ? (
+              <div className="my-0.5 ml-3.5 border-l border-border/70 pl-1.5">
+                {renderExportOptions()}
+              </div>
+            ) : null}
+          </>
+        )}
 
         {desktop ? (
           <M.Item
