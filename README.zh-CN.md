@@ -158,8 +158,7 @@ Leeef Reader 是一款免费开源项目。持续推进 macOS、Windows、Androi
 - EPUB 分页与格式适配使用 [foliate-js](https://github.com/johnfactotum/foliate-js)，源码 vendored 在本仓库。
 - 应用壳层使用 [shadcn/ui](https://ui.shadcn.com/) 与 [Tauri](https://tauri.app/)。
 - 移动端滑动翻页依据当代 WebView 阅读器的公开交互独立实现。
-- Leeef Reader 的界面与交互设计借鉴了 [Readest](https://github.com/readest/readest)。
-- 感谢 [Anxcye/anx-reader](https://github.com/Anxcye/anx-reader) 提供的灵感。
+- Leeef Reader 的界面与交互设计参考了 [Readest](https://github.com/readest/readest) 与 iReader。
 
 ## 商标与品牌使用
 
