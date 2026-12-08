@@ -19,6 +19,7 @@ import { StatsScreen } from './stats/StatsScreen'
 import { hasAiCredentials } from './ai/provider'
 import { UpdateCoordinator } from './update/UpdateCoordinator'
 import { AppThemeCoordinator } from './lib/appTheme'
+import { useAndroidBackHandler, useAndroidOverlayBackSupport } from './lib/androidBack'
 import {
   fetchSettings,
   readCachedSettings,
@@ -34,8 +35,21 @@ const AiAssistantSheet = lazy(() =>
 
 type View = 'library' | 'notes' | 'stats' | 'settings'
 
+function AndroidBackBoundary({
+  enabled,
+  onBack,
+}: {
+  enabled: boolean
+  onBack: () => void
+}) {
+  useAndroidBackHandler(enabled, onBack)
+  return null
+}
+
 function App() {
+  useAndroidOverlayBackSupport()
   const [view, setView] = useState<View>('library')
+  const [libraryShelfId, setLibraryShelfId] = useState<string | null>(null)
   const [aiMounted, setAiMounted] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
   const [aiConfigured, setAiConfigured] = useState(() => {
@@ -260,6 +274,8 @@ function App() {
           >
             {view === 'library' ? (
               <LibraryScreen
+                initialShelfId={libraryShelfId}
+                onActiveShelfChange={setLibraryShelfId}
                 showAiShortcut={aiConfigured}
                 onOpen={(book) => openBook(book)}
                 onOpenNotes={(bookId) => {
@@ -321,6 +337,7 @@ function App() {
               />
             </Suspense>
           ) : null}
+          <AndroidBackBoundary enabled={aiOpen} onBack={() => setAiOpen(false)} />
         </div>
       )}
     </>

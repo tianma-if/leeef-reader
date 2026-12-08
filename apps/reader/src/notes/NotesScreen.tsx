@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, isMacOS, type Book, type Excerpt } from '../api'
+import { useAndroidBackHandler } from '../lib/androidBack'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -218,8 +219,19 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
     onSelectedBookChange?.(next ?? undefined)
   }
 
+  const canHandleBack = Boolean(onBack) || (!isDesktop && selectedScope !== null)
+  const handleBack = () => {
+    if (!isDesktop && selectedScope !== null) {
+      setSelectedScope(null, { clearQuery: true })
+    } else {
+      onBack?.()
+    }
+  }
+
+  useAndroidBackHandler(canHandleBack, handleBack)
+
   useEffect(() => {
-    if (!onBack && (isDesktop || selectedScope === null)) return
+    if (!canHandleBack) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
       if (editing || deleteTarget || sharingQuote) return
@@ -231,15 +243,11 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
         return
       }
       event.preventDefault()
-      if (!isDesktop && selectedScope !== null) {
-        setSelectedScope(null, { clearQuery: true })
-      } else {
-        onBack?.()
-      }
+      handleBack()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [deleteTarget, editing, isDesktop, onBack, selectedScope, sharingQuote])
+  }, [canHandleBack, deleteTarget, editing, isDesktop, onBack, selectedScope, sharingQuote])
 
   const reload = async (forceBooks = true) => {
     const [nextItems, nextBooks] = await Promise.all([

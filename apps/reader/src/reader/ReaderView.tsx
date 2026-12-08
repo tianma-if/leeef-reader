@@ -1,20 +1,22 @@
-import { lazy, startTransition, Suspense, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { lazy, startTransition, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { NotebookPen } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { onBackButtonPress } from '@tauri-apps/api/app'
 import { listen } from '@tauri-apps/api/event'
 import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
 import {
   api,
-  isAndroid,
   isMobile,
   type Book,
   type Bookmark,
   type Excerpt,
   type Settings,
 } from '../api'
+import {
+  READER_POPUP_OVERLAY_SELECTOR,
+  useAndroidBackHandler,
+} from '../lib/androidBack'
 import {
   applyReadingFont,
   applyViewLayout,
@@ -1214,19 +1216,9 @@ export function ReaderView({
     }
   }
 
-  const handleAndroidBack = useEffectEvent(handleBackAction)
-  useEffect(() => {
-    if (!isAndroid()) return
-    let disposed = false
-    const subscription = onBackButtonPress(() => {
-      if (!disposed) handleAndroidBack()
-    })
-    void subscription.catch((error) => console.error('Failed to register Android back handler', error))
-    return () => {
-      disposed = true
-      void subscription.then((listener) => listener.unregister()).catch(() => undefined)
-    }
-  }, [])
+  useAndroidBackHandler(true, handleBackAction, {
+    overlaySelector: READER_POPUP_OVERLAY_SELECTOR,
+  })
 
   keyRef.current = (event: KeyboardEvent) => {
     if (chrome.sidebar || event.defaultPrevented) return

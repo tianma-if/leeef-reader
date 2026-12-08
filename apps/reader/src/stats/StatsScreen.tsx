@@ -9,6 +9,7 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import { isMacOS, type Book, type Session } from '../api'
+import { useAndroidBackHandler } from '../lib/androidBack'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { buildReadingHeatmap, countReadingDays } from './readingDays'
@@ -39,6 +40,10 @@ export function StatsScreen({ onBack, onOpenBook }: Props = {}) {
   const [books, setBooks] = useState<Book[]>(() => readLibrarySnapshot()?.books ?? [])
   const [loaded, setLoaded] = useState(() => initialSessions !== null)
   const macDesktop = isMacOS()
+
+  useAndroidBackHandler(Boolean(onBack), () => {
+    onBack?.()
+  })
 
   useEffect(() => {
     if (!onBack) return

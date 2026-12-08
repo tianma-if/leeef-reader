@@ -37,6 +37,7 @@ import {
 import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
 import { api, isMacOS, isMobile, type EdgeEverNotebook, type Settings, type SettingsSyncStatus } from '../api'
+import { useAndroidBackHandler } from '../lib/androidBack'
 import { hasAiCredentials } from '../ai/provider'
 import {
   fetchSettings,
@@ -1085,8 +1086,19 @@ export function SettingsScreen({
     }
   }
 
+  const canHandleBack = Boolean(onBack) || (!desktopViewport && mobileSection !== null)
+  const handleBack = () => {
+    if (!desktopViewport && mobileSection !== null) {
+      setMobileSection(null)
+    } else {
+      onBack?.()
+    }
+  }
+
+  useAndroidBackHandler(canHandleBack, handleBack)
+
   useEffect(() => {
-    if (!onBack) return
+    if (!canHandleBack) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
       if (
@@ -1097,15 +1109,11 @@ export function SettingsScreen({
         return
       }
       event.preventDefault()
-      if (!desktopViewport && mobileSection !== null) {
-        setMobileSection(null)
-      } else {
-        onBack()
-      }
+      handleBack()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [desktopViewport, mobileSection, onBack])
+  }, [canHandleBack, desktopViewport, mobileSection, onBack])
 
   const unsavedBar = dirty ? (
     <div className="pointer-events-none sticky bottom-4 z-20 pt-2">

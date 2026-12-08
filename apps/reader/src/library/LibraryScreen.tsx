@@ -107,7 +107,13 @@ import {
 } from './bookDragMerge'
 import { ShelfFolderGridCard, ShelfFolderListRow } from './ShelfFolderCard'
 import { attachScrollHoverGuard } from './scrollHoverGuard'
+import { canLibraryGoBack, resolveLibraryBackAction } from './libraryBack'
 import { isBookDownloading, resolveLibrarySyncBanner } from './syncBanner'
+import {
+  hasOpenDismissableOverlay,
+  OPEN_OVERLAY_SELECTOR,
+  useAndroidBackHandler,
+} from '../lib/androidBack'
 import { useLibraryRefresh } from '../lib/useLibraryRefresh'
 import {
   fetchSyncStatus,
@@ -124,6 +130,8 @@ import { saveTextExport } from '../notes/saveExport'
 import type { SettingsSection } from '../settings/SettingsScreen'
 
 type Props = {
+  initialShelfId?: string | null
+  onActiveShelfChange?: (shelfId: string | null) => void
   showAiShortcut?: boolean
   onOpen: (book: Book) => void
   onOpenNotes?: (bookId: string) => void
@@ -178,12 +186,23 @@ const decodeBase64 = (data: string) => {
   return bytes
 }
 
-export function LibraryScreen({ showAiShortcut = false, onOpen, onOpenNotes, onNavigate }: Props) {
+export function LibraryScreen({
+  initialShelfId = null,
+  onActiveShelfChange,
+  showAiShortcut = false,
+  onOpen,
+  onOpenNotes,
+  onNavigate,
+}: Props) {
   const [initialSnapshot] = useState(() => readLibrarySnapshot())
   const [books, setBooks] = useState<Book[]>(() => initialSnapshot?.books ?? [])
   const [shelves, setShelves] = useState<Shelf[]>(() => initialSnapshot?.shelves ?? [])
   const [loaded, setLoaded] = useState(false)
-  const [activeShelfId, setActiveShelfId] = useState<string | null>(null)
+  const [activeShelfId, setActiveShelfIdState] = useState<string | null>(initialShelfId)
+  const setActiveShelfId = (nextShelfId: string | null) => {
+    setActiveShelfIdState(nextShelfId)
+    onActiveShelfChange?.(nextShelfId)
+  }
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortKey>('updated')
   const [statusFilter, setStatusFilter] = useState<ReadingStatusFilter>('all')
@@ -266,6 +285,10 @@ export function LibraryScreen({ showAiShortcut = false, onOpen, onOpenNotes, onN
     return buildShelfTreeOptions(shelves, getDescendantShelfIds(shelves, movingShelf.id))
   }, [shelves, movingShelf])
 
+  useEffect(() => {
+    setActiveShelfIdState(initialShelfId)
+  }, [initialShelfId])
+
   // If the currently opened folder was deleted (e.g. via sync), fall back to root.
   useEffect(() => {
     if (activeShelfId && loaded && !shelves.some((shelf) => shelf.id === activeShelfId)) {
@@ -284,52 +307,21 @@ export function LibraryScreen({ showAiShortcut = false, onOpen, onOpenNotes, onN
     return attachScrollHoverGuard(scroller, main)
   }, [desktop])
 
-  useEffect(() => {
-    if (!selecting && !activeShelfId) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
-      if (
-        editing ||
-        newShelfOpen ||
-        renamingShelf ||
-        movingShelf ||
-        deletingShelf ||
-        pendingFolderImport ||
-        batchMoveOpen ||
-        deleteConfirmTarget
-      ) {
-        return
-      }
-      if (
-        document.querySelector(
-          '[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"]',
-        )
-      ) {
-        return
-      }
-      event.preventDefault()
-      if (selecting) {
-        setSelecting(false)
-        setSelected(new Set())
-      } else if (activeShelfId) {
-        setActiveShelfId(activeParentShelfId)
-      }
+  const clearPendingDrag = () => {
+    const pending = pendingBookDragRef.current
+    if (pending?.holdTimer !== null && pending?.holdTimer !== undefined) {
+      window.clearTimeout(pending.holdTimer)
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [
-    selecting,
-    activeShelfId,
-    activeParentShelfId,
-    editing,
-    newShelfOpen,
-    renamingShelf,
-    movingShelf,
-    deletingShelf,
-    pendingFolderImport,
-    batchMoveOpen,
-    deleteConfirmTarget,
-  ])
+    pendingBookDragRef.current = null
+  }
+
+  const cancelBookDrag = () => {
+    clearPendingDrag()
+    if (activeBookDragRef.current) {
+      activeBookDragRef.current = null
+      setBookDrag(null)
+    }
+  }
 
   const setViewModeAndSave = (mode: ViewMode) => {
     setViewMode(mode)
@@ -353,6 +345,82 @@ export function LibraryScreen({ showAiShortcut = false, onOpen, onOpenNotes, onN
   const goUpOneLevel = () => {
     openShelfById(activeParentShelfId)
   }
+
+  const handleLibraryBack = () => {
+    const action = resolveLibraryBackAction({
+      isDraggingBook: activeBookDragRef.current !== null || bookDrag !== null,
+      isSelecting: selecting,
+      activeShelfId,
+      parentShelfId: activeParentShelfId,
+    })
+    switch (action.type) {
+      case 'cancel-drag':
+        cancelBookDrag()
+        return true
+      case 'exit-selection':
+        setSelecting(false)
+        setSelected(new Set())
+        return true
+      case 'navigate-shelf':
+        openShelfById(action.shelfId)
+        return true
+      case 'none':
+        return false
+    }
+  }
+
+  const canGoBack = canLibraryGoBack({
+    isDraggingBook: bookDrag !== null,
+    isSelecting: selecting,
+    activeShelfId,
+  })
+
+  useAndroidBackHandler(canGoBack, () => {
+    handleLibraryBack()
+  })
+
+  useEffect(() => {
+    if (!canGoBack) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
+      if (
+        editing ||
+        newShelfOpen ||
+        renamingShelf ||
+        movingShelf ||
+        deletingShelf ||
+        pendingFolderImport ||
+        batchMoveOpen ||
+        deleteConfirmTarget ||
+        importFailures.length > 0
+      ) {
+        return
+      }
+      if (hasOpenDismissableOverlay(document, OPEN_OVERLAY_SELECTOR)) {
+        return
+      }
+      if (handleLibraryBack()) {
+        event.preventDefault()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [
+    canGoBack,
+    bookDrag,
+    selecting,
+    activeShelfId,
+    activeParentShelfId,
+    editing,
+    newShelfOpen,
+    renamingShelf,
+    movingShelf,
+    deletingShelf,
+    pendingFolderImport,
+    batchMoveOpen,
+    deleteConfirmTarget,
+    importFailures.length,
+  ])
 
   const applySnapshot = (nextBooks: Book[], nextShelves: Shelf[]) => {
     setBooks(nextBooks)
@@ -941,22 +1009,6 @@ export function LibraryScreen({ showAiShortcut = false, onOpen, onOpenNotes, onN
     return candidates
   }
 
-  const clearPendingDrag = () => {
-    const pending = pendingBookDragRef.current
-    if (pending?.holdTimer !== null && pending?.holdTimer !== undefined) {
-      window.clearTimeout(pending.holdTimer)
-    }
-    pendingBookDragRef.current = null
-  }
-
-  const cancelBookDrag = () => {
-    clearPendingDrag()
-    if (activeBookDragRef.current) {
-      activeBookDragRef.current = null
-      setBookDrag(null)
-    }
-  }
-
   const activatePendingDrag = (clientX: number, clientY: number) => {
     const pending = pendingBookDragRef.current
     if (!pending) return
@@ -1098,18 +1150,10 @@ export function LibraryScreen({ showAiShortcut = false, onOpen, onOpenNotes, onN
       }
     }
 
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && activeBookDragRef.current) {
-        event.preventDefault()
-        cancelBookDrag()
-      }
-    }
-
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
     window.addEventListener('pointercancel', cancelBookDrag)
     window.addEventListener('blur', cancelBookDrag)
-    window.addEventListener('keydown', onKeyDown)
     window.addEventListener('touchmove', onTouchMove, { passive: false })
 
     return () => {
@@ -1117,7 +1161,6 @@ export function LibraryScreen({ showAiShortcut = false, onOpen, onOpenNotes, onN
       window.removeEventListener('pointerup', onPointerUp)
       window.removeEventListener('pointercancel', cancelBookDrag)
       window.removeEventListener('blur', cancelBookDrag)
-      window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('touchmove', onTouchMove)
       cancelBookDrag()
     }
