@@ -138,3 +138,27 @@ describe('ReaderSidebar bottom navigation bar', () => {
     expect(triggerTag).toContain('text-[11px]')
   })
 })
+
+describe('ReaderSidebar excerpts list', () => {
+  it('renders excerpt cards without an inner left accent bar', () => {
+    const html = renderSidebarBody(true, {
+      tab: 'excerpts',
+      excerpts: [
+        {
+          id: 'ex-1',
+          bookId: 'book-1',
+          locator: 'epubcfi(/6/4!/4/2)',
+          quote: '转身逃走，这五个人全是鬼。',
+          note: '第一处伏笔',
+          color: '#c4a35a',
+          createdAt: '2026-12-08T00:00:00Z',
+        },
+      ],
+    })
+
+    expect(html).toContain('转身逃走，这五个人全是鬼。')
+    expect(html).toContain('第一处伏笔')
+    expect(html).not.toContain('border-s-2')
+    expect(html).not.toContain('border-inline-start-color')
+  })
+})

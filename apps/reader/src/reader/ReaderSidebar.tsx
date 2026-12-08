@@ -266,12 +266,7 @@ function ExcerptsList({
                 className="grid min-h-11 min-w-0 flex-1 cursor-pointer content-center gap-1 rounded-[inherit] px-3 py-2.5 text-start text-sm [overflow-wrap:anywhere]"
                 onClick={() => onPick ? onPick(excerpts, index) : onGo(item.locator)}
               >
-                <span
-                  className="border-s-2 border-primary ps-2.5 whitespace-pre-wrap"
-                  style={{ borderInlineStartColor: item.color || undefined }}
-                >
-                  {item.quote}
-                </span>
+                <span className="whitespace-pre-wrap">{item.quote}</span>
                 {item.note ? <span className="text-[13px] whitespace-pre-wrap text-muted-foreground">{item.note}</span> : null}
               </button>
             </li>
