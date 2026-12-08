@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { bindReaderTouch } from './readerTouch'
+import { bindReaderTouch, BOOKMARK_PULL_COMMIT_PX, computeBookmarkPullOffset } from './readerTouch'
+import { resolveBookmarkPullLabel } from './ReaderChrome'
 
 const setup = (
   selecting = () => false,
@@ -15,6 +16,7 @@ const setup = (
   const moveTurn = vi.fn()
   const finishTurn = vi.fn()
   const previewBookmark = vi.fn()
+  const moveBookmarkPull = vi.fn()
   const addBookmark = vi.fn()
   const showChrome = vi.fn()
   bindReaderTouch(target, {
@@ -30,6 +32,7 @@ const setup = (
     finishTurn,
     canPullBookmark: () => true,
     previewBookmark,
+    moveBookmarkPull,
     addBookmark,
     showChrome,
   })
@@ -43,7 +46,17 @@ const setup = (
     return target.dispatchEvent(event)
   }
   const click = () => target.dispatchEvent(new Event('click', { cancelable: true }))
-  return { touch, click, startTurn, moveTurn, finishTurn, previewBookmark, addBookmark, showChrome }
+  return {
+    touch,
+    click,
+    startTurn,
+    moveTurn,
+    finishTurn,
+    previewBookmark,
+    moveBookmarkPull,
+    addBookmark,
+    showChrome,
+  }
 }
 
 afterEach(() => vi.restoreAllMocks())
@@ -266,5 +279,48 @@ describe('reader touch gestures', () => {
     touch('touchend', 120, 70)
     expect(finishTurn).toHaveBeenCalledWith(true, true, false)
     expect(click()).toBe(false)
+  })
+
+  it('drives damped whole-page pull offsets and resets to 0 on release', () => {
+    expect(computeBookmarkPullOffset(0)).toBe(0)
+    expect(computeBookmarkPullOffset(-20)).toBe(0)
+    const atCommit = computeBookmarkPullOffset(BOOKMARK_PULL_COMMIT_PX)
+    const atDeep = computeBookmarkPullOffset(180)
+    expect(atCommit).toBeGreaterThan(40)
+    expect(atDeep).toBeGreaterThan(atCommit)
+    expect(atDeep).toBeLessThan(108)
+
+    const { touch, moveBookmarkPull, addBookmark } = setup(() => false, () => true, () => false)
+    touch('touchstart', 180, 0, 120)
+    // Slight thumb horizontal wobble (<12px) on mobile default push mode must not abort vertical pull.
+    touch('touchmove', 187, 15, 125)
+    touch('touchmove', 189, 45, 200)
+    expect(moveBookmarkPull).toHaveBeenCalledWith(computeBookmarkPullOffset(80))
+    touch('touchend', 189, 80, 200)
+    expect(moveBookmarkPull).toHaveBeenLastCalledWith(0)
+    expect(addBookmark).toHaveBeenCalledTimes(1)
+  })
+
+  it('resolves pull-to-bookmark labels for adding and removing page bookmarks', () => {
+    expect(resolveBookmarkPullLabel(false, 'pulling')).toEqual({
+      label: '下拉添加书签',
+      filled: false,
+      ready: false,
+    })
+    expect(resolveBookmarkPullLabel(false, 'ready')).toEqual({
+      label: '松手添加书签',
+      filled: true,
+      ready: true,
+    })
+    expect(resolveBookmarkPullLabel(true, 'pulling')).toEqual({
+      label: '下拉取消书签',
+      filled: true,
+      ready: false,
+    })
+    expect(resolveBookmarkPullLabel(true, 'ready')).toEqual({
+      label: '松手取消书签',
+      filled: false,
+      ready: true,
+    })
   })
 })

@@ -9,10 +9,18 @@ import {
 // Leave a stationary touch to the WebView before it starts native text selection.
 const SWIPE_START_WINDOW_MS = 350
 const BOOKMARK_PULL_START_PX = 6
-const BOOKMARK_PULL_COMMIT_PX = 64
+const BOOKMARK_PULL_CANCEL_X_PX = 12
+export const BOOKMARK_PULL_COMMIT_PX = 64
 const BOOKMARK_PULL_TOP_EDGE_PX = 24
+const BOOKMARK_PULL_MAX_OFFSET_PX = 108
+const BOOKMARK_PULL_DAMPING_PX = 115
 
 export type BookmarkPull = 'pulling' | 'ready'
+
+export function computeBookmarkPullOffset(dy: number): number {
+  if (dy <= 0) return 0
+  return Math.round(BOOKMARK_PULL_MAX_OFFSET_PX * (1 - Math.exp(-dy / BOOKMARK_PULL_DAMPING_PX)) * 10) / 10
+}
 
 type TouchOptions = {
   signal: AbortSignal
@@ -30,6 +38,7 @@ type TouchOptions = {
   finishTurn: (forward: boolean, captured: boolean, commit: boolean) => void
   canPullBookmark: () => boolean
   previewBookmark: (pull: BookmarkPull | null) => void
+  moveBookmarkPull?: (offset: number) => void
   addBookmark: () => void
   showChrome: () => void
 }
@@ -88,7 +97,11 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
       if (event.touches.length > 1) {
         gesture.selecting = true
         gesture.multiTouch = true
-        if (gesture.bookmarkPull) options.previewBookmark(null)
+        if (gesture.bookmarkPull) {
+          gesture.bookmarkPull = null
+          options.moveBookmarkPull?.(0)
+          options.previewBookmark(null)
+        }
       }
       return
     }
@@ -146,11 +159,19 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
     if (drag.bookmarkPull) {
       event.stopImmediatePropagation()
       if (event.cancelable) event.preventDefault()
-      const pull = dy >= BOOKMARK_PULL_COMMIT_PX && dy > 2 * Math.abs(dx) ? 'ready' : 'pulling'
+      if (options.selecting()) {
+        drag.selecting = true
+        drag.bookmarkPull = null
+        options.moveBookmarkPull?.(0)
+        options.previewBookmark(null)
+        return
+      }
+      const pull: BookmarkPull = dy >= BOOKMARK_PULL_COMMIT_PX && dy > Math.abs(dx) * 1.5 ? 'ready' : 'pulling'
       if (pull !== drag.bookmarkPull) {
         drag.bookmarkPull = pull
         options.previewBookmark(pull)
       }
+      options.moveBookmarkPull?.(computeBookmarkPullOffset(Math.max(0, dy)))
       return
     }
     if (!drag.claimed) {
@@ -158,7 +179,10 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
         drag.selecting = true
         return
       }
-      if (dy <= -BOOKMARK_PULL_START_PX || (Math.abs(dx) >= BOOKMARK_PULL_START_PX && Math.abs(dx) > Math.abs(dy))) {
+      if (
+        dy <= -BOOKMARK_PULL_CANCEL_X_PX
+        || (Math.abs(dx) >= BOOKMARK_PULL_CANCEL_X_PX && Math.abs(dx) > Math.abs(dy) * 1.25)
+      ) {
         drag.canPullBookmark = false
         if (!drag.capturesTurn) {
           // Paginator push owns horizontal drags; stop running touchmove checks for this gesture.
@@ -166,12 +190,13 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
           return
         }
       }
-      if (drag.canPullBookmark && dy >= BOOKMARK_PULL_START_PX && dy > 2 * Math.abs(dx)
+      if (drag.canPullBookmark && dy >= BOOKMARK_PULL_START_PX && dy > Math.abs(dx) * 1.5
         && options.canPullBookmark()) {
         event.stopImmediatePropagation()
         if (event.cancelable) event.preventDefault()
         drag.bookmarkPull = dy >= BOOKMARK_PULL_COMMIT_PX ? 'ready' : 'pulling'
         options.previewBookmark(drag.bookmarkPull)
+        options.moveBookmarkPull?.(computeBookmarkPullOffset(dy))
         return
       }
       if (!drag.capturesTurn || drag.turnBlocked) return
@@ -207,9 +232,10 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
     if (drag.bookmarkPull || drag.claimed) event.stopImmediatePropagation()
     if (drag.bookmarkPull) {
       ignoreClick = true
+      options.moveBookmarkPull?.(0)
       options.previewBookmark(null)
       if (!cancelled && !drag.selecting && !options.selecting() && options.paginated() && options.canPullBookmark()
-        && dy >= BOOKMARK_PULL_COMMIT_PX && dy > 2 * Math.abs(dx)) {
+        && dy >= BOOKMARK_PULL_COMMIT_PX && dy > Math.abs(dx) * 1.5) {
         options.addBookmark()
       }
       return

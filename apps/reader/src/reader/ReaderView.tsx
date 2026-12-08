@@ -47,7 +47,7 @@ import { CapturedPageTurn } from './capturedTurn'
 import { ProgressSaver } from './progressSaver'
 import { TurnQueue } from './turnQueue'
 import { clampFraction } from './progressScrub'
-import { ReaderChrome } from './ReaderChrome'
+import { ReaderBookmarkPullTray, ReaderChrome, ReaderPageBands } from './ReaderChrome'
 import { ReaderFloatingNav } from './ReaderFloatingNav'
 import { ReaderFooter } from './ReaderFooter'
 import { ReadingOverlays } from './ReadingOverlays'
@@ -208,6 +208,45 @@ export function ReaderView({
   const progressSaverRef = useRef<ProgressSaver | null>(null)
   const closingRef = useRef(false)
   const [bookmarkPull, setBookmarkPull] = useState<BookmarkPull | null>(null)
+  const pullSheetRef = useRef<HTMLDivElement>(null)
+  const pullTrayRef = useRef<HTMLDivElement>(null)
+  const pullSettleTimer = useRef(0)
+
+  const applyBookmarkPullOffset = useCallback((offset: number) => {
+    const sheet = pullSheetRef.current
+    const tray = pullTrayRef.current
+    window.clearTimeout(pullSettleTimer.current)
+    if (!sheet) return
+    if (offset > 0) {
+      sheet.dataset.pulling = 'true'
+      sheet.style.willChange = 'transform'
+      sheet.style.transition = 'none'
+      sheet.style.transform = `translate3d(0, ${offset}px, 0)`
+      if (tray) {
+        tray.style.transition = 'none'
+        tray.style.height = `${Math.max(44, offset)}px`
+        tray.style.opacity = String(Math.min(1, offset / 22))
+      }
+      return
+    }
+    if (!sheet.dataset.pulling && !sheet.style.transform) return
+    sheet.style.transition = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)'
+    sheet.style.transform = 'translate3d(0, 0px, 0)'
+    if (tray) {
+      tray.style.transition = 'opacity 180ms ease-out'
+      tray.style.opacity = '0'
+    }
+    pullSettleTimer.current = window.setTimeout(() => {
+      delete sheet.dataset.pulling
+      sheet.style.transition = ''
+      sheet.style.transform = ''
+      sheet.style.willChange = ''
+      if (tray) {
+        tray.style.transition = ''
+        tray.style.height = ''
+      }
+    }, 250)
+  }, [])
   const [aiSource, setAiSource] = useState<ReadingSource | null>(null)
   const [historyNav, setHistoryNav] = useState({ back: false, forward: false })
   const [location, setLocation] = useState<{ current: number; total: number } | null>(null)
@@ -700,9 +739,20 @@ export function ReaderView({
           })
         },
         canPullBookmark: () => !!view?.lastLocation?.cfi && !savingBookmark.current
-          && !turnQueue.current?.busy && !selectionRef.current && (window.visualViewport?.scale ?? 1) <= 1
+          && !turnQueue.current?.busy && !selectionRef.current && (window.visualViewport?.scale ?? 1) <= 1.01
           && (!view?.isFixedLayout || canPullFixedLayoutBookmark(view.renderer)),
-        previewBookmark: setBookmarkPull,
+        previewBookmark: (pull) => {
+          if (pull && chromeRef.current.visible) chromeRef.current.hide()
+          if (pull === 'ready') {
+            try {
+              navigator.vibrate?.(8)
+            } catch {
+              // Ignore platforms or WebViews without vibration support.
+            }
+          }
+          setBookmarkPull(pull)
+        },
+        moveBookmarkPull: applyBookmarkPullOffset,
         addBookmark: () => addPageBookmarkRef.current(),
         showChrome: () => chromeRef.current.toggle(),
       })
@@ -1102,8 +1152,10 @@ export function ReaderView({
       events.abort()
       window.clearTimeout(prepareTimer.current)
       window.clearTimeout(saveTimer.current)
+      window.clearTimeout(pullSettleTimer.current)
       turnQueue.current?.clear()
       updateSelection(null)
+      applyBookmarkPullOffset(0)
       setBookmarkPull(null)
       window.clearInterval(readingInterval)
       document.removeEventListener('visibilitychange', onVisibility)
@@ -1122,7 +1174,7 @@ export function ReaderView({
       view?.remove()
       void api.closeEpub(book.id).catch(() => undefined)
     }
-  }, [book.id, initialLocator, preview, pdfReloadKey, clearSelection, updateSelection])
+  }, [book.id, initialLocator, preview, pdfReloadKey, applyBookmarkPullOffset, clearSelection, updateSelection])
 
   useEffect(() => {
     if (mobile) return
@@ -1481,12 +1533,17 @@ export function ReaderView({
   }
 
   addPageBookmarkRef.current = () => {
-    const current = viewRef.current?.lastLocation?.cfi
-    if (!current || !canBookmark || bookmarks.some((item) => item.locator === current)) return
+    const current = viewRef.current?.lastLocation?.cfi ?? locator
+    if (!current || !canBookmark) return
+    const existing = bookmarks.find((item) => item.locator === current)
     void saveBookmark(async () => {
-      const currentBookmarks = await api.listBookmarks(book.id)
-      if (currentBookmarks.some((item) => item.locator === current)) return
-      await api.addBookmark(book.id, current, chapter || title)
+      if (existing) {
+        await api.deleteBookmark(existing.id)
+      } else {
+        const currentBookmarks = await api.listBookmarks(book.id)
+        if (currentBookmarks.some((item) => item.locator === current)) return
+        await api.addBookmark(book.id, current, chapter || title)
+      }
     })
   }
 
@@ -1512,40 +1569,59 @@ export function ReaderView({
         ['--reader-fg' as string]: theme.fg,
       }}
     >
-      <div className="reader-stage absolute inset-0 isolate overflow-hidden bg-inherit outline-none" ref={hostRef} tabIndex={-1}>
-        {warmPaperAtmosphere ? (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-1 bg-[radial-gradient(ellipse_at_center,transparent_62%,rgba(92,72,44,0.055)_100%)]"
-          />
-        ) : null}
-        {showDualGutter ? (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-1/2 z-1 w-12 -translate-x-1/2 bg-gradient-to-r from-transparent via-black/[0.045] to-transparent dark:via-black/30"
-          />
-        ) : null}
-        {status ? (
-          <div className="pointer-events-none absolute inset-0 z-2 grid place-items-center p-6">
-            <p role="status" className="rounded-full bg-current/6 px-4 py-2 text-xs tracking-wide opacity-70 backdrop-blur-xs">
-              {status}
-            </p>
-          </div>
-        ) : null}
+      <ReaderBookmarkPullTray
+        trayRef={pullTrayRef}
+        bookmarked={bookmarked}
+        bookmarkPull={bookmarkPull}
+      />
+
+      <div
+        ref={pullSheetRef}
+        className="reader-pull-sheet absolute inset-0 z-1 overflow-hidden bg-inherit data-[pulling=true]:border-t data-[pulling=true]:border-current/10 data-[pulling=true]:shadow-[0_-8px_24px_-10px_rgba(0,0,0,0.2)]"
+      >
+        <div className="reader-stage absolute inset-0 isolate overflow-hidden bg-inherit outline-none" ref={hostRef} tabIndex={-1}>
+          {warmPaperAtmosphere ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-1 bg-[radial-gradient(ellipse_at_center,transparent_62%,rgba(92,72,44,0.055)_100%)]"
+            />
+          ) : null}
+          {showDualGutter ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-1/2 z-1 w-12 -translate-x-1/2 bg-gradient-to-r from-transparent via-black/[0.045] to-transparent dark:via-black/30"
+            />
+          ) : null}
+          {status ? (
+            <div className="pointer-events-none absolute inset-0 z-2 grid place-items-center p-6">
+              <p role="status" className="rounded-full bg-current/6 px-4 py-2 text-xs tracking-wide opacity-70 backdrop-blur-xs">
+                {status}
+              </p>
+            </div>
+          ) : null}
+        </div>
+        <ReaderPageBands
+          title={title}
+          chapter={chapter}
+          progress={progress}
+          locationCurrent={location ? location.current + 1 : null}
+          locationTotal={location?.total ?? null}
+          pageMargin={settings.pageMargin}
+          bookmarked={bookmarked}
+          bookmarkPull={bookmarkPull}
+          mobile={mobile}
+          compactHeight={compactDesktopHeight}
+          microHeight={microDesktopHeight}
+          narrowWidth={narrowDesktopWidth}
+        />
       </div>
 
       <ReaderChrome
         title={title}
-        chapter={chapter}
-        progress={progress}
-        locationCurrent={location ? location.current + 1 : null}
-        locationTotal={location?.total ?? null}
-        pageMargin={settings.pageMargin}
         visible={preview || chrome.visible}
         preview={preview}
         backLabel={backLabel}
         bookmarked={bookmarked}
-        bookmarkPull={bookmarkPull}
         canBookmark={canBookmark}
         mobile={mobile}
         compactHeight={compactDesktopHeight}
