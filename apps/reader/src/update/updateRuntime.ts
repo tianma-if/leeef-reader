@@ -41,6 +41,7 @@ export {
   backgroundCheckIntervalMs,
   checkForUpdate,
   detectUpdatePlatform,
+  shouldRecheckUpdateOnResume,
   stopUpdateSession,
   subscribeUpdate,
   updateErrorMessage,

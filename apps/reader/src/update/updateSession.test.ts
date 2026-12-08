@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   applyUpdate,
+  backgroundCheckIntervalMs,
   checkForUpdate,
   configureUpdatePorts,
   formatByteSize,
   formatPercent,
   resetUpdateSession,
+  shouldRecheckUpdateOnResume,
   stopUpdateSession,
   subscribeUpdate,
   updateSnapshot,
@@ -269,5 +271,47 @@ describe('update session', () => {
     await checkForUpdate({ interactive: true })
     expect(updateSnapshot().phase).toBe('unsupported')
     expect(updateStatusView(updateSnapshot()).detail).toContain('Google Play')
+  })
+
+  it('throttles resume update checks within the platform interval unless an update is active', () => {
+    const checkedAt = 1_700_000_000_000
+    const androidInterval = backgroundCheckIntervalMs('android')
+
+    expect(
+      shouldRecheckUpdateOnResume(
+        { phase: 'current', platform: 'android', checkedAt },
+        checkedAt + 60_000,
+      ),
+    ).toBe(false)
+    expect(
+      shouldRecheckUpdateOnResume(
+        { phase: 'unsupported', platform: 'android', checkedAt },
+        checkedAt + androidInterval - 1,
+      ),
+    ).toBe(false)
+    expect(
+      shouldRecheckUpdateOnResume(
+        { phase: 'current', platform: 'android', checkedAt },
+        checkedAt + androidInterval,
+      ),
+    ).toBe(true)
+    expect(
+      shouldRecheckUpdateOnResume(
+        { phase: 'available', platform: 'android', checkedAt },
+        checkedAt + 5_000,
+      ),
+    ).toBe(true)
+    expect(
+      shouldRecheckUpdateOnResume(
+        { phase: 'downloading', platform: 'android', checkedAt },
+        checkedAt + 5_000,
+      ),
+    ).toBe(true)
+    expect(
+      shouldRecheckUpdateOnResume(
+        { phase: 'checking', platform: 'android', checkedAt },
+        checkedAt + androidInterval * 2,
+      ),
+    ).toBe(false)
   })
 })

@@ -26,6 +26,10 @@ import {
   subscribeSettingsCache,
 } from './lib/settingsCache'
 import { fetchSyncStatus } from './lib/runtimeCache'
+import {
+  createResumeWorkScheduler,
+  shouldTriggerResumeAutoSync,
+} from './lib/resumeSchedule'
 import './App.css'
 import { useLibraryRefresh } from './lib/useLibraryRefresh'
 
@@ -223,17 +227,28 @@ function App() {
   }, [])
 
   useEffect(() => {
-    const synchronizeOnResume = () => {
-      if (document.visibilityState !== 'visible') return
+    let lastTriggeredAt = 0
+    const resumeSync = createResumeWorkScheduler(() => {
       void fetchSyncStatus({ force: true })
-        .then((status) => status.paired && status.autoSync ? api.settingsSyncNow() : undefined)
+        .then((status) => {
+          const now = Date.now()
+          if (!shouldTriggerResumeAutoSync(status, now, lastTriggeredAt)) return
+          lastTriggeredAt = now
+          return api.settingsSyncNow()
+        })
         .catch(() => undefined)
+    })
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') resumeSync.schedule()
+      else resumeSync.cancel()
     }
-    document.addEventListener('visibilitychange', synchronizeOnResume)
-    window.addEventListener('online', synchronizeOnResume)
+    const onOnline = () => resumeSync.schedule()
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('online', onOnline)
     return () => {
-      document.removeEventListener('visibilitychange', synchronizeOnResume)
-      window.removeEventListener('online', synchronizeOnResume)
+      resumeSync.cancel()
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      window.removeEventListener('online', onOnline)
     }
   }, [])
 

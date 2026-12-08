@@ -9,10 +9,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { createResumeWorkScheduler } from '@/lib/resumeSchedule'
 import {
   applyUpdate,
   backgroundCheckIntervalMs,
   checkForUpdate,
+  shouldRecheckUpdateOnResume,
   stopUpdateSession,
   subscribeUpdate,
   updateErrorMessage,
@@ -45,17 +47,27 @@ export function UpdateCoordinator() {
       void checkForUpdate({ interactive: false })
     }
     const timer = window.setInterval(tick, backgroundCheckIntervalMs())
+    const resumeCheck = createResumeWorkScheduler(() => {
+      if (shouldRecheckUpdateOnResume(updateSnapshot())) tick()
+    })
     const onVisible = () => {
-      if (document.visibilityState === 'visible') tick()
+      if (document.visibilityState === 'visible') resumeCheck.schedule()
+      else resumeCheck.cancel()
+    }
+    const onOnline = () => {
+      if (updateSnapshot().phase === 'failed' || shouldRecheckUpdateOnResume(updateSnapshot())) {
+        resumeCheck.schedule()
+      }
     }
     document.addEventListener('visibilitychange', onVisible)
-    window.addEventListener('online', tick)
+    window.addEventListener('online', onOnline)
     tick()
     return () => {
       disposed = true
+      resumeCheck.cancel()
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisible)
-      window.removeEventListener('online', tick)
+      window.removeEventListener('online', onOnline)
       stopUpdateSession()
     }
   }, [])

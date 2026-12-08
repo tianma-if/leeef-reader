@@ -1,26 +1,54 @@
 package dev.leeef.leeef_reader
 
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.ImageView
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.abs
 
 class MainActivity : TauriActivity() {
   @Volatile private var safeTopCss = 0f
   @Volatile private var safeBottomCss = 0f
   @Volatile private var keyboardBottomCss = 0f
   private var insetWebView: WebView? = null
+
+  private val mainHandler = Handler(Looper.getMainLooper())
+  private val snapshotExecutor = Executors.newSingleThreadExecutor { runnable ->
+    Thread(runnable, "leeef-resume-snapshot").apply { isDaemon = true }
+  }
+  private val snapshotSeq = AtomicLong(0L)
+  private var resumeGeneration = 0L
+  private var resumeCoverView: ImageView? = null
+  private var resumeSnapshotBitmap: Bitmap? = null
+  private var resumeSnapshotWidth = 0
+  private var resumeSnapshotHeight = 0
+  private var snapshotCapturedThisPause = false
+  private var wasStopped = false
+  private var hasWindowFocusNow = false
+  private var hasCompletedFocusedPaintSinceResume = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
@@ -32,14 +60,87 @@ class MainActivity : TauriActivity() {
     }
   }
 
+  override fun onUserLeaveHint() {
+    captureResumeSnapshotIfNeeded()
+    super.onUserLeaveHint()
+  }
+
+  override fun onPause() {
+    // Capture before WryActivity.onPause() pauses WebView rendering.
+    captureResumeSnapshotIfNeeded()
+    super.onPause()
+  }
+
+  override fun onStop() {
+    super.onStop()
+    wasStopped = true
+    hasCompletedFocusedPaintSinceResume = false
+    showResumeCoverIfReady()
+  }
+
+  override fun onStart() {
+    super.onStart()
+    if (wasStopped) {
+      showResumeCoverIfReady()
+    }
+  }
+
   override fun onResume() {
+    snapshotCapturedThisPause = false
     super.onResume()
-    insetWebView?.let { refreshSafeArea(it, forcePush = true) }
+    insetWebView?.let { webView ->
+      webView.onResume()
+      webView.resumeTimers()
+      refreshSafeArea(webView, forcePush = true)
+      if (wasStopped) {
+        wasStopped = false
+        val generation = ++resumeGeneration
+        armResumeCoverFailSafe(generation)
+        scheduleWebViewResumeRepaint(webView, generation)
+      } else {
+        if (resumeCoverView?.visibility != View.VISIBLE) {
+          clearResumeSnapshot()
+        }
+        webView.invalidate()
+      }
+    }
   }
 
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)
-    if (hasFocus) insetWebView?.let { refreshSafeArea(it, forcePush = true) }
+    hasWindowFocusNow = hasFocus
+    if (!hasFocus) return
+    insetWebView?.let { webView ->
+      refreshSafeArea(webView, forcePush = true)
+      webView.invalidate()
+      if (!hasCompletedFocusedPaintSinceResume || resumeCoverView?.visibility == View.VISIBLE) {
+        if (resumeGeneration == 0L) {
+          resumeGeneration = 1L
+        }
+        scheduleWebViewResumeRepaint(webView, resumeGeneration)
+      }
+    }
+  }
+
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    val webView = insetWebView ?: return
+    webView.post {
+      if (webView.width != resumeSnapshotWidth || webView.height != resumeSnapshotHeight) {
+        hideAndRecycleResumeCover()
+      }
+      refreshSafeArea(webView, forcePush = true)
+      webView.invalidate()
+    }
+  }
+
+  override fun onDestroy() {
+    resumeGeneration += 1L
+    snapshotSeq.incrementAndGet()
+    mainHandler.removeCallbacksAndMessages(null)
+    hideAndRecycleResumeCover()
+    snapshotExecutor.shutdownNow()
+    super.onDestroy()
   }
 
   override fun onWebViewCreate(webView: WebView) {
@@ -62,6 +163,7 @@ class MainActivity : TauriActivity() {
     // delayed pass runs again in case that client was installed later.
     webView.post {
       installPageHook(webView)
+      webView.invalidate()
       webView.post { watchUntilMeasured(webView) }
     }
     webView.postDelayed({ installPageHook(webView) }, 50)
@@ -214,9 +316,295 @@ class MainActivity : TauriActivity() {
     )
   }
 
+  private fun captureResumeSnapshotIfNeeded() {
+    if (snapshotCapturedThisPause || isFinishing || isDestroyed) return
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    // Keep the existing cover snapshot if the user leaves again before resume finished painting.
+    if (resumeCoverView?.visibility == View.VISIBLE && resumeSnapshotBitmap?.isRecycled == false) {
+      snapshotCapturedThisPause = true
+      return
+    }
+    val webView = insetWebView ?: return
+    val currentWindow = window ?: return
+    val decor = currentWindow.decorView
+    val srcWidth = webView.width
+    val srcHeight = webView.height
+    if (!webView.isAttachedToWindow || srcWidth < 16 || srcHeight < 16) return
+    if (decor.width <= 0 || decor.height <= 0) return
+
+    val location = IntArray(2)
+    webView.getLocationInWindow(location)
+    val left = location[0].coerceIn(0, (decor.width - 1).coerceAtLeast(0))
+    val top = location[1].coerceIn(0, (decor.height - 1).coerceAtLeast(0))
+    val right = (location[0] + srcWidth).coerceIn(left + 1, decor.width.coerceAtLeast(1))
+    val bottom = (location[1] + srcHeight).coerceIn(top + 1, decor.height.coerceAtLeast(1))
+    val srcRect = Rect(left, top, right, bottom)
+    if (srcRect.width() < 16 || srcRect.height() < 16) return
+
+    val density = webView.resources.displayMetrics.density.coerceAtLeast(1f)
+    val captureScale = (minOf(density, 2f) / density).coerceIn(0.5f, 1f)
+    val destWidth = (srcRect.width() * captureScale).toInt().coerceAtLeast(1)
+    val destHeight = (srcRect.height() * captureScale).toInt().coerceAtLeast(1)
+    val rawBitmap = try {
+      Bitmap.createBitmap(destWidth, destHeight, Bitmap.Config.ARGB_8888)
+    } catch (_: OutOfMemoryError) {
+      return
+    }
+
+    snapshotCapturedThisPause = true
+    val seq = snapshotSeq.incrementAndGet()
+    try {
+      PixelCopy.request(
+        currentWindow,
+        srcRect,
+        rawBitmap,
+        { result ->
+          if (result != PixelCopy.SUCCESS || seq != snapshotSeq.get() || isDestroyed) {
+            if (!rawBitmap.isRecycled) rawBitmap.recycle()
+            return@request
+          }
+          try {
+            snapshotExecutor.execute {
+              if (seq != snapshotSeq.get() || isDestroyed || isSolidBlankBitmap(rawBitmap)) {
+                if (!rawBitmap.isRecycled) rawBitmap.recycle()
+                return@execute
+              }
+              val compact = try {
+                rawBitmap.copy(Bitmap.Config.RGB_565, false)
+              } catch (_: OutOfMemoryError) {
+                null
+              } ?: rawBitmap
+              if (compact !== rawBitmap && !rawBitmap.isRecycled) {
+                rawBitmap.recycle()
+              }
+              mainHandler.post {
+                if (seq != snapshotSeq.get() || isDestroyed) {
+                  if (!compact.isRecycled) compact.recycle()
+                  return@post
+                }
+                storeResumeSnapshot(compact, srcWidth, srcHeight)
+                if (wasStopped) {
+                  showResumeCoverIfReady()
+                }
+              }
+            }
+          } catch (_: Exception) {
+            if (!rawBitmap.isRecycled) rawBitmap.recycle()
+          }
+        },
+        mainHandler,
+      )
+    } catch (_: IllegalArgumentException) {
+      if (!rawBitmap.isRecycled) rawBitmap.recycle()
+    }
+  }
+
+  private fun ensureResumeCoverView(webView: WebView): ImageView? {
+    val parent = webView.parent as? FrameLayout ?: return null
+    val existing = resumeCoverView
+    if (existing != null && existing.parent === parent) return existing
+    (existing?.parent as? ViewGroup)?.removeView(existing)
+    val view = ImageView(this).apply {
+      scaleType = ImageView.ScaleType.FIT_XY
+      isClickable = false
+      isFocusable = false
+      importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+      elevation = 64f
+      visibility = View.GONE
+    }
+    parent.addView(
+      view,
+      FrameLayout.LayoutParams(
+        FrameLayout.LayoutParams.MATCH_PARENT,
+        FrameLayout.LayoutParams.MATCH_PARENT,
+      ),
+    )
+    resumeCoverView = view
+    return view
+  }
+
+  private fun storeResumeSnapshot(bitmap: Bitmap, width: Int, height: Int) {
+    val previous = resumeSnapshotBitmap
+    resumeSnapshotBitmap = bitmap
+    resumeSnapshotWidth = width
+    resumeSnapshotHeight = height
+    if (resumeCoverView?.visibility == View.VISIBLE) {
+      resumeCoverView?.setImageBitmap(bitmap)
+    } else {
+      resumeCoverView?.setImageDrawable(null)
+    }
+    if (previous != null && previous !== bitmap && !previous.isRecycled) {
+      previous.recycle()
+    }
+  }
+
+  private fun showResumeCoverIfReady() {
+    val webView = insetWebView ?: return
+    val bitmap = resumeSnapshotBitmap ?: return
+    if (bitmap.isRecycled) {
+      resumeSnapshotBitmap = null
+      return
+    }
+    if (webView.width > 0 && webView.height > 0 &&
+      (webView.width != resumeSnapshotWidth || webView.height != resumeSnapshotHeight)
+    ) {
+      clearResumeSnapshot()
+      return
+    }
+    val cover = ensureResumeCoverView(webView) ?: return
+    cover.setImageBitmap(bitmap)
+    cover.visibility = View.VISIBLE
+    cover.bringToFront()
+  }
+
+  private fun hideAndRecycleResumeCover() {
+    clearResumeSnapshot()
+  }
+
+  private fun clearResumeSnapshot() {
+    resumeCoverView?.setImageDrawable(null)
+    resumeCoverView?.visibility = View.GONE
+    val previous = resumeSnapshotBitmap
+    resumeSnapshotBitmap = null
+    resumeSnapshotWidth = 0
+    resumeSnapshotHeight = 0
+    if (previous != null && !previous.isRecycled) {
+      previous.recycle()
+    }
+  }
+
+  private fun armResumeCoverFailSafe(generation: Long) {
+    mainHandler.postDelayed(
+      {
+        if (generation != resumeGeneration || isDestroyed) return@postDelayed
+        insetWebView?.invalidate()
+        hideAndRecycleResumeCover()
+      },
+      RESUME_COVER_FAILSAFE_MS,
+    )
+  }
+
+  private fun scheduleWebViewResumeRepaint(
+    webView: WebView,
+    generation: Long,
+    attempt: Int = 0,
+  ) {
+    if (generation != resumeGeneration || isDestroyed) return
+    webView.invalidate()
+    nudgeWebViewCompositor(webView)
+    webView.postVisualStateCallback(
+      generation,
+      object : WebView.VisualStateCallback() {
+        override fun onComplete(requestId: Long) {
+          if (requestId != resumeGeneration || isDestroyed) return
+          val readyToDraw = webView.isAttachedToWindow &&
+            webView.windowVisibility == View.VISIBLE &&
+            webView.width > 0 &&
+            webView.height > 0
+          if (!readyToDraw && attempt < MAX_VISUAL_STATE_RETRIES) {
+            mainHandler.postDelayed(
+              { scheduleWebViewResumeRepaint(webView, generation, attempt + 1) },
+              VISUAL_STATE_RETRY_DELAY_MS,
+            )
+            return
+          }
+          webView.invalidate()
+          webView.postOnAnimation outerFrame@{
+            if (generation != resumeGeneration || isDestroyed) return@outerFrame
+            webView.invalidate()
+            if (hasWindowFocusNow) {
+              hasCompletedFocusedPaintSinceResume = true
+            }
+            webView.postOnAnimation innerFrame@{
+              if (generation != resumeGeneration || isDestroyed) return@innerFrame
+              hideAndRecycleResumeCover()
+            }
+          }
+        }
+      },
+    )
+  }
+
+  private fun nudgeWebViewCompositor(webView: WebView) {
+    webView.evaluateJavascript(
+      """
+      (function(){
+        try {
+          var kick = function(doc) {
+            var el = doc && (doc.body || doc.documentElement);
+            var win = doc && doc.defaultView;
+            if (!el || !win || !el.style) return;
+            if (el.getAttribute('data-leeef-kicking') === '1') return;
+            var prev = el.style.opacity || '';
+            el.setAttribute('data-leeef-kicking', '1');
+            el.style.opacity = '0.9999';
+            win.requestAnimationFrame(function() {
+              el.style.opacity = prev;
+              el.removeAttribute('data-leeef-kicking');
+            });
+          };
+          kick(document);
+          var reader = document.querySelector('foliate-view');
+          var contents = reader && reader.renderer && reader.renderer.getContents
+            ? reader.renderer.getContents()
+            : null;
+          if (Array.isArray(contents)) {
+            for (var i = 0; i < contents.length; i++) {
+              var item = contents[i];
+              if (item && item.doc) kick(item.doc);
+            }
+          }
+        } catch (e) {}
+      })();
+      """.trimIndent(),
+      null,
+    )
+  }
+
   private fun cssPx(value: Float): String = String.format(Locale.US, "%.4fpx", value)
 
   private data class SafeArea(val top: Float, val bottom: Float, val keyboard: Float)
+
+  companion object {
+    private const val RESUME_COVER_FAILSAFE_MS = 3500L
+    private const val VISUAL_STATE_RETRY_DELAY_MS = 60L
+    private const val MAX_VISUAL_STATE_RETRIES = 10
+
+    internal fun isSolidBlankBitmap(bitmap: Bitmap): Boolean {
+      val width = bitmap.width
+      val height = bitmap.height
+      if (width <= 0 || height <= 0) return true
+      val cols = minOf(width, 32)
+      val rows = minOf(height, 48)
+      val startX = (width * 0.04f).toInt().coerceIn(0, width - 1)
+      val endX = (width * 0.96f).toInt().coerceIn(startX + 1, width)
+      val startY = (height * 0.04f).toInt().coerceIn(0, height - 1)
+      val endY = (height * 0.96f).toInt().coerceIn(startY + 1, height)
+      val spanX = (endX - startX).coerceAtLeast(1)
+      val spanY = (endY - startY).coerceAtLeast(1)
+
+      val first = bitmap.getPixel(startX, startY)
+      val r0 = Color.red(first)
+      val g0 = Color.green(first)
+      val b0 = Color.blue(first)
+
+      for (row in 0 until rows) {
+        val y = startY + (row * spanY) / rows
+        for (col in 0 until cols) {
+          val x = startX + (col * spanX) / cols
+          val pixel = bitmap.getPixel(x, y)
+          if (
+            abs(Color.red(pixel) - r0) > 4 ||
+            abs(Color.green(pixel) - g0) > 4 ||
+            abs(Color.blue(pixel) - b0) > 4
+          ) {
+            return false
+          }
+        }
+      }
+      return true
+    }
+  }
 }
 
 class SafeAreaBridge(private val host: MainActivity) {

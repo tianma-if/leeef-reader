@@ -145,6 +145,23 @@ export function backgroundCheckIntervalMs(platform = detectUpdatePlatform()) {
   return platform === 'desktop' ? 5 * 60 * 1000 : 6 * 60 * 60 * 1000
 }
 
+export function shouldRecheckUpdateOnResume(
+  current: UpdateSnapshot = snapshot,
+  nowMs = Date.now(),
+): boolean {
+  if (current.phase === 'checking' || current.phase === 'installing') return false
+  if (
+    current.phase === 'idle' ||
+    current.phase === 'available' ||
+    current.phase === 'waiting' ||
+    current.phase === 'downloading'
+  ) {
+    return true
+  }
+  if (!current.checkedAt) return true
+  return nowMs - current.checkedAt >= backgroundCheckIntervalMs(current.platform)
+}
+
 export function updateErrorMessage(error: unknown) {
   if (error instanceof Error && error.message) return error.message
   if (typeof error === 'string' && error) return error

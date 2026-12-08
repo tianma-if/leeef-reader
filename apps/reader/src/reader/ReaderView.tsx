@@ -793,8 +793,10 @@ export function ReaderView({
     const onVisibility = () => {
       const visible = document.visibilityState === 'visible'
       readingTimer.setActive(!preview && ready && visible)
-      if (!visible) progressSaver.flush()
-      flushReadingTime()
+      if (!visible) {
+        progressSaver.flush()
+        flushReadingTime()
+      }
     }
     const onPageHide = () => {
       readingTimer.setActive(false)
