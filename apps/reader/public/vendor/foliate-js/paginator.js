@@ -106,6 +106,49 @@ export const resolveSnapPage = ({
     return Math.max(0, Math.min(pages - 1, target))
 }
 
+export const restoreLockedPaginatedScroll = ({
+    container,
+    viewElement,
+    doc,
+    scrollProp,
+    lockedOffset,
+}) => {
+    let restored = false
+    if (container) {
+        const crossProp = scrollProp === 'scrollLeft' ? 'scrollTop' : 'scrollLeft'
+        if (container[crossProp] !== 0) {
+            container[crossProp] = 0
+            restored = true
+        }
+        if (lockedOffset != null && container[scrollProp] !== lockedOffset) {
+            container[scrollProp] = lockedOffset
+            restored = true
+        }
+    }
+    if (viewElement) {
+        if (viewElement.scrollLeft !== 0) {
+            viewElement.scrollLeft = 0
+            restored = true
+        }
+        if (viewElement.scrollTop !== 0) {
+            viewElement.scrollTop = 0
+            restored = true
+        }
+    }
+    for (const root of [doc?.documentElement, doc?.body]) {
+        if (!root) continue
+        if (root.scrollLeft !== 0) {
+            root.scrollLeft = 0
+            restored = true
+        }
+        if (root.scrollTop !== 0) {
+            root.scrollTop = 0
+            restored = true
+        }
+    }
+    return restored
+}
+
 // collapsed range doesn't return client rects sometimes (or always?)
 // try make get a non-collapsed range or element
 const uncollapse = range => {
@@ -363,12 +406,14 @@ class View {
             justifyContent: 'center',
             alignItems: 'center',
         })
+        this.#element.style.overflow = 'clip'
         Object.assign(this.#iframe.style, {
             overflow: 'hidden',
             border: '0',
             display: 'none',
             width: '100%', height: '100%',
         })
+        this.#iframe.style.overflow = 'clip'
         // `allow-scripts` is needed for events because of WebKit bug
         // https://bugs.webkit.org/show_bug.cgi?id=218086
         this.#iframe.setAttribute('sandbox', 'allow-same-origin allow-scripts')
@@ -590,6 +635,7 @@ export class Paginator extends HTMLElement {
     #cachedViewSize = 0
     #dragDelta = 0
     #dragRaf = 0
+    #lockedScrollOffset = null
     #pendingRelocate = null
     #preloaded = new Map()
     constructor() {
@@ -706,7 +752,10 @@ export class Paginator extends HTMLElement {
             }
         }, 250)
         this.#container.addEventListener('scroll', () => {
-            if (!this.scrolled) return
+            if (!this.scrolled) {
+                this.#restoreLockedScroll()
+                return
+            }
             this.dispatchEvent(new Event('scroll'))
             onScrolledSettle()
         }, { passive: true })
@@ -733,8 +782,8 @@ export class Paginator extends HTMLElement {
                 else setSelectionTo(this.#anchor, -1)
             }
         })
-        const checkPointerSelection = debounce((range, sel) => {
-            if (!sel.rangeCount) return
+        const checkPointerSelection = debounce((range, sel, shouldTurn) => {
+            if (!shouldTurn?.() || !sel.rangeCount) return
             const selRange = sel.getRangeAt(0)
             const backward = selectionIsBackward(sel)
             if (backward && selRange.compareBoundaryPoints(Range.START_TO_START, range) < 0)
@@ -744,20 +793,38 @@ export class Paginator extends HTMLElement {
         }, 700)
         this.addEventListener('load', ({ detail: { doc } }) => {
             let isPointerSelecting = false
-            doc.addEventListener('pointerdown', e => isPointerSelecting = e.pointerType !== 'touch')
-            doc.addEventListener('pointerup', () => isPointerSelecting = false)
-            doc.addEventListener('pointercancel', () => isPointerSelecting = false)
+            const stopPointerSelecting = () => { isPointerSelecting = false }
+            doc.addEventListener('pointerdown', e => {
+                isPointerSelecting = e.pointerType === 'mouse' && (e.buttons === 1 || e.button === 0)
+            })
+            doc.addEventListener('pointerup', stopPointerSelecting)
+            doc.addEventListener('pointercancel', stopPointerSelecting)
+            doc.addEventListener('mouseup', stopPointerSelecting)
+            doc.defaultView?.addEventListener('mouseup', stopPointerSelecting)
+            doc.defaultView?.addEventListener('blur', stopPointerSelecting)
+            doc.addEventListener('scroll', () => {
+                if (!this.scrolled) this.#restoreLockedScroll()
+            }, { passive: true, capture: true })
             let isKeyboardSelecting = false
             doc.addEventListener('keydown', () => isKeyboardSelecting = true)
             doc.addEventListener('keyup', () => isKeyboardSelecting = false)
             doc.addEventListener('selectionchange', () => {
                 if (this.scrolled) return
+                this.#restoreLockedScroll()
+                if (this.#hasNativeSelection()) {
+                    if (this.#touchState) {
+                        this.#touchState.lockedOut = true
+                        this.#touchState.dragging = false
+                    }
+                    this.#touchScrolled = false
+                    if (this.#dragDelta) this.#snapToBase()
+                }
                 const range = this.#lastVisibleRange
                 if (!range) return
                 const sel = doc.getSelection()
-                if (!sel.rangeCount) return
+                if (!sel?.rangeCount) return
                 if (isPointerSelecting && sel.type === 'Range')
-                    checkPointerSelection(range, sel)
+                    checkPointerSelection(range, sel, () => isPointerSelecting && !this.scrolled)
                 else if (isKeyboardSelecting) {
                     const selRange = sel.getRangeAt(0).cloneRange()
                     const backward = selectionIsBackward(sel)
@@ -765,9 +832,17 @@ export class Paginator extends HTMLElement {
                     this.#scrollToAnchor(selRange)
                 }
             })
-            doc.addEventListener('focusin', e => this.scrolled ? null :
+            doc.addEventListener('focusin', e => {
+                if (this.scrolled || this.#hasNativeSelection()) return
+                const target = e.target
+                if (!target || target === doc || target === doc.documentElement || target === doc.body)
+                    return
                 // NOTE: `requestAnimationFrame` is needed in WebKit
-                requestAnimationFrame(() => this.#scrollToAnchor(e.target)))
+                requestAnimationFrame(() => {
+                    if (!this.scrolled && !this.#hasNativeSelection())
+                        this.#scrollToAnchor(target)
+                })
+            })
         })
 
         this.#mediaQueryListener = () => {
@@ -781,6 +856,7 @@ export class Paginator extends HTMLElement {
             case 'flow':
                 this.#cachedSize = 0
                 this.#cachedViewSize = 0
+                this.#lockedScrollOffset = null
                 this.#clearDragTransform()
                 this.render()
                 break
@@ -821,6 +897,11 @@ export class Paginator extends HTMLElement {
         this.#finishAnimation?.(false)
         this.#clearDragTransform()
         this.#cachedViewSize = 0
+        this.#lockedScrollOffset = 0
+        if (this.#container) {
+            this.#container.scrollLeft = 0
+            this.#container.scrollTop = 0
+        }
         if (this.#view) {
             this.#view.destroy()
             this.#container.removeChild(this.#view.element)
@@ -972,6 +1053,27 @@ export class Paginator extends HTMLElement {
             el.style.willChange = ''
         }
     }
+    #setContainerScroll(offset) {
+        const element = this.#container
+        if (!element) return
+        const { scrollProp } = this
+        const crossProp = scrollProp === 'scrollLeft' ? 'scrollTop' : 'scrollLeft'
+        element[scrollProp] = offset
+        if (!this.scrolled) {
+            if (element[crossProp] !== 0) element[crossProp] = 0
+            this.#lockedScrollOffset = element[scrollProp]
+        }
+    }
+    #restoreLockedScroll() {
+        if (this.scrolled) return false
+        return restoreLockedPaginatedScroll({
+            container: this.#container,
+            viewElement: this.#view?.element,
+            doc: this.#view?.document,
+            scrollProp: this.scrollProp,
+            lockedOffset: this.#lockedScrollOffset,
+        })
+    }
     #flushDragTransform() {
         this.#dragRaf = 0
         const el = this.#view?.element
@@ -1044,6 +1146,7 @@ export class Paginator extends HTMLElement {
     }
     #onTouchStart(e) {
         if (this.#ownsSwipe() || this.scrolled) return
+        this.#restoreLockedScroll()
         if (e.touches.length !== 1) {
             if (this.#touchState) this.#touchState.pinched = true
             return
@@ -1051,6 +1154,10 @@ export class Paginator extends HTMLElement {
         const touch = e.changedTouches[0]
         if (!touch) return
         this.#finishAnimation?.(true)
+        const hasSelection = this.#hasNativeSelection()
+        if (hasSelection && this.#dragDelta) {
+            this.#snapToBase()
+        }
         const t = e.timeStamp || performance.now()
         this.#touchState = {
             id: touch.identifier,
@@ -1061,7 +1168,7 @@ export class Paginator extends HTMLElement {
             t,
             startedAt: t,
             dragging: false,
-            lockedOut: this.#hasNativeSelection(),
+            lockedOut: hasSelection,
             pinched: (globalThis.visualViewport?.scale ?? 1) > 1.01,
             samples: [{ x: touch.screenX, y: touch.screenY, t }],
         }
@@ -1074,6 +1181,16 @@ export class Paginator extends HTMLElement {
         const state = this.#touchState
         if (!state || this.#ownsSwipe() || this.scrolled) return
         if (state.pinched || state.lockedOut) return
+        if (this.#hasNativeSelection()) {
+            state.lockedOut = true
+            this.#touchScrolled = false
+            this.#restoreLockedScroll()
+            if (state.dragging || this.#dragDelta) {
+                state.dragging = false
+                this.#snapToBase()
+            }
+            return
+        }
         if ((globalThis.visualViewport?.scale ?? 1) > 1.01) {
             state.pinched = true
             return
@@ -1088,7 +1205,7 @@ export class Paginator extends HTMLElement {
         const x = touch.screenX, y = touch.screenY
         const t = e.timeStamp || performance.now()
         if (!state.dragging) {
-            if (this.#hasNativeSelection() || t - state.startedAt >= TOUCH_START_WINDOW_MS) {
+            if (t - state.startedAt >= TOUCH_START_WINDOW_MS) {
                 state.lockedOut = true
                 return
             }
@@ -1122,8 +1239,10 @@ export class Paginator extends HTMLElement {
         if (!touch && !cancelled) return
         this.#touchState = null
         if (this.#ownsSwipe() || this.scrolled) return
-        if (cancelled || state.pinched) {
-            if (state.dragging) this.#snapToBase()
+        this.#restoreLockedScroll()
+        const hasSelection = this.#hasNativeSelection()
+        if (cancelled || state.pinched || hasSelection) {
+            if (state.dragging || this.#dragDelta) this.#snapToBase()
             else if (this.#pendingRelocate) {
                 const reason = this.#pendingRelocate
                 this.#pendingRelocate = null
@@ -1133,7 +1252,7 @@ export class Paginator extends HTMLElement {
         }
         const now = e?.timeStamp || performance.now()
         if (!state.dragging) {
-            if (state.lockedOut || !touch || now - state.startedAt >= TOUCH_START_WINDOW_MS || this.#hasNativeSelection()) {
+            if (state.lockedOut || !touch || now - state.startedAt >= TOUCH_START_WINDOW_MS) {
                 if (this.#pendingRelocate) {
                     const reason = this.#pendingRelocate
                     this.#pendingRelocate = null
@@ -1202,7 +1321,7 @@ export class Paginator extends HTMLElement {
         const current = element[scrollProp] + this.#dragDelta
         if (current === offset) {
             this.#clearDragTransform()
-            element[scrollProp] = offset
+            this.#setContainerScroll(offset)
             this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
             this.#afterScroll(reason)
             return
@@ -1233,12 +1352,14 @@ export class Paginator extends HTMLElement {
                 let interrupted = false
                 let resolvePromise
                 const promise = new Promise(resolve => { resolvePromise = resolve })
+                let fallbackTimer = 0
                 const commit = (isInterrupt = false) => {
                     if (settled) return
                     settled = true
                     interrupted = isInterrupt
+                    if (fallbackTimer) clearTimeout(fallbackTimer)
                     if (this.#finishAnimation === finish) this.#finishAnimation = null
-                    element[scrollProp] = offset
+                    this.#setContainerScroll(offset)
                     this.#dragDelta = 0
                     targetEl.style.transform = ''
                     targetEl.style.willChange = ''
@@ -1246,6 +1367,7 @@ export class Paginator extends HTMLElement {
                     this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
                     resolvePromise()
                 }
+                fallbackTimer = setTimeout(() => commit(false), duration + 120)
                 const finish = (isInterrupt = false) => commit(isInterrupt)
                 this.#finishAnimation = finish
                 waapi.onfinish = () => commit(false)
@@ -1264,12 +1386,13 @@ export class Paginator extends HTMLElement {
             this.#clearDragTransform()
             const from = current
             const anim = startAnimation(from, offset, duration, easeOutQuad,
-                x => element[scrollProp] = x)
+                x => this.#setContainerScroll(x))
             let settled = false
             const settle = () => {
                 if (settled) return
                 settled = true
                 if (this.#finishAnimation === finish) this.#finishAnimation = null
+                this.#setContainerScroll(offset)
                 this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
             }
             const finish = () => {
@@ -1284,7 +1407,7 @@ export class Paginator extends HTMLElement {
         }
         else {
             this.#clearDragTransform()
-            element[scrollProp] = offset
+            this.#setContainerScroll(offset)
             this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
             this.#afterScroll(reason)
         }
@@ -1467,17 +1590,20 @@ export class Paginator extends HTMLElement {
     async #turnPage(dir, distance) {
         if (this.#locked) return
         this.#locked = true
-        const prev = dir === -1
-        const shouldGo = await (prev ? this.#scrollPrev(distance) : this.#scrollNext(distance))
-        if (shouldGo) await this.#goTo({
-            index: this.#adjacentIndex(dir),
-            anchor: prev ? () => 1 : () => 0,
-        })
-        // Captured-slide sets no-swipe and owns the animation. Only debounce
-        // non-animated instant turns.
-        if (!this.hasAttribute('animated') && !this.hasAttribute('no-swipe'))
-            await wait(100)
-        this.#locked = false
+        try {
+            const prev = dir === -1
+            const shouldGo = await (prev ? this.#scrollPrev(distance) : this.#scrollNext(distance))
+            if (shouldGo) await this.#goTo({
+                index: this.#adjacentIndex(dir),
+                anchor: prev ? () => 1 : () => 0,
+            })
+            // Captured-slide sets no-swipe and owns the animation. Only debounce
+            // non-animated instant turns.
+            if (!this.hasAttribute('animated') && !this.hasAttribute('no-swipe'))
+                await wait(100)
+        } finally {
+            this.#locked = false
+        }
     }
     prev(distance) {
         return this.#turnPage(-1, distance)

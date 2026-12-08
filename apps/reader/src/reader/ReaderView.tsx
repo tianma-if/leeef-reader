@@ -53,8 +53,8 @@ import { ReaderFooter } from './ReaderFooter'
 import { ReadingOverlays } from './ReadingOverlays'
 import { ReaderSidebar, type SearchHit } from './ReaderSidebar'
 import { classifyReadingTarget, resolveFootnoteText } from './readingTarget'
-import { DEFAULT_HIGHLIGHT_COLOR, SelectionPopup, type SelectionState } from './SelectionPopup'
-import { zoneOf } from './turnCommit'
+import { DEFAULT_HIGHLIGHT_COLOR, selectionAtRange, SelectionPopup, type SelectionState } from './SelectionPopup'
+import { TAP_SLOP_PX, zoneOf } from './turnCommit'
 import { bindReaderTouch, type BookmarkPull } from './readerTouch'
 import {
   canPullFixedLayoutBookmark,
@@ -162,21 +162,6 @@ function detectCurrentPdfPage(view: FoliateViewElement | null, fallbackProgress:
     }
   }
   return numPages > 0 ? Math.round(clampFraction(fallbackProgress) * (numPages - 1)) : 0
-}
-
-function selectionAtRange(frame: HTMLElement, range: Range, cfi: string, text: string): SelectionState | null {
-  const rect = range.getBoundingClientRect()
-  if (!rect.width || !rect.height) return null
-  const frameRect = frame.getBoundingClientRect()
-  const scaleX = frameRect.width / (frame.clientWidth || 1)
-  const scaleY = frameRect.height / (frame.clientHeight || 1)
-  return {
-    text,
-    cfi,
-    x: frameRect.left + (rect.left + rect.width / 2) * scaleX,
-    y: frameRect.top + rect.top * scaleY,
-    bottom: frameRect.top + rect.bottom * scaleY,
-  }
 }
 
 export function ReaderView({
@@ -881,8 +866,22 @@ export function ReaderView({
         const index = detail.index ?? 0
         let mouseSelecting = false
         let pressedWhileSelected = false
+        let hadSelectionOnPress = false
+        let pressMoved = false
+        let pressX = 0
+        let pressY = 0
+        let pressAt = 0
+        let selectionRaf = 0
+        const cancelSelectionRaf = () => {
+          if (selectionRaf) {
+            window.cancelAnimationFrame(selectionRaf)
+            selectionRaf = 0
+          }
+        }
+        signal.addEventListener('abort', cancelSelectionRaf, { once: true })
         const hasNativeSelection = () => !!doc.getSelection()?.toString().trim()
         const readSelection = () => {
+          cancelSelectionRaf()
           if (!frame.isConnected || mouseSelecting) return
           const native = doc.getSelection()
           const text = normalizeSelectedText(native?.toString() ?? '')
@@ -893,7 +892,13 @@ export function ReaderView({
           }
           pressedWhileSelected = false
           const range = normalizeSelectionRange(native.getRangeAt(0))
-          const anchor = selectionAtRange(frame, range, currentView.getCFI(index, range), text)
+          const anchor = selectionAtRange(
+            frame,
+            range,
+            currentView.getCFI(index, range),
+            text,
+            host.getBoundingClientRect(),
+          )
           if (anchor) {
             const { tocItem } = currentView.getProgressOf(index, range)
             updateSelection({
@@ -902,27 +907,72 @@ export function ReaderView({
             })
           }
         }
-        doc.addEventListener('selectionchange', readSelection, { signal })
+        const scheduleReadSelection = () => {
+          if (mouseSelecting || selectionRaf) return
+          selectionRaf = window.requestAnimationFrame(() => {
+            selectionRaf = 0
+            readSelection()
+          })
+        }
+        doc.addEventListener('selectionchange', scheduleReadSelection, { signal })
         if (mobile) doc.addEventListener('contextmenu', (event) => {
           if (hasNativeSelection()) event.preventDefault()
         }, { signal, capture: true })
         doc.addEventListener('pointerdown', (event) => {
-          mouseSelecting = event.pointerType === 'mouse'
-          pressedWhileSelected = hasNativeSelection()
+          mouseSelecting = event.pointerType === 'mouse' && (event.buttons === 1 || event.button === 0)
+          const activeSelection = hasNativeSelection() || !!selectionRef.current
+          pressedWhileSelected = activeSelection
+          hadSelectionOnPress = activeSelection
+          pressMoved = false
+          pressX = event.screenX
+          pressY = event.screenY
+          pressAt = performance.now()
         }, { signal })
+        doc.addEventListener('pointermove', (event) => {
+          if (hadSelectionOnPress && !pressMoved) {
+            if (Math.hypot(event.screenX - pressX, event.screenY - pressY) > TAP_SLOP_PX) {
+              pressMoved = true
+            }
+          }
+        }, { signal, passive: true })
         doc.addEventListener('pointercancel', () => {
           mouseSelecting = false
           pressedWhileSelected = false
+          hadSelectionOnPress = false
+          pressMoved = false
         }, { signal })
-        doc.addEventListener('mouseup', () => {
+        const finishMouseSelection = () => {
+          if (!mouseSelecting) return
           mouseSelecting = false
           if (hasNativeSelection()) readSelection()
-        }, { signal })
+        }
+        doc.addEventListener('mouseup', finishMouseSelection, { signal })
+        doc.addEventListener('pointerup', finishMouseSelection, { signal })
+        window.addEventListener('mouseup', finishMouseSelection, { signal })
+        window.addEventListener('pointerup', finishMouseSelection, { signal })
+        window.addEventListener('blur', finishMouseSelection, { signal })
+        doc.addEventListener('touchend', () => {
+          if (selectionRaf) readSelection()
+        }, { signal, passive: true })
         doc.addEventListener('keydown', (event) => keyRef.current(event), { signal })
         if (!mobile) doc.addEventListener('wheel', onWheel, { signal, passive: false })
-        bindTouch(doc, hasNativeSelection, frame)
+        bindTouch(doc, () => hasNativeSelection() || !!selectionRef.current, frame)
         doc.addEventListener('click', (event) => {
           const hasSelection = hasNativeSelection()
+          const isDismissTap =
+            hadSelectionOnPress
+            && !pressMoved
+            && performance.now() - pressAt < 350
+          hadSelectionOnPress = false
+          pressMoved = false
+          if (isDismissTap) {
+            pressedWhileSelected = false
+            cancelSelectionRaf()
+            clearSelection()
+            event.preventDefault()
+            event.stopImmediatePropagation()
+            return
+          }
           if (hasSelection || pressedWhileSelected) {
             if (!hasSelection) {
               pressedWhileSelected = false
@@ -968,7 +1018,13 @@ export function ReaderView({
             const hit = content?.overlayer?.hitTest(event)
             const excerpt = hit?.length && excerptsRef.current.find((item) => item.locator === hit[0])
             if (hit?.length && excerpt) {
-              const anchor = selectionAtRange(frame, hit[1], excerpt.locator, excerpt.quote)
+              const anchor = selectionAtRange(
+                frame,
+                hit[1],
+                excerpt.locator,
+                excerpt.quote,
+                host.getBoundingClientRect(),
+              )
               if (anchor) {
                 chromeRef.current.hide()
                 const { tocItem } = currentView.getProgressOf(index, hit[1])
@@ -1583,7 +1639,6 @@ export function ReaderView({
       />
       {selection ? (
         <SelectionPopup
-          key={selection.cfi}
           selection={selection}
           excerpt={selectedExcerpt}
           defaultColor={preferredHighlight.current}

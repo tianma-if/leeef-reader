@@ -23,6 +23,16 @@ let getVisibleRange: (
   end: number,
   mapRect: (rect: { left: number; right: number }) => { left: number; right: number },
 ) => { startContainer: unknown; endContainer: unknown }
+let restoreLockedPaginatedScroll: (args: {
+  container?: { scrollLeft: number; scrollTop: number } | null
+  viewElement?: { scrollLeft: number; scrollTop: number } | null
+  doc?: {
+    documentElement?: { scrollLeft: number; scrollTop: number } | null
+    body?: { scrollLeft: number; scrollTop: number } | null
+  } | null
+  scrollProp: 'scrollLeft' | 'scrollTop'
+  lockedOffset: number | null
+}) => boolean
 
 beforeAll(async () => {
   const g = globalThis as Record<string, unknown>
@@ -44,10 +54,12 @@ beforeAll(async () => {
     resolveSnapPage: typeof resolveSnapPage
     sampleTouchVelocity: typeof sampleTouchVelocity
     getVisibleRange: typeof getVisibleRange
+    restoreLockedPaginatedScroll: typeof restoreLockedPaginatedScroll
   }
   resolveSnapPage = mod.resolveSnapPage
   sampleTouchVelocity = mod.sampleTouchVelocity
   getVisibleRange = mod.getVisibleRange
+  restoreLockedPaginatedScroll = mod.restoreLockedPaginatedScroll
 })
 
 describe('paginator swipe physics', () => {
@@ -204,5 +216,36 @@ describe('paginator swipe physics', () => {
     expect((range.startContainer as { index: number }).index).toBe(200)
     expect((range.endContainer as { index: number }).index).toBe(203)
     expect(rectCalls).toBeLessThan(60)
+  })
+
+  it('restores unauthorized WebView selection auto-scroll drift in paginated mode', () => {
+    const container = { scrollLeft: 1950 + 80, scrollTop: 12 }
+    const viewElement = { scrollLeft: 24, scrollTop: 0 }
+    const doc = {
+      documentElement: { scrollLeft: 40, scrollTop: 4 },
+      body: { scrollLeft: 16, scrollTop: 0 },
+    }
+    const restored = restoreLockedPaginatedScroll({
+      container,
+      viewElement,
+      doc,
+      scrollProp: 'scrollLeft',
+      lockedOffset: 1950,
+    })
+    expect(restored).toBe(true)
+    expect(container).toEqual({ scrollLeft: 1950, scrollTop: 0 })
+    expect(viewElement).toEqual({ scrollLeft: 0, scrollTop: 0 })
+    expect(doc.documentElement).toEqual({ scrollLeft: 0, scrollTop: 0 })
+    expect(doc.body).toEqual({ scrollLeft: 0, scrollTop: 0 })
+
+    expect(
+      restoreLockedPaginatedScroll({
+        container,
+        viewElement,
+        doc,
+        scrollProp: 'scrollLeft',
+        lockedOffset: 1950,
+      }),
+    ).toBe(false)
   })
 })

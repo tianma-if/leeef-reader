@@ -18,6 +18,152 @@ export type SelectionState = {
   bottom: number
 }
 
+export type ViewportBounds = {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+export function selectionAtRange(
+  frame: HTMLElement,
+  range: Range,
+  cfi: string,
+  text: string,
+  viewportRect?: ViewportBounds | null,
+): SelectionState | null {
+  const frameRect = frame.getBoundingClientRect()
+  const scaleX = frameRect.width / (frame.clientWidth || 1)
+  const scaleY = frameRect.height / (frame.clientHeight || 1)
+  const toScreen = (rect: {
+    left: number
+    top: number
+    right: number
+    bottom: number
+    width: number
+    height: number
+  }) => ({
+    left: frameRect.left + rect.left * scaleX,
+    right: frameRect.left + rect.right * scaleX,
+    top: frameRect.top + rect.top * scaleY,
+    bottom: frameRect.top + rect.bottom * scaleY,
+    width: rect.width * scaleX,
+    height: rect.height * scaleY,
+  })
+
+  let left = Infinity
+  let right = -Infinity
+  let top = Infinity
+  let bottom = -Infinity
+  const clientRects = typeof range.getClientRects === 'function' ? Array.from(range.getClientRects()) : []
+  for (const raw of clientRects) {
+    if (raw.width <= 0 || raw.height <= 0) continue
+    const mapped = toScreen(raw)
+    if (viewportRect) {
+      const overlapX = Math.min(mapped.right, viewportRect.right) - Math.max(mapped.left, viewportRect.left)
+      const overlapY = Math.min(mapped.bottom, viewportRect.bottom) - Math.max(mapped.top, viewportRect.top)
+      if (overlapX <= Math.min(4, mapped.width * 0.25) || overlapY <= 1) continue
+    }
+    left = Math.min(left, mapped.left)
+    right = Math.max(right, mapped.right)
+    top = Math.min(top, mapped.top)
+    bottom = Math.max(bottom, mapped.bottom)
+  }
+
+  if (!Number.isFinite(left) || right <= left || bottom <= top) {
+    const fallback = range.getBoundingClientRect()
+    if (!fallback.width || !fallback.height) return null
+    const mapped = toScreen(fallback)
+    left = mapped.left
+    right = mapped.right
+    top = mapped.top
+    bottom = mapped.bottom
+  }
+
+  if (viewportRect) {
+    const clampedLeft = Math.max(viewportRect.left, left)
+    const clampedRight = Math.min(viewportRect.right, right)
+    const clampedTop = Math.max(viewportRect.top, top)
+    const clampedBottom = Math.min(viewportRect.bottom, bottom)
+    if (clampedRight > clampedLeft && clampedBottom > clampedTop) {
+      left = clampedLeft
+      right = clampedRight
+      top = clampedTop
+      bottom = clampedBottom
+    }
+  }
+
+  return {
+    text,
+    cfi,
+    x: (left + right) / 2,
+    y: top,
+    bottom,
+  }
+}
+
+export function computeSelectionPopupPosition({
+  x,
+  y,
+  bottom,
+  popupWidth,
+  popupHeight,
+  viewportWidth,
+  viewportHeight,
+  safeTop = 0,
+  safeBottom = 0,
+  safeLeft = 0,
+  safeRight = 0,
+  mobile = false,
+}: {
+  x: number
+  y: number
+  bottom: number
+  popupWidth: number
+  popupHeight: number
+  viewportWidth: number
+  viewportHeight: number
+  safeTop?: number
+  safeBottom?: number
+  safeLeft?: number
+  safeRight?: number
+  mobile?: boolean
+}): { left: number; top: number } {
+  const margin = 8
+  const gap = mobile ? 26 : 18
+  const minTop = safeTop + margin
+  const maxTop = Math.max(minTop, viewportHeight - safeBottom - popupHeight - margin)
+  const minLeft = safeLeft + margin
+  const maxLeft = Math.max(minLeft, viewportWidth - safeRight - popupWidth - margin)
+  const above = y - gap - popupHeight
+  const below = bottom + gap
+  const roomAbove = y - gap - minTop
+  const roomBelow = viewportHeight - safeBottom - below - margin
+  const preferredTop = above >= minTop || roomBelow < roomAbove ? above : below
+  return {
+    left: Math.max(minLeft, Math.min(maxLeft, x - popupWidth / 2)),
+    top: Math.max(minTop, Math.min(maxTop, preferredTop)),
+  }
+}
+
+function readSafeAreaInsets() {
+  if (typeof document === 'undefined') {
+    return { safeTop: 0, safeBottom: 0, safeLeft: 0, safeRight: 0 }
+  }
+  const rootStyle = getComputedStyle(document.documentElement)
+  const safeTop = Math.max(
+    parseFloat(rootStyle.paddingTop) || 0,
+    parseFloat(rootStyle.getPropertyValue('--leeef-safe-top')) || 0,
+  )
+  const safeBottom = Math.max(
+    parseFloat(rootStyle.paddingBottom) || 0,
+    parseFloat(rootStyle.getPropertyValue('--leeef-safe-bottom')) || 0,
+  )
+  const safeLeft = parseFloat(rootStyle.paddingLeft) || 0
+  const safeRight = parseFloat(rootStyle.paddingRight) || 0
+  return { safeTop, safeBottom, safeLeft, safeRight }
+}
+
 type Props = {
   selection: SelectionState
   excerpt?: Excerpt
@@ -53,6 +199,11 @@ export function SelectionPopup({
   const [sheet, setSheet] = useState<HTMLDivElement | null>(null)
   const [draft, setDraft] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const prevCfiRef = useRef(selection.cfi)
+  if (prevCfiRef.current !== selection.cfi) {
+    prevCfiRef.current = selection.cfi
+    if (draft !== null) setDraft(null)
+  }
   const editing = draft !== null
   const inSheet = mobile && editing
   const { x, y, bottom } = selection
@@ -61,25 +212,43 @@ export function SelectionPopup({
     const popup = popupRef.current
     if (!popup) return
     const place = () => {
-      const margin = 8
-      const gap = 18
       const { width, height } = popup.getBoundingClientRect()
-      const above = y - gap - height
-      const below = bottom + gap
-      const roomBelow = window.innerHeight - below - margin
-      const top = above >= margin || roomBelow < y - gap - margin ? above : below
-      popup.style.left = `${Math.max(margin, Math.min(window.innerWidth - width - margin, x - width / 2))}px`
-      popup.style.top = `${Math.max(margin, Math.min(window.innerHeight - height - margin, top))}px`
+      const { safeTop, safeBottom, safeLeft, safeRight } = readSafeAreaInsets()
+      const pos = computeSelectionPopupPosition({
+        x,
+        y,
+        bottom,
+        popupWidth: width,
+        popupHeight: height,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        safeTop,
+        safeBottom,
+        safeLeft,
+        safeRight,
+        mobile,
+      })
+      popup.style.left = `${pos.left}px`
+      popup.style.top = `${pos.top}px`
     }
     place()
     const observer = new ResizeObserver(place)
     observer.observe(popup)
+    const rootObserver = new MutationObserver(place)
+    rootObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['style', 'class'],
+    })
+    const viewport = window.visualViewport
     window.addEventListener('resize', place)
+    viewport?.addEventListener('resize', place)
     return () => {
       observer.disconnect()
+      rootObserver.disconnect()
       window.removeEventListener('resize', place)
+      viewport?.removeEventListener('resize', place)
     }
-  }, [bottom, inSheet, x, y])
+  }, [bottom, inSheet, mobile, x, y])
 
   useLayoutEffect(() => {
     const viewport = window.visualViewport

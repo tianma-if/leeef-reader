@@ -235,4 +235,36 @@ describe('reader touch gestures', () => {
     touch('touchend', 175, 36)
     expect(finishTurn).not.toHaveBeenCalled()
   })
+
+  it('lets a short tap reach click handlers to dismiss an already-active selection', () => {
+    const { touch, click, startTurn, finishTurn } = setup(() => true)
+    touch('touchstart', 200, 0, 300)
+    touch('touchend', 203, 80, 302)
+    expect(startTurn).not.toHaveBeenCalled()
+    expect(finishTurn).not.toHaveBeenCalled()
+    expect(click()).toBe(true)
+  })
+
+  it('suppresses click when dragging or long-pressing while a selection is already active', () => {
+    const { touch, click } = setup(() => true)
+    touch('touchstart', 200, 0, 300)
+    touch('touchmove', 240, 60, 310)
+    touch('touchend', 240, 120, 310)
+    expect(click()).toBe(false)
+
+    touch('touchstart', 200, 200, 300)
+    touch('touchend', 201, 620, 300)
+    expect(click()).toBe(false)
+  })
+
+  it('suppresses click and rolls back if native selection appears mid-touch', () => {
+    let selected = false
+    const { touch, click, finishTurn } = setup(() => selected)
+    touch('touchstart', 300, 0)
+    touch('touchmove', 240, 30)
+    selected = true
+    touch('touchend', 120, 70)
+    expect(finishTurn).toHaveBeenCalledWith(true, true, false)
+    expect(click()).toBe(false)
+  })
 })

@@ -50,7 +50,9 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
     y: number
     width: number
     startedAt: number
+    startedSelecting: boolean
     selecting: boolean
+    multiTouch: boolean
     paginated: boolean
     capturesTurn: boolean
     passThrough: boolean
@@ -85,6 +87,7 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
     if (gesture) {
       if (event.touches.length > 1) {
         gesture.selecting = true
+        gesture.multiTouch = true
         if (gesture.bookmarkPull) options.previewBookmark(null)
       }
       return
@@ -101,13 +104,16 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
     const now = performance.now()
     const zoomed = (globalThis.visualViewport?.scale ?? 1) > 1.01
     const shouldCapture = capturesTurn()
+    const alreadySelecting = options.selecting()
     gesture = {
       id: touch.identifier,
       x: touch.screenX,
       y: touch.screenY,
       width: bounds.width,
       startedAt: now,
-      selecting: options.selecting(),
+      startedSelecting: alreadySelecting,
+      selecting: alreadySelecting,
+      multiTouch: false,
       paginated: options.paginated(),
       capturesTurn: shouldCapture,
       passThrough: false,
@@ -216,12 +222,19 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
       drag.samples.push({ distance, time: now })
       const commitProgress = progressOf(distance, 0, drag.width)
       const velocity = releaseVelocity(drag.samples, now)
-      const commit = !cancelled && !drag.selecting && shouldCommitTurn(commitProgress, velocity, drag.width)
+      const commit = !cancelled && !drag.selecting && !options.selecting()
+        && shouldCommitTurn(commitProgress, velocity, drag.width)
       options.finishTurn(drag.forward, drag.captured, commit)
       return
     }
-    if (cancelled || options.selecting() || now - drag.startedAt >= SWIPE_START_WINDOW_MS) {
+    const selectionStartedDuringTouch = !drag.startedSelecting && (drag.selecting || options.selecting())
+    if (cancelled || drag.multiTouch || selectionStartedDuringTouch || now - drag.startedAt >= SWIPE_START_WINDOW_MS) {
       ignoreClick = true
+      return
+    }
+    if (drag.startedSelecting) {
+      // Allow a clean short tap while selection is active to fire `click` and dismiss it.
+      ignoreClick = Math.hypot(dx, dy) > TAP_SLOP_PX
       return
     }
     if (!drag.selecting && !drag.turnBlocked && drag.paginated && capturesTurn()
