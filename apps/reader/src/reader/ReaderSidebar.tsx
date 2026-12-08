@@ -63,13 +63,29 @@ function currentPath(items: TocItem[], current: TocItem | undefined): TocItem[] 
   return []
 }
 
+export function defaultExpandedTocItems(toc: TocItem[], currentToc: TocItem | undefined): Set<TocItem> {
+  const expanded = currentPath(toc, currentToc).filter((item) => Boolean(item.subitems?.length))
+  const root = toc[0]
+  if (!expanded.length && toc.length === 1 && root?.subitems?.length) expanded.push(root)
+  return new Set(expanded)
+}
+
+export function activateTocItem(
+  item: TocItem,
+  onToggle: (item: TocItem) => void,
+  onGo: (locator: string) => void,
+): void {
+  if (item.subitems?.length) {
+    onToggle(item)
+    return
+  }
+  if (item.href) {
+    onGo(item.href)
+  }
+}
+
 function TocList({ toc, currentToc, locator, progress, onGo }: Pick<Props, 'toc' | 'currentToc' | 'locator' | 'progress' | 'onGo'>) {
-  const [expanded, setExpanded] = useState(() => {
-    const ancestors = currentPath(toc, currentToc).slice(0, -1)
-    const root = toc[0]
-    if (!ancestors.length && toc.length === 1 && root?.subitems?.length) ancestors.push(root)
-    return new Set(ancestors)
-  })
+  const [expanded, setExpanded] = useState(() => defaultExpandedTocItems(toc, currentToc))
   const activeRow = useRef<HTMLButtonElement>(null)
 
   useLayoutEffect(() => {
@@ -94,36 +110,31 @@ function TocList({ toc, currentToc, locator, progress, onGo }: Pick<Props, 'toc'
         const active = Boolean(currentToc && (item === currentToc || (item.id !== undefined && item.id === currentToc.id)))
         return (
           <li key={item.id ?? index}>
-            <div
+            <button
+              ref={active ? activeRow : undefined}
+              type="button"
               className={cn(
-                'flex min-w-0 items-start rounded-lg transition-colors',
-                active ? 'bg-accent text-primary' : 'hover:bg-muted',
+                'flex min-h-11 w-full min-w-0 items-start rounded-lg text-start text-sm transition-colors [overflow-wrap:anywhere] enabled:cursor-pointer disabled:opacity-50',
+                active ? 'bg-accent text-primary' : 'enabled:hover:bg-muted',
               )}
               style={{ paddingInlineStart: indent }}
+              aria-current={active ? 'location' : undefined}
+              aria-expanded={hasChildren ? isExpanded : undefined}
+              disabled={!item.href && !hasChildren}
+              onClick={() => activateTocItem(item, toggle, onGo)}
             >
-              <button
-                ref={active ? activeRow : undefined}
-                type="button"
-                className="grid min-h-11 min-w-0 flex-1 content-center gap-1 rounded-[inherit] px-3 py-2.5 text-start text-sm [overflow-wrap:anywhere] enabled:cursor-pointer"
-                aria-current={active ? 'location' : undefined}
-                disabled={!item.href && !hasChildren}
-                onClick={() => item.href ? onGo(item.href) : toggle(item)}
-              >
+              <span className="grid min-h-11 min-w-0 flex-1 content-center gap-1 px-3 py-2.5">
                 {label}
-              </button>
+              </span>
               {hasChildren ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="size-11 shrink-0 p-0 [&_svg]:size-4.5"
-                  aria-expanded={isExpanded}
-                  aria-label={`${isExpanded ? '收起' : '展开'}${label}`}
-                  onClick={() => toggle(item)}
+                <span
+                  aria-hidden="true"
+                  className="grid size-11 shrink-0 place-items-center [&_svg]:size-4.5"
                 >
                   {isExpanded ? <ChevronDown /> : <ChevronRight />}
-                </Button>
+                </span>
               ) : null}
-            </div>
+            </button>
             {active && locator ? (
               <button
                 type="button"
@@ -411,7 +422,7 @@ export function ReaderSidebarBody(props: Props) {
         <TabsContent value="toc" className="min-h-0 overflow-y-auto overscroll-contain px-3 py-2">
           {searchInBook ? <SearchResults hits={hits} searching={searching} onGo={props.onGo} onPick={props.onPickSearch} /> : (
             <TocList
-              key={props.currentToc?.id ?? props.currentToc?.href}
+              key={`${props.toc.length > 0 ? 1 : 0}:${props.currentToc?.id ?? props.currentToc?.href ?? ''}`}
               toc={props.toc}
               currentToc={props.currentToc}
               locator={props.locator}

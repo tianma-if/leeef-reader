@@ -1,9 +1,12 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { ReaderSidebarBody } from './ReaderSidebar'
+import { ReaderSidebarBody, activateTocItem, defaultExpandedTocItems } from './ReaderSidebar'
 
-function renderSidebarBody(mobile: boolean) {
+function renderSidebarBody(
+  mobile: boolean,
+  overrides?: Partial<Parameters<typeof ReaderSidebarBody>[0]>,
+) {
   return renderToStaticMarkup(
     createElement(ReaderSidebarBody, {
       open: true,
@@ -25,9 +28,79 @@ function renderSidebarBody(mobile: boolean) {
       onDeleteBookmark: vi.fn(),
       onClose: vi.fn(),
       onRestoreFocus: vi.fn(),
+      ...overrides,
     }),
   )
 }
+
+describe('ReaderSidebar TOC parent directory behavior', () => {
+  it('toggles expansion instead of navigating when a TOC item has subitems', () => {
+    const child: TocItem = { id: 21, label: '第一章 荒山异人', href: 'book2-ch1.xhtml' }
+    const parentWithHref: TocItem = {
+      id: 2,
+      label: '月异星邪',
+      href: 'book2-cover.xhtml',
+      subitems: [child],
+    }
+    const leaf: TocItem = { id: 1, label: '封面', href: 'cover.xhtml' }
+    const emptySubitemsLeaf: TocItem = { id: 3, label: '主目录', href: 'toc.xhtml', subitems: [] }
+
+    const onToggle = vi.fn()
+    const onGo = vi.fn()
+
+    activateTocItem(parentWithHref, onToggle, onGo)
+    expect(onToggle).toHaveBeenCalledTimes(1)
+    expect(onToggle).toHaveBeenCalledWith(parentWithHref)
+    expect(onGo).not.toHaveBeenCalled()
+
+    onToggle.mockClear()
+    activateTocItem(leaf, onToggle, onGo)
+    expect(onToggle).not.toHaveBeenCalled()
+    expect(onGo).toHaveBeenCalledWith('cover.xhtml')
+
+    onGo.mockClear()
+    activateTocItem(emptySubitemsLeaf, onToggle, onGo)
+    expect(onToggle).not.toHaveBeenCalled()
+    expect(onGo).toHaveBeenCalledWith('toc.xhtml')
+  })
+
+  it('renders parent TOC rows as a single unified expandable button', () => {
+    const child: TocItem = { id: 21, label: '第一章 荒山异人', href: 'book2-ch1.xhtml' }
+    const parent: TocItem = {
+      id: 2,
+      label: '月异星邪',
+      href: 'book2-cover.xhtml',
+      subitems: [child],
+    }
+    const leaf: TocItem = { id: 1, label: '封面', href: 'cover.xhtml' }
+
+    const collapsedHtml = renderSidebarBody(false, {
+      title: '古龙全集',
+      toc: [leaf, parent],
+    })
+    expect(collapsedHtml).toMatch(/<button[^>]*aria-expanded="false"[^>]*>[\s\S]*?月异星邪[\s\S]*?<\/button>/)
+    expect(collapsedHtml).not.toContain('第一章 荒山异人')
+    expect(collapsedHtml).not.toContain('展开月异星邪')
+
+    const expandedHtml = renderSidebarBody(false, {
+      title: '古龙全集',
+      toc: [leaf, parent],
+      currentToc: child,
+    })
+    expect(expandedHtml).toMatch(/<button[^>]*aria-expanded="true"[^>]*>[\s\S]*?月异星邪[\s\S]*?<\/button>/)
+    expect(expandedHtml).toContain('第一章 荒山异人')
+  })
+
+  it('expands ancestors and active parent TOC items by default', () => {
+    const ch1: TocItem = { id: 21, label: '第一章', href: 'b2-c1.xhtml' }
+    const vol1: TocItem = { id: 1, label: '苍穹神剑', href: 'b1.xhtml', subitems: [{ id: 11, label: '第一章', href: 'b1-c1.xhtml' }] }
+    const vol2: TocItem = { id: 2, label: '月异星邪', href: 'b2.xhtml', subitems: [ch1] }
+
+    expect(defaultExpandedTocItems([vol1, vol2], ch1)).toEqual(new Set([vol2]))
+    expect(defaultExpandedTocItems([vol1, vol2], vol2)).toEqual(new Set([vol2]))
+    expect(defaultExpandedTocItems([vol1], undefined)).toEqual(new Set([vol1]))
+  })
+})
 
 describe('ReaderSidebar bottom navigation bar', () => {
   it('overrides shadcn horizontal h-8 lock and default active shadow/card fill on desktop', () => {
