@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Shelf } from '../api'
 import { normalizedShelfParentId } from './libraryFolders'
-import { canLibraryGoBack, resolveLibraryBackAction } from './libraryBack'
+import { canLibraryGoBack, resolveLibraryBackAction, type LibraryBackState } from './libraryBack'
 
 describe('libraryBack', () => {
   const shelves: Shelf[] = [
@@ -10,11 +10,20 @@ describe('libraryBack', () => {
     { id: 'noir', parentId: 'mystery', name: '硬汉派', sortOrder: 0 },
   ]
 
+  const baseRootState: LibraryBackState = {
+    isDraggingBook: false,
+    isSelecting: false,
+    hasSearchQuery: false,
+    hasStatusFilter: false,
+    filtersOpen: false,
+    activeShelfId: null,
+    parentShelfId: null,
+  }
+
   it('steps up one folder level at a time until reaching bookshelf root', () => {
     // Depth 3 -> Depth 2
-    const step1State = {
-      isDraggingBook: false,
-      isSelecting: false,
+    const step1State: LibraryBackState = {
+      ...baseRootState,
       activeShelfId: 'noir',
       parentShelfId: normalizedShelfParentId(shelves, 'noir'),
     }
@@ -25,9 +34,8 @@ describe('libraryBack', () => {
     })
 
     // Depth 2 -> Depth 1
-    const step2State = {
-      isDraggingBook: false,
-      isSelecting: false,
+    const step2State: LibraryBackState = {
+      ...baseRootState,
       activeShelfId: 'mystery',
       parentShelfId: normalizedShelfParentId(shelves, 'mystery'),
     }
@@ -38,9 +46,8 @@ describe('libraryBack', () => {
     })
 
     // Depth 1 -> Root (null)
-    const step3State = {
-      isDraggingBook: false,
-      isSelecting: false,
+    const step3State: LibraryBackState = {
+      ...baseRootState,
       activeShelfId: 'genre',
       parentShelfId: normalizedShelfParentId(shelves, 'genre'),
     }
@@ -51,20 +58,62 @@ describe('libraryBack', () => {
     })
 
     // Root -> allow Android default app exit
-    const rootState = {
-      isDraggingBook: false,
-      isSelecting: false,
-      activeShelfId: null,
-      parentShelfId: null,
-    }
-    expect(canLibraryGoBack(rootState)).toBe(false)
-    expect(resolveLibraryBackAction(rootState)).toEqual({ type: 'none' })
+    expect(canLibraryGoBack(baseRootState)).toBe(false)
+    expect(resolveLibraryBackAction(baseRootState)).toEqual({ type: 'none' })
   })
 
-  it('exits batch selection mode before leaving the current subfolder', () => {
-    const state = {
-      isDraggingBook: false,
+  it('returns to bookshelf root by resetting search query or status filter instead of exiting app', () => {
+    const searchAtRoot: LibraryBackState = {
+      ...baseRootState,
+      hasSearchQuery: true,
+    }
+    expect(canLibraryGoBack(searchAtRoot)).toBe(true)
+    expect(resolveLibraryBackAction(searchAtRoot)).toEqual({ type: 'reset-filters' })
+
+    const statusFilterAtRoot: LibraryBackState = {
+      ...baseRootState,
+      hasStatusFilter: true,
+      filtersOpen: true,
+    }
+    expect(canLibraryGoBack(statusFilterAtRoot)).toBe(true)
+    expect(resolveLibraryBackAction(statusFilterAtRoot)).toEqual({ type: 'reset-filters' })
+  })
+
+  it('collapses expanded filter bar when no search query or status filter is active', () => {
+    const filterBarOpenAtRoot: LibraryBackState = {
+      ...baseRootState,
+      filtersOpen: true,
+    }
+    expect(canLibraryGoBack(filterBarOpenAtRoot)).toBe(true)
+    expect(resolveLibraryBackAction(filterBarOpenAtRoot)).toEqual({ type: 'close-filters' })
+  })
+
+  it('clears search/filter inside a subfolder before stepping up to the parent folder', () => {
+    const searchingInSubfolder: LibraryBackState = {
+      ...baseRootState,
+      hasSearchQuery: true,
+      activeShelfId: 'mystery',
+      parentShelfId: 'genre',
+    }
+    expect(canLibraryGoBack(searchingInSubfolder)).toBe(true)
+    expect(resolveLibraryBackAction(searchingInSubfolder)).toEqual({ type: 'reset-filters' })
+
+    const afterResetInSubfolder: LibraryBackState = {
+      ...searchingInSubfolder,
+      hasSearchQuery: false,
+    }
+    expect(canLibraryGoBack(afterResetInSubfolder)).toBe(true)
+    expect(resolveLibraryBackAction(afterResetInSubfolder)).toEqual({
+      type: 'navigate-shelf',
+      shelfId: 'genre',
+    })
+  })
+
+  it('exits batch selection mode before clearing search/filter or leaving the current subfolder', () => {
+    const state: LibraryBackState = {
+      ...baseRootState,
       isSelecting: true,
+      hasSearchQuery: true,
       activeShelfId: 'mystery',
       parentShelfId: 'genre',
     }
@@ -72,10 +121,12 @@ describe('libraryBack', () => {
     expect(resolveLibraryBackAction(state)).toEqual({ type: 'exit-selection' })
   })
 
-  it('cancels active book drag before exiting selection or leaving the subfolder', () => {
-    const state = {
+  it('cancels active book drag before exiting selection, clearing search, or leaving the subfolder', () => {
+    const state: LibraryBackState = {
+      ...baseRootState,
       isDraggingBook: true,
       isSelecting: true,
+      hasSearchQuery: true,
       activeShelfId: 'mystery',
       parentShelfId: 'genre',
     }

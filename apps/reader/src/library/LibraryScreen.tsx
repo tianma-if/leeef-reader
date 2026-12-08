@@ -257,6 +257,7 @@ export function LibraryScreen({
   const suppressNextClickRef = useRef(false)
   const mainRef = useRef<HTMLElement>(null)
   const scrollerRef = useRef<HTMLDivElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
 
   const desktop = !isMobile()
   const macDesktop = isMacOS()
@@ -350,6 +351,9 @@ export function LibraryScreen({
     const action = resolveLibraryBackAction({
       isDraggingBook: activeBookDragRef.current !== null || bookDrag !== null,
       isSelecting: selecting,
+      hasSearchQuery: query.length > 0,
+      hasStatusFilter: statusFilter !== 'all',
+      filtersOpen,
       activeShelfId,
       parentShelfId: activeParentShelfId,
     })
@@ -360,6 +364,15 @@ export function LibraryScreen({
       case 'exit-selection':
         setSelecting(false)
         setSelected(new Set())
+        return true
+      case 'reset-filters':
+        setQuery('')
+        setStatusFilter('all')
+        setFiltersOpen(false)
+        searchInputRef.current?.blur()
+        return true
+      case 'close-filters':
+        setFiltersOpen(false)
         return true
       case 'navigate-shelf':
         openShelfById(action.shelfId)
@@ -372,6 +385,9 @@ export function LibraryScreen({
   const canGoBack = canLibraryGoBack({
     isDraggingBook: bookDrag !== null,
     isSelecting: selecting,
+    hasSearchQuery: query.length > 0,
+    hasStatusFilter: statusFilter !== 'all',
+    filtersOpen,
     activeShelfId,
   })
 
@@ -409,6 +425,9 @@ export function LibraryScreen({
     canGoBack,
     bookDrag,
     selecting,
+    query,
+    statusFilter,
+    filtersOpen,
     activeShelfId,
     activeParentShelfId,
     editing,
@@ -1546,6 +1565,7 @@ export function LibraryScreen({
               <div className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground/80" />
                 <Input
+                  ref={searchInputRef}
                   className="h-8.5 rounded-full border-black/[0.07] bg-card/75 pr-8 pl-8.5 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_1px_2px_rgba(20,24,36,0.03)] backdrop-blur-sm dark:border-white/[0.1] dark:bg-card/65 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
