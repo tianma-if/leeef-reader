@@ -1677,13 +1677,6 @@ export function ReaderView({
           onDismiss={() => {
             if (selectionRef.current?.cfi === selection.cfi) clearSelection()
           }}
-          onBookmark={() => {
-            void api.addBookmark(book.id, selection.cfi, selection.text.slice(0, 40)).then(() => {
-              void reloadMarks()
-              toast.success('已添加书签')
-              if (selectionRef.current?.cfi === selection.cfi) clearSelection()
-            }).catch(() => toast.error('书签添加失败'))
-          }}
           onSearch={() => {
             const query = selection.text.replace(/\s+/g, ' ').trim().slice(0, 80)
             if (!query) return

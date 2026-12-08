@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Bookmark, Bot, Copy, Highlighter, MessageSquarePlus, Search, Trash2 } from 'lucide-react'
+import { Bot, Copy, Highlighter, MessageSquarePlus, Search, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
@@ -177,7 +177,6 @@ type Props = {
   onSaveNote: (note: string) => Promise<boolean>
   onRemove: () => Promise<void>
   onDismiss: () => void
-  onBookmark: () => void
   onSearch: () => void
   onAiExplain: () => void
 }
@@ -193,7 +192,6 @@ export function SelectionPopup({
   onSaveNote,
   onRemove,
   onDismiss,
-  onBookmark,
   onSearch,
   onAiExplain,
 }: Props) {
@@ -333,7 +331,7 @@ export function SelectionPopup({
       ref={popupRef}
       className={cn(
         'fixed z-30 grid gap-1.5 rounded-2xl border border-white/65 bg-popover/82 p-2 text-popover-foreground shadow-[0_18px_48px_-12px_rgba(20,24,36,0.28),0_2px_8px_-2px_rgba(20,24,36,0.08),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/12 dark:bg-popover/80 dark:shadow-[0_20px_52px_-12px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.1)]',
-        SHOW_NOTE_ACTION ? 'w-[min(21.5rem,calc(100vw-1rem))]' : 'w-[min(19rem,calc(100vw-1rem))]',
+        SHOW_NOTE_ACTION ? 'w-[min(19rem,calc(100vw-1rem))]' : 'w-[min(16rem,calc(100vw-1rem))]',
       )}
       aria-label={editor ? '书摘批注' : '选中文字操作'}
       onMouseDown={(event) => {
@@ -376,7 +374,7 @@ export function SelectionPopup({
               {excerpt.note}
             </p>
           ) : null}
-          <div className={cn('grid gap-0.5', SHOW_NOTE_ACTION ? 'grid-cols-6' : 'grid-cols-5')}>
+          <div className={cn('grid gap-0.5', SHOW_NOTE_ACTION ? 'grid-cols-5' : 'grid-cols-4')}>
             {excerpt ? (
               <Button
                 type="button"
@@ -429,19 +427,6 @@ export function SelectionPopup({
             >
               <Copy className="size-3.5" />
               <span>复制</span>
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="h-auto flex-col gap-1 rounded-xl px-1 py-1.5 text-[11px] font-normal whitespace-nowrap text-foreground/85 hover:bg-muted/80"
-              onClick={onBookmark}
-              disabled={saving}
-              aria-label="添加书签"
-              title="添加书签"
-            >
-              <Bookmark className="size-3.5" />
-              <span>书签</span>
             </Button>
             <Button
               type="button"
