@@ -271,7 +271,7 @@ function ExcerptsList({
   )
 }
 
-function ReaderSidebarBody(props: Props) {
+export function ReaderSidebarBody(props: Props) {
   const { onClearSearch, onTabChange, tab } = props
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -473,14 +473,20 @@ function ReaderSidebarBody(props: Props) {
             </div>
           )}
         </TabsContent>
-        <TabsList className="h-auto w-full flex-none gap-1 rounded-none border-t border-border bg-transparent px-2.5 py-1.5" aria-label="阅读导航">
+        <TabsList
+          className="h-auto w-full flex-none gap-1.5 rounded-none border-t border-border/60 bg-muted/55 p-1.5 px-2 group-data-horizontal/tabs:h-auto dark:bg-background/40"
+          aria-label="阅读导航"
+        >
           {navigationTabs.map(({ value, label, Icon }) => (
             <TabsTrigger
               key={value}
               value={value}
+              title={label}
               className={cn(
-                'min-h-11 data-[state=active]:border-transparent data-[state=active]:bg-accent data-[state=active]:text-foreground data-[state=active]:shadow-none',
-                props.mobile && 'min-h-13 flex-col gap-0.5 text-xs [&_svg]:size-4.5',
+                'cursor-pointer rounded-lg font-normal text-muted-foreground transition-colors hover:bg-accent/40 hover:text-foreground data-active:bg-accent/65 data-active:font-medium data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-none dark:hover:bg-accent/45 dark:data-active:border-transparent dark:data-active:bg-accent/85',
+                props.mobile
+                  ? 'h-11 flex-col gap-0.5 px-2 py-1 text-[11px]'
+                  : 'h-8.5 px-2.5 py-1 text-xs',
               )}
               onMouseDown={(event) => {
                 if (props.mobile && value === tab && event.button === 0 && !event.ctrlKey) props.onClose()
@@ -489,7 +495,7 @@ function ReaderSidebarBody(props: Props) {
                 if (props.mobile && value === tab && (event.key === 'Enter' || event.key === ' ')) props.onClose()
               }}
             >
-              <Icon />
+              <Icon className={props.mobile ? 'size-4' : 'size-[15px]'} />
               {label}
             </TabsTrigger>
           ))}
