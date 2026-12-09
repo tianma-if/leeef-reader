@@ -79,6 +79,10 @@ export function readCachedSessions(): Session[] | null {
   return sessionsEntry.value
 }
 
+export function writeCachedSessions(sessions: Session[]): void {
+  writeSwr(sessionsEntry, sessions)
+}
+
 export function fetchSessions(options?: { force?: boolean }): Promise<Session[]> {
   return fetchSwr(sessionsEntry, () => api.listSessions(), options?.force ?? false)
 }

@@ -13,6 +13,7 @@ import {
   sortExcerptsByBookOrder,
 } from '../lib/excerptOrder'
 import { isMacOS, type Bookmark, type Excerpt, type Settings } from '../api'
+import { t, useI18n } from '../i18n'
 import { labelOf } from './bookStyles'
 import type { SidebarTab } from './useReaderChrome'
 
@@ -48,9 +49,9 @@ type Props = {
 }
 
 const navigationTabs = [
-  { value: 'toc', label: '目录', Icon: List },
-  { value: 'excerpts', label: '书摘', Icon: NotebookPen },
-  { value: 'bookmarks', label: '书签', Icon: BookmarkIcon },
+  { value: 'toc', get label() { return t('reader.sidebar.tabToc') }, Icon: List },
+  { value: 'excerpts', get label() { return t('reader.sidebar.tabExcerpts') }, Icon: NotebookPen },
+  { value: 'bookmarks', get label() { return t('reader.sidebar.tabBookmarks') }, Icon: BookmarkIcon },
 ] as const
 
 function currentPath(items: TocItem[], current: TocItem | undefined): TocItem[] {
@@ -103,7 +104,7 @@ function TocList({ toc, currentToc, locator, progress, onGo }: Pick<Props, 'toc'
   const renderItems = (items: TocItem[], depth = 0) => (
     <ul>
       {items.map((item, index) => {
-        const label = labelOf(item.label) || item.href || '未命名章节'
+        const label = labelOf(item.label) || item.href || t('reader.sidebar.untitledChapter')
         const hasChildren = Boolean(item.subitems?.length)
         const isExpanded = expanded.has(item)
         const indent = Math.min(depth, 6) * 14
@@ -142,7 +143,7 @@ function TocList({ toc, currentToc, locator, progress, onGo }: Pick<Props, 'toc'
                 style={{ marginInlineStart: indent + 12 }}
                 onClick={() => onGo(locator)}
               >
-                当前阅读位置 · {(progress * 100).toFixed(1)}%
+                {t('reader.sidebar.currentPosition', { percent: (progress * 100).toFixed(1) })}
               </button>
             ) : null}
             {isExpanded && item.subitems?.length ? renderItems(item.subitems, depth + 1) : null}
@@ -154,7 +155,7 @@ function TocList({ toc, currentToc, locator, progress, onGo }: Pick<Props, 'toc'
 
   return toc.length ? renderItems(toc) : (
     <p className="grid min-h-full content-center justify-items-center p-4 text-center text-sm text-muted-foreground">
-      这本书没有目录
+      {t('reader.sidebar.noToc')}
     </p>
   )
 }
@@ -163,7 +164,7 @@ function SearchResults({ hits, searching, onGo, onPick }: { hits: SearchHit[] | 
   if (searching) {
     return (
       <p role="status" className="grid min-h-full content-center justify-items-center p-4 text-center text-sm text-muted-foreground">
-        正在搜索…
+        {t('reader.sidebar.searching')}
       </p>
     )
   }
@@ -171,7 +172,7 @@ function SearchResults({ hits, searching, onGo, onPick }: { hits: SearchHit[] | 
   if (!hits.length) {
     return (
       <p role="status" className="grid min-h-full content-center justify-items-center p-4 text-center text-sm text-muted-foreground">
-        未找到匹配内容
+        {t('reader.sidebar.noSearchHits')}
       </p>
     )
   }
@@ -215,7 +216,7 @@ function ExcerptsList({
   if (!excerpts.length) {
     return (
       <p className="grid min-h-full content-center justify-items-center p-4 text-center text-sm text-muted-foreground">
-        {term ? '未找到匹配的书摘' : '还没有书摘，选中文字后点「存书摘」'}
+        {term ? t('reader.sidebar.noMatchedExcerpts') : t('reader.sidebar.noExcerptsYet')}
       </p>
     )
   }
@@ -278,6 +279,7 @@ function ExcerptsList({
 }
 
 export function ReaderSidebarBody(props: Props) {
+  useI18n()
   const { onClearSearch, onTabChange, tab } = props
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -322,7 +324,7 @@ export function ReaderSidebarBody(props: Props) {
     }).catch(() => {
       if (!request.signal.aborted) {
         setHits(null)
-        toast.error('搜索失败，请重试')
+        toast.error(t('reader.sidebar.searchFailed'))
       }
     }).finally(() => {
       if (!request.signal.aborted) setSearching(false)
@@ -357,7 +359,7 @@ export function ReaderSidebarBody(props: Props) {
     } catch {
       if (!request.signal.aborted) {
         setHits(null)
-        toast.error('搜索失败，请重试')
+        toast.error(t('reader.sidebar.searchFailed'))
       }
     } finally {
       if (!request.signal.aborted) setSearching(false)
@@ -371,7 +373,7 @@ export function ReaderSidebarBody(props: Props) {
           type="button"
           variant="ghost"
           className="size-11 shrink-0 p-0 [&_svg]:size-4.5"
-          aria-label="返回阅读"
+          aria-label={t('reader.sidebar.backToReading')}
           data-reader-nav-close
           onClick={props.onClose}
         >
@@ -385,7 +387,13 @@ export function ReaderSidebarBody(props: Props) {
           type="button"
           variant="ghost"
           className="size-11 shrink-0 p-0 [&_svg]:size-4.5"
-          aria-label={searchOpen ? '关闭搜索' : tab === 'excerpts' ? '搜索书摘' : '书内搜索'}
+          aria-label={
+            searchOpen
+              ? t('reader.sidebar.closeSearch')
+              : tab === 'excerpts'
+                ? t('reader.sidebar.searchExcerpts')
+                : t('reader.sidebar.searchInBook')
+          }
           aria-expanded={searchOpen}
           onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}
         >
@@ -403,14 +411,18 @@ export function ReaderSidebarBody(props: Props) {
           <Input
             ref={searchInput}
             className={props.mobile ? 'text-base' : undefined}
-            aria-label={searchExcerpts ? '搜索书摘' : '书内搜索'}
-            placeholder={searchExcerpts ? '搜索原文或笔记' : '搜索书内文字'}
+            aria-label={searchExcerpts ? t('reader.sidebar.searchExcerpts') : t('reader.sidebar.searchInBook')}
+            placeholder={
+              searchExcerpts
+                ? t('reader.sidebar.searchExcerptsPlaceholder')
+                : t('reader.sidebar.searchBookPlaceholder')
+            }
             type="search"
             enterKeyHint="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
-          {searchInBook ? <Button type="submit" variant="secondary" disabled={!term}>搜索</Button> : null}
+          {searchInBook ? <Button type="submit" variant="secondary" disabled={!term}>{t('common.search')}</Button> : null}
         </form>
       ) : null}
       <Tabs value={tab} onValueChange={changeTab} activationMode="manual" className="min-h-0 flex-1 gap-0">
@@ -439,7 +451,7 @@ export function ReaderSidebarBody(props: Props) {
           {searchInBook ? <SearchResults hits={hits} searching={searching} onGo={props.onGo} onPick={props.onPickSearch} /> : props.bookmarks.length ? (
             <ul className="grid gap-2">
               {props.bookmarks.map((item) => {
-                const label = item.title?.trim() || '未命名书签'
+                const label = item.title?.trim() || t('reader.sidebar.untitledBookmark')
                 const active = item.locator === props.locator
                 return (
                   <li
@@ -461,7 +473,7 @@ export function ReaderSidebarBody(props: Props) {
                       type="button"
                       variant="ghost"
                       className="size-11 shrink-0 p-0 text-muted-foreground hover:text-destructive [&_svg]:size-4.5"
-                      aria-label={`删除书签：${label}`}
+                      aria-label={t('reader.sidebar.deleteBookmarkAria', { label })}
                       onClick={() => props.onDeleteBookmark(item.id)}
                     >
                       <Trash2 />
@@ -472,16 +484,16 @@ export function ReaderSidebarBody(props: Props) {
             </ul>
           ) : (
             <div className="grid min-h-full content-center justify-items-center gap-3 p-4 text-center text-sm text-muted-foreground">
-              <p>还没有书签</p>
+              <p>{t('reader.sidebar.noBookmarks')}</p>
               <Button type="button" variant="outline" disabled={!props.canBookmark} onClick={props.onAddBookmark}>
-                <BookmarkIcon /> 为当前页添加书签
+                <BookmarkIcon /> {t('reader.sidebar.addBookmarkForPage')}
               </Button>
             </div>
           )}
         </TabsContent>
         <TabsList
           className="h-auto w-full flex-none gap-1.5 rounded-none border-t border-border/60 bg-muted/55 p-1.5 px-2 group-data-horizontal/tabs:h-auto dark:bg-background/40"
-          aria-label="阅读导航"
+          aria-label={t('reader.sidebar.navAria')}
         >
           {navigationTabs.map(({ value, label, Icon }) => (
             <TabsTrigger
@@ -512,6 +524,7 @@ export function ReaderSidebarBody(props: Props) {
 }
 
 export const ReaderSidebar = memo(function ReaderSidebar(props: Props) {
+  useI18n()
   const dragStart = useRef<number | null>(null)
   const [dragOffset, setDragOffset] = useState(0)
   const macDesktop = !props.mobile && isMacOS()
@@ -540,7 +553,7 @@ export const ReaderSidebar = memo(function ReaderSidebar(props: Props) {
           props.onRestoreFocus()
         }}
       >
-        <SheetTitle className="sr-only">目录、书摘与书签</SheetTitle>
+        <SheetTitle className="sr-only">{t('reader.sidebar.sheetTitle')}</SheetTitle>
         {macDesktop ? (
           <div data-tauri-drag-region="" className="h-7 shrink-0 select-none" aria-hidden="true" />
         ) : null}

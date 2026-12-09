@@ -1,17 +1,18 @@
 import type { Settings } from '../api'
+import { t } from '../i18n'
 import { mountReadingFontOnView } from './fontLoader'
 import { DEFAULT_FONT_ID, resolveFont, shouldOverrideBookFont } from './fonts'
 
 export const THEMES = {
-  paper: { fg: '#292b29', bg: '#fbf8f1', name: '纸张', dark: false },
-  snow: { fg: '#1f2328', bg: '#ffffff', name: '素白', dark: false },
-  sepia: { fg: '#5b4636', bg: '#f4ecd8', name: '护眼', dark: false },
-  sage: { fg: '#233027', bg: '#e6f0e8', name: '豆沙绿', dark: false },
-  mist: { fg: '#263238', bg: '#eceff1', name: '冷灰', dark: false },
-  blush: { fg: '#3f2c2c', bg: '#f7eceb', name: '浅樱', dark: false },
-  charcoal: { fg: '#cfd4dc', bg: '#25272a', name: '深灰', dark: true },
-  dusk: { fg: '#d5c7b4', bg: '#201b17', name: '暖夜', dark: true },
-  night: { fg: '#d6d6d6', bg: '#121212', name: '夜间', dark: true },
+  paper: { fg: '#292b29', bg: '#fbf8f1', get name() { return t('readingTheme.paper') }, dark: false },
+  snow: { fg: '#1f2328', bg: '#ffffff', get name() { return t('readingTheme.snow') }, dark: false },
+  sepia: { fg: '#5b4636', bg: '#f4ecd8', get name() { return t('readingTheme.sepia') }, dark: false },
+  sage: { fg: '#233027', bg: '#e6f0e8', get name() { return t('readingTheme.sage') }, dark: false },
+  mist: { fg: '#263238', bg: '#eceff1', get name() { return t('readingTheme.mist') }, dark: false },
+  blush: { fg: '#3f2c2c', bg: '#f7eceb', get name() { return t('readingTheme.blush') }, dark: false },
+  charcoal: { fg: '#cfd4dc', bg: '#25272a', get name() { return t('readingTheme.charcoal') }, dark: true },
+  dusk: { fg: '#d5c7b4', bg: '#201b17', get name() { return t('readingTheme.dusk') }, dark: true },
+  night: { fg: '#d6d6d6', bg: '#121212', get name() { return t('readingTheme.night') }, dark: true },
 } as const
 
 export type ThemeName = keyof typeof THEMES
@@ -32,10 +33,10 @@ export type SpacingPreset = {
 }
 
 export const SPACING_PRESETS: readonly SpacingPreset[] = [
-  { id: 'compact', label: '紧凑', lineHeight: 1.45, paragraphSpacing: 0.5, pageMargin: 4 },
-  { id: 'balanced', label: '适中', lineHeight: 1.7, paragraphSpacing: 1.0, pageMargin: 6 },
-  { id: 'relaxed', label: '宽松', lineHeight: 1.9, paragraphSpacing: 1.3, pageMargin: 8 },
-  { id: 'airy', label: '舒展', lineHeight: 2.1, paragraphSpacing: 1.6, pageMargin: 10 },
+  { id: 'compact', get label() { return t('spacing.compact') }, lineHeight: 1.45, paragraphSpacing: 0.5, pageMargin: 4 },
+  { id: 'balanced', get label() { return t('spacing.balanced') }, lineHeight: 1.7, paragraphSpacing: 1.0, pageMargin: 6 },
+  { id: 'relaxed', get label() { return t('spacing.relaxed') }, lineHeight: 1.9, paragraphSpacing: 1.3, pageMargin: 8 },
+  { id: 'airy', get label() { return t('spacing.airy') }, lineHeight: 2.1, paragraphSpacing: 1.6, pageMargin: 10 },
 ]
 
 export const matchSpacingPreset = (
@@ -111,10 +112,10 @@ export const resolveColumnCount = (
   return 2
 }
 
-export const FONT_WEIGHT_OPTIONS: ReadonlyArray<{ value: ReadingFontWeight; label: string }> = [
-  { value: 400, label: '常规' },
-  { value: 500, label: '适中' },
-  { value: 600, label: '偏粗' },
+export const FONT_WEIGHT_OPTIONS: ReadonlyArray<{ value: ReadingFontWeight; readonly label: string }> = [
+  { value: 400, get label() { return t('fontWeight.regular') } },
+  { value: 500, get label() { return t('fontWeight.medium') } },
+  { value: 600, get label() { return t('fontWeight.semibold') } },
 ]
 
 export const resolveFontWeight = (value?: number): ReadingFontWeight => {

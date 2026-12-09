@@ -18,6 +18,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import type { Book, Shelf } from '../api'
+import { t, useI18n } from '../i18n'
 import type { ExcerptExportFormat } from '../notes/exportExcerpts'
 import { buildShelfTreeOptions } from './libraryFolders'
 import { Button } from '@/components/ui/button'
@@ -59,9 +60,9 @@ export function hasBookProgress(progress: number): boolean {
 export function revealFileLabel(
   userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : '',
 ): string {
-  if (/Mac|Macintosh/i.test(userAgent)) return '在访达中显示'
-  if (/Windows/i.test(userAgent)) return '在资源管理器中显示'
-  return '打开文件所在位置'
+  if (/Mac|Macintosh/i.test(userAgent)) return t('library.reveal.finder')
+  if (/Windows/i.test(userAgent)) return t('library.reveal.explorer')
+  return t('library.reveal.fileManager')
 }
 
 export type BookMenuActions = {
@@ -135,6 +136,7 @@ function BookMenuItems({
   onEditDetails,
   onDelete,
 }: BookMenuActions & { primitives: MenuPrimitives }) {
+  const { t } = useI18n()
   const finished = isBookFinished(book.progress)
   const hasProgress = hasBookProgress(book.progress)
   const revealLabel = revealFileLabel()
@@ -160,7 +162,7 @@ function BookMenuItems({
         })
       ) : (
         <M.Item disabled className="px-2 py-1.5 text-xs text-muted-foreground">
-          暂无目录
+          {t('library.menu.noFolders')}
         </M.Item>
       )}
       {currentShelfId ? (
@@ -168,14 +170,14 @@ function BookMenuItems({
           <M.Separator />
           <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onMoveToShelf(book, null)}>
             <FolderOutput className="size-4 text-muted-foreground" />
-            <span>移出目录</span>
+            <span>{t('library.menu.removeFromFolder')}</span>
           </M.Item>
         </>
       ) : null}
       <M.Separator />
       <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onCreateShelfForBook(book)}>
         <FolderPlus className="size-4 text-muted-foreground" />
-        <span>新建目录并移入…</span>
+        <span>{t('library.menu.createFolderAndMove')}</span>
       </M.Item>
     </>
   )
@@ -183,10 +185,10 @@ function BookMenuItems({
   const renderExportOptions = () => (
     <>
       <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onExportNotes(book, 'markdown')}>
-        <span>导出 Markdown</span>
+        <span>{t('library.menu.exportMarkdown')}</span>
       </M.Item>
       <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onExportNotes(book, 'txt')}>
-        <span>导出 TXT</span>
+        <span>{t('library.menu.exportTxt')}</span>
       </M.Item>
     </>
   )
@@ -205,7 +207,7 @@ function BookMenuItems({
           ) : (
             <CloudDownload className="size-4 text-muted-foreground" />
           )}
-          <span>{book.isAvailableLocally ? '打开阅读' : '下载并阅读'}</span>
+          <span>{book.isAvailableLocally ? t('library.menu.openBook') : t('library.menu.downloadAndRead')}</span>
         </M.Item>
         <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onSelect(book)}>
           {selecting && selected ? (
@@ -213,7 +215,7 @@ function BookMenuItems({
           ) : (
             <SquareCheck className="size-4 text-muted-foreground" />
           )}
-          <span>{selecting && selected ? '取消选择' : '选择'}</span>
+          <span>{selecting && selected ? t('library.menu.deselect') : t('library.menu.select')}</span>
         </M.Item>
       </M.Group>
 
@@ -224,7 +226,7 @@ function BookMenuItems({
           <M.Sub>
             <M.SubTrigger className="gap-2 px-2 py-1.5">
               <Folder className="size-4 text-muted-foreground" />
-              <span>移入目录</span>
+              <span>{t('library.menu.moveToFolder')}</span>
             </M.SubTrigger>
             <M.SubContent className="max-h-64 min-w-44 overflow-y-auto p-1">
               {renderMoveOptions()}
@@ -240,7 +242,7 @@ function BookMenuItems({
               }}
             >
               <Folder className="size-4 text-muted-foreground" />
-              <span>移入目录</span>
+              <span>{t('library.menu.moveToFolder')}</span>
               <ChevronRight
                 className={`ml-auto size-4 text-muted-foreground transition-transform duration-150 ${
                   expandedSection === 'move' ? 'rotate-90' : ''
@@ -258,13 +260,13 @@ function BookMenuItems({
         {!finished ? (
           <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onMarkStatus(book, 'done')}>
             <BookCheck className="size-4 text-muted-foreground" />
-            <span>标记为已读</span>
+            <span>{t('library.menu.markFinished')}</span>
           </M.Item>
         ) : null}
         {hasProgress ? (
           <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onMarkStatus(book, 'unread')}>
             <RotateCcw className="size-4 text-muted-foreground" />
-            <span>标记为未读</span>
+            <span>{t('library.menu.markUnread')}</span>
           </M.Item>
         ) : null}
       </M.Group>
@@ -274,14 +276,14 @@ function BookMenuItems({
       <M.Group>
         <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onOpenNotes(book)}>
           <StickyNote className="size-4 text-muted-foreground" />
-          <span>查看本书书摘</span>
+          <span>{t('library.menu.viewBookNotes')}</span>
         </M.Item>
 
         {desktop ? (
           <M.Sub>
             <M.SubTrigger className="gap-2 px-2 py-1.5">
               <Download className="size-4 text-muted-foreground" />
-              <span>导出本书书摘</span>
+              <span>{t('library.menu.exportBookNotes')}</span>
             </M.SubTrigger>
             <M.SubContent className="min-w-40 p-1">{renderExportOptions()}</M.SubContent>
           </M.Sub>
@@ -295,7 +297,7 @@ function BookMenuItems({
               }}
             >
               <Download className="size-4 text-muted-foreground" />
-              <span>导出本书书摘</span>
+              <span>{t('library.menu.exportBookNotes')}</span>
               <ChevronRight
                 className={`ml-auto size-4 text-muted-foreground transition-transform duration-150 ${
                   expandedSection === 'export' ? 'rotate-90' : ''
@@ -327,7 +329,7 @@ function BookMenuItems({
       <M.Group>
         <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onEditDetails(book)}>
           <Info className="size-4 text-muted-foreground" />
-          <span>书籍详情…</span>
+          <span>{t('library.menu.bookDetails')}</span>
         </M.Item>
         <M.Item
           variant="destructive"
@@ -335,7 +337,7 @@ function BookMenuItems({
           onSelect={() => onDelete(book)}
         >
           <Trash2 className="size-4" />
-          <span>删除书籍…</span>
+          <span>{t('library.menu.deleteBook')}</span>
         </M.Item>
       </M.Group>
     </>
@@ -363,6 +365,7 @@ export function BookDropdownMenu({
   variant,
   ...actions
 }: BookMenuActions & { variant: 'cover' | 'list' }) {
+  const { t } = useI18n()
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -375,8 +378,8 @@ export function BookDropdownMenu({
                 ? 'opacity-0 group-data-[scrolling=false]/library:group-hover:opacity-100 focus-visible:opacity-100'
                 : 'opacity-85'
             }`}
-            aria-label={`《${actions.book.title}》更多操作`}
-            title="更多操作"
+            aria-label={t('library.menu.moreActionsForBook', { title: actions.book.title })}
+            title={t('library.menu.moreActions')}
             onClick={(event) => event.stopPropagation()}
           >
             <MoreVertical className="size-3.5" />
@@ -388,8 +391,8 @@ export function BookDropdownMenu({
             variant="ghost"
             size="icon-xs"
             className="group-data-[scrolling=true]/library:cursor-default group-data-[scrolling=true]/library:transition-none group-data-[scrolling=true]/library:hover:bg-transparent dark:group-data-[scrolling=true]/library:hover:bg-transparent"
-            aria-label={`《${actions.book.title}》更多操作`}
-            title="更多操作"
+            aria-label={t('library.menu.moreActionsForBook', { title: actions.book.title })}
+            title={t('library.menu.moreActions')}
             onClick={(event) => event.stopPropagation()}
           >
             <MoreVertical className="size-4 text-muted-foreground" />

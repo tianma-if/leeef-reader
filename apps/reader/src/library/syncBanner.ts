@@ -1,4 +1,6 @@
 import type { Book, SettingsSyncStatus } from '../api'
+import { t } from '../i18n'
+import { translateBackendMessage } from '../i18n/backendMessages'
 
 export type LibrarySyncBanner = {
   mode: 'syncing' | 'pending'
@@ -32,12 +34,14 @@ export function resolveLibrarySyncBanner(
       transfer && total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : null
 
     const title =
-      transfer && total > 0 ? `正在同步书架书籍（${completed} / ${total}）` : '正在同步书架书籍…'
+      transfer && total > 0
+        ? t('library.syncBanner.syncingProgress', { completed, total })
+        : t('library.syncBanner.syncing')
 
     const detail = currentItem
-      ? `当前：${currentItem}`
+      ? t('library.syncBanner.currentItem', { item: translateBackendMessage(currentItem) })
       : pendingFileCount > 0
-        ? `还有 ${pendingFileCount} 本书等待同步`
+        ? t('library.syncBanner.remainingPending', { count: pendingFileCount })
         : null
 
     return { mode: 'syncing', title, detail, percent }
@@ -46,10 +50,10 @@ export function resolveLibrarySyncBanner(
   if (pendingFileCount > 0) {
     return {
       mode: 'pending',
-      title: `有 ${pendingFileCount} 本书等待同步`,
+      title: t('library.syncBanner.pendingTitle', { count: pendingFileCount }),
       detail: syncStatus?.lastError
-        ? '点击书籍可立即下载，或重试同步'
-        : '点击书籍可立即下载阅读',
+        ? t('library.syncBanner.pendingDetailRetry')
+        : t('library.syncBanner.pendingDetailDownload'),
       percent: null,
     }
   }

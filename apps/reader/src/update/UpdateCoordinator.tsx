@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { createResumeWorkScheduler } from '@/lib/resumeSchedule'
+import { useI18n } from '../i18n'
 import {
   applyUpdate,
   backgroundCheckIntervalMs,
@@ -28,6 +29,7 @@ function promptKey(snapshot: UpdateSnapshot) {
 }
 
 export function UpdateCoordinator() {
+  const { t } = useI18n()
   const [snapshot, setSnapshot] = useState(() => updateSnapshot())
   const [open, setOpen] = useState(false)
   const [applying, setApplying] = useState(false)
@@ -85,32 +87,38 @@ export function UpdateCoordinator() {
       await applyUpdate()
       if (snapshot.phase === 'store') closePrompt()
     } catch (error) {
-      toast.error(`无法应用更新：${updateErrorMessage(error)}`)
+      toast.error(t('update.toast.applyFailed', { error: updateErrorMessage(error) }))
     } finally {
       setApplying(false)
     }
   }
 
   const isStore = snapshot.phase === 'store'
-  const version = snapshot.version ?? '新版本'
+  const version = snapshot.version ?? t('update.newVersionFallback')
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && closePrompt()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{isStore ? '发现新版本' : '更新已准备好'}</DialogTitle>
+          <DialogTitle>
+            {isStore ? t('update.dialog.storeTitle') : t('update.dialog.readyTitle')}
+          </DialogTitle>
           <DialogDescription>
             {isStore
-              ? `Leeef Reader ${version} 已在 App Store 提供。iOS 会按系统的自动更新设置下载安装，也可以现在前往 App Store。`
-              : `Leeef Reader ${version} 已下载并完成安装准备，重启应用即可使用。设置里的应用更新可以随时查看进度。`}
+              ? t('update.dialog.storeDesc', { version })
+              : t('update.dialog.readyDesc', { version })}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button type="button" variant="outline" disabled={applying} onClick={closePrompt}>
-            稍后
+            {t('update.dialog.later')}
           </Button>
           <Button type="button" disabled={applying} onClick={() => void apply()}>
-            {applying ? '正在处理…' : isStore ? '前往 App Store' : '立即重启'}
+            {applying
+              ? t('update.dialog.processing')
+              : isStore
+                ? t('update.status.openAppStore')
+                : t('update.status.restartNowAction')}
           </Button>
         </DialogFooter>
       </DialogContent>

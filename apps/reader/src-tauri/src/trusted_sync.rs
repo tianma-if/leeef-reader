@@ -530,7 +530,12 @@ pub fn save_settings(state: &AppState, value: Value) -> Result<(), String> {
 fn portable_key(key: &str) -> bool {
     !matches!(
         key,
-        "autoSync" | "syncLastError" | "syncLastSuccessAt" | "opdsCatalogs"
+        "autoSync"
+            | "syncLastError"
+            | "syncLastSuccessAt"
+            | "opdsCatalogs"
+            | "uiLocale"
+            | "locale"
     )
 }
 
@@ -3908,5 +3913,70 @@ mod tests {
                 chapter_title: Some("第10章".into()),
             }]
         );
+    }
+
+    #[test]
+    fn ui_locale_keys_never_sync_across_devices() {
+        let state = state("ui-locale-local-only");
+        save_settings(
+            &state,
+            serde_json::json!({
+                "theme": "paper",
+                "uiLocale": "ja",
+                "locale": "ja"
+            }),
+        )
+        .unwrap();
+
+        let captured = capture_configuration(&state).unwrap();
+        assert!(!captured.contains_key("uiLocale"));
+        assert!(!captured.contains_key("locale"));
+
+        let timestamp = captured["theme"].modified_at + 100;
+        let remote = ConfigurationDocument {
+            version: 1,
+            space_id: "space".into(),
+            device_id: "remote".into(),
+            device_names: BTreeMap::new(),
+            device_profiles: BTreeMap::new(),
+            entries: BTreeMap::from([
+                (
+                    "theme".into(),
+                    ConfigurationEntry {
+                        value: Value::String("night".into()),
+                        modified_at: timestamp,
+                        modified_by: "remote".into(),
+                    },
+                ),
+                (
+                    "uiLocale".into(),
+                    ConfigurationEntry {
+                        value: Value::String("de".into()),
+                        modified_at: timestamp,
+                        modified_by: "remote".into(),
+                    },
+                ),
+                (
+                    "locale".into(),
+                    ConfigurationEntry {
+                        value: Value::String("de".into()),
+                        modified_at: timestamp,
+                        modified_by: "remote".into(),
+                    },
+                ),
+            ]),
+        };
+
+        merge_configuration(&state, [remote.clone()]).unwrap();
+        let merged = settings_object(&state).unwrap();
+        assert_eq!(merged.get("theme"), Some(&Value::String("night".into())));
+        assert_eq!(merged.get("uiLocale"), Some(&Value::String("ja".into())));
+        assert_eq!(merged.get("locale"), Some(&Value::String("ja".into())));
+
+        let (paired, versions, _) = pairing_configuration(merged, remote);
+        assert_eq!(paired.get("uiLocale"), Some(&Value::String("ja".into())));
+        assert_eq!(paired.get("locale"), Some(&Value::String("ja".into())));
+        assert!(!versions.contains_key("uiLocale"));
+        assert!(!versions.contains_key("locale"));
     }
 }

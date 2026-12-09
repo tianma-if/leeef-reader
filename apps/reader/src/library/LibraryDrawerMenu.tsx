@@ -8,6 +8,7 @@ import {
   CloudOff,
   HardDrive,
   Info,
+  Languages,
   Maximize2,
   Menu,
   Monitor,
@@ -23,6 +24,13 @@ import {
 import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
 import { api, isMobile, type SettingsSyncStatus } from '../api'
+import {
+  LOCALE_ENDONYMS,
+  SUPPORTED_LOCALES,
+  isUiLocalePreference,
+  useI18n,
+} from '../i18n'
+import { translateBackendMessage } from '../i18n/backendMessages'
 import { syncReadingThemeWithAppMode } from '../lib/appTheme'
 import {
   fetchSyncStatus,
@@ -55,17 +63,14 @@ type Props = {
   onNavigate?: (tab: LibraryNavTarget, settingsSection?: SettingsSection) => void
 }
 
-const THEME_LABELS: Record<string, string> = {
-  system: '自动主题',
-  light: '浅色主题',
-  dark: '深色主题',
-}
-
 export function LibraryDrawerMenu({ onNavigate }: Props) {
   const desktop = !isMobile()
+  const { locale, preference, setPreference, t } = useI18n()
   const { theme = 'system', systemTheme, setTheme } = useTheme()
   const [open, setOpen] = useState(false)
-  const [expandedSection, setExpandedSection] = useState<'theme' | 'advanced' | null>(null)
+  const [expandedSection, setExpandedSection] = useState<
+    'theme' | 'language' | 'advanced' | null
+  >(null)
   const [syncStatus, setSyncStatus] = useState<SettingsSyncStatus | null>(() =>
     readCachedSyncStatus(),
   )
@@ -120,7 +125,7 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
       await getCurrentWindow().setFullscreen(checked)
       setFullscreen(checked)
     } catch (error) {
-      toast.error(`切换全屏失败：${String(error)}`)
+      toast.error(t('drawer.fullscreenFailed', { error: String(error) }))
     }
   }
 
@@ -129,7 +134,7 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
       await getCurrentWindow().setAlwaysOnTop(checked)
       setAlwaysOnTop(checked)
     } catch (error) {
-      toast.error(`切换窗口置顶失败：${String(error)}`)
+      toast.error(t('drawer.alwaysOnTopFailed', { error: String(error) }))
     }
   }
 
@@ -144,26 +149,56 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
       const next = await api.settingsSyncNow()
       writeCachedSyncStatus(next)
       setSyncStatus(next)
-      toast.success('多端同步已完成')
+      toast.success(t('drawer.syncCompleted'))
     } catch (error) {
-      toast.error(`同步失败：${String(error)}`)
+      toast.error(t('drawer.syncFailed', { error: String(error) }))
     } finally {
       setSyncing(false)
     }
   }
 
-  const deviceLabel = syncStatus?.currentDevice?.name || '本机设备'
+  const rawDeviceName = syncStatus?.currentDevice?.name
+  const deviceLabel = rawDeviceName
+    ? translateBackendMessage(rawDeviceName)
+    : t('drawer.thisDevice')
   const syncConnected = Boolean(syncStatus?.configured)
   const syncSummary = syncConnected
     ? syncStatus?.running || syncing
-      ? '正在同步…'
+      ? t('drawer.syncing')
       : syncStatus?.lastError
-        ? '同步异常'
-        : '已配置同步'
-    : '未配置同步'
+        ? t('drawer.syncError')
+        : t('drawer.syncConfigured')
+    : t('drawer.syncNotConfigured')
 
   const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor
-  const themeLabel = THEME_LABELS[theme] ?? '自动主题'
+  const themeLabel =
+    theme === 'light'
+      ? t('drawer.theme.light')
+      : theme === 'dark'
+        ? t('drawer.theme.dark')
+        : t('drawer.theme.system')
+  const languageLabel =
+    preference === 'system'
+      ? `${t('common.language')} (${LOCALE_ENDONYMS[locale]})`
+      : LOCALE_ENDONYMS[preference]
+
+  const renderLanguageItems = () => (
+    <DropdownMenuRadioGroup
+      value={preference}
+      onValueChange={(next) => {
+        if (isUiLocalePreference(next)) setPreference(next)
+      }}
+    >
+      <DropdownMenuRadioItem value="system" className="gap-2 py-1.5">
+        {t('common.followSystem')}
+      </DropdownMenuRadioItem>
+      {SUPPORTED_LOCALES.map((code) => (
+        <DropdownMenuRadioItem key={code} value={code} className="gap-2 py-1.5">
+          {LOCALE_ENDONYMS[code]}
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
+  )
 
   return (
     <DropdownMenu
@@ -176,12 +211,13 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="打开菜单"
-          title="菜单"
+          variant="outline"
+          size="icon-lg"
+          className="rounded-xl border-border bg-card text-foreground shadow-xs hover:bg-accent data-[state=open]:bg-accent dark:border-border dark:bg-card/85 dark:hover:bg-accent"
+          aria-label={t('drawer.openMenu')}
+          title={t('drawer.menuTitle')}
         >
-          <Menu className="size-4" />
+          <Menu className="size-5" strokeWidth={2.1} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -222,7 +258,13 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
             }}
           >
             <RefreshCw className={`size-4 text-muted-foreground ${syncing ? 'animate-spin' : ''}`} />
-            <span>{syncConnected ? (syncing ? '正在同步…' : '立即同步') : '配置多端同步'}</span>
+            <span>
+              {syncConnected
+                ? syncing
+                  ? t('drawer.syncing')
+                  : t('drawer.syncNow')
+                : t('drawer.configureSync')}
+            </span>
           </DropdownMenuItem>
         </DropdownMenuGroup>
 
@@ -234,7 +276,7 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
             onSelect={() => onNavigate?.('notes')}
           >
             <StickyNote className="size-4 text-muted-foreground" />
-            <span className="flex-1">书摘</span>
+            <span className="flex-1">{t('drawer.notes')}</span>
             <ChevronRight className="size-3.5 text-muted-foreground" />
           </DropdownMenuItem>
           <DropdownMenuItem
@@ -242,7 +284,7 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
             onSelect={() => onNavigate?.('stats')}
           >
             <BarChart3 className="size-4 text-muted-foreground" />
-            <span className="flex-1">阅读统计</span>
+            <span className="flex-1">{t('drawer.stats')}</span>
             <ChevronRight className="size-3.5 text-muted-foreground" />
           </DropdownMenuItem>
           <DropdownMenuItem
@@ -250,7 +292,7 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
             onSelect={() => onNavigate?.('ai')}
           >
             <Sparkles className="size-4 text-muted-foreground" />
-            <span className="flex-1">AI 助手</span>
+            <span className="flex-1">{t('drawer.aiAssistant')}</span>
             <ChevronRight className="size-3.5 text-muted-foreground" />
           </DropdownMenuItem>
         </DropdownMenuGroup>
@@ -263,7 +305,7 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
             checked={openLastBook}
             onCheckedChange={(checked) => handleToggleOpenLastBook(Boolean(checked))}
           >
-            启动时打开上次阅读的书籍
+            {t('drawer.openLastBookOnLaunch')}
           </DropdownMenuCheckboxItem>
 
           {desktop ? (
@@ -274,7 +316,7 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
                 onCheckedChange={(checked) => void handleToggleFullscreen(Boolean(checked))}
               >
                 <Maximize2 className="size-4 text-muted-foreground" />
-                全屏显示
+                {t('drawer.fullscreen')}
               </DropdownMenuCheckboxItem>
               <DropdownMenuCheckboxItem
                 className="px-2.5 py-1.5"
@@ -282,7 +324,7 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
                 onCheckedChange={(checked) => void handleToggleAlwaysOnTop(Boolean(checked))}
               >
                 <Pin className="size-4 text-muted-foreground" />
-                窗口置顶
+                {t('drawer.alwaysOnTop')}
               </DropdownMenuCheckboxItem>
             </>
           ) : null}
@@ -297,7 +339,7 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
                 <ThemeIcon className="size-4 text-muted-foreground" />
                 <span>{themeLabel}</span>
               </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="w-36 p-1">
+              <DropdownMenuSubContent className="w-40 p-1">
                 <DropdownMenuRadioGroup
                   value={theme}
                   onValueChange={(nextMode) => {
@@ -307,15 +349,15 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
                 >
                   <DropdownMenuRadioItem value="system" className="gap-2 py-1.5">
                     <Monitor className="size-3.5 text-muted-foreground" />
-                    跟随系统
+                    {t('drawer.theme.followSystem')}
                   </DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="light" className="gap-2 py-1.5">
                     <Sun className="size-3.5 text-muted-foreground" />
-                    浅色主题
+                    {t('drawer.theme.light')}
                   </DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="dark" className="gap-2 py-1.5">
                     <Moon className="size-3.5 text-muted-foreground" />
-                    深色主题
+                    {t('drawer.theme.dark')}
                   </DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
               </DropdownMenuSubContent>
@@ -348,17 +390,52 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
                   >
                     <DropdownMenuRadioItem value="system" className="gap-2 py-1.5">
                       <Monitor className="size-3.5 text-muted-foreground" />
-                      跟随系统
+                      {t('drawer.theme.followSystem')}
                     </DropdownMenuRadioItem>
                     <DropdownMenuRadioItem value="light" className="gap-2 py-1.5">
                       <Sun className="size-3.5 text-muted-foreground" />
-                      浅色主题
+                      {t('drawer.theme.light')}
                     </DropdownMenuRadioItem>
                     <DropdownMenuRadioItem value="dark" className="gap-2 py-1.5">
                       <Moon className="size-3.5 text-muted-foreground" />
-                      深色主题
+                      {t('drawer.theme.dark')}
                     </DropdownMenuRadioItem>
                   </DropdownMenuRadioGroup>
+                </div>
+              ) : null}
+            </>
+          )}
+
+          {desktop ? (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="gap-2.5 px-2.5 py-1.5">
+                <Languages className="size-4 text-muted-foreground" />
+                <span className="truncate">{languageLabel}</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="max-h-80 w-48 overflow-y-auto p-1">
+                {renderLanguageItems()}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ) : (
+            <>
+              <DropdownMenuItem
+                className="gap-2.5 px-2.5 py-1.5"
+                onSelect={(event) => {
+                  event.preventDefault()
+                  setExpandedSection((prev) => (prev === 'language' ? null : 'language'))
+                }}
+              >
+                <Languages className="size-4 text-muted-foreground" />
+                <span className="truncate">{languageLabel}</span>
+                <ChevronRight
+                  className={`ml-auto size-4 text-muted-foreground transition-transform duration-150 ${
+                    expandedSection === 'language' ? 'rotate-90' : ''
+                  }`}
+                />
+              </DropdownMenuItem>
+              {expandedSection === 'language' ? (
+                <div className="my-0.5 ml-3.5 max-h-56 overflow-y-auto border-l border-border/70 pl-1.5">
+                  {renderLanguageItems()}
                 </div>
               ) : null}
             </>
@@ -369,7 +446,7 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
             onSelect={() => onNavigate?.('settings', 'reading')}
           >
             <SettingsIcon className="size-4 text-muted-foreground" />
-            <span>阅读偏好设置</span>
+            <span>{t('drawer.readingPreferences')}</span>
           </DropdownMenuItem>
         </DropdownMenuGroup>
 
@@ -380,15 +457,15 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
             <DropdownMenuSub>
               <DropdownMenuSubTrigger className="gap-2.5 px-2.5 py-1.5">
                 <SlidersHorizontal className="size-4 text-muted-foreground" />
-                <span>高级设置</span>
+                <span>{t('drawer.advancedSettings')}</span>
               </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="w-40 p-1">
+              <DropdownMenuSubContent className="w-44 p-1">
                 <DropdownMenuItem
                   className="gap-2 py-1.5"
                   onSelect={() => onNavigate?.('settings', 'sync')}
                 >
                   <Cloud className="size-3.5 text-muted-foreground" />
-                  多端同步
+                  {t('drawer.multiDeviceSync')}
                   {syncConnected ? <Check className="ml-auto size-3.5 text-primary" /> : null}
                 </DropdownMenuItem>
                 <DropdownMenuItem
@@ -396,14 +473,14 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
                   onSelect={() => onNavigate?.('settings', 'backup')}
                 >
                   <HardDrive className="size-3.5 text-muted-foreground" />
-                  数据与备份
+                  {t('drawer.dataAndBackup')}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   className="gap-2 py-1.5"
                   onSelect={() => onNavigate?.('settings', 'integrations')}
                 >
                   <Sparkles className="size-3.5 text-muted-foreground" />
-                  AI 与集成
+                  {t('drawer.aiAndIntegrations')}
                 </DropdownMenuItem>
               </DropdownMenuSubContent>
             </DropdownMenuSub>
@@ -417,7 +494,7 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
                 }}
               >
                 <SlidersHorizontal className="size-4 text-muted-foreground" />
-                <span>高级设置</span>
+                <span>{t('drawer.advancedSettings')}</span>
                 <ChevronRight
                   className={`ml-auto size-4 text-muted-foreground transition-transform duration-150 ${
                     expandedSection === 'advanced' ? 'rotate-90' : ''
@@ -431,7 +508,7 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
                     onSelect={() => onNavigate?.('settings', 'sync')}
                   >
                     <Cloud className="size-3.5 text-muted-foreground" />
-                    多端同步
+                    {t('drawer.multiDeviceSync')}
                     {syncConnected ? <Check className="ml-auto size-3.5 text-primary" /> : null}
                   </DropdownMenuItem>
                   <DropdownMenuItem
@@ -439,14 +516,14 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
                     onSelect={() => onNavigate?.('settings', 'backup')}
                   >
                     <HardDrive className="size-3.5 text-muted-foreground" />
-                    数据与备份
+                    {t('drawer.dataAndBackup')}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     className="gap-2 py-1.5"
                     onSelect={() => onNavigate?.('settings', 'integrations')}
                   >
                     <Sparkles className="size-3.5 text-muted-foreground" />
-                    AI 与集成
+                    {t('drawer.aiAndIntegrations')}
                   </DropdownMenuItem>
                 </div>
               ) : null}
@@ -461,7 +538,7 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
           onSelect={() => onNavigate?.('settings', 'about')}
         >
           <Info className="size-4 text-muted-foreground" />
-          <span>关于 Leeef Reader</span>
+          <span>{t('drawer.aboutApp')}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

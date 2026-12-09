@@ -224,11 +224,24 @@ impl<R: Runtime> NativeBridge<R> {
         Ok(crate::models::ProbeReadyResponse { ready: true })
     }
 
-    pub async fn pick_books(&self) -> crate::Result<Vec<PickedFolderFile>> {
+    pub async fn pick_books(
+        &self,
+        options: Option<crate::models::PickDialogOptions>,
+    ) -> crate::Result<Vec<PickedFolderFile>> {
         let window = self.app.get_webview_window("main");
+        let title = options
+            .as_ref()
+            .and_then(|item| item.title.as_deref())
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or("导入电子书");
+        let filter_label = options
+            .as_ref()
+            .and_then(|item| item.filter_label.as_deref())
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or("电子书");
         let mut dialog = rfd::AsyncFileDialog::new()
-            .set_title("导入电子书")
-            .add_filter("电子书", BOOK_EXTENSIONS);
+            .set_title(title)
+            .add_filter(filter_label, BOOK_EXTENSIONS);
         if let Some(window) = window.as_ref() {
             dialog = dialog.set_parent(window);
         }
@@ -243,9 +256,17 @@ impl<R: Runtime> NativeBridge<R> {
         Ok(self.stage_paths(paths))
     }
 
-    pub async fn pick_book_folder(&self) -> crate::Result<PickedBookFolder> {
+    pub async fn pick_book_folder(
+        &self,
+        options: Option<crate::models::PickDialogOptions>,
+    ) -> crate::Result<PickedBookFolder> {
         let window = self.app.get_webview_window("main");
-        let mut dialog = rfd::AsyncFileDialog::new().set_title("导入电子书目录");
+        let title = options
+            .as_ref()
+            .and_then(|item| item.title.as_deref())
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or("导入电子书目录");
+        let mut dialog = rfd::AsyncFileDialog::new().set_title(title);
         if let Some(window) = window.as_ref() {
             dialog = dialog.set_parent(window);
         }
@@ -279,10 +300,20 @@ impl<R: Runtime> NativeBridge<R> {
             .extension()
             .and_then(|value| value.to_str())
             .unwrap_or("txt");
+        let title = payload
+            .title
+            .as_deref()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or("保存导出文件");
+        let filter_label = payload
+            .filter_label
+            .as_deref()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or("文本文件");
         let mut dialog = rfd::AsyncFileDialog::new()
-            .set_title("保存导出文件")
+            .set_title(title)
             .set_file_name(&payload.filename)
-            .add_filter("文本文件", &[extension]);
+            .add_filter(filter_label, &[extension]);
         if let Some(window) = window.as_ref() {
             dialog = dialog.set_parent(window);
         }

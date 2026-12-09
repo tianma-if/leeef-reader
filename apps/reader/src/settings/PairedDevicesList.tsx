@@ -6,6 +6,8 @@ import { DeviceIcon } from './DeviceIcon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { formatDateTime, t as translate, useI18n } from '../i18n'
+import { translateBackendMessage } from '../i18n/backendMessages'
 
 const PLATFORM_LABELS: Record<string, string> = {
   macos: 'macOS',
@@ -24,20 +26,28 @@ function formatPlatform(device: PairedDevice): string | null {
 
 function formatLastSeen(timestamp: number): string {
   const diff = Date.now() - timestamp
-  if (diff < 60_000) return '最近同步 刚刚'
-  if (diff < 3_600_000) return `最近同步 ${Math.floor(diff / 60_000)} 分钟前`
-  if (diff < 86_400_000) return `最近同步 ${Math.floor(diff / 3_600_000)} 小时前`
+  if (diff < 60_000) return translate('settings.paired.lastSeenJustNow')
+  if (diff < 3_600_000) {
+    return translate('settings.paired.lastSeenMinutesAgo', {
+      count: Math.floor(diff / 60_000),
+    })
+  }
+  if (diff < 86_400_000) {
+    return translate('settings.paired.lastSeenHoursAgo', {
+      count: Math.floor(diff / 3_600_000),
+    })
+  }
   const date = new Date(timestamp)
   const now = new Date()
   const sameYear = date.getFullYear() === now.getFullYear()
-  const formatted = date.toLocaleString('zh-CN', {
+  const formatted = formatDateTime(date, {
     year: sameYear ? undefined : 'numeric',
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
   })
-  return `最近同步 ${formatted}`
+  return translate('settings.paired.lastSeenAt', { time: formatted })
 }
 
 function buildDeviceDetails(device: PairedDevice, isCurrent: boolean): string[] {
@@ -64,13 +74,14 @@ export function PairedDevicesList({
   status: SettingsSyncStatus | null
   onStatus: (status: SettingsSyncStatus) => void
 }) {
+  const { t } = useI18n()
   const [editing, setEditing] = useState(false)
   const [draftName, setDraftName] = useState('')
   const [saving, setSaving] = useState(false)
 
   if (!status) {
     return (
-      <p className="px-4 py-4 text-xs text-muted-foreground">正在读取设备列表…</p>
+      <p className="px-4 py-4 text-xs text-muted-foreground">{t('settings.paired.loading')}</p>
     )
   }
 
@@ -95,7 +106,11 @@ export function PairedDevicesList({
       const updated = await api.setDeviceName(trimmed ? trimmed : null)
       onStatus(updated)
       setEditing(false)
-      toast.success(updated.paired ? '设备名称已更新，将同步到其他设备' : '设备名称已更新')
+      toast.success(
+        updated.paired
+          ? t('settings.paired.nameUpdatedSynced')
+          : t('settings.paired.nameUpdated'),
+      )
     } catch (cause) {
       toast.error(String(cause))
     } finally {
@@ -105,7 +120,10 @@ export function PairedDevicesList({
 
   const renderRow = (device: PairedDevice, isCurrent: boolean) => {
     const details = buildDeviceDetails(device, isCurrent)
-    const displayName = device.name || device.model || '未知设备'
+    const rawName = device.name || device.model
+    const displayName = rawName
+      ? translateBackendMessage(rawName)
+      : t('backend.pairing.unknownDevice')
 
     return (
       <li key={device.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
@@ -125,12 +143,12 @@ export function PairedDevicesList({
                       cancelEditing()
                     }
                   }}
-                  placeholder="留空则恢复默认设备名"
+                  placeholder={t('settings.paired.namePlaceholder')}
                   maxLength={60}
                   autoFocus
                   disabled={saving}
                   className="h-7 max-w-60 text-sm"
-                  aria-label="本机名称"
+                  aria-label={t('settings.paired.nameAria')}
                 />
                 <Button
                   size="icon"
@@ -138,7 +156,7 @@ export function PairedDevicesList({
                   className="size-7 shrink-0"
                   disabled={saving}
                   onClick={() => void saveName()}
-                  aria-label="保存设备名称"
+                  aria-label={t('settings.paired.saveNameAria')}
                 >
                   <Check className="size-3.5" />
                 </Button>
@@ -148,7 +166,7 @@ export function PairedDevicesList({
                   className="size-7 shrink-0"
                   disabled={saving}
                   onClick={cancelEditing}
-                  aria-label="取消重命名"
+                  aria-label={t('settings.paired.cancelRenameAria')}
                 >
                   <X className="size-3.5" />
                 </Button>
@@ -158,7 +176,7 @@ export function PairedDevicesList({
                 <span className="truncate text-[13px] font-normal text-foreground">{displayName}</span>
                 {isCurrent && (
                   <Badge variant="secondary" className="h-5 shrink-0 px-1.5 text-[11px] font-normal">
-                    本机
+                    {t('settings.paired.thisDeviceBadge')}
                   </Badge>
                 )}
               </div>
@@ -173,7 +191,7 @@ export function PairedDevicesList({
               {details.length > 0 && <span aria-hidden="true">·</span>}
               <span
                 className="font-mono text-[11px] text-muted-foreground/80"
-                title={`设备 ID: ${device.id}`}
+                title={t('settings.paired.deviceIdTitle', { id: device.id })}
               >
                 #{device.id.slice(0, 8)}
               </span>
@@ -188,7 +206,7 @@ export function PairedDevicesList({
             onClick={startEditing}
           >
             <Pencil className="size-3" />
-            重命名
+            {t('settings.paired.renameButton')}
           </Button>
         )}
       </li>
@@ -196,11 +214,13 @@ export function PairedDevicesList({
   }
 
   return (
-    <ul className="divide-y divide-border/45" aria-label="已配对设备">
+    <ul className="divide-y divide-border/45" aria-label={t('settings.paired.listAria')}>
       {currentDevice && renderRow(currentDevice, true)}
       {pairedDevices.map((device) => renderRow(device, false))}
       {pairedDevices.length === 0 && (
-        <li className="px-4 py-3 text-xs text-muted-foreground">暂无其他已配对设备</li>
+        <li className="px-4 py-3 text-xs text-muted-foreground">
+          {t('settings.paired.noOtherDevices')}
+        </li>
       )}
     </ul>
   )

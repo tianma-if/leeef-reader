@@ -1,4 +1,5 @@
 import type { Book, Excerpt } from '../api'
+import { compareLocaleStrings, t } from '../i18n'
 import { excerptDate, excerptTimestamp, type BookExcerptDocument } from './exportExcerpts'
 
 export type BookSortOrder = 'recent' | 'count' | 'title'
@@ -35,13 +36,13 @@ export function compareBookSummaries(
     return (
       right.totalCount - left.totalCount ||
       right.latestAt - left.latestAt ||
-      left.title.localeCompare(right.title, 'zh')
+      compareLocaleStrings(left.title, right.title)
     )
   }
   if (sortOrder === 'title') {
-    return left.title.localeCompare(right.title, 'zh') || right.latestAt - left.latestAt
+    return compareLocaleStrings(left.title, right.title) || right.latestAt - left.latestAt
   }
-  return right.latestAt - left.latestAt || left.title.localeCompare(right.title, 'zh')
+  return right.latestAt - left.latestAt || compareLocaleStrings(left.title, right.title)
 }
 
 export function buildBookSummaries(
@@ -74,7 +75,7 @@ export function buildBookSummaries(
 
       return {
         bookId,
-        title: book?.title ?? list[0]?.bookTitle ?? '未命名书籍',
+        title: book?.title ?? list[0]?.bookTitle ?? t('library.untitledBook'),
         author: book?.author,
         book,
         totalCount: list.length,

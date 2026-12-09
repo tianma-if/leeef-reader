@@ -114,7 +114,10 @@ impl<R: Runtime> NativeBridge<R> {
             .await?)
     }
 
-    pub async fn pick_books(&self) -> crate::Result<Vec<crate::models::PickedFolderFile>> {
+    pub async fn pick_books(
+        &self,
+        _options: Option<crate::models::PickDialogOptions>,
+    ) -> crate::Result<Vec<crate::models::PickedFolderFile>> {
         let response: crate::models::PickBooksResponse = self
             .0
             .run_mobile_plugin_async("pick_books", ())
@@ -122,7 +125,10 @@ impl<R: Runtime> NativeBridge<R> {
         Ok(response.files)
     }
 
-    pub async fn pick_book_folder(&self) -> crate::Result<crate::models::PickedBookFolder> {
+    pub async fn pick_book_folder(
+        &self,
+        _options: Option<crate::models::PickDialogOptions>,
+    ) -> crate::Result<crate::models::PickedBookFolder> {
         Ok(self.0.run_mobile_plugin_async("pick_book_folder", ()).await?)
     }
 

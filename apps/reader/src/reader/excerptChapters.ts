@@ -357,7 +357,7 @@ export async function prepareEdgeEverExcerptChapters() {
         scheduleSync: false,
       })
     } catch (error) {
-      console.warn('无法读取书摘的章节', error)
+      console.warn('Failed to resolve excerpt chapters', error)
     } finally {
       view.close()
       await view.book?.destroy?.()

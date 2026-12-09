@@ -13,6 +13,7 @@ import {
   Columns2,
   Database,
   FolderSync,
+  Globe,
   HardDrive,
   History,
   Info,
@@ -108,6 +109,13 @@ import { EdgeEverStatusCard } from './EdgeEverStatusCard'
 import { DevicePairing } from './DevicePairing'
 import { PairedDevicesList } from './PairedDevicesList'
 import { AboutCard } from './AboutCard'
+import {
+  LOCALE_ENDONYMS,
+  SUPPORTED_LOCALES,
+  isUiLocalePreference,
+  t as translate,
+  useI18n,
+} from '../i18n'
 
 export type SettingsSection = 'reading' | 'sync' | 'backup' | 'integrations' | 'about'
 
@@ -116,11 +124,41 @@ const SECTIONS: {
   label: string
   icon: typeof Palette
 }[] = [
-  { id: 'reading', label: '阅读与外观', icon: Palette },
-  { id: 'sync', label: '多端同步', icon: Cloud },
-  { id: 'backup', label: '数据与备份', icon: HardDrive },
-  { id: 'integrations', label: 'AI 与集成', icon: Sparkles },
-  { id: 'about', label: '关于', icon: Info },
+  {
+    id: 'reading',
+    get label() {
+      return translate('settings.section.reading')
+    },
+    icon: Palette,
+  },
+  {
+    id: 'sync',
+    get label() {
+      return translate('settings.section.sync')
+    },
+    icon: Cloud,
+  },
+  {
+    id: 'backup',
+    get label() {
+      return translate('settings.section.backup')
+    },
+    icon: HardDrive,
+  },
+  {
+    id: 'integrations',
+    get label() {
+      return translate('settings.section.integrations')
+    },
+    icon: Sparkles,
+  },
+  {
+    id: 'about',
+    get label() {
+      return translate('settings.section.about')
+    },
+    icon: Info,
+  },
 ]
 
 const INSTANT_KEYS: readonly (keyof Settings)[] = [
@@ -182,6 +220,7 @@ export function SettingsScreen({
   initialSection?: SettingsSection
   onBack?: () => void
 } = {}) {
+  const { t, locale, preference, setPreference } = useI18n()
   const desktop = !isMobile()
   const macDesktop = isMacOS()
   const desktopViewport = useSyncExternalStore(
@@ -281,9 +320,15 @@ export function SettingsScreen({
           .then((status) => {
             if (!disposed && observed === statusEvents) setSyncStatusState(status)
           })
-          .catch((cause) => toast.error(`无法读取同步状态：${String(cause)}`))
+          .catch((cause) =>
+            toast.error(translate('settings.toast.readSyncStatusFailed', { error: String(cause) })),
+          )
       })
-      .catch((cause) => toast.error(`无法订阅同步状态：${String(cause)}`))
+      .catch((cause) =>
+        toast.error(
+          translate('settings.toast.subscribeSyncStatusFailed', { error: String(cause) }),
+        ),
+      )
     void listen('settings-synced', () => {
       void fetchSettings({ force: true })
         .then((settings) => {
@@ -311,7 +356,7 @@ export function SettingsScreen({
     setValue((current) => ({ ...current, ...next }))
   }
 
-  /** 阅读外观与朗读类偏好自动防抖保存，仅更新已持久化的瞬时偏好字段，避免误保存草稿凭据 */
+  // Auto-save reading appearance & TTS instant preferences with debounce so draft credentials are not accidentally saved.
   const patchInstant = (next: Partial<Settings>) => {
     persistedRef.current = { ...persistedRef.current, ...next }
     setValue((current) => ({ ...current, ...next }))
@@ -339,7 +384,11 @@ export function SettingsScreen({
         setDirty(false)
         const status = await fetchSyncStatus({ force: true })
         setSyncStatusState(status)
-        toast.success(status.autoSync && status.paired ? '设置已保存，正在同步' : '设置已保存')
+        toast.success(
+          status.autoSync && status.paired
+            ? t('settings.toast.savedAndSyncing')
+            : t('settings.toast.saved'),
+        )
       })
       .catch((cause) => toast.error(String(cause)))
       .finally(() => setSaving(false))
@@ -386,7 +435,7 @@ export function SettingsScreen({
         return (
           <div className="grid gap-6">
             <SettingGroup
-              title="外观"
+              title={t('settings.reading.appearanceGroup')}
               action={
                 readingCustomized ? (
                   <Button
@@ -409,14 +458,54 @@ export function SettingsScreen({
                     }}
                   >
                     <RotateCcw className="size-3" />
-                    恢复默认
+                    {t('settings.reading.resetDefault')}
                   </Button>
                 ) : undefined
               }
             >
-              <SettingRow title="外观模式" icon={<SunMoon />}>
+              <SettingRow
+                title={t('common.language')}
+                description={t('settings.reading.uiLanguageHint')}
+                icon={<Globe />}
+              >
+                <div className="w-full sm:w-72">
+                  <Select
+                    value={preference}
+                    onValueChange={(next) => {
+                      if (isUiLocalePreference(next)) setPreference(next)
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label={t('common.language')}
+                      className={SELECT_TRIGGER_CLASSNAME}
+                    >
+                      <SelectValue>
+                        {preference === 'system'
+                          ? t('common.followSystemWithResolved', {
+                              language: LOCALE_ENDONYMS[locale],
+                            })
+                          : LOCALE_ENDONYMS[preference]}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent position="popper">
+                      <SelectItem value="system" className="text-[13px]">
+                        {t('common.followSystemWithResolved', {
+                          language: LOCALE_ENDONYMS[locale],
+                        })}
+                      </SelectItem>
+                      {SUPPORTED_LOCALES.map((code) => (
+                        <SelectItem key={code} value={code} className="text-[13px]">
+                          {LOCALE_ENDONYMS[code]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </SettingRow>
+
+              <SettingRow title={t('settings.reading.appearanceMode')} icon={<SunMoon />}>
                 <SettingSegmented
-                  ariaLabel="应用外观"
+                  ariaLabel={t('settings.reading.appAppearanceAria')}
                   className="sm:w-72"
                   value={appTheme ?? 'system'}
                   onChange={(nextMode) => {
@@ -429,14 +518,26 @@ export function SettingsScreen({
                     }
                   }}
                   options={[
-                    { value: 'system', label: '自动', icon: <Monitor className="size-3.5" /> },
-                    { value: 'light', label: '浅色', icon: <Sun className="size-3.5" /> },
-                    { value: 'dark', label: '深色', icon: <Moon className="size-3.5" /> },
+                    {
+                      value: 'system',
+                      label: t('settings.reading.modeAuto'),
+                      icon: <Monitor className="size-3.5" />,
+                    },
+                    {
+                      value: 'light',
+                      label: t('settings.reading.modeLight'),
+                      icon: <Sun className="size-3.5" />,
+                    },
+                    {
+                      value: 'dark',
+                      label: t('settings.reading.modeDark'),
+                      icon: <Moon className="size-3.5" />,
+                    },
                   ]}
                 />
               </SettingRow>
 
-              <SettingRow title="阅读底色" icon={<Palette />}>
+              <SettingRow title={t('settings.reading.readingBackdrop')} icon={<Palette />}>
                 <div className="w-full sm:w-72">
                   <Select
                     value={currentReadingTheme}
@@ -447,7 +548,10 @@ export function SettingsScreen({
                       patchInstant({ theme: key })
                     }}
                   >
-                    <SelectTrigger aria-label="阅读底色" className={SELECT_TRIGGER_CLASSNAME}>
+                    <SelectTrigger
+                      aria-label={t('settings.reading.readingBackdrop')}
+                      className={SELECT_TRIGGER_CLASSNAME}
+                    >
                       <SelectValue>
                         <span className="flex items-center gap-2">
                           <ThemeSwatchDot themeKey={currentReadingTheme} />
@@ -457,7 +561,7 @@ export function SettingsScreen({
                     </SelectTrigger>
                     <SelectContent position="popper">
                       <SelectGroup>
-                        <SelectLabel>浅色纸张</SelectLabel>
+                        <SelectLabel>{t('settings.reading.lightPaperGroup')}</SelectLabel>
                         {LIGHT_THEME_NAMES.map((key) => (
                           <SelectItem key={key} value={key} className="text-[13px]">
                             <span className="flex items-center gap-2">
@@ -468,7 +572,7 @@ export function SettingsScreen({
                         ))}
                       </SelectGroup>
                       <SelectGroup>
-                        <SelectLabel>深色夜间</SelectLabel>
+                        <SelectLabel>{t('settings.reading.darkNightGroup')}</SelectLabel>
                         {DARK_THEME_NAMES.map((key) => (
                           <SelectItem key={key} value={key} className="text-[13px]">
                             <span className="flex items-center gap-2">
@@ -484,19 +588,22 @@ export function SettingsScreen({
               </SettingRow>
             </SettingGroup>
 
-            <SettingGroup title="阅读排版">
-              <SettingRow title="阅读字体" icon={<BookOpenText />}>
+            <SettingGroup title={t('settings.reading.typographyGroup')}>
+              <SettingRow title={t('settings.reading.readingFont')} icon={<BookOpenText />}>
                 <div className="w-full sm:w-72">
                   <Select
                     value={resolvedFont.id}
                     onValueChange={(fontFamily) => patchInstant({ fontFamily })}
                   >
-                    <SelectTrigger aria-label="阅读字体" className={SELECT_TRIGGER_CLASSNAME}>
+                    <SelectTrigger
+                      aria-label={t('settings.reading.readingFont')}
+                      className={SELECT_TRIGGER_CLASSNAME}
+                    >
                       <SelectValue>{resolvedFont.label}</SelectValue>
                     </SelectTrigger>
                     <SelectContent position="popper">
                       <SelectGroup>
-                        <SelectLabel>内置阅读字体</SelectLabel>
+                        <SelectLabel>{t('settings.reading.bundledFontsGroup')}</SelectLabel>
                         {BUNDLED_READING_FONTS.map((font) => (
                           <SelectItem
                             key={font.id}
@@ -511,7 +618,7 @@ export function SettingsScreen({
                         ))}
                       </SelectGroup>
                       <SelectGroup>
-                        <SelectLabel>系统字体</SelectLabel>
+                        <SelectLabel>{t('settings.reading.systemFontsGroup')}</SelectLabel>
                         {SYSTEM_READING_FONTS.map((font) => (
                           <SelectItem
                             key={font.id}
@@ -524,7 +631,7 @@ export function SettingsScreen({
                         ))}
                       </SelectGroup>
                       <SelectGroup>
-                        <SelectLabel>书籍原始</SelectLabel>
+                        <SelectLabel>{t('settings.reading.publisherFontGroup')}</SelectLabel>
                         {PUBLISHER_READING_FONTS.map((font) => (
                           <SelectItem key={font.id} value={font.id} className="text-[13px]">
                             {font.label}
@@ -536,9 +643,9 @@ export function SettingsScreen({
                 </div>
               </SettingRow>
 
-              <SettingRow title="字重" icon={<ALargeSmall />}>
+              <SettingRow title={t('settings.reading.fontWeight')} icon={<ALargeSmall />}>
                 <SettingSegmented
-                  ariaLabel="字重"
+                  ariaLabel={t('settings.reading.fontWeight')}
                   className="sm:w-72"
                   value={resolvedWeight}
                   onChange={(fontWeight) => patchInstant({ fontWeight })}
@@ -547,7 +654,7 @@ export function SettingsScreen({
               </SettingRow>
 
               <SettingSliderRow
-                title="字号"
+                title={t('settings.reading.fontSize')}
                 icon={<Type />}
                 value={value.fontSize ?? DEFAULT_FONT_SIZE}
                 valueLabel={`${value.fontSize ?? DEFAULT_FONT_SIZE} px`}
@@ -558,7 +665,7 @@ export function SettingsScreen({
               />
 
               <SettingSliderRow
-                title="行距"
+                title={t('settings.reading.lineHeight')}
                 icon={<AlignVerticalSpaceAround />}
                 value={value.lineHeight ?? DEFAULT_LINE_HEIGHT}
                 valueLabel={(value.lineHeight ?? DEFAULT_LINE_HEIGHT).toFixed(2)}
@@ -570,7 +677,7 @@ export function SettingsScreen({
               />
 
               <SettingSliderRow
-                title="段距"
+                title={t('settings.reading.paragraphSpacing')}
                 icon={<Pilcrow />}
                 value={resolveParagraphSpacing(value.paragraphSpacing)}
                 valueLabel={`${resolveParagraphSpacing(value.paragraphSpacing).toFixed(1)} em`}
@@ -582,7 +689,7 @@ export function SettingsScreen({
               />
 
               <SettingSliderRow
-                title="页边距"
+                title={t('settings.reading.pageMargin')}
                 icon={<MoveHorizontal />}
                 value={resolvePageMargin(value.pageMargin)}
                 valueLabel={`${resolvePageMargin(value.pageMargin)}%`}
@@ -594,53 +701,53 @@ export function SettingsScreen({
               />
             </SettingGroup>
 
-            <SettingGroup title="浏览与文字">
-              <SettingRow title="翻页模式" icon={<BookOpen />}>
+            <SettingGroup title={t('settings.reading.browsingAndTextGroup')}>
+              <SettingRow title={t('settings.reading.pageTurnMode')} icon={<BookOpen />}>
                 <SettingSegmented
-                  ariaLabel="排版模式"
+                  ariaLabel={t('settings.reading.layoutModeAria')}
                   className="sm:w-72"
                   value={value.flow ?? 'paginated'}
                   onChange={(flow) => patchInstant({ flow })}
                   options={[
-                    { value: 'paginated', label: '左右分页' },
-                    { value: 'scrolled', label: '上下滚动' },
+                    { value: 'paginated', label: t('settings.reading.flowPaginated') },
+                    { value: 'scrolled', label: t('settings.reading.flowScrolled') },
                   ] as const}
                 />
               </SettingRow>
 
               {desktop && (
-                <SettingRow title="显示分栏" icon={<Columns2 />}>
+                <SettingRow title={t('settings.reading.columns')} icon={<Columns2 />}>
                   <SettingSegmented
-                    ariaLabel="显示分栏"
+                    ariaLabel={t('settings.reading.columns')}
                     className="sm:w-72"
                     value={value.columns ?? 1}
                     onChange={(columns) => patchInstant({ columns })}
                     options={[
-                      { value: 1, label: '单栏' },
-                      { value: 2, label: '双栏' },
+                      { value: 1, label: t('settings.reading.singleColumn') },
+                      { value: 2, label: t('settings.reading.twoColumns') },
                     ] as const}
                   />
                 </SettingRow>
               )}
 
-              <SettingRow title="中文转换" icon={<Languages />}>
+              <SettingRow title={t('settings.reading.chineseConversion')} icon={<Languages />}>
                 <SettingSegmented
-                  ariaLabel="中文转换"
+                  ariaLabel={t('settings.reading.chineseConversion')}
                   className="sm:w-72"
                   value={value.chinese ?? 'original'}
                   onChange={(chinese) => patchInstant({ chinese })}
                   options={[
-                    { value: 'original', label: '原文' },
-                    { value: 'simplified', label: '简体' },
-                    { value: 'traditional', label: '繁体' },
+                    { value: 'original', label: t('settings.reading.chineseOriginal') },
+                    { value: 'simplified', label: t('settings.reading.chineseSimplified') },
+                    { value: 'traditional', label: t('settings.reading.chineseTraditional') },
                   ] as const}
                 />
               </SettingRow>
             </SettingGroup>
 
-            <SettingGroup title="语音朗读">
+            <SettingGroup title={t('settings.reading.ttsGroup')}>
               <SettingSliderRow
-                title="朗读语速"
+                title={t('settings.reading.ttsRate')}
                 icon={<Volume2 />}
                 value={value.ttsRate ?? 1}
                 valueLabel={`${(value.ttsRate ?? 1).toFixed(1)}x`}
@@ -659,21 +766,21 @@ export function SettingsScreen({
           <div className="grid gap-6">
             <SyncCenter status={syncStatus} onStatus={setSyncStatus} />
 
-            <SettingGroup title="同步选项">
-              <SettingRow title="同步范围" icon={<FolderSync />}>
+            <SettingGroup title={t('settings.sync.optionsGroup')}>
+              <SettingRow title={t('settings.sync.scopeTitle')} icon={<FolderSync />}>
                 <SettingSegmented
-                  ariaLabel="同步范围"
+                  ariaLabel={t('settings.sync.scopeTitle')}
                   className="sm:w-64"
                   value={value.syncLibrary ? 'library' : 'settings'}
                   onChange={(choice) => patch({ syncLibrary: choice === 'library' })}
                   options={[
-                    { value: 'settings', label: '仅配置' },
-                    { value: 'library', label: '配置与书库' },
+                    { value: 'settings', label: t('settings.sync.scopeSettingsOnly') },
+                    { value: 'library', label: t('settings.sync.scopeSettingsAndLibrary') },
                   ] as const}
                 />
               </SettingRow>
               <SettingSwitchRow
-                title="本机自动同步"
+                title={t('settings.sync.autoSyncOnDevice')}
                 icon={<RefreshCw />}
                 checked={value.autoSync !== false}
                 onChange={(autoSync) => patch({ autoSync })}
@@ -681,16 +788,16 @@ export function SettingsScreen({
             </SettingGroup>
 
             {desktop ? (
-              <SettingGroup title="云端存储">
-                <SettingRow title="存储协议" icon={<Database />}>
+              <SettingGroup title={t('settings.sync.cloudStorageGroup')}>
+                <SettingRow title={t('settings.sync.storageProtocol')} icon={<Database />}>
                   <SettingSegmented
-                    ariaLabel="存储协议"
+                    ariaLabel={t('settings.sync.storageProtocol')}
                     className="sm:w-64"
                     value={value.syncBackend ?? ''}
                     onChange={(syncBackend) => patch({ syncBackend })}
                     options={[
-                      { value: '', label: '未配置' },
-                      { value: 's3', label: 'S3 兼容' },
+                      { value: '', label: t('settings.sync.protocolUnconfigured') },
+                      { value: 's3', label: t('settings.sync.protocolS3') },
                       { value: 'webdav', label: 'WebDAV' },
                     ] as const}
                   />
@@ -700,7 +807,7 @@ export function SettingsScreen({
                   <div className="space-y-3.5 px-4 py-4">
                     <div className="grid gap-1.5">
                       <Label htmlFor="sync-endpoint" className="text-xs font-normal text-muted-foreground">
-                        服务端地址 (Endpoint)
+                        {t('settings.sync.endpointLabel')}
                       </Label>
                       <Input
                         id="sync-endpoint"
@@ -720,7 +827,7 @@ export function SettingsScreen({
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div className="grid gap-1.5">
                           <Label htmlFor="sync-webdav-user" className="text-xs font-normal text-muted-foreground">
-                            用户名
+                            {t('settings.sync.usernameLabel')}
                           </Label>
                           <Input
                             id="sync-webdav-user"
@@ -731,7 +838,7 @@ export function SettingsScreen({
                         </div>
                         <div className="grid gap-1.5">
                           <Label htmlFor="sync-webdav-pass" className="text-xs font-normal text-muted-foreground">
-                            密码
+                            {t('settings.sync.passwordLabel')}
                           </Label>
                           <PasswordInput
                             id="sync-webdav-pass"
@@ -747,7 +854,7 @@ export function SettingsScreen({
                         <div className="grid gap-3 sm:grid-cols-2">
                           <div className="grid gap-1.5">
                             <Label htmlFor="sync-s3-bucket" className="text-xs font-normal text-muted-foreground">
-                              存储桶 (Bucket)
+                              {t('settings.sync.bucketLabel')}
                             </Label>
                             <Input
                               id="sync-s3-bucket"
@@ -758,7 +865,7 @@ export function SettingsScreen({
                           </div>
                           <div className="grid gap-1.5">
                             <Label htmlFor="sync-s3-region" className="text-xs font-normal text-muted-foreground">
-                              区域 (Region)
+                              {t('settings.sync.regionLabel')}
                             </Label>
                             <Input
                               id="sync-s3-region"
@@ -793,7 +900,7 @@ export function SettingsScreen({
                         </div>
                         <div className="grid gap-1.5">
                           <Label htmlFor="sync-s3-prefix" className="text-xs font-normal text-muted-foreground">
-                            对象前缀 (Prefix)
+                            {t('settings.sync.prefixLabel')}
                           </Label>
                           <Input
                             id="sync-s3-prefix"
@@ -810,12 +917,12 @@ export function SettingsScreen({
             ) : (
               <div className="flex items-start gap-3 rounded-xl border border-border/80 bg-card px-4 py-3.5 text-xs leading-relaxed text-muted-foreground">
                 <MonitorSmartphone className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                <p>云端存储凭据在桌面端统一配置，手机端通过下方设备配对或恢复包安全接收。</p>
+                <p>{t('settings.sync.mobileManagedHint')}</p>
               </div>
             )}
 
             <SettingGroup
-              title="已配对设备"
+              title={t('settings.sync.pairedDevicesGroup')}
               action={
                 <DevicePairing
                   status={syncStatus}
@@ -843,8 +950,8 @@ export function SettingsScreen({
           <div className="grid gap-6">
             <LibraryBackup />
 
-            <SettingGroup title="历史版本">
-              <SettingRow title="浏览本地历史版本" icon={<History />}>
+            <SettingGroup title={t('settings.backup.historyGroup')}>
+              <SettingRow title={t('settings.backup.browseLocalHistory')} icon={<History />}>
                 <LibraryHistory
                   onRestored={() => {
                     void fetchSyncStatus({ force: true })
@@ -864,20 +971,22 @@ export function SettingsScreen({
 
             {desktop ? (
               <SettingGroup
-                title="AI 助手模型"
+                title={t('settings.integrations.aiGroup')}
                 action={
                   <Badge
                     variant={aiConfigured ? 'default' : 'secondary'}
                     className="text-[11px] font-normal"
                   >
-                    {aiConfigured ? '已配置' : '未配置'}
+                    {aiConfigured
+                      ? t('settings.integrations.configured')
+                      : t('settings.integrations.unconfigured')}
                   </Badge>
                 }
               >
                 <div className="space-y-3.5 px-4 py-4">
                   <div className="grid gap-1.5">
                     <Label htmlFor="ai-endpoint" className="text-xs font-normal text-muted-foreground">
-                      Endpoint 地址
+                      {t('settings.integrations.aiEndpointLabel')}
                     </Label>
                     <Input
                       id="ai-endpoint"
@@ -902,14 +1011,14 @@ export function SettingsScreen({
                     </div>
                     <div className="grid gap-1.5">
                       <Label htmlFor="ai-model" className="text-xs font-normal text-muted-foreground">
-                        模型名称
+                        {t('settings.integrations.aiModelLabel')}
                       </Label>
                       <Input
                         id="ai-model"
                         className={FIELD_INPUT_CLASSNAME}
                         value={value.aiModel ?? ''}
                         onChange={(event) => patch({ aiModel: event.target.value })}
-                        placeholder="gpt-4o-mini 或 deepseek-chat"
+                        placeholder={t('settings.integrations.aiModelPlaceholder')}
                       />
                     </div>
                   </div>
@@ -917,21 +1026,25 @@ export function SettingsScreen({
               </SettingGroup>
             ) : (
               <SettingGroup
-                title="AI 助手模型"
+                title={t('settings.integrations.aiGroup')}
                 action={
                   <Badge
                     variant={aiConfigured ? 'default' : 'secondary'}
                     className="text-[11px] font-normal"
                   >
-                    {aiConfigured ? '已同步' : '未配置'}
+                    {aiConfigured
+                      ? t('settings.integrations.synced')
+                      : t('settings.integrations.unconfigured')}
                   </Badge>
                 }
               >
                 <div className="flex items-start gap-3 px-4 py-3.5 text-xs leading-relaxed text-muted-foreground">
                   <MonitorSmartphone className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                   <p>
-                    AI 与云存储凭据在桌面端统一配置，手机端通过设备配对自动同步。
-                    {value.aiModel ? ` 当前模型：${value.aiModel}` : ''}
+                    {t('settings.integrations.mobileAiManagedHint')}
+                    {value.aiModel
+                      ? t('settings.integrations.currentModelSuffix', { model: value.aiModel })
+                      : ''}
                   </p>
                 </div>
               </SettingGroup>
@@ -939,18 +1052,22 @@ export function SettingsScreen({
 
             {desktop ? (
               <SettingGroup
-                title="EdgeEver 笔记同步"
+                title={t('settings.integrations.edgeEverGroup')}
                 action={
                   <Badge
                     variant={edgeEverConfigured ? 'default' : 'secondary'}
                     className="text-[11px] font-normal"
                   >
-                    {value.edgeEverEnabled ? (edgeEverConfigured ? '已开启' : '待完善') : '未开启'}
+                    {value.edgeEverEnabled
+                      ? edgeEverConfigured
+                        ? t('settings.integrations.edgeEverEnabledBadge')
+                        : t('settings.integrations.edgeEverIncompleteBadge')
+                      : t('settings.integrations.edgeEverDisabledBadge')}
                   </Badge>
                 }
               >
                 <SettingSwitchRow
-                  title="自动同步书摘到 EdgeEver"
+                  title={t('settings.integrations.edgeEverAutoSyncSwitch')}
                   icon={<BookMarked />}
                   checked={value.edgeEverEnabled === true}
                   onChange={(edgeEverEnabled) => patch({ edgeEverEnabled })}
@@ -959,7 +1076,7 @@ export function SettingsScreen({
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="grid gap-1.5">
                       <Label htmlFor="edgeever-endpoint" className="text-xs font-normal text-muted-foreground">
-                        实例地址
+                        {t('settings.integrations.edgeEverEndpointLabel')}
                       </Label>
                       <Input
                         id="edgeever-endpoint"
@@ -987,13 +1104,17 @@ export function SettingsScreen({
                     </div>
                   </div>
                   <p className="text-[11px] text-muted-foreground">
-                    Token 需要 <code className="font-mono">read:notebooks</code>、
-                    <code className="font-mono">read:memos</code> 和{' '}
-                    <code className="font-mono">write:memos</code> 权限。
+                    {t('settings.integrations.edgeEverTokenScopesPrefix')}
+                    <code className="font-mono">read:notebooks</code>
+                    {t('settings.integrations.edgeEverTokenScopesSep')}
+                    <code className="font-mono">read:memos</code>
+                    {t('settings.integrations.edgeEverTokenScopesAnd')}
+                    <code className="font-mono">write:memos</code>
+                    {t('settings.integrations.edgeEverTokenScopesSuffix')}
                   </p>
                   <div className="grid gap-1.5">
                     <Label htmlFor="edgeever-notebook" className="text-xs font-normal text-muted-foreground">
-                      目标笔记本
+                      {t('settings.integrations.targetNotebookLabel')}
                     </Label>
                     <Select
                       value={value.edgeEverNotebookId?.trim() || 'inbox-default'}
@@ -1011,7 +1132,7 @@ export function SettingsScreen({
                       </SelectTrigger>
                       <SelectContent position="popper">
                         <SelectItem value="inbox-default" className="text-[13px]">
-                          等待分类（默认）
+                          {t('settings.integrations.defaultInboxOption')}
                         </SelectItem>
                         {edgeEverNotebooks.map((nb) => (
                           <SelectItem key={nb.id} value={nb.id} className="text-[13px]">
@@ -1037,7 +1158,7 @@ export function SettingsScreen({
                         .finally(() => setEdgeEverBusy(false))
                     }}
                   >
-                    测试连接并加载笔记本
+                    {t('settings.integrations.testAndLoadNotebooks')}
                   </Button>
                   <Button
                     variant="outline"
@@ -1063,7 +1184,10 @@ export function SettingsScreen({
                           if (result.errors.length) toast.error(result.errors.join('\n'))
                           else
                             toast.success(
-                              `已同步 ${result.synced} 本，跳过 ${result.skipped} 本`,
+                              t('settings.integrations.edgeEverSyncedResult', {
+                                synced: result.synced,
+                                skipped: result.skipped,
+                              }),
                             )
                         })
                         .catch((cause) => toast.error(String(cause)))
@@ -1071,7 +1195,7 @@ export function SettingsScreen({
                     }}
                   >
                     <RefreshCw className={cn('size-3.5', edgeEverBusy && 'animate-spin')} />
-                    立即同步全部书摘
+                    {t('settings.integrations.syncAllExcerptsNow')}
                   </Button>
                 </div>
               </SettingGroup>
@@ -1120,7 +1244,7 @@ export function SettingsScreen({
       <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/75 bg-card/82 px-4 py-2.5 shadow-[0_12px_30px_-10px_rgba(20,24,36,0.18),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/12 dark:bg-card/78 dark:shadow-[0_14px_36px_-10px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.1)]">
         <div className="flex items-center gap-2 text-xs text-foreground">
           <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-          <span>有未保存的配置更改</span>
+          <span>{t('settings.unsaved.notice')}</span>
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -1131,11 +1255,11 @@ export function SettingsScreen({
             onClick={handleDiscard}
           >
             <Undo2 className="size-3.5" />
-            放弃
+            {t('settings.unsaved.discard')}
           </Button>
           <Button type="button" size="sm" disabled={saving} onClick={handleSave}>
             <Save className="size-3.5" />
-            {saving ? '保存中…' : '保存配置'}
+            {saving ? t('common.saving') : t('settings.unsaved.saveConfig')}
           </Button>
         </div>
       </div>
@@ -1164,10 +1288,10 @@ export function SettingsScreen({
                   size="sm"
                   className="-ml-2 h-8 shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
                   onClick={onBack}
-                  aria-label="返回书架"
+                  aria-label={t('notes.header.backToLibraryAria')}
                 >
                   <ArrowLeft className="size-4" />
-                  <span>书架</span>
+                  <span>{t('library.header.title')}</span>
                 </Button>
                 <span className="shrink-0 text-muted-foreground/50">/</span>
               </>
@@ -1176,13 +1300,16 @@ export function SettingsScreen({
               data-tauri-drag-region={macDesktop ? '' : undefined}
               className="font-heading truncate text-lg font-semibold tracking-tight md:text-xl"
             >
-              设置
+              {t('settings.header.title')}
             </h1>
           </div>
         </div>
 
         <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 gap-6 px-6 py-6">
-          <aside aria-label="设置分类" className="flex w-48 shrink-0 flex-col gap-1">
+          <aside
+            aria-label={t('settings.header.categoriesAria')}
+            className="flex w-48 shrink-0 flex-col gap-1"
+          >
             {SECTIONS.map((item) => {
               const Icon = item.icon
               const active = section === item.id
@@ -1251,12 +1378,12 @@ export function SettingsScreen({
                 type="button"
                 variant="ghost"
                 size="sm"
-                aria-label="返回设置"
+                aria-label={t('settings.header.backToSettingsAria')}
                 onClick={() => setMobileSection(null)}
                 className="-ml-2 h-8 shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
               >
                 <ChevronLeft className="size-4" />
-                <span>设置</span>
+                <span>{t('settings.header.title')}</span>
               </Button>
               <span className="shrink-0 text-muted-foreground/50">/</span>
             </>
@@ -1266,12 +1393,12 @@ export function SettingsScreen({
                 type="button"
                 variant="ghost"
                 size="sm"
-                aria-label="返回书架"
+                aria-label={t('notes.header.backToLibraryAria')}
                 onClick={onBack}
                 className="-ml-2 h-8 shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
               >
                 <ArrowLeft className="size-4" />
-                <span>书架</span>
+                <span>{t('library.header.title')}</span>
               </Button>
               <span className="shrink-0 text-muted-foreground/50">/</span>
             </>
@@ -1280,14 +1407,16 @@ export function SettingsScreen({
             {!activeMobileMeta && !onBack ? (
               <MobileHeaderIcon className="size-4 shrink-0 text-foreground" />
             ) : null}
-            <span className="font-heading truncate">{activeMobileMeta ? activeMobileMeta.label : '设置'}</span>
+            <span className="font-heading truncate">
+              {activeMobileMeta ? activeMobileMeta.label : t('settings.header.title')}
+            </span>
           </h1>
         </header>
 
         <div className="px-4 pt-4 pb-10">
           {mobileSection === null ? (
             <nav
-              aria-label="设置分类"
+              aria-label={t('settings.header.categoriesAria')}
               className="divide-y divide-border/45 overflow-hidden rounded-2xl border border-border/75 bg-card/90 shadow-2xs"
             >
               {SECTIONS.map((item) => {

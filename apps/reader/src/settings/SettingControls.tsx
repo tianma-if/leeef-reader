@@ -7,6 +7,7 @@ import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
+import { useI18n } from '../i18n'
 
 export function SettingGroup({
   title,
@@ -235,6 +236,7 @@ export function SettingSliderRow({
   defaultValue?: number
   onChange: (value: number) => void
 }) {
+  const { t } = useI18n()
   const isModified = defaultValue !== undefined && Math.abs(value - defaultValue) > 1e-6
   return (
     <div className="flex min-h-15 flex-col justify-center gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
@@ -273,8 +275,8 @@ export function SettingSliderRow({
             variant="ghost"
             size="icon-xs"
             className="shrink-0 text-muted-foreground hover:text-foreground"
-            aria-label={`恢复${title}默认值`}
-            title="恢复默认"
+            aria-label={t('settings.controls.resetValueAria', { title })}
+            title={t('settings.controls.resetTitle')}
             onClick={() => onChange(defaultValue)}
           >
             <RotateCcw className="size-3" />
@@ -305,6 +307,7 @@ export function PasswordInput({
   autoComplete?: string
   className?: string
 }) {
+  const { t } = useI18n()
   const [show, setShow] = useState(false)
   return (
     <div className="relative flex items-center">
@@ -325,8 +328,8 @@ export function PasswordInput({
         disabled={disabled}
         className="absolute right-1 text-muted-foreground hover:bg-transparent hover:text-foreground"
         onClick={() => setShow((v) => !v)}
-        aria-label={show ? '隐藏内容' : '查看明文'}
-        title={show ? '隐藏内容' : '查看明文'}
+        aria-label={show ? t('settings.controls.hidePassword') : t('settings.controls.showPassword')}
+        title={show ? t('settings.controls.hidePassword') : t('settings.controls.showPassword')}
       >
         {show ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
       </Button>

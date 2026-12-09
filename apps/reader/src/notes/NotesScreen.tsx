@@ -81,6 +81,7 @@ import {
 import { saveTextExport } from './saveExport'
 import { QuoteShareDialog, type QuoteCardData } from './QuoteShareDialog'
 import { createExcerptNav, type ExcerptNavState } from '../reader/excerptNav'
+import { useI18n } from '../i18n'
 
 type Props = {
   initialBookId?: string
@@ -165,6 +166,7 @@ function BookMiniCover({
 }
 
 export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpenAi, onOpenBook }: Props) {
+  const { t, locale, compareStrings } = useI18n()
   const isDesktop = useIsDesktopLayout()
   const macDesktop = isMacOS()
   const mainRef = useRef<HTMLElement>(null)
@@ -292,7 +294,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
 
   const bookSummaries = useMemo<BookSummary[]>(
     () => buildBookSummaries(items, booksById, bookSortOrder),
-    [items, booksById, bookSortOrder],
+    [items, booksById, bookSortOrder, locale],
   )
 
   const summaryById = useMemo(
@@ -399,7 +401,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
         const summary = summaryById.get(bookId)
         return {
           bookId,
-          title: summary?.title ?? excerpts[0]?.bookTitle ?? '未命名书籍',
+          title: summary?.title ?? excerpts[0]?.bookTitle ?? t('library.untitledBook'),
           author: summary?.author,
           excerpts: [...excerpts].sort(compareExcerpt),
         }
@@ -407,9 +409,9 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
       .sort((a, b) => {
         const aTime = summaryById.get(a.bookId)?.latestAt ?? 0
         const bTime = summaryById.get(b.bookId)?.latestAt ?? 0
-        return bTime - aTime || a.title.localeCompare(b.title, 'zh')
+        return bTime - aTime || compareStrings(a.title, b.title)
       })
-  }, [visible, sortOrder, summaryById])
+  }, [visible, sortOrder, summaryById, locale, t, compareStrings])
 
   const slicedDocuments = useMemo(
     () => sliceDocumentsByLimit(documents, visibleLimit),
@@ -429,12 +431,12 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
         const summary = summaryById.get(id)
         return {
           bookId: id,
-          title: summary?.title ?? excerpts[0]?.bookTitle ?? '未命名书籍',
+          title: summary?.title ?? excerpts[0]?.bookTitle ?? t('library.untitledBook'),
           author: summary?.author,
           excerpts,
         }
       })
-      .sort((a, b) => a.title.localeCompare(b.title, 'zh'))
+      .sort((a, b) => compareStrings(a.title, b.title))
   }
 
   const exportDocuments = async (
@@ -449,21 +451,23 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
         safeExportFilename(title, format),
         excerptExportContent(selected, format),
       )
-      if (saved) toast.success('书摘已导出')
+      if (saved) toast.success(t('library.toast.excerptsExported'))
     } catch (cause) {
-      toast.error(`导出失败：${String(cause)}`)
+      toast.error(t('library.toast.exportFailed', { error: String(cause) }))
     } finally {
       setExporting(false)
     }
   }
 
   const copyExcerpt = async (item: Excerpt) => {
-    const text = item.note?.trim() ? `${item.quote}\n\n笔记：${item.note.trim()}` : item.quote
+    const text = item.note?.trim()
+      ? t('notes.copyWithNote', { quote: item.quote, note: item.note.trim() })
+      : item.quote
     try {
       await navigator.clipboard.writeText(text)
-      toast.success('已复制到剪贴板')
+      toast.success(t('notes.toast.copiedToClipboard'))
     } catch {
-      toast.error('复制失败')
+      toast.error(t('reader.view.copyFailed'))
     }
   }
 
@@ -479,7 +483,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
   const handleSaveEdit = async () => {
     if (!editing || savingEdit) return
     if (!editing.quote.trim()) {
-      toast.error('书摘原文不能为空')
+      toast.error(t('notes.toast.quoteRequired'))
       return
     }
     setSavingEdit(true)
@@ -493,7 +497,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
       const next = await fetchExcerpts({ force: true })
       setItems(next)
       setEditing(null)
-      toast.success('已更新')
+      toast.success(t('notes.toast.updated'))
     } catch (cause) {
       toast.error(String(cause))
     } finally {
@@ -508,7 +512,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
       const next = await fetchExcerpts({ force: true })
       setItems(next)
       setDeleteTarget(null)
-      toast.success('书摘已删除')
+      toast.success(t('notes.toast.deleted'))
     } catch (e) {
       toast.error(String(e))
     }
@@ -527,15 +531,15 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
       ? documents
       : allDocumentsForBook()
 
-  const exportMenuLabel = activeSummary
-    ? '本书'
+  const exportScopeKind: 'book' | 'filtered' | 'all' = activeSummary
+    ? 'book'
     : !showingMobileBookList && hasSearchOrFilters
-      ? '当前筛选'
-      : '全部'
+      ? 'filtered'
+      : 'all'
 
   if (!loaded && items.length === 0 && !activeSummary) {
     return (
-      <main aria-busy="true" aria-label="正在加载书摘" className="min-h-full">
+      <main aria-busy="true" aria-label={t('notes.loading.aria')} className="min-h-full">
         <div
           data-tauri-drag-region={macDesktop ? '' : undefined}
           className="sticky top-0 z-30 border-b border-black/[0.06] bg-background/72 shadow-[0_1px_12px_-4px_rgba(20,24,36,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/[0.08] dark:bg-background/68 dark:shadow-[0_1px_16px_-4px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)]"
@@ -543,8 +547,8 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
           <div
             data-tauri-drag-region={macDesktop ? '' : undefined}
             className={cn(
-              'mx-auto flex min-h-[58px] max-w-5xl items-center gap-1 px-4 py-2.5 md:px-8 md:py-3',
-              macDesktop && 'pl-[5rem] xl:pl-8',
+              'mx-auto flex min-h-[58px] max-w-5xl items-center gap-1 py-2.5 pr-4 md:py-3 md:pr-8',
+              macDesktop ? 'pl-[5.25rem] xl:pl-8' : 'pl-4 md:pl-8',
             )}
           >
             {onBack ? (
@@ -555,10 +559,10 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                   size="sm"
                   className="-ml-2 h-8 shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
                   onClick={onBack}
-                  aria-label="返回书架"
+                  aria-label={t('notes.header.backToLibraryAria')}
                 >
                   <ArrowLeft className="size-4" />
-                  <span>书架</span>
+                  <span>{t('library.header.title')}</span>
                 </Button>
                 <span className="shrink-0 text-muted-foreground/50">/</span>
               </>
@@ -567,7 +571,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
               data-tauri-drag-region={macDesktop ? '' : undefined}
               className="font-heading text-lg font-semibold tracking-tight md:text-xl"
             >
-              书摘
+              {t('notes.header.title')}
             </h1>
           </div>
         </div>
@@ -602,8 +606,8 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
           <div
             data-tauri-drag-region={macDesktop ? '' : undefined}
             className={cn(
-              'mx-auto flex min-h-[58px] max-w-3xl items-center gap-1 px-4 py-2.5 md:px-8 md:py-3',
-              macDesktop && 'pl-[5rem] lg:pl-8',
+              'mx-auto flex min-h-[58px] max-w-3xl items-center gap-1 py-2.5 pr-4 md:py-3 md:pr-8',
+              macDesktop ? 'pl-[5.25rem] lg:pl-8' : 'pl-4 md:pl-8',
             )}
           >
             {onBack ? (
@@ -614,10 +618,10 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                   size="sm"
                   className="-ml-2 h-8 shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
                   onClick={onBack}
-                  aria-label="返回书架"
+                  aria-label={t('notes.header.backToLibraryAria')}
                 >
                   <ArrowLeft className="size-4" />
-                  <span>书架</span>
+                  <span>{t('library.header.title')}</span>
                 </Button>
                 <span className="shrink-0 text-muted-foreground/50">/</span>
               </>
@@ -626,7 +630,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
               data-tauri-drag-region={macDesktop ? '' : undefined}
               className="font-heading text-lg font-semibold tracking-tight md:text-xl"
             >
-              书摘
+              {t('notes.header.title')}
             </h1>
           </div>
         </div>
@@ -634,9 +638,9 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
           <div className="mb-4 flex size-16 items-center justify-center rounded-2xl bg-muted/60 text-muted-foreground shadow-inner">
             <StickyNote className="size-8 stroke-[1.5]" />
           </div>
-          <h2 className="mb-1 text-base font-semibold">还没有书摘与笔记</h2>
+          <h2 className="mb-1 text-base font-semibold">{t('notes.empty.title')}</h2>
           <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
-            阅读时选中文字，点击高亮或写批注，就会自动沉淀到这里。
+            {t('notes.empty.desc')}
           </p>
         </div>
       </main>
@@ -648,15 +652,23 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
       <DropdownMenuTrigger asChild>
         <Button size="sm" variant="outline" disabled={exporting || exportTargetDocs.length === 0}>
           <Download className="size-3.5" />
-          导出
+          {t('notes.export.button')}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
+      <DropdownMenuContent align="end" className="w-52">
         <DropdownMenuItem onSelect={() => void exportDocuments(exportTargetDocs, 'markdown')}>
-          导出{exportMenuLabel} Markdown
+          {exportScopeKind === 'book'
+            ? t('notes.export.bookMarkdown')
+            : exportScopeKind === 'filtered'
+              ? t('notes.export.filteredMarkdown')
+              : t('notes.export.allMarkdown')}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => void exportDocuments(exportTargetDocs, 'txt')}>
-          导出{exportMenuLabel} TXT
+          {exportScopeKind === 'book'
+            ? t('notes.export.bookTxt')
+            : exportScopeKind === 'filtered'
+              ? t('notes.export.filteredTxt')
+              : t('notes.export.allTxt')}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -683,11 +695,11 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                   <span aria-hidden="true">·</span>
                 </>
               ) : null}
-              <span>{summary.totalCount} 条书摘</span>
+              <span>{t('notes.count.excerpts', { count: summary.totalCount })}</span>
               {summary.noteCount > 0 ? (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span>{summary.noteCount} 条笔记</span>
+                  <span>{t('notes.count.notes', { count: summary.noteCount })}</span>
                 </>
               ) : null}
               {summary.latestDate ? (
@@ -750,23 +762,23 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                       size="icon-xs"
                       variant="ghost"
                       className="shrink-0 text-muted-foreground hover:text-foreground"
-                      aria-label={`《${document.title}》更多操作`}
+                      aria-label={t('library.menu.moreActionsForBook', { title: document.title })}
                     >
                       <MoreHorizontal className="size-3.5" />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-40">
+                  <DropdownMenuContent align="end" className="w-44">
                     <DropdownMenuItem
                       onSelect={() =>
                         setSelectedScope(document.bookId, { clearQuery: clearQueryOnBookOpen })
                       }
                     >
-                      仅看本书书摘
+                      {t('notes.bookMenu.onlyThisBook')}
                     </DropdownMenuItem>
                     {hasBook ? (
                       <DropdownMenuItem onSelect={() => onOpenBook(document.bookId)}>
                         <BookOpen />
-                        打开书籍
+                        {t('notes.bookMenu.openBook')}
                       </DropdownMenuItem>
                     ) : null}
                     <DropdownMenuSeparator />
@@ -775,14 +787,14 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                       onSelect={() => void exportDocuments([document], 'markdown')}
                     >
                       <Download />
-                      导出 Markdown
+                      {t('library.menu.exportMarkdown')}
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       disabled={exporting}
                       onSelect={() => void exportDocuments([document], 'txt')}
                     >
                       <Download />
-                      导出 TXT
+                      {t('library.menu.exportTxt')}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -859,7 +871,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                               }
                             >
                               <BookOpen className="size-3" />
-                              定位
+                              {t('notes.item.locateShort')}
                             </Button>
                           ) : null}
                           <DropdownMenu>
@@ -869,19 +881,19 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                                 size="icon-xs"
                                 variant="ghost"
                                 className="text-muted-foreground hover:text-foreground"
-                                aria-label="书摘操作"
+                                aria-label={t('notes.item.actionsAria')}
                               >
                                 <MoreHorizontal className="size-3.5" />
                               </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-36">
+                            <DropdownMenuContent align="end" className="w-40">
                               <DropdownMenuItem onSelect={() => openEditor(item)}>
                                 <Pencil />
-                                编辑
+                                {t('common.edit')}
                               </DropdownMenuItem>
                               <DropdownMenuItem onSelect={() => void copyExcerpt(item)}>
                                 <Copy />
-                                复制
+                                {t('common.copy')}
                               </DropdownMenuItem>
                               <DropdownMenuItem
                                 onSelect={() =>
@@ -896,7 +908,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                                 }
                               >
                                 <ImageIcon />
-                                金句分享卡
+                                {t('notes.item.shareCard')}
                               </DropdownMenuItem>
                               {hasBook ? (
                                 <DropdownMenuItem
@@ -909,7 +921,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                                   }
                                 >
                                   <BookOpen />
-                                  定位阅读
+                                  {t('notes.item.locateReading')}
                                 </DropdownMenuItem>
                               ) : null}
                               <DropdownMenuSeparator />
@@ -918,7 +930,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                                 onSelect={() => setDeleteTarget(item)}
                               >
                                 <Trash2 />
-                                删除
+                                {t('common.delete')}
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -942,7 +954,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
             className="rounded-full px-5"
             onClick={() => setVisibleLimit((limit) => limit + EXCERPT_PAGE_SIZE)}
           >
-            加载更多（还有 {slicedDocuments.remainingCount} 条）
+            {t('notes.list.loadMore', { count: slicedDocuments.remainingCount })}
           </Button>
         </div>
       ) : null}
@@ -957,7 +969,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
       {/* Desktop Book Sidebar */}
       {isDesktop ? (
         <aside
-          aria-label="按书籍浏览书摘"
+          aria-label={t('notes.sidebar.aria')}
           className="flex w-64 shrink-0 flex-col border-r border-border/55 bg-sidebar/45 lg:w-72"
         >
           {macDesktop ? (
@@ -979,10 +991,10 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                     size="sm"
                     className="-ml-2 h-8 shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
                     onClick={onBack}
-                    aria-label="返回书架"
+                    aria-label={t('notes.header.backToLibraryAria')}
                   >
                     <ArrowLeft className="size-4" />
-                    <span>书架</span>
+                    <span>{t('library.header.title')}</span>
                   </Button>
                   <span className="shrink-0 text-muted-foreground/50">/</span>
                 </>
@@ -991,14 +1003,17 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                 data-tauri-drag-region={macDesktop ? '' : undefined}
                 className="font-heading shrink-0 text-lg font-semibold tracking-tight"
               >
-                书摘
+                {t('notes.header.title')}
               </h1>
             </div>
             <span
               data-tauri-drag-region={macDesktop ? '' : undefined}
               className="truncate text-xs text-muted-foreground tabular-nums"
             >
-              {bookSummaries.length} 本书 · {items.length} 条
+              {t('notes.count.booksAndItems', {
+                books: bookSummaries.length,
+                items: items.length,
+              })}
             </span>
           </div>
 
@@ -1010,13 +1025,13 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                   className="h-8 rounded-lg border-border/60 bg-background/70 pr-7 pl-8 text-xs shadow-none"
                   value={sidebarBookQuery}
                   onChange={(event) => setSidebarBookQuery(event.target.value)}
-                  placeholder="筛选书籍…"
-                  aria-label="筛选书籍"
+                  placeholder={t('notes.sidebar.filterBooksPlaceholder')}
+                  aria-label={t('notes.sidebar.filterBooksAria')}
                 />
                 {sidebarBookQuery ? (
                   <button
                     type="button"
-                    aria-label="清空书籍筛选"
+                    aria-label={t('notes.sidebar.clearBookFilterAria')}
                     onClick={() => setSidebarBookQuery('')}
                     className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:text-foreground"
                   >
@@ -1043,9 +1058,9 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                 <Layers className="size-3.5" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm">全部书摘</div>
+                <div className="truncate text-sm">{t('notes.sidebar.allExcerpts')}</div>
                 <div className="text-[11px] text-muted-foreground tabular-nums">
-                  {bookSummaries.length} 本书
+                  {t('notes.count.books', { count: bookSummaries.length })}
                 </div>
               </div>
               <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
@@ -1055,7 +1070,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
 
             <div className="mt-4 mb-1.5 flex items-center justify-between gap-2 px-2.5">
               <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
-                书籍 ({sidebarBooks.length})
+                {t('notes.sidebar.booksHeading', { count: sidebarBooks.length })}
               </span>
               <Select
                 value={bookSortOrder}
@@ -1063,21 +1078,21 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
               >
                 <SelectTrigger
                   className="h-6 w-auto gap-1 border-transparent bg-transparent px-1.5 text-[11px] text-muted-foreground shadow-none hover:bg-muted/60 hover:text-foreground"
-                  aria-label="书籍排序方式"
+                  aria-label={t('notes.sidebar.bookSortAria')}
                 >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent align="end">
-                  <SelectItem value="recent">最近更新</SelectItem>
-                  <SelectItem value="count">书摘最多</SelectItem>
-                  <SelectItem value="title">按书名</SelectItem>
+                  <SelectItem value="recent">{t('notes.sidebar.sortRecent')}</SelectItem>
+                  <SelectItem value="count">{t('notes.sidebar.sortMostCount')}</SelectItem>
+                  <SelectItem value="title">{t('notes.sidebar.sortTitle')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             {sidebarBooks.length === 0 ? (
               <p className="px-2.5 py-6 text-center text-xs text-muted-foreground">
-                没有匹配的书籍
+                {t('notes.sidebar.noMatchedBooks')}
               </p>
             ) : (
               <ul className="space-y-1">
@@ -1105,7 +1120,9 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                           <div className="truncate text-sm leading-snug">{summary.title}</div>
                           <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
                             {summary.author ||
-                              (summary.noteCount > 0 ? `${summary.noteCount} 条想法` : '书摘')}
+                              (summary.noteCount > 0
+                                ? t('notes.count.thoughts', { count: summary.noteCount })
+                                : t('notes.header.title'))}
                           </div>
                         </div>
                         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
@@ -1145,20 +1162,23 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                         size="sm"
                         className="-ml-2 h-8 shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
                         onClick={onBack}
-                        aria-label="返回书架"
+                        aria-label={t('notes.header.backToLibraryAria')}
                       >
                         <ArrowLeft className="size-4" />
-                        <span>书架</span>
+                        <span>{t('library.header.title')}</span>
                       </Button>
                       <span className="shrink-0 text-muted-foreground/50">/</span>
                     </>
                   ) : null}
                   <div className="flex min-w-0 items-baseline gap-2">
                     <h1 className="font-heading shrink-0 text-lg font-semibold tracking-tight">
-                      书摘
+                      {t('notes.header.title')}
                     </h1>
                     <p className="truncate text-xs text-muted-foreground tabular-nums">
-                      {bookSummaries.length} 本书 · {items.length} 条
+                      {t('notes.count.booksAndItems', {
+                        books: bookSummaries.length,
+                        items: items.length,
+                      })}
                     </p>
                   </div>
                 </div>
@@ -1168,8 +1188,8 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      aria-label="AI 助手"
-                      title="AI 助手"
+                      aria-label={t('drawer.aiAssistant')}
+                      title={t('drawer.aiAssistant')}
                       onClick={onOpenAi}
                     >
                       <Sparkles className="size-4" />
@@ -1185,13 +1205,13 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                   className="h-8.5 rounded-full border-border/60 bg-card/85 pr-8 pl-8.5 text-sm shadow-2xs"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="搜索书名、书摘或笔记…"
-                  aria-label="搜索书名、书摘或笔记"
+                  placeholder={t('notes.mobile.searchPlaceholder')}
+                  aria-label={t('notes.mobile.searchAria')}
                 />
                 {query ? (
                   <button
                     type="button"
-                    aria-label="清空搜索"
+                    aria-label={t('library.header.clearSearchAria')}
                     onClick={() => setQuery('')}
                     className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:text-foreground"
                   >
@@ -1207,29 +1227,29 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
             {normalizedQuery ? (
               mobileSearchBooks.length === 0 && documents.length === 0 ? (
                 <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 px-4 py-16 text-center">
-                  <h2 className="mb-1 text-sm font-semibold">未找到匹配的书籍或书摘</h2>
+                  <h2 className="mb-1 text-sm font-semibold">{t('notes.mobile.noMatchesTitle')}</h2>
                   <p className="mb-4 max-w-xs text-xs leading-relaxed text-muted-foreground">
-                    换个关键词试试，或清空搜索返回书籍列表。
+                    {t('notes.mobile.noMatchesDesc')}
                   </p>
                   <Button type="button" size="sm" variant="outline" onClick={() => setQuery('')}>
-                    清除搜索
+                    {t('notes.mobile.clearSearch')}
                   </Button>
                 </div>
               ) : (
                 <div className="space-y-6">
                   {mobileSearchBooks.length > 0 ? (
-                    <section aria-label="相关书籍">
+                    <section aria-label={t('notes.mobile.relatedBooks')}>
                       <h2 className="mb-2 px-1 text-xs font-medium text-muted-foreground tabular-nums">
-                        相关书籍 ({mobileSearchBooks.length})
+                        {t('notes.mobile.relatedBooksCount', { count: mobileSearchBooks.length })}
                       </h2>
                       {renderBookListRows(mobileSearchBooks, true)}
                     </section>
                   ) : null}
 
                   {documents.length > 0 ? (
-                    <section aria-label="相关书摘">
+                    <section aria-label={t('notes.mobile.relatedExcerpts')}>
                       <h2 className="mb-2 px-1 text-xs font-medium text-muted-foreground tabular-nums">
-                        相关书摘 ({visible.length})
+                        {t('notes.mobile.relatedExcerptsCount', { count: visible.length })}
                       </h2>
                       {renderExcerptSections(true, true)}
                     </section>
@@ -1245,15 +1265,15 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                   >
                     <SelectTrigger
                       className="h-8 w-auto gap-1.5 border-transparent bg-transparent px-1.5 text-xs font-medium text-muted-foreground shadow-none hover:bg-muted/60 hover:text-foreground"
-                      aria-label="书籍排序方式"
+                      aria-label={t('notes.sidebar.bookSortAria')}
                     >
                       <ArrowUpDown className="size-3.5" />
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent align="start">
-                      <SelectItem value="recent">最近更新</SelectItem>
-                      <SelectItem value="count">书摘最多</SelectItem>
-                      <SelectItem value="title">按书名</SelectItem>
+                      <SelectItem value="recent">{t('notes.sidebar.sortRecent')}</SelectItem>
+                      <SelectItem value="count">{t('notes.sidebar.sortMostCount')}</SelectItem>
+                      <SelectItem value="title">{t('notes.sidebar.sortTitle')}</SelectItem>
                     </SelectContent>
                   </Select>
 
@@ -1265,7 +1285,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                     onClick={() => setSelectedScope('all', { clearQuery: true })}
                   >
                     <Layers className="size-3.5" />
-                    全部书摘
+                    {t('notes.sidebar.allExcerpts')}
                     <ChevronRight className="size-3.5" />
                   </Button>
                 </div>
@@ -1303,7 +1323,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                     onClick={() => setSelectedScope(null, { clearQuery: true })}
                   >
                     <ChevronLeft className="size-4" />
-                    书摘
+                    {t('notes.header.title')}
                   </Button>
                   <div className="flex shrink-0 items-center gap-1.5">
                     {activeSummary?.book ? (
@@ -1314,7 +1334,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                         onClick={() => onOpenBook(activeSummary.bookId)}
                       >
                         <BookOpen className="size-3.5" />
-                        阅读
+                        {t('notes.mobile.readButton')}
                       </Button>
                     ) : null}
                     {onOpenAi ? (
@@ -1322,8 +1342,8 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                         type="button"
                         variant="ghost"
                         size="icon-sm"
-                        aria-label="AI 助手"
-                        title="AI 助手"
+                        aria-label={t('drawer.aiAssistant')}
+                        title={t('drawer.aiAssistant')}
                         onClick={onOpenAi}
                       >
                         <Sparkles className="size-4" />
@@ -1362,8 +1382,10 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                         className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground tabular-nums"
                       >
                         {activeSummary.author ? `${activeSummary.author} · ` : ''}
-                        {activeSummary.totalCount} 条书摘
-                        {activeSummary.noteCount > 0 ? ` · ${activeSummary.noteCount} 条笔记` : ''}
+                        {t('notes.count.excerpts', { count: activeSummary.totalCount })}
+                        {activeSummary.noteCount > 0
+                          ? ` · ${t('notes.count.notes', { count: activeSummary.noteCount })}`
+                          : ''}
                       </p>
                     </div>
                   </div>
@@ -1376,11 +1398,14 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                       data-tauri-drag-region={macDesktop ? '' : undefined}
                       className="font-heading shrink-0 text-lg font-semibold tracking-tight md:text-xl"
                     >
-                      全部书摘
+                      {t('notes.sidebar.allExcerpts')}
                     </h2>
                     {!isDesktop ? (
                       <span className="truncate text-xs text-muted-foreground tabular-nums">
-                        {bookSummaries.length} 本书 · {items.length} 条书摘
+                        {t('notes.count.booksAndExcerpts', {
+                          books: bookSummaries.length,
+                          items: items.length,
+                        })}
                       </span>
                     ) : null}
                   </div>
@@ -1400,13 +1425,17 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                       className="h-8.5 rounded-full border-border/60 bg-card/85 pr-8 pl-8.5 text-sm shadow-2xs"
                       value={query}
                       onChange={(event) => setQuery(event.target.value)}
-                      placeholder={activeSummary ? '在当前书中搜索…' : '搜索书摘、笔记或书名…'}
-                      aria-label="搜索书摘和笔记"
+                      placeholder={
+                        activeSummary
+                          ? t('notes.detail.searchInBookPlaceholder')
+                          : t('notes.detail.searchAllPlaceholder')
+                      }
+                      aria-label={t('notes.detail.searchAria')}
                     />
                     {query ? (
                       <button
                         type="button"
-                        aria-label="清空搜索"
+                        aria-label={t('library.header.clearSearchAria')}
                         onClick={() => setQuery('')}
                         className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:text-foreground"
                       >
@@ -1421,11 +1450,15 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                     className="relative size-8.5 shrink-0 rounded-full border-border/60 bg-card/85 shadow-2xs"
                     aria-expanded={filtersOpen}
                     aria-controls="notes-filters"
-                    title="筛选与排序"
+                    title={t('notes.detail.filterAndSort')}
                     onClick={() => setFiltersOpen((open) => !open)}
                   >
                     <SlidersHorizontal className="size-3.5" />
-                    <span className="sr-only">{filtersOpen ? '收起筛选' : '筛选与排序'}</span>
+                    <span className="sr-only">
+                      {filtersOpen
+                        ? t('library.header.collapseFilters')
+                        : t('notes.detail.filterAndSort')}
+                    </span>
                     {filtersActive ? (
                       <span
                         className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-highlight-gold"
@@ -1445,7 +1478,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                         onClick={() => onOpenBook(activeSummary.bookId)}
                       >
                         <BookOpen className="size-3.5" />
-                        打开书籍
+                        {t('notes.bookMenu.openBook')}
                       </Button>
                     ) : null}
                     {onOpenAi ? (
@@ -1453,8 +1486,8 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                         type="button"
                         variant="ghost"
                         size="icon-sm"
-                        aria-label="AI 助手"
-                        title="AI 助手"
+                        aria-label={t('drawer.aiAssistant')}
+                        title={t('drawer.aiAssistant')}
                         onClick={onOpenAi}
                       >
                         <Sparkles className="size-4" />
@@ -1481,22 +1514,26 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                       onValueChange={(value) => {
                         if (value === 'all' || value === 'with-note') setNoteFilter(value)
                       }}
-                      aria-label="筛选记录类型"
+                      aria-label={t('notes.filter.recordTypeAria')}
                     >
                       <ToggleGroupItem value="all" className="h-7 px-2.5 text-xs">
-                        全部
+                        {t('notes.filter.all')}
                       </ToggleGroupItem>
                       <ToggleGroupItem value="with-note" className="h-7 px-2.5 text-xs">
-                        仅有笔记
+                        {t('notes.filter.withNoteOnly')}
                       </ToggleGroupItem>
                     </ToggleGroup>
 
-                    <div className="flex items-center gap-1.5" role="group" aria-label="按高亮颜色筛选">
+                    <div
+                      className="flex items-center gap-1.5"
+                      role="group"
+                      aria-label={t('notes.filter.colorGroupAria')}
+                    >
                       <button
                         type="button"
                         onClick={() => setSelectedColor('all')}
                         aria-pressed={selectedColor === 'all'}
-                        title="全部颜色"
+                        title={t('notes.filter.allColorsTitle')}
                         className={cn(
                           'h-6 rounded-full border px-2 text-[11px] transition-colors cursor-pointer',
                           selectedColor === 'all'
@@ -1504,18 +1541,19 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                             : 'border-border/70 text-muted-foreground hover:text-foreground',
                         )}
                       >
-                        全部色
+                        {t('notes.filter.allColorsShort')}
                       </button>
                       {HIGHLIGHT_COLORS.map(({ id, label }) => {
                         const active = selectedColor === id
+                        const colorTitle = t('notes.filter.colorHighlight', { color: label })
                         return (
                           <button
                             key={id}
                             type="button"
                             onClick={() => setSelectedColor(active ? 'all' : id)}
-                            aria-label={`${label}高亮`}
+                            aria-label={colorTitle}
                             aria-pressed={active}
-                            title={`${label}高亮`}
+                            title={colorTitle}
                             className="grid size-6 place-items-center rounded-full transition-colors hover:bg-muted cursor-pointer"
                           >
                             <span
@@ -1537,27 +1575,32 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                       value={sortOrder}
                       onValueChange={(value) => setSortOrder(value as SortOrder)}
                     >
-                      <SelectTrigger className="h-7 w-32 text-xs" aria-label="排序方式">
+                      <SelectTrigger
+                        className="h-7 w-36 text-xs"
+                        aria-label={t('notes.filter.sortAria')}
+                      >
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="book">按章节顺序</SelectItem>
-                        <SelectItem value="newest">最新优先</SelectItem>
-                        <SelectItem value="oldest">最早优先</SelectItem>
+                        <SelectItem value="book">{t('notes.filter.sortByChapter')}</SelectItem>
+                        <SelectItem value="newest">{t('notes.filter.sortNewest')}</SelectItem>
+                        <SelectItem value="oldest">{t('notes.filter.sortOldest')}</SelectItem>
                       </SelectContent>
                     </Select>
                     {filtersActive ? (
                       <Button type="button" size="xs" variant="ghost" onClick={resetFilters}>
-                        重置
+                        {t('library.filter.reset')}
                       </Button>
                     ) : null}
                   </div>
                 </div>
               ) : hasSearchOrFilters ? (
                 <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
-                  <span className="tabular-nums">匹配 {visible.length} 条记录</span>
+                  <span className="tabular-nums">
+                    {t('notes.filter.matchedRecords', { count: visible.length })}
+                  </span>
                   <Button type="button" size="xs" variant="ghost" onClick={resetFilters}>
-                    清除筛选
+                    {t('notes.filter.clearFilters')}
                   </Button>
                 </div>
               ) : null}
@@ -1573,9 +1616,9 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                   <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-muted/60 text-muted-foreground">
                     <StickyNote className="size-6 stroke-[1.5]" />
                   </div>
-                  <h3 className="mb-1 text-sm font-semibold">这本书还没有书摘与笔记</h3>
+                  <h3 className="mb-1 text-sm font-semibold">{t('notes.emptyBook.title')}</h3>
                   <p className="mb-4 max-w-xs text-xs leading-relaxed text-muted-foreground">
-                    打开书籍后选中文字，点击高亮或写批注，就会自动沉淀到这里。
+                    {t('notes.emptyBook.desc')}
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     {activeSummary.book ? (
@@ -1585,7 +1628,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                         onClick={() => onOpenBook(activeSummary.bookId)}
                       >
                         <BookOpen className="size-3.5" />
-                        打开书籍
+                        {t('notes.bookMenu.openBook')}
                       </Button>
                     ) : null}
                     {items.length > 0 ? (
@@ -1595,19 +1638,21 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                         variant="outline"
                         onClick={() => setSelectedScope(isDesktop ? 'all' : null, { clearQuery: true })}
                       >
-                        {isDesktop ? '查看全部书摘' : '返回书籍列表'}
+                        {isDesktop
+                          ? t('notes.emptyBook.viewAllExcerpts')
+                          : t('notes.emptyBook.backToBookList')}
                       </Button>
                     ) : null}
                   </div>
                 </div>
               ) : (
                 <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 px-4 py-16 text-center">
-                  <h3 className="mb-1 text-sm font-semibold">未找到匹配的书摘</h3>
+                  <h3 className="mb-1 text-sm font-semibold">{t('notes.noMatches.title')}</h3>
                   <p className="mb-4 max-w-xs text-xs leading-relaxed text-muted-foreground">
-                    换个关键词，或清除当前的筛选条件。
+                    {t('notes.noMatches.desc')}
                   </p>
                   <Button type="button" size="sm" variant="outline" onClick={resetFilters}>
-                    清除筛选
+                    {t('notes.filter.clearFilters')}
                   </Button>
                 </div>
               )
@@ -1633,14 +1678,18 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
             }}
           >
             <DialogHeader>
-              <DialogTitle>编辑书摘与笔记</DialogTitle>
-              <DialogDescription>调整高亮颜色、原文摘录或个人批注。</DialogDescription>
+              <DialogTitle>{t('notes.editDialog.title')}</DialogTitle>
+              <DialogDescription>{t('notes.editDialog.desc')}</DialogDescription>
             </DialogHeader>
             {editing ? (
               <div className="grid gap-4 py-4">
                 <div className="grid gap-1.5">
-                  <Label>高亮颜色</Label>
-                  <div className="flex items-center gap-2" role="group" aria-label="选择高亮颜色">
+                  <Label>{t('notes.editDialog.colorLabel')}</Label>
+                  <div
+                    className="flex items-center gap-2"
+                    role="group"
+                    aria-label={t('notes.editDialog.pickColorAria')}
+                  >
                     {HIGHLIGHT_COLORS.map(({ id, label }) => {
                       const active = editing.color === id
                       return (
@@ -1666,7 +1715,7 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                   </div>
                 </div>
                 <div className="grid gap-1.5">
-                  <Label htmlFor="edit-excerpt-quote">书摘原文</Label>
+                  <Label htmlFor="edit-excerpt-quote">{t('notes.editDialog.quoteLabel')}</Label>
                   <Textarea
                     id="edit-excerpt-quote"
                     value={editing.quote}
@@ -1676,13 +1725,13 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                   />
                 </div>
                 <div className="grid gap-1.5">
-                  <Label htmlFor="edit-excerpt-note">我的想法</Label>
+                  <Label htmlFor="edit-excerpt-note">{t('notes.editDialog.noteLabel')}</Label>
                   <Textarea
                     id="edit-excerpt-note"
                     value={editing.note}
                     onChange={(event) => setEditing({ ...editing, note: event.target.value })}
                     rows={3}
-                    placeholder="写下你的想法或批注…"
+                    placeholder={t('notes.editDialog.notePlaceholder')}
                     className="text-sm leading-relaxed"
                   />
                 </div>
@@ -1695,10 +1744,10 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                 disabled={savingEdit}
                 onClick={() => setEditing(null)}
               >
-                取消
+                {t('common.cancel')}
               </Button>
               <Button type="submit" disabled={savingEdit}>
-                {savingEdit ? '保存中…' : '保存'}
+                {savingEdit ? t('common.saving') : t('common.save')}
               </Button>
             </DialogFooter>
           </form>
@@ -1709,10 +1758,8 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
       <Dialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>删除这条书摘？</DialogTitle>
-            <DialogDescription>
-              开启书库同步或 EdgeEver 同步后，删除也会同步更新到对应端。
-            </DialogDescription>
+            <DialogTitle>{t('notes.deleteDialog.title')}</DialogTitle>
+            <DialogDescription>{t('notes.deleteDialog.desc')}</DialogDescription>
           </DialogHeader>
           {deleteTarget ? (
             <blockquote className="line-clamp-3 border-l-2 border-border pl-3 font-serif text-sm text-muted-foreground">
@@ -1721,10 +1768,10 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
           ) : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteTarget(null)}>
-              取消
+              {t('common.cancel')}
             </Button>
             <Button variant="destructive" onClick={() => void handleDeleteConfirmed()}>
-              确认删除
+              {t('library.deleteDialog.confirm')}
             </Button>
           </DialogFooter>
         </DialogContent>

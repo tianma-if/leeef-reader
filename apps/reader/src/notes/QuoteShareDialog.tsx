@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
+import { t, useI18n } from '../i18n'
 
 export type QuoteCardData = {
   quote: string
@@ -26,7 +27,7 @@ type CardThemeId = 'paper' | 'forest' | 'night'
 const CARD_THEMES: Record<
   CardThemeId,
   {
-    label: string
+    readonly label: string
     bg: string
     fg: string
     muted: string
@@ -36,7 +37,7 @@ const CARD_THEMES: Record<
   }
 > = {
   paper: {
-    label: '暖纸',
+    get label() { return t('notes.shareCard.themePaper') },
     bg: '#fbf7ef',
     fg: '#26231e',
     muted: '#7a7165',
@@ -45,7 +46,7 @@ const CARD_THEMES: Record<
     noteBg: 'rgba(60, 48, 30, 0.045)',
   },
   forest: {
-    label: '松烟',
+    get label() { return t('notes.shareCard.themeForest') },
     bg: '#24352b',
     fg: '#f5f1e8',
     muted: '#b9c4ba',
@@ -54,7 +55,7 @@ const CARD_THEMES: Record<
     noteBg: 'rgba(255, 255, 255, 0.07)',
   },
   night: {
-    label: '墨夜',
+    get label() { return t('notes.shareCard.themeNight') },
     bg: '#191918',
     fg: '#ede9df',
     muted: '#9b958a',
@@ -106,7 +107,7 @@ async function renderQuoteCardBlob(
 
   const measureCanvas = document.createElement('canvas')
   const mctx = measureCanvas.getContext('2d')
-  if (!mctx) throw new Error('无法初始化画布')
+  if (!mctx) throw new Error(t('notes.shareCard.initCanvasError'))
 
   mctx.font = `500 34px ${serifStack}`
   const quoteLines = wrapText(mctx, data.quote.trim(), contentWidth - 28)
@@ -130,7 +131,7 @@ async function renderQuoteCardBlob(
   canvas.width = width * dpr
   canvas.height = height * dpr
   const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('无法创建绘图上下文')
+  if (!ctx) throw new Error(t('notes.shareCard.contextError'))
   ctx.scale(dpr, dpr)
 
   // Background
@@ -192,7 +193,7 @@ async function renderQuoteCardBlob(
 
   ctx.fillStyle = theme.fg
   ctx.font = `600 26px ${serifStack}`
-  ctx.fillText(`《${data.bookTitle}》`, padX, footerTop + 44)
+  ctx.fillText(t('notes.shareCard.bookTitleFormatted', { title: data.bookTitle }), padX, footerTop + 44)
 
   const metaParts = [data.author, data.chapter].filter(Boolean)
   if (metaParts.length > 0) {
@@ -210,7 +211,7 @@ async function renderQuoteCardBlob(
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob) resolve(blob)
-      else reject(new Error('导出图片失败'))
+      else reject(new Error(t('notes.shareCard.exportBlobError')))
     }, 'image/png')
   })
 }
@@ -222,6 +223,7 @@ export function QuoteShareDialog({
   data: QuoteCardData | null
   onClose: () => void
 }) {
+  const { t: translate } = useI18n()
   const [themeId, setThemeId] = useState<CardThemeId>('paper')
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -235,12 +237,12 @@ export function QuoteShareDialog({
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `${data.bookTitle.replace(/[\\/:*?"<>|]/g, '_')}-书摘.png`
+      link.download = `${data.bookTitle.replace(/[\\/:*?"<>|]/g, '_')}-${translate('notes.export.filenameSuffix')}.png`
       link.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
-      toast.success('书摘卡片已保存')
+      toast.success(translate('notes.shareCard.savedToast'))
     } catch (cause) {
-      toast.error(`生成图片失败：${String(cause)}`)
+      toast.error(translate('notes.shareCard.generateError', { error: String(cause) }))
     } finally {
       setBusy(false)
     }
@@ -252,12 +254,12 @@ export function QuoteShareDialog({
     try {
       const blob = await renderQuoteCardBlob(data, themeId)
       if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
-        throw new Error('当前环境不支持直接复制图片，请点击保存 PNG')
+        throw new Error(translate('notes.shareCard.clipboardUnsupported'))
       }
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
       setCopied(true)
       setTimeout(() => setCopied(false), 1800)
-      toast.success('已复制金句图片到剪贴板')
+      toast.success(translate('notes.shareCard.copiedToast'))
     } catch (cause) {
       toast.error(String(cause))
     } finally {
@@ -271,9 +273,9 @@ export function QuoteShareDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 font-heading">
             <Share2 className="size-4 text-primary" />
-            书摘金句卡
+            {translate('notes.shareCard.dialogTitle')}
           </DialogTitle>
-          <DialogDescription>选择纸面风格，保存或复制精美书摘图片。</DialogDescription>
+          <DialogDescription>{translate('notes.shareCard.dialogDesc')}</DialogDescription>
         </DialogHeader>
 
         {data ? (
@@ -348,7 +350,7 @@ export function QuoteShareDialog({
                 >
                   <div className="min-w-0">
                     <div className="font-serif truncate text-sm font-semibold">
-                      《{data.bookTitle}》
+                      {translate('notes.shareCard.bookTitleFormatted', { title: data.bookTitle })}
                     </div>
                     {data.author || data.chapter ? (
                       <div className="mt-0.5 truncate text-[11px]" style={{ color: theme.muted }}>
@@ -371,11 +373,11 @@ export function QuoteShareDialog({
         <DialogFooter>
           <Button type="button" variant="outline" disabled={busy} onClick={() => void handleCopyImage()}>
             {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-            {copied ? '已复制' : '复制图片'}
+            {copied ? translate('common.copied') : translate('notes.shareCard.copyImage')}
           </Button>
           <Button type="button" disabled={busy} onClick={() => void handleDownload()}>
             <Download className="size-3.5" />
-            保存 PNG
+            {translate('notes.shareCard.savePng')}
           </Button>
         </DialogFooter>
       </DialogContent>

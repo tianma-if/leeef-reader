@@ -7,6 +7,7 @@ import { type AppInfo } from '../api'
 import { fetchAppInfo, readCachedAppInfo } from '../lib/runtimeCache'
 import { UpdateStatus } from '../update/UpdateStatus'
 import { SettingGroup } from './SettingControls'
+import { useI18n } from '../i18n'
 
 const platforms: Record<string, { name: string; webview: string }> = {
   android: { name: 'Android', webview: 'Android System WebView' },
@@ -46,6 +47,7 @@ async function writeDiagnostics(text: string) {
 }
 
 export function AboutCard() {
+  const { t } = useI18n()
   const [info, setInfo] = useState<AppInfo | null>(() => readCachedAppInfo())
   const [failed, setFailed] = useState(false)
 
@@ -67,21 +69,34 @@ export function AboutCard() {
   const platform = info && platforms[info.platform]
   const fields = info
     ? [
-        { label: '应用版本', value: info.version },
-        { label: '操作系统', value: [platform?.name ?? info.platform, info.osVersion].filter(Boolean).join(' ') },
-        { label: '应用架构', value: info.arch },
-        { label: '构建类型', value: info.debug ? '调试构建' : '发布构建' },
-        { label: 'Tauri 版本', value: info.tauriVersion },
-        { label: 'WebView', value: [platform?.webview, info.webviewVersion].filter(Boolean).join(' ') || '未知' },
+        { label: t('settings.about.fieldVersion'), value: info.version },
+        {
+          label: t('settings.about.fieldOs'),
+          value: [platform?.name ?? info.platform, info.osVersion].filter(Boolean).join(' '),
+        },
+        { label: t('settings.about.fieldArch'), value: info.arch },
+        {
+          label: t('settings.about.fieldBuildType'),
+          value: info.debug ? t('settings.about.buildDebug') : t('settings.about.buildRelease'),
+        },
+        { label: t('settings.about.fieldTauriVersion'), value: info.tauriVersion },
+        {
+          label: 'WebView',
+          value:
+            [platform?.webview, info.webviewVersion].filter(Boolean).join(' ') ||
+            t('settings.about.webviewUnknown'),
+        },
       ]
     : []
 
   const copyInfo = async () => {
-    const details = fields.map(({ label, value }) => `${label}：${value}`)
+    const details = fields.map(({ label, value }) =>
+      t('settings.about.diagnosticLine', { label, value }),
+    )
     if (await writeDiagnostics(['Leeef Reader', ...details].join('\n'))) {
-      toast.success('已复制应用信息')
+      toast.success(t('settings.about.copiedToast'))
     } else {
-      toast.error('无法复制应用信息')
+      toast.error(t('settings.about.copyFailedToast'))
     }
   }
 
@@ -106,16 +121,16 @@ export function AboutCard() {
         {info && (
           <Button variant="outline" size="sm" onClick={() => void copyInfo()}>
             <Copy className="size-3.5" aria-hidden="true" />
-            复制诊断信息
+            {t('settings.about.copyDiagnostics')}
           </Button>
         )}
       </section>
 
-      <SettingGroup title="应用更新">
+      <SettingGroup title={t('settings.about.appUpdatesGroup')}>
         <UpdateStatus />
       </SettingGroup>
 
-      <SettingGroup title="运行环境">
+      <SettingGroup title={t('settings.about.runtimeGroup')}>
         {info ? (
           <dl className="grid select-text grid-cols-2 gap-px bg-border/45 text-sm sm:grid-cols-3">
             {fields.map(({ label, value }) => (
@@ -129,7 +144,7 @@ export function AboutCard() {
           </dl>
         ) : (
           <p role="status" className="px-4 py-4 text-xs text-muted-foreground">
-            {failed ? '无法读取应用信息' : '正在读取应用信息…'}
+            {failed ? t('settings.about.readFailed') : t('settings.about.reading')}
           </p>
         )}
       </SettingGroup>

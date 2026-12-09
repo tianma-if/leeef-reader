@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useI18n } from '../i18n'
 import { READING_FONTS, resolveFont } from './fonts'
 import { mountReadingFont } from './fontLoader'
 
@@ -12,6 +13,7 @@ type Props = {
 }
 
 export function FontPicker({ value, fontWeight = 500, onChange, className }: Props) {
+  useI18n()
   const current = resolveFont(value).id
 
   useEffect(() => {

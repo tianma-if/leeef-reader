@@ -1,4 +1,5 @@
 import { strToU8, zipSync } from 'fflate'
+import { t } from '../i18n'
 
 const CHAPTER_RE =
   /^(第[零〇一二三四五六七八九十百千万0-9]+[章节回部卷]|Chapter\s+\d+)(.*)$/u
@@ -102,7 +103,7 @@ const chapterXhtml = (title: string, paragraphs: string[]) => `<?xml version="1.
 `
 
 export const txtToEpub = (bytes: Uint8Array, filename: string) => {
-  const title = filename.replace(/\.[^.]+$/, '') || '未命名'
+  const title = filename.replace(/\.[^.]+$/, '') || t('common.untitled')
   const chapters = splitChapters(decodeText(bytes), title)
   const manifestItems = chapters
     .map(

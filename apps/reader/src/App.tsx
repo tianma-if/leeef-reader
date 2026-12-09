@@ -19,6 +19,8 @@ import { StatsScreen } from './stats/StatsScreen'
 import { hasAiCredentials } from './ai/provider'
 import { UpdateCoordinator } from './update/UpdateCoordinator'
 import { AppThemeCoordinator } from './lib/appTheme'
+import { I18nCoordinator, useI18n } from './i18n'
+import { isPeerUploadPendingMessage } from './i18n/backendMessages'
 import { useAndroidBackHandler, useAndroidOverlayBackSupport } from './lib/androidBack'
 import {
   fetchSettings,
@@ -52,6 +54,7 @@ function AndroidBackBoundary({
 
 function App() {
   useAndroidOverlayBackSupport()
+  const { t } = useI18n()
   const [view, setView] = useState<View>('library')
   const [libraryShelfId, setLibraryShelfId] = useState<string | null>(null)
   const [aiMounted, setAiMounted] = useState(false)
@@ -106,7 +109,7 @@ function App() {
     if (!book.isAvailableLocally) {
       if (openingBookRef.current === book.id) return
       openingBookRef.current = book.id
-      const toastId = toast.loading(`正在下载《${book.title}》…`)
+      const toastId = toast.loading(t('app.downloadingBook', { title: book.title }))
       void api
         .syncDownloadBook(book.id)
         .then((downloaded) => {
@@ -119,7 +122,7 @@ function App() {
         .catch((cause) => {
           toast.dismiss(toastId)
           const message = String(cause)
-          if (message.includes('仍在从其他设备上传')) toast.info(message)
+          if (isPeerUploadPendingMessage(message)) toast.info(message)
           else toast.error(message)
         })
         .finally(() => {
@@ -254,6 +257,7 @@ function App() {
 
   return (
     <>
+      <I18nCoordinator />
       <AppThemeCoordinator />
       <UpdateCoordinator />
       {preview ? (
@@ -272,10 +276,10 @@ function App() {
           initialExcerptNav={openExcerptNav}
           backLabel={
             view === 'notes'
-              ? '书摘'
+              ? t('app.backToNotes')
               : view === 'stats'
-                ? '统计'
-                : '书架'
+                ? t('app.backToStats')
+                : t('app.backToLibrary')
           }
           onClose={closeReader}
         />
@@ -327,6 +331,10 @@ function App() {
             {view === 'stats' ? (
               <StatsScreen
                 onBack={() => setView('library')}
+                onOpenNotes={() => {
+                  setNotesBookId(undefined)
+                  setView('notes')
+                }}
                 onOpenBook={(id) => {
                   const book = books.find((item) => item.id === id)
                   if (book) openBook(book)

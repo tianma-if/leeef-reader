@@ -5,6 +5,7 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import type { Excerpt, ExcerptChapter } from '../api'
+import { useI18n } from '../i18n'
 import { DEFAULT_HIGHLIGHT_COLOR, HIGHLIGHT_COLORS } from '../lib/highlights'
 
 export { DEFAULT_HIGHLIGHT_COLOR }
@@ -195,6 +196,7 @@ export function SelectionPopup({
   onSearch,
   onAiExplain,
 }: Props) {
+  const { t } = useI18n()
   const popupRef = useRef<HTMLDivElement>(null)
   const [sheet, setSheet] = useState<HTMLDivElement | null>(null)
   const [draft, setDraft] = useState<string | null>(null)
@@ -296,8 +298,8 @@ export function SelectionPopup({
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         className="min-h-[clamp(3rem,18dvh,8rem)] resize-none [field-sizing:fixed]"
-        aria-label="批注内容"
-        placeholder="写下你的想法…"
+        aria-label={t('reader.selection.noteContentAria')}
+        placeholder={t('reader.selection.notePlaceholder')}
         autoFocus
         onKeyDown={(event) => {
           if (event.key === 'Escape' && !mobile && !event.nativeEvent.isComposing) {
@@ -307,9 +309,9 @@ export function SelectionPopup({
         }}
       />
       <div className="flex shrink-0 justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={onDismiss} disabled={saving}>取消</Button>
+        <Button type="button" variant="ghost" onClick={onDismiss} disabled={saving}>{t('common.cancel')}</Button>
         <Button type="submit" disabled={saving}>
-          {draft.trim() ? '保存批注' : '仅存书摘'}
+          {draft.trim() ? t('reader.selection.saveNote') : t('reader.selection.saveHighlightOnly')}
         </Button>
       </div>
     </form>
@@ -319,7 +321,7 @@ export function SelectionPopup({
     return (
       <Sheet open onOpenChange={(open) => { if (!open && !saving) onDismiss() }}>
         <SheetContent ref={setSheet} side="bottom" showCloseButton={false} className="reader-note-sheet gap-3 rounded-t-2xl p-4" aria-describedby={undefined}>
-          <SheetTitle>{excerpt?.note ? '编辑批注' : '写批注'}</SheetTitle>
+          <SheetTitle>{excerpt?.note ? t('reader.selection.editNoteTitle') : t('reader.selection.writeNoteTitle')}</SheetTitle>
           {editor}
         </SheetContent>
       </Sheet>
@@ -333,7 +335,7 @@ export function SelectionPopup({
         'fixed z-30 grid gap-1.5 rounded-2xl border border-white/65 bg-popover/82 p-2 text-popover-foreground shadow-[0_18px_48px_-12px_rgba(20,24,36,0.28),0_2px_8px_-2px_rgba(20,24,36,0.08),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/12 dark:bg-popover/80 dark:shadow-[0_20px_52px_-12px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.1)]',
         SHOW_NOTE_ACTION ? 'w-[min(19rem,calc(100vw-1rem))]' : 'w-[min(16rem,calc(100vw-1rem))]',
       )}
-      aria-label={editor ? '书摘批注' : '选中文字操作'}
+      aria-label={editor ? t('reader.selection.excerptNoteAria') : t('reader.selection.actionsAria')}
       onMouseDown={(event) => {
         if ((event.target as Element).closest('button')) event.preventDefault()
       }}
@@ -343,17 +345,20 @@ export function SelectionPopup({
           <div
             className="flex items-center justify-evenly border-b border-border/50 px-1 pb-1.5"
             role="group"
-            aria-label={excerpt ? '修改书摘颜色' : '选择颜色并保存书摘'}
+            aria-label={excerpt ? t('reader.selection.changeColorGroupAria') : t('reader.selection.pickColorGroupAria')}
           >
             {HIGHLIGHT_COLORS.map(({ id, label }) => {
               const pressed = excerpt?.color === id
+              const actionTitle = excerpt
+                ? t('reader.selection.changeToColor', { color: label })
+                : t('reader.selection.saveAsColor', { color: label })
               return (
                 <button
                   key={id}
                   type="button"
-                  aria-label={excerpt ? `改成${label}高亮` : `存为${label}书摘`}
+                  aria-label={actionTitle}
                   aria-pressed={pressed}
-                  title={excerpt ? `改成${label}高亮` : `存为${label}书摘`}
+                  title={actionTitle}
                   className="grid size-8 cursor-pointer place-items-center rounded-full transition-colors hover:bg-muted/80 disabled:opacity-50"
                   disabled={saving}
                   onClick={() => void run(() => onColor(id))}
@@ -383,11 +388,11 @@ export function SelectionPopup({
                 className="h-auto flex-col gap-1 rounded-xl px-1 py-1.5 text-[11px] font-normal whitespace-nowrap text-destructive hover:bg-destructive/10 hover:text-destructive"
                 disabled={saving}
                 onClick={() => void run(onRemove)}
-                aria-label="移除书摘"
-                title="移除书摘"
+                aria-label={t('reader.selection.removeExcerptAria')}
+                title={t('reader.selection.removeExcerptAria')}
               >
                 <Trash2 className="size-3.5" />
-                <span>移除</span>
+                <span className="max-w-full truncate">{t('reader.selection.remove')}</span>
               </Button>
             ) : (
               <Button
@@ -399,7 +404,7 @@ export function SelectionPopup({
                 onClick={() => void saveAndDismiss(() => onColor(defaultColor))}
               >
                 <Highlighter className="size-3.5" />
-                <span>存书摘</span>
+                <span className="max-w-full truncate">{t('reader.selection.saveExcerpt')}</span>
               </Button>
             )}
             {SHOW_NOTE_ACTION ? (
@@ -412,7 +417,7 @@ export function SelectionPopup({
                 disabled={saving}
               >
                 <MessageSquarePlus className="size-3.5" />
-                <span>{excerpt?.note ? '编辑' : '批注'}</span>
+                <span className="max-w-full truncate">{excerpt?.note ? t('common.edit') : t('reader.selection.note')}</span>
               </Button>
             ) : null}
             <Button
@@ -422,11 +427,11 @@ export function SelectionPopup({
               className="h-auto flex-col gap-1 rounded-xl px-1 py-1.5 text-[11px] font-normal whitespace-nowrap text-foreground/85 hover:bg-muted/80"
               onClick={onCopy}
               disabled={saving}
-              aria-label="复制文字"
-              title="复制文字"
+              aria-label={t('reader.selection.copyTextAria')}
+              title={t('reader.selection.copyTextAria')}
             >
               <Copy className="size-3.5" />
-              <span>复制</span>
+              <span className="max-w-full truncate">{t('common.copy')}</span>
             </Button>
             <Button
               type="button"
@@ -435,11 +440,11 @@ export function SelectionPopup({
               className="h-auto flex-col gap-1 rounded-xl px-1 py-1.5 text-[11px] font-normal whitespace-nowrap text-foreground/85 hover:bg-muted/80"
               onClick={onSearch}
               disabled={saving}
-              aria-label="在书中搜索"
-              title="在书中搜索"
+              aria-label={t('reader.selection.searchInBookAria')}
+              title={t('reader.selection.searchInBookAria')}
             >
               <Search className="size-3.5" />
-              <span>搜索</span>
+              <span className="max-w-full truncate">{t('common.search')}</span>
             </Button>
             <Button
               type="button"
@@ -448,11 +453,11 @@ export function SelectionPopup({
               className="h-auto flex-col gap-1 rounded-xl px-1 py-1.5 text-[11px] font-normal whitespace-nowrap text-primary hover:bg-primary/10 hover:text-primary"
               onClick={onAiExplain}
               disabled={saving}
-              aria-label="AI 解释"
-              title="AI 解释"
+              aria-label={t('reader.selection.aiExplainAria')}
+              title={t('reader.selection.aiExplainAria')}
             >
               <Bot className="size-3.5" />
-              <span>AI</span>
+              <span className="max-w-full truncate">{t('reader.selection.aiShort')}</span>
             </Button>
           </div>
         </>

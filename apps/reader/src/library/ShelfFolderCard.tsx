@@ -8,6 +8,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import type { Shelf } from '../api'
+import { useI18n } from '../i18n'
 import { Button } from '@/components/ui/button'
 import {
   ContextMenu,
@@ -71,6 +72,7 @@ function ShelfMenuItems({
   onMove,
   onDelete,
 }: Omit<ShelfFolderActions, 'desktop' | 'disabled'> & { primitives: FolderMenuPrimitives }) {
+  const { t } = useI18n()
   return (
     <>
       <M.Label className="max-w-52 truncate px-2 py-1.5 text-xs font-medium text-muted-foreground">
@@ -80,16 +82,16 @@ function ShelfMenuItems({
       <M.Group>
         <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onOpen(folder.shelf)}>
           <FolderOpen className="size-4 text-muted-foreground" />
-          <span>打开目录</span>
+          <span>{t('library.folderMenu.open')}</span>
         </M.Item>
         <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onRename(folder.shelf)}>
           <Pencil className="size-4 text-muted-foreground" />
-          <span>重命名目录…</span>
+          <span>{t('library.folderMenu.rename')}</span>
         </M.Item>
         {onMove ? (
           <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onMove(folder.shelf)}>
             <FolderInput className="size-4 text-muted-foreground" />
-            <span>移动到目录…</span>
+            <span>{t('library.folderMenu.moveTo')}</span>
           </M.Item>
         ) : null}
       </M.Group>
@@ -101,7 +103,7 @@ function ShelfMenuItems({
           onSelect={() => onDelete(folder.shelf, folder.directBooks.length, folder.childFolderCount)}
         >
           <Trash2 className="size-4" />
-          <span>解散目录…</span>
+          <span>{t('library.folderMenu.dissolve')}</span>
         </M.Item>
       </M.Group>
     </>
@@ -117,13 +119,16 @@ function FolderThumbnailGrid({
   compact?: boolean
   desktop?: boolean
 }) {
+  const { t } = useI18n()
   if (folder.previewBooks.length === 0) {
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-muted-foreground/65">
         <Folder className={compact ? 'size-5 stroke-[1.6]' : 'size-10 stroke-[1.35]'} />
         {!compact ? (
           <span className="text-xs font-medium">
-            {folder.childFolderCount > 0 ? `${folder.childFolderCount} 个子目录` : '空目录'}
+            {folder.childFolderCount > 0
+              ? t('library.folderCard.subfoldersCount', { count: folder.childFolderCount })
+              : t('library.folderCard.empty')}
           </span>
         ) : null}
       </div>
@@ -172,20 +177,21 @@ export function ShelfFolderGridCard({
   onMove,
   onDelete,
 }: ShelfFolderActions) {
+  const { t } = useI18n()
   const count = folder.books.length
   const subCount = folder.childFolderCount
   const summaryLabel =
     subCount > 0 && count > 0
-      ? `${subCount} 个子目录 · ${count} 本`
+      ? t('library.folderCard.subfoldersAndBooksShort', { subCount, count })
       : subCount > 0
-        ? `${subCount} 个子目录`
-        : `${count} 本`
+        ? t('library.folderCard.subfoldersCount', { count: subCount })
+        : t('library.folderCard.booksShort', { count })
   const card = (
     <li
       className={`group relative [contain:layout_style] ${isDragging ? 'transition-transform duration-150' : ''} ${
         disabled ? 'opacity-55' : ''
       } ${isDropTarget ? 'z-20 scale-[1.04]' : ''}`}
-      title={`${folder.shelf.name}（${summaryLabel}）`}
+      title={`${folder.shelf.name} (${summaryLabel})`}
     >
       <div
         data-drop-shelf-id={folder.shelf.id}
@@ -200,7 +206,7 @@ export function ShelfFolderGridCard({
           type="button"
           disabled={disabled}
           className="block w-full cursor-pointer text-left disabled:cursor-default group-data-[scrolling=true]/library:cursor-default"
-          aria-label={`打开目录「${folder.shelf.name}」，${summaryLabel}`}
+          aria-label={t('library.folderCard.openAria', { name: folder.shelf.name, summary: summaryLabel })}
           onClick={() => onOpen(folder.shelf)}
         >
           <div className="aspect-[2/3]">
@@ -215,7 +221,7 @@ export function ShelfFolderGridCard({
                 <FolderOpen className="size-5" />
               </span>
               <span className="rounded-full bg-background/90 px-2 py-0.5 text-[11px] font-medium text-foreground shadow-xs">
-                松开移入
+                {t('library.folderCard.dropToMove')}
               </span>
             </div>
           ) : null}
@@ -231,8 +237,8 @@ export function ShelfFolderGridCard({
                     ? 'opacity-0 group-data-[scrolling=false]/library:group-hover:opacity-100 focus-visible:opacity-100'
                     : 'opacity-85'
                 }`}
-                aria-label={`目录「${folder.shelf.name}」更多操作`}
-                title="目录操作"
+                aria-label={t('library.folderMenu.moreActionsFor', { name: folder.shelf.name })}
+                title={t('library.folderMenu.actionsTitle')}
                 onClick={(event) => event.stopPropagation()}
               >
                 <MoreVertical className="size-3.5" />
@@ -301,16 +307,17 @@ export function ShelfFolderListRow({
   onMove,
   onDelete,
 }: ShelfFolderActions) {
+  const { t } = useI18n()
   const count = folder.books.length
   const subCount = folder.childFolderCount
   const listSummary =
     subCount > 0 && count > 0
-      ? `${subCount} 个子目录 · ${count} 本书`
+      ? t('library.folderCard.subfoldersAndBooksLong', { subCount, count })
       : subCount > 0
-        ? `${subCount} 个子目录`
+        ? t('library.folderCard.subfoldersCount', { count: subCount })
         : count > 0
-          ? `${count} 本书`
-          : '空目录'
+          ? t('library.folderCard.booksLong', { count })
+          : t('library.folderCard.empty')
   const row = (
     <div
       role="button"
@@ -361,8 +368,8 @@ export function ShelfFolderListRow({
                 variant="ghost"
                 size="icon-xs"
                 className="group-data-[scrolling=true]/library:cursor-default group-data-[scrolling=true]/library:transition-none group-data-[scrolling=true]/library:hover:bg-transparent dark:group-data-[scrolling=true]/library:hover:bg-transparent"
-                aria-label={`目录「${folder.shelf.name}」更多操作`}
-                title="目录操作"
+                aria-label={t('library.folderMenu.moreActionsFor', { name: folder.shelf.name })}
+                title={t('library.folderMenu.actionsTitle')}
                 onClick={(event) => event.stopPropagation()}
               >
                 <MoreVertical className="size-4 text-muted-foreground" />

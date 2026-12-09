@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { MonitorSmartphone } from 'lucide-react'
 import type { PairedDevice } from '../api'
 import { cn } from '@/lib/utils'
+import { t, useI18n } from '../i18n'
 
 export type DevicePlatform = 'macos' | 'ios' | 'android' | 'windows' | 'linux' | 'unknown'
 export type DeviceIconKind =
@@ -102,7 +103,7 @@ export function resolveDeviceVisual(
     return {
       platform,
       kind: isTablet ? 'android-tablet' : 'android-phone',
-      label: isTablet ? 'Android 平板' : 'Android 手机',
+      label: isTablet ? t('settings.device.androidTablet') : t('settings.device.androidPhone'),
     }
   }
 
@@ -118,7 +119,7 @@ export function resolveDeviceVisual(
       return {
         platform,
         kind: 'mac-mini',
-        label: MAC_DESKTOP_BOX_PATTERN.test(combined) ? 'Mac 电脑' : 'Mac mini',
+        label: MAC_DESKTOP_BOX_PATTERN.test(combined) ? t('settings.device.macDesktop') : 'Mac mini',
       }
     }
     return { platform, kind: 'macbook', label: 'MacBook' }
@@ -129,7 +130,7 @@ export function resolveDeviceVisual(
     return {
       platform,
       kind: laptop ? 'windows-laptop' : 'windows-desktop',
-      label: laptop ? 'Windows 笔记本' : 'Windows 电脑',
+      label: laptop ? t('settings.device.windowsLaptop') : t('settings.device.windowsDesktop'),
     }
   }
 
@@ -138,14 +139,14 @@ export function resolveDeviceVisual(
     return {
       platform,
       kind: laptop ? 'linux-laptop' : 'linux-desktop',
-      label: laptop ? 'Linux 笔记本' : 'Linux 电脑',
+      label: laptop ? t('settings.device.linuxLaptop') : t('settings.device.linuxDesktop'),
     }
   }
 
   return {
     platform: 'unknown',
     kind: 'unknown',
-    label: '已配对设备',
+    label: t('settings.device.pairedFallback'),
   }
 }
 
@@ -497,6 +498,7 @@ export function DeviceIcon({
   device: Pick<PairedDevice, 'platform' | 'model' | 'name'>
   className?: string
 }) {
+  useI18n()
   const visual = resolveDeviceVisual(device)
 
   if (visual.kind === 'unknown') {

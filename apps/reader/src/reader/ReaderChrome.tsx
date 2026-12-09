@@ -3,6 +3,7 @@ import { Bookmark, ChevronLeft, NotebookPen } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { isMacOS } from '../api'
+import { t, useI18n } from '../i18n'
 import { resolvePageMargin } from './bookStyles'
 import type { BookmarkPull } from './readerTouch'
 
@@ -31,12 +32,12 @@ export function resolveBookmarkPullLabel(bookmarked: boolean, pull: BookmarkPull
 } {
   if (pull === 'ready') {
     return bookmarked
-      ? { label: '松手取消书签', filled: false, ready: true }
-      : { label: '松手添加书签', filled: true, ready: true }
+      ? { label: t('reader.bookmarkPull.releaseRemove'), filled: false, ready: true }
+      : { label: t('reader.bookmarkPull.releaseAdd'), filled: true, ready: true }
   }
   return bookmarked
-    ? { label: '下拉取消书签', filled: true, ready: false }
-    : { label: '下拉添加书签', filled: false, ready: false }
+    ? { label: t('reader.bookmarkPull.pullRemove'), filled: true, ready: false }
+    : { label: t('reader.bookmarkPull.pullAdd'), filled: false, ready: false }
 }
 
 export const ReaderBookmarkPullTray = memo(function ReaderBookmarkPullTray({
@@ -48,8 +49,11 @@ export const ReaderBookmarkPullTray = memo(function ReaderBookmarkPullTray({
   bookmarked: boolean
   bookmarkPull: BookmarkPull | null
 }) {
+  const { t: translate } = useI18n()
   const lastDisplayRef = useRef<{ label: string; filled: boolean; ready: boolean }>({
-    label: bookmarked ? '下拉取消书签' : '下拉添加书签',
+    label: bookmarked
+      ? translate('reader.bookmarkPull.pullRemove')
+      : translate('reader.bookmarkPull.pullAdd'),
     filled: bookmarked,
     ready: false,
   })
@@ -207,6 +211,7 @@ const ReaderHeaderBar = memo(function ReaderHeaderBar({
   onKeepVisible: () => void
   onRequestHide: () => void
 }) {
+  const { t: translate } = useI18n()
   return (
     <header
       data-tauri-drag-region={macDesktop ? '' : undefined}
@@ -223,13 +228,13 @@ const ReaderHeaderBar = memo(function ReaderHeaderBar({
         type="button"
         variant="ghost"
         size="sm"
-        aria-label={preview ? '退出回看' : backLabel}
-        title={preview ? '退出回看' : backLabel}
+        aria-label={preview ? translate('reader.chrome.exitPreview') : backLabel}
+        title={preview ? translate('reader.chrome.exitPreview') : backLabel}
         className="rounded-full text-current hover:bg-current/10 hover:text-current max-[260px]:px-1.5"
         onClick={onBack}
       >
         <ChevronLeft />
-        <span className="max-[260px]:hidden">{preview ? '退出回看' : backLabel}</span>
+        <span className="max-[260px]:hidden">{preview ? translate('reader.chrome.exitPreview') : backLabel}</span>
       </Button>
       <strong
         data-tauri-drag-region={macDesktop ? '' : undefined}
@@ -243,8 +248,8 @@ const ReaderHeaderBar = memo(function ReaderHeaderBar({
           variant="ghost"
           size="icon-sm"
           className="rounded-full text-current hover:bg-current/10 hover:text-current"
-          aria-label="书摘"
-          title="书摘"
+          aria-label={translate('reader.chrome.excerpts')}
+          title={translate('reader.chrome.excerpts')}
           aria-haspopup="dialog"
           onClick={onOpenExcerpts}
         >
@@ -256,7 +261,7 @@ const ReaderHeaderBar = memo(function ReaderHeaderBar({
           size="icon-sm"
           className="rounded-full text-current hover:bg-current/10 hover:text-current"
           disabled={!canBookmark}
-          aria-label={bookmarked ? '取消书签' : '添加书签'}
+          aria-label={bookmarked ? translate('reader.chrome.removeBookmark') : translate('reader.chrome.addBookmark')}
           onClick={onToggleBookmark}
         >
           <Bookmark className={bookmarked ? 'fill-highlight-gold text-highlight-gold' : undefined} />
@@ -286,7 +291,7 @@ export const ReaderChrome = memo(function ReaderChrome({
   title,
   visible,
   preview,
-  backLabel = '书架',
+  backLabel,
   bookmarked,
   canBookmark,
   mobile,
@@ -299,6 +304,8 @@ export const ReaderChrome = memo(function ReaderChrome({
   onKeepVisible,
   onRequestHide,
 }: Props) {
+  const { t: translate } = useI18n()
+  const resolvedBackLabel = backLabel ?? translate('app.backToLibrary')
   const macDesktop = !mobile && isMacOS()
 
   return (
@@ -327,7 +334,7 @@ export const ReaderChrome = memo(function ReaderChrome({
         title={title}
         visible={visible}
         preview={preview}
-        backLabel={backLabel}
+        backLabel={resolvedBackLabel}
         bookmarked={bookmarked}
         canBookmark={canBookmark}
         mobile={mobile}

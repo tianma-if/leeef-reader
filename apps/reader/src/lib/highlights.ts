@@ -1,13 +1,15 @@
+import { t } from '../i18n'
+
 export type HighlightColor = {
   id: string
-  label: string
+  readonly label: string
 }
 
 export const HIGHLIGHT_COLORS: readonly HighlightColor[] = [
-  { id: '#c4a35a', label: '金色' },
-  { id: '#529b6f', label: '青绿' },
-  { id: '#488bc2', label: '天蓝' },
-  { id: '#c25272', label: '桃粉' },
+  { id: '#c4a35a', get label() { return t('highlight.gold') } },
+  { id: '#529b6f', get label() { return t('highlight.green') } },
+  { id: '#488bc2', get label() { return t('highlight.blue') } },
+  { id: '#c25272', get label() { return t('highlight.pink') } },
 ] as const
 
 export const DEFAULT_HIGHLIGHT_COLOR = HIGHLIGHT_COLORS[0].id

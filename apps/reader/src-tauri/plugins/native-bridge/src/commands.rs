@@ -42,15 +42,17 @@ pub(crate) async fn probe_webview_ready<R: Runtime>(
 #[command]
 pub(crate) async fn pick_books<R: Runtime>(
     app: AppHandle<R>,
+    payload: Option<crate::models::PickDialogOptions>,
 ) -> Result<Vec<crate::models::PickedFolderFile>> {
-    app.native_bridge().pick_books().await
+    app.native_bridge().pick_books(payload).await
 }
 
 #[command]
 pub(crate) async fn pick_book_folder<R: Runtime>(
     app: AppHandle<R>,
+    payload: Option<crate::models::PickDialogOptions>,
 ) -> Result<crate::models::PickedBookFolder> {
-    app.native_bridge().pick_book_folder().await
+    app.native_bridge().pick_book_folder(payload).await
 }
 
 #[command]

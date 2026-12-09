@@ -12,10 +12,13 @@ import {
   writeCachedMcpStatus,
 } from '../lib/runtimeCache'
 import { SettingGroup, SettingRow } from './SettingControls'
+import { useI18n } from '../i18n'
+import { translateBackendMessage } from '../i18n/backendMessages'
 
 const MCP_SERVER_NAME = import.meta.env.DEV ? 'leeef-reader-dev' : 'leeef-reader'
 
 export function McpSettings() {
+  const { t } = useI18n()
   const [status, setStatus] = useState<McpStatus | null>(() => readCachedMcpStatus())
   const [busy, setBusy] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -61,7 +64,11 @@ export function McpSettings() {
       writeCachedMcpStatus(next)
       setStatus(next)
     } catch (cause) {
-      toast.error(`${enable ? '无法启动' : '无法停用'} MCP 服务：${String(cause)}`)
+      toast.error(
+        enable
+          ? t('settings.mcp.startFailed', { error: String(cause) })
+          : t('settings.mcp.stopFailed', { error: String(cause) }),
+      )
     } finally {
       setBusy(false)
     }
@@ -71,25 +78,25 @@ export function McpSettings() {
     if (!config) return
     try {
       await navigator.clipboard.writeText(config)
-      toast.success('已复制 MCP 连接配置')
+      toast.success(t('settings.mcp.copiedToast'))
     } catch {
-      toast.error('复制失败，请展开连接配置后手动复制')
+      toast.error(t('settings.mcp.copyFailedToast'))
     }
   }
 
   const statusBadge = loadFailed
-    ? { variant: 'destructive' as const, text: '读取失败' }
+    ? { variant: 'destructive' as const, text: t('settings.mcp.badgeLoadFailed') }
     : status?.running
-      ? { variant: 'default' as const, text: '运行中' }
+      ? { variant: 'default' as const, text: t('settings.mcp.badgeRunning') }
       : status?.error
-        ? { variant: 'destructive' as const, text: '启动失败' }
+        ? { variant: 'destructive' as const, text: t('settings.mcp.badgeStartFailed') }
         : status
-          ? { variant: 'secondary' as const, text: '已停用' }
-          : { variant: 'secondary' as const, text: '读取中…' }
+          ? { variant: 'secondary' as const, text: t('settings.mcp.badgeStopped') }
+          : { variant: 'secondary' as const, text: t('settings.mcp.badgeLoading') }
 
   return (
     <SettingGroup
-      title="本机 MCP 服务"
+      title={t('settings.mcp.groupTitle')}
       action={
         <Badge variant={statusBadge.variant} className="text-[11px] font-normal">
           {statusBadge.text}
@@ -97,13 +104,13 @@ export function McpSettings() {
       }
     >
       <SettingRow
-        title="服务状态"
+        title={t('settings.mcp.serviceStatus')}
         icon={<Terminal />}
         description={
           status?.endpoint
             ? status.endpoint
             : loadFailed
-              ? '无法读取本机 MCP 服务状态'
+              ? t('settings.mcp.cannotReadStatus')
               : undefined
         }
       >
@@ -111,18 +118,18 @@ export function McpSettings() {
           {config && (
             <Button size="sm" disabled={busy} onClick={() => void copyConfig()}>
               <Copy className="size-3.5" />
-              复制连接配置
+              {t('settings.mcp.copyConfig')}
             </Button>
           )}
           {status && !status.running && (
             <Button size="sm" disabled={busy} onClick={() => void changeService(true)}>
               <Power className="size-3.5" />
-              {status.error ? '重试启动' : '启用 MCP'}
+              {status.error ? t('settings.mcp.retryStart') : t('settings.mcp.enableMcp')}
             </Button>
           )}
           {(status?.running || status?.error) && (
             <Button size="sm" variant="outline" disabled={busy} onClick={() => void changeService(false)}>
-              停用
+              {t('settings.mcp.stopService')}
             </Button>
           )}
         </div>
@@ -130,13 +137,15 @@ export function McpSettings() {
 
       {status?.error && (
         <div className="bg-destructive/8 px-4 py-3 text-xs text-destructive break-words" role="alert">
-          {status.error}
+          {translateBackendMessage(status.error)}
         </div>
       )}
 
       {status?.databasePath && (
         <div className="px-4 py-2.5 text-xs text-muted-foreground">
-          <span className="font-medium text-foreground/80">本地数据库：</span>
+          <span className="font-medium text-foreground/80">
+            {t('settings.mcp.localDatabaseLabel')}
+          </span>
           <code className="select-all break-all font-mono text-[11px]">{status.databasePath}</code>
         </div>
       )}
@@ -147,7 +156,7 @@ export function McpSettings() {
             <CollapsibleTrigger asChild>
               <Button variant="ghost" size="xs" className="px-1 text-muted-foreground hover:text-foreground">
                 <Terminal className="size-3.5" />
-                查看 MCP Server 连接 JSON
+                {t('settings.mcp.viewJson')}
                 <ChevronDown className={cn('size-3.5 transition-transform', configOpen && 'rotate-180')} />
               </Button>
             </CollapsibleTrigger>

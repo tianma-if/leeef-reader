@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { facesForWeight, resolveFont } from './fonts'
 
 const buffers = new Map<string, Promise<ArrayBuffer>>()
@@ -9,7 +10,7 @@ const loadBuffer = (file: string) => {
   const hit = buffers.get(file)
   if (hit) return hit
   const pending = fetch(fontUrl(file)).then(async (response) => {
-    if (!response.ok) throw new Error(`无法加载字体 ${file}`)
+    if (!response.ok) throw new Error(t('reader.error.loadFontFailed', { file }))
     return response.arrayBuffer()
   })
   buffers.set(file, pending)

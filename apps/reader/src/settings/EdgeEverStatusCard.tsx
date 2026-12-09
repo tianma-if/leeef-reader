@@ -7,10 +7,11 @@ import {
   readCachedEdgeEverStatus,
 } from '../lib/runtimeCache'
 import { SettingGroup } from './SettingControls'
-
-const attemptDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
+import { useI18n } from '../i18n'
+import { translateBackendMessage } from '../i18n/backendMessages'
 
 export function EdgeEverStatusCard() {
+  const { t, formatDateTime } = useI18n()
   const [status, setStatus] = useState<EdgeEverStatus | undefined>(
     () => readCachedEdgeEverStatus() ?? undefined,
   )
@@ -61,13 +62,18 @@ export function EdgeEverStatusCard() {
   const attempt = status?.lastAttempt
   const enabledLabel = status?.enabled
     ? status.configured
-      ? '已开启'
-      : '配置未完成'
-    : '未开启'
+      ? t('settings.edgeeverCard.enabled')
+      : t('settings.edgeeverCard.incomplete')
+    : t('settings.edgeeverCard.disabled')
+  const resolvedNotebookName = status?.notebookName
+    ? status.notebookSelected
+      ? status.notebookName
+      : translateBackendMessage(status.notebookName)
+    : t('settings.edgeeverCard.notebookNameUnavailable')
 
   return (
     <SettingGroup
-      title="EdgeEver 笔记同步"
+      title={t('settings.edgeeverCard.groupTitle')}
       action={
         status ? (
           <Badge variant={status.enabled && status.configured ? 'default' : 'secondary'} className="text-[11px] font-normal">
@@ -80,27 +86,40 @@ export function EdgeEverStatusCard() {
         {status ? (
           <dl className="divide-y divide-border/45 text-[13px]">
             <div className="flex items-center justify-between gap-3 px-4 py-3">
-              <dt className="shrink-0 text-muted-foreground">书摘同步</dt>
+              <dt className="shrink-0 text-muted-foreground">
+                {t('settings.edgeeverCard.excerptSyncLabel')}
+              </dt>
               <dd className="text-right font-normal text-foreground">{enabledLabel}</dd>
             </div>
             <div className="flex items-center justify-between gap-3 px-4 py-3">
-              <dt className="shrink-0 text-muted-foreground">目标笔记本</dt>
+              <dt className="shrink-0 text-muted-foreground">
+                {t('settings.edgeeverCard.targetNotebookLabel')}
+              </dt>
               <dd className="min-w-0 break-words text-right font-normal text-foreground">
-                {status.notebookName ?? '名称暂不可用'}
+                {resolvedNotebookName}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-3 px-4 py-3">
-              <dt className="shrink-0 text-muted-foreground">本机最近一次同步</dt>
+              <dt className="shrink-0 text-muted-foreground">
+                {t('settings.edgeeverCard.lastSyncLabel')}
+              </dt>
               <dd className="text-right">
                 <span className={attempt && !attempt.succeeded ? 'font-normal text-destructive' : 'font-normal text-foreground'}>
-                  {attempt ? (attempt.succeeded ? '成功' : '失败') : '暂无同步记录'}
+                  {attempt
+                    ? attempt.succeeded
+                      ? t('settings.edgeeverCard.syncSuccess')
+                      : t('settings.edgeeverCard.syncFailed')
+                    : t('settings.edgeeverCard.noSyncRecord')}
                 </span>
                 {attempt && (
                   <time
                     className="block text-xs text-muted-foreground"
                     dateTime={new Date(attempt.finishedAt).toISOString()}
                   >
-                    {attemptDate.format(attempt.finishedAt)}
+                    {formatDateTime(attempt.finishedAt, {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    })}
                   </time>
                 )}
               </dd>
@@ -108,7 +127,9 @@ export function EdgeEverStatusCard() {
           </dl>
         ) : (
           <p className="px-4 py-3.5 text-xs text-muted-foreground">
-            {unavailable ? '暂时无法读取同步状态' : '正在读取同步状态…'}
+            {unavailable
+              ? t('settings.edgeeverCard.statusUnavailable')
+              : t('settings.edgeeverCard.statusLoading')}
           </p>
         )}
       </div>

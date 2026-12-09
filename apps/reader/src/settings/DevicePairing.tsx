@@ -24,6 +24,8 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { PasswordInput } from './SettingControls'
+import { useI18n } from '../i18n'
+import { translateBackendMessage } from '../i18n/backendMessages'
 
 type JoinAction =
   | { kind: 'peer'; peer: PairingPeer }
@@ -33,6 +35,7 @@ type JoinAction =
 type Operation = JoinAction['kind'] | 'host' | 'decision' | 'export'
 
 function PairingQr({ qr }: { qr: NonNullable<PairingOffer['qr']> }) {
+  const { t } = useI18n()
   const canvas = useRef<HTMLCanvasElement>(null)
   const margin = 4
   const scale = 4
@@ -60,7 +63,7 @@ function PairingQr({ qr }: { qr: NonNullable<PairingOffer['qr']> }) {
       height={size}
       className="mx-auto block h-auto w-52 max-w-full rounded-lg border bg-white p-1.5 shadow-xs [image-rendering:pixelated]"
       role="img"
-      aria-label="配对二维码"
+      aria-label={t('settings.pairing.qrAria')}
     />
   )
 }
@@ -71,7 +74,7 @@ export function DevicePairing({
   onImported,
   triggerVariant = 'outline',
   triggerSize = 'sm',
-  triggerLabel = '配对新设备',
+  triggerLabel,
 }: {
   status: SettingsSyncStatus | null
   onStatus: (status: SettingsSyncStatus) => void
@@ -80,6 +83,8 @@ export function DevicePairing({
   triggerSize?: 'default' | 'sm'
   triggerLabel?: string
 }) {
+  const { t } = useI18n()
+  const resolvedTriggerLabel = triggerLabel ?? t('settings.pairing.triggerDefault')
   const mobile = isMobile()
   const [open, setOpen] = useState(false)
   const [peers, setPeers] = useState<PairingPeer[]>([])
@@ -142,10 +147,10 @@ export function DevicePairing({
         if (!current.active) {
           setOffer(null)
           if (current.completed) {
-            toast.success('设备配对成功')
+            toast.success(t('settings.pairing.pairedToast'))
             void api.settingsSyncStatus().then(onStatus).catch(() => undefined)
           } else {
-            setError('配对邀请已结束，可以重新开始。')
+            setError(t('settings.pairing.inviteEnded'))
           }
           return
         }
@@ -165,7 +170,9 @@ export function DevicePairing({
   const finishJoin = (latest: SettingsSyncStatus, imported: boolean) => {
     onStatus(latest)
     onImported()
-    toast.success(imported ? '配置已导入' : '设备配对成功')
+    toast.success(
+      imported ? t('settings.pairing.configImportedToast') : t('settings.pairing.pairedToast'),
+    )
   }
 
   const execute = async (action: JoinAction, replaceExisting: boolean) => {
@@ -254,7 +261,7 @@ export function DevicePairing({
       void api.settingsSyncStatus().then(onStatus).catch(() => undefined)
       const name = `leeef-recovery-${new Date().toISOString().slice(0, 10)}.leeef-recovery`
       const result = await api.saveTextFile(name, content)
-      if (result.saved) toast.success('配置文件已导出')
+      if (result.saved) toast.success(t('settings.pairing.configExportedToast'))
     } catch (cause) {
       setError(String(cause))
     } finally {
@@ -289,34 +296,34 @@ export function DevicePairing({
       <DialogTrigger asChild>
         <Button variant={triggerVariant} size={triggerSize}>
           <Link2 className="size-3.5" />
-          {triggerLabel}
+          {resolvedTriggerLabel}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[86dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>设备配对</DialogTitle>
+          <DialogTitle>{t('settings.pairing.dialogTitle')}</DialogTitle>
           <DialogDescription>
             {mobile
-              ? '在电脑的设置页点击「配对新设备」，然后选择该电脑或扫描二维码。'
-              : '在手机的设置页点击「配对新设备」，然后选择这台电脑或扫描二维码。'}
+              ? t('settings.pairing.dialogDescMobile')
+              : t('settings.pairing.dialogDescDesktop')}
           </DialogDescription>
         </DialogHeader>
 
         {!mobile && !offer && busy !== 'host' && (
           <Button onClick={() => void beginHosting()} disabled={!!busy}>
             <Monitor className="size-4" />
-            重新开始配对
+            {t('settings.pairing.restartPairing')}
           </Button>
         )}
 
         {busy === 'host' ? (
           <p className="py-4 text-center text-sm text-muted-foreground" role="status">
-            正在开启配对…
+            {t('settings.pairing.startingPairing')}
           </p>
         ) : offer ? (
           <section className="grid gap-3 rounded-xl border border-border/80 bg-muted/20 p-4">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-medium">等待另一台设备配对</h3>
+              <h3 className="text-sm font-medium">{t('settings.pairing.waitingOtherDevice')}</h3>
               <Button
                 size="sm"
                 variant="outline"
@@ -326,23 +333,25 @@ export function DevicePairing({
                   setOffer(null)
                 }}
               >
-                停止配对
+                {t('settings.pairing.stopPairing')}
               </Button>
             </div>
             {pending && (
               <div className="grid gap-2.5 rounded-lg border border-primary/25 bg-primary/5 p-3">
                 <p className="text-sm break-words">
-                  {pending.deviceName} 请求加入。请核对两台设备上的确认码：
+                  {t('settings.pairing.joinRequestPrompt', {
+                    device: translateBackendMessage(pending.deviceName),
+                  })}
                 </p>
                 <strong className="font-mono text-lg tracking-wider text-foreground">
                   {pending.verification}
                 </strong>
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" onClick={() => void confirmNearby(true)} disabled={!!busy}>
-                    一致，允许加入
+                    {t('settings.pairing.approveJoin')}
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => void confirmNearby(false)} disabled={!!busy}>
-                    拒绝
+                    {t('settings.pairing.rejectJoin')}
                   </Button>
                 </div>
               </div>
@@ -351,18 +360,20 @@ export function DevicePairing({
               <PairingQr qr={offer.qr} />
             ) : (
               <p className="text-center text-xs text-muted-foreground">
-                连接 Wi-Fi 或网线后可生成直连二维码。
+                {t('settings.pairing.connectLanForQr')}
               </p>
             )}
             <div className="flex flex-wrap items-center justify-center gap-2 rounded-lg bg-background/80 px-3 py-2 text-sm">
-              <span className="text-xs text-muted-foreground">配对码</span>
+              <span className="text-xs text-muted-foreground">
+                {t('settings.pairing.pairingCodeLabel')}
+              </span>
               <strong className="select-all font-mono tracking-wider">{offer.code}</strong>
             </div>
           </section>
         ) : (
           <section className="grid gap-2">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-medium">附近等待配对的设备</h3>
+              <h3 className="text-sm font-medium">{t('settings.pairing.nearbyWaitingDevices')}</h3>
               <Button
                 size="sm"
                 variant="ghost"
@@ -372,7 +383,7 @@ export function DevicePairing({
                   setRefresh((v) => v + 1)
                 }}
               >
-                刷新
+                {t('common.refresh')}
               </Button>
             </div>
             {peers.map((peer) => (
@@ -384,18 +395,22 @@ export function DevicePairing({
                 onClick={() => requestJoin({ kind: 'peer', peer })}
               >
                 <Monitor className="size-4 shrink-0" />
-                {peer.name}
+                {translateBackendMessage(peer.name)}
               </Button>
             ))}
             {!peers.length && (
               <p className="rounded-lg border border-dashed px-3 py-4 text-center text-xs text-muted-foreground" role="status">
-                {searching ? '正在查找附近设备…' : searchError || '暂未找到正在等待配对的设备。'}
+                {searching
+                  ? t('settings.pairing.searchingNearby')
+                  : searchError || t('settings.pairing.noNearbyDevices')}
               </p>
             )}
             {busy === 'peer' && (
               <div className="grid gap-2 rounded-lg border p-3">
                 <p className="text-sm" role="status">
-                  {verification ? '请在电脑上核对这组确认码并允许加入。' : '正在连接配对设备…'}
+                  {verification
+                    ? t('settings.pairing.verifyOnHostPrompt')
+                    : t('settings.pairing.connectingPeer')}
                 </p>
                 {verification && <strong className="font-mono text-lg tracking-wider">{verification}</strong>}
                 <Button
@@ -404,7 +419,7 @@ export function DevicePairing({
                   className="w-fit"
                   onClick={() => void api.pairingCancelJoin().catch((cause) => setError(String(cause)))}
                 >
-                  取消连接
+                  {t('settings.pairing.cancelConnect')}
                 </Button>
               </div>
             )}
@@ -415,7 +430,7 @@ export function DevicePairing({
           {mobile && !offer && (
             <Button variant="outline" size="sm" disabled={!!busy} onClick={() => requestJoin({ kind: 'scan' })}>
               <ScanLine className="size-3.5" />
-              扫码直连
+              {t('settings.pairing.scanQrDirect')}
             </Button>
           )}
           <Button
@@ -426,18 +441,24 @@ export function DevicePairing({
             aria-expanded={recoveryOpen}
           >
             <FileUp className="size-3.5" />
-            {mobile ? '导入恢复包' : '加密恢复包（导入 / 导出）'}
+            {mobile
+              ? t('settings.pairing.importRecoveryBtn')
+              : t('settings.pairing.recoveryImportExportBtn')}
           </Button>
         </div>
 
         {replacement && (
           <section className="grid gap-2.5 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
             <p className="text-xs leading-relaxed">
-              本机已有同步空间。确认继续后，新配置可能替换当前同步关系。
+              {t('settings.pairing.replaceExistingWarning')}
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={() => void execute(replacement, true)}>确认继续</Button>
-              <Button size="sm" variant="outline" onClick={() => setReplacement(null)}>取消</Button>
+              <Button size="sm" onClick={() => void execute(replacement, true)}>
+                {t('settings.pairing.confirmContinue')}
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setReplacement(null)}>
+                {t('common.cancel')}
+              </Button>
             </div>
           </section>
         )}
@@ -447,16 +468,16 @@ export function DevicePairing({
         {recoveryOpen && (
           <section className="grid gap-3 rounded-xl border border-border/80 bg-muted/20 p-3.5">
             <div>
-              <h3 className="text-sm font-medium">同步配置恢复包</h3>
+              <h3 className="text-sm font-medium">{t('settings.pairing.recoveryTitle')}</h3>
               <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                选择另一台设备导出的 .leeef-recovery 文件并输入导出密码，无需局域网连接。
+                {t('settings.pairing.recoveryDesc')}
               </p>
             </div>
             <Input
               ref={fileInput}
               type="file"
               className="hidden"
-              aria-label="配置恢复包文件"
+              aria-label={t('settings.pairing.recoveryFileAria')}
               onChange={(event) => {
                 const file = event.currentTarget.files?.[0]
                 event.currentTarget.value = ''
@@ -473,13 +494,13 @@ export function DevicePairing({
             />
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" disabled={!!busy} onClick={() => fileInput.current?.click()}>
-                选择本地文件
+                {t('settings.pairing.chooseLocalFile')}
               </Button>
               {filename && <span className="truncate text-xs text-muted-foreground">{filename}</span>}
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="pairing-recovery-password" className="text-xs">
-                恢复密码（至少 12 位）
+                {t('settings.pairing.recoveryPasswordLabel')}
               </Label>
               <PasswordInput
                 id="pairing-recovery-password"
@@ -495,7 +516,9 @@ export function DevicePairing({
                 disabled={!!busy || !packageText.trim() || password.length < 12}
                 onClick={() => requestJoin({ kind: 'import' })}
               >
-                {busy === 'import' ? '正在导入…' : '导入配置'}
+                {busy === 'import'
+                  ? t('settings.pairing.importing')
+                  : t('settings.pairing.importConfig')}
               </Button>
               <Button
                 size="sm"
@@ -503,7 +526,9 @@ export function DevicePairing({
                 disabled={!!busy || password.length < 12 || !(status?.paired || status?.configured)}
                 onClick={() => void exportPackage()}
               >
-                {busy === 'export' ? '正在导出…' : '导出加密恢复包'}
+                {busy === 'export'
+                  ? t('settings.pairing.exporting')
+                  : t('settings.pairing.exportEncryptedRecovery')}
               </Button>
             </div>
 
@@ -511,13 +536,13 @@ export function DevicePairing({
               <CollapsibleTrigger asChild>
                 <Button variant="ghost" size="xs" className="px-1 text-muted-foreground">
                   <ChevronDown className={cn('size-3.5 transition-transform', cipherOpen && 'rotate-180')} />
-                  恢复包密文
+                  {t('settings.pairing.recoveryCiphertext')}
                 </Button>
               </CollapsibleTrigger>
               <CollapsibleContent className="mt-2 space-y-2">
                 <Textarea
                   className="font-mono text-xs"
-                  aria-label="恢复包密文"
+                  aria-label={t('settings.pairing.recoveryCiphertext')}
                   value={packageText}
                   onChange={(event) => {
                     setPackageText(event.target.value)
@@ -532,12 +557,12 @@ export function DevicePairing({
                   onClick={() =>
                     void navigator.clipboard
                       .writeText(packageText)
-                      .then(() => toast.success('恢复包已复制'))
+                      .then(() => toast.success(t('settings.pairing.recoveryCopiedToast')))
                       .catch((cause) => setError(String(cause)))
                   }
                 >
                   <Copy className="size-3" />
-                  复制恢复包
+                  {t('settings.pairing.copyRecoveryPackage')}
                 </Button>
               </CollapsibleContent>
             </Collapsible>
@@ -549,14 +574,14 @@ export function DevicePairing({
             <CollapsibleTrigger asChild>
               <Button variant="ghost" size="xs" className="px-1 text-muted-foreground">
                 <KeyRound className="size-3.5" />
-                手动输入 12 位配对码
+                {t('settings.pairing.enter12DigitToggle')}
                 <ChevronDown className={cn('size-3.5 transition-transform', codeOpen && 'rotate-180')} />
               </Button>
             </CollapsibleTrigger>
             <CollapsibleContent className="mt-2 flex gap-2">
               <Input
-                aria-label="12 位配对码"
-                placeholder="输入 12 位配对码"
+                aria-label={t('settings.pairing.code12Aria')}
+                placeholder={t('settings.pairing.code12Placeholder')}
                 value={code}
                 maxLength={12}
                 disabled={!!busy}
@@ -567,7 +592,7 @@ export function DevicePairing({
                 }}
               />
               <Button disabled={!!busy || code.trim().length !== 12} onClick={() => requestJoin({ kind: 'code' })}>
-                加入
+                {t('settings.pairing.joinButton')}
               </Button>
             </CollapsibleContent>
           </Collapsible>
@@ -581,7 +606,9 @@ export function DevicePairing({
             disabled={!!busy}
             onClick={() => void beginHosting()}
           >
-            {busy === 'host' ? '正在开启配对…' : '让另一台设备加入此设备'}
+            {busy === 'host'
+              ? t('settings.pairing.startingPairing')
+              : t('settings.pairing.hostFromThisDevice')}
           </Button>
         )}
       </DialogContent>

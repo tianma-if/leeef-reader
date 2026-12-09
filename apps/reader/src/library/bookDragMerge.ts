@@ -1,4 +1,5 @@
 import type { Shelf } from '../api'
+import { t } from '../i18n'
 
 export type Rect = {
   left: number
@@ -65,7 +66,10 @@ export function findBestDropTarget(
   return best
 }
 
-export function nextDefaultShelfName(shelves: readonly Shelf[], base = '新建目录'): string {
+export function nextDefaultShelfName(
+  shelves: readonly Shelf[],
+  base = t('library.newFolderDefault'),
+): string {
   const existing = new Set(shelves.map((shelf) => shelf.name.trim()))
   if (!existing.has(base)) return base
   let index = 2

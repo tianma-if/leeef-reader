@@ -24,6 +24,7 @@ import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 import type { Settings } from '../api'
+import { t, useI18n } from '../i18n'
 import {
   DARK_THEME_NAMES,
   DEFAULT_FONT_SIZE,
@@ -98,9 +99,9 @@ type SettingsDetail = 'none' | 'font' | 'spacing' | 'themes'
 const MIN_FONT_SIZE = 14
 const MAX_FONT_SIZE = 28
 
-const THEME_GROUPS: ReadonlyArray<{ label: string; names: readonly ThemeName[] }> = [
-  { label: '浅色', names: LIGHT_THEME_NAMES },
-  { label: '深色', names: DARK_THEME_NAMES },
+const THEME_GROUPS: ReadonlyArray<{ readonly label: string; names: readonly ThemeName[] }> = [
+  { get label() { return t('reader.footer.themeLightGroup') }, names: LIGHT_THEME_NAMES },
+  { get label() { return t('reader.footer.themeDarkGroup') }, names: DARK_THEME_NAMES },
 ]
 
 function SpacingPresetIcon({ id }: { id: SpacingPresetId }) {
@@ -152,18 +153,18 @@ function BrightnessControl({
     <div className="grid gap-2.5">
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="flex items-center gap-2">
-          <span className="font-medium opacity-65">亮度</span>
+          <span className="font-medium opacity-65">{t('reader.footer.brightness')}</span>
           <span className="font-mono tabular-nums opacity-75">
-            {followSystem ? '跟随系统' : `${brightness}%`}
+            {followSystem ? t('common.followSystem') : `${brightness}%`}
           </span>
         </span>
         {showFollowSystem ? (
           <label className="flex cursor-pointer items-center gap-2 select-none">
-            <span className="opacity-65">跟随系统</span>
+            <span className="opacity-65">{t('common.followSystem')}</span>
             <Switch
               size="sm"
               checked={followSystem}
-              aria-label="跟随系统亮度"
+              aria-label={t('reader.footer.followSystemBrightnessAria')}
               onCheckedChange={onFollowSystemChange}
             />
           </label>
@@ -175,7 +176,7 @@ function BrightnessControl({
             className="h-6 rounded-full px-2 text-xs text-current opacity-75 hover:bg-current/10 hover:text-current hover:opacity-100"
             onClick={() => onChange(100)}
           >
-            恢复默认
+            {t('reader.footer.resetDefault')}
           </Button>
         ) : null}
       </div>
@@ -185,7 +186,7 @@ function BrightnessControl({
           variant="ghost"
           size="icon-sm"
           className="size-7 shrink-0 rounded-full text-current opacity-70 hover:bg-current/10 hover:text-current hover:opacity-100"
-          aria-label="降低亮度"
+          aria-label={t('reader.footer.decreaseBrightness')}
           disabled={!followSystem && brightness <= min}
           onClick={stepDown}
         >
@@ -196,7 +197,7 @@ function BrightnessControl({
           min={min}
           max={100}
           step={1}
-          thumbLabel="阅读亮度"
+          thumbLabel={t('reader.footer.readingBrightness')}
           value={[brightness]}
           onValueChange={([value]) => onChange(value)}
         />
@@ -205,7 +206,7 @@ function BrightnessControl({
           variant="ghost"
           size="icon-sm"
           className="size-7 shrink-0 rounded-full text-current opacity-70 hover:bg-current/10 hover:text-current hover:opacity-100"
-          aria-label="提高亮度"
+          aria-label={t('reader.footer.increaseBrightness')}
           disabled={!followSystem && brightness >= 100}
           onClick={stepUp}
         >
@@ -224,7 +225,7 @@ function ThemeSwatches({
   onSelect: (name: ThemeName) => void
 }) {
   return (
-    <div className="grid gap-2.5" role="radiogroup" aria-label="阅读底色">
+    <div className="grid gap-2.5" role="radiogroup" aria-label={t('reader.footer.readingBackgroundAria')}>
       {THEME_GROUPS.map((group) => (
         <div key={group.label} className="grid gap-1.5">
           <span className="text-[11px] font-medium opacity-60">{group.label}</span>
@@ -278,7 +279,7 @@ function QuickThemeRow({
 }) {
   const isExtraThemeActive = !QUICK_THEME_NAMES.includes(theme)
   return (
-    <div className="flex items-center gap-2" role="radiogroup" aria-label="快捷阅读底色">
+    <div className="flex items-center gap-2" role="radiogroup" aria-label={t('reader.footer.quickBackgroundAria')}>
       <div className="grid flex-1 grid-cols-5 gap-2">
         {QUICK_THEME_NAMES.map((name) => {
           const swatch = THEMES[name]
@@ -316,7 +317,7 @@ function QuickThemeRow({
         )}
         onClick={onToggleMore}
       >
-        <span>更多底色</span>
+        <span>{t('reader.footer.moreThemes')}</span>
       </button>
     </div>
   )
@@ -357,7 +358,7 @@ function PdfZoomControls({
         <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
-            aria-label="缩小页面"
+            aria-label={t('reader.footer.zoomOutPage')}
             disabled={currentScale <= MIN_PDF_ZOOM + 0.005}
             className={cn(
               'flex h-8 w-10 cursor-pointer items-center justify-center rounded-full border text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40',
@@ -372,7 +373,7 @@ function PdfZoomControls({
           </span>
           <button
             type="button"
-            aria-label="放大页面"
+            aria-label={t('reader.footer.zoomInPage')}
             disabled={currentScale >= MAX_PDF_ZOOM - 0.005}
             className={cn(
               'flex h-8 w-10 cursor-pointer items-center justify-center rounded-full border text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40',
@@ -392,8 +393,8 @@ function PdfZoomControls({
             if (value === 'fit-page' || value === 'fit-width') onZoomChange(value)
           }}
         >
-          <ToggleGroupItem value="fit-width">适配宽度</ToggleGroupItem>
-          <ToggleGroupItem value="fit-page">适配页面</ToggleGroupItem>
+          <ToggleGroupItem value="fit-width">{t('reader.footer.fitWidth')}</ToggleGroupItem>
+          <ToggleGroupItem value="fit-page">{t('reader.footer.fitPage')}</ToggleGroupItem>
         </ToggleGroup>
       </div>
       <label className="grid gap-1.5 text-sm">
@@ -401,18 +402,18 @@ function PdfZoomControls({
           min={MIN_PDF_ZOOM * 100}
           max={MAX_PDF_ZOOM * 100}
           step={5}
-          thumbLabel="缩放比例"
+          thumbLabel={t('reader.footer.zoomScaleThumb')}
           value={[sliderPercent]}
           onValueChange={([value]) => onZoomChange(Number((value / 100).toFixed(2)))}
         />
       </label>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label className="flex cursor-pointer items-center gap-2 text-xs select-none">
-          <span className="font-medium opacity-75">自动切白边</span>
+          <span className="font-medium opacity-75">{t('reader.footer.autoCropMargins')}</span>
           <Switch
             size="sm"
             checked={cropMargins}
-            aria-label="自动切白边"
+            aria-label={t('reader.footer.autoCropMargins')}
             onCheckedChange={onCropMarginsChange}
           />
         </label>
@@ -426,8 +427,8 @@ function PdfZoomControls({
               if (value === '1' || value === '2') onColumnsChange(Number(value) as 1 | 2)
             }}
           >
-            <ToggleGroupItem value="1">单页</ToggleGroupItem>
-            <ToggleGroupItem value="2">双页</ToggleGroupItem>
+            <ToggleGroupItem value="1">{t('reader.footer.singlePage')}</ToggleGroupItem>
+            <ToggleGroupItem value="2">{t('reader.footer.doublePage')}</ToggleGroupItem>
           </ToggleGroup>
         ) : null}
       </div>
@@ -447,9 +448,9 @@ function PdfModeToggle({
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
       <div className="flex min-w-0 items-center gap-1.5">
-        <span className="font-medium opacity-75">PDF 视图</span>
+        <span className="font-medium opacity-75">{t('reader.footer.pdfView')}</span>
         {!pdfCanReflow ? (
-          <span className="opacity-55">扫描版仅支持原版</span>
+          <span className="opacity-55">{t('reader.footer.scannedPdfOriginalOnly')}</span>
         ) : null}
       </div>
       <ToggleGroup
@@ -466,9 +467,9 @@ function PdfModeToggle({
         }}
       >
         <ToggleGroupItem value="reflow" disabled={!pdfCanReflow}>
-          重排
+          {t('reader.footer.pdfReflow')}
         </ToggleGroupItem>
-        <ToggleGroupItem value="original">原版</ToggleGroupItem>
+        <ToggleGroupItem value="original">{t('reader.footer.pdfOriginal')}</ToggleGroupItem>
       </ToggleGroup>
     </div>
   )
@@ -574,7 +575,7 @@ function ReaderSettingsPanel({
         <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
-            aria-label="减小字号"
+            aria-label={t('reader.footer.decreaseFontSize')}
             disabled={fontSize <= MIN_FONT_SIZE}
             className={cn(
               'flex h-8 w-11 cursor-pointer items-center justify-center rounded-full border text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40',
@@ -589,7 +590,7 @@ function ReaderSettingsPanel({
           </span>
           <button
             type="button"
-            aria-label="增大字号"
+            aria-label={t('reader.footer.increaseFontSize')}
             disabled={fontSize >= MAX_FONT_SIZE}
             className={cn(
               'flex h-8 w-11 cursor-pointer items-center justify-center rounded-full border text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40',
@@ -618,17 +619,18 @@ function ReaderSettingsPanel({
 
       {/* Row 2: Spacing density presets + More spacing */}
       <div className="flex items-center gap-2">
-        <div className="grid flex-1 grid-cols-4 gap-1.5" role="radiogroup" aria-label="间距预设">
+        <div className="grid flex-1 grid-cols-4 gap-1.5" role="radiogroup" aria-label={t('reader.footer.spacingPresetsAria')}>
           {SPACING_PRESETS.map((preset) => {
             const active = activeSpacingPreset === preset.id
+            const itemTitle = t('reader.footer.spacingPresetItem', { label: preset.label })
             return (
               <button
                 key={preset.id}
                 type="button"
                 role="radio"
                 aria-checked={active}
-                aria-label={`${preset.label}间距`}
-                title={`${preset.label}间距`}
+                aria-label={itemTitle}
+                title={itemTitle}
                 className={cn(
                   'flex h-8 cursor-pointer items-center justify-center rounded-full border transition-colors',
                   active ? activePillClass : pillClass,
@@ -655,7 +657,7 @@ function ReaderSettingsPanel({
           )}
           onClick={() => toggleDetail('spacing')}
         >
-          <span>更多间距</span>
+          <span>{t('reader.footer.moreSpacing')}</span>
         </button>
       </div>
 
@@ -679,7 +681,7 @@ function ReaderSettingsPanel({
             onChange={(fontFamily) => onPatch({ fontFamily })}
           />
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="opacity-65">字重</span>
+            <span className="opacity-65">{t('reader.footer.fontWeight')}</span>
             <ToggleGroup
               type="single"
               variant="outline"
@@ -707,7 +709,7 @@ function ReaderSettingsPanel({
           <Separator className="bg-current/10" />
           <label className="grid gap-2 text-sm">
             <span className="flex items-center justify-between text-xs">
-              <span className="opacity-65">行距</span>
+              <span className="opacity-65">{t('reader.footer.lineHeight')}</span>
               <span className="font-mono opacity-75">{lineHeight.toFixed(2)}</span>
             </span>
             <Slider
@@ -720,7 +722,7 @@ function ReaderSettingsPanel({
           </label>
           <label className="grid gap-2 text-sm">
             <span className="flex items-center justify-between text-xs">
-              <span className="opacity-65">段距</span>
+              <span className="opacity-65">{t('reader.footer.paragraphSpacing')}</span>
               <span className="font-mono opacity-75">{paragraphSpacing.toFixed(1)} em</span>
             </span>
             <Slider
@@ -733,7 +735,7 @@ function ReaderSettingsPanel({
           </label>
           <label className="grid gap-2 text-sm">
             <span className="flex items-center justify-between text-xs">
-              <span className="opacity-65">页边距</span>
+              <span className="opacity-65">{t('reader.footer.pageMargin')}</span>
               <span className="font-mono opacity-75">{pageMargin}%</span>
             </span>
             <Slider
@@ -765,8 +767,8 @@ function ReaderSettingsPanel({
             if (value === 'paginated' || value === 'scrolled') onPatch({ flow: value })
           }}
         >
-          <ToggleGroupItem value="paginated">分页</ToggleGroupItem>
-          <ToggleGroupItem value="scrolled">滚动</ToggleGroupItem>
+          <ToggleGroupItem value="paginated">{t('reader.footer.flowPaginated')}</ToggleGroupItem>
+          <ToggleGroupItem value="scrolled">{t('reader.footer.flowScrolled')}</ToggleGroupItem>
         </ToggleGroup>
         {mobile ? (
           flow === 'paginated' ? (
@@ -779,8 +781,8 @@ function ReaderSettingsPanel({
                 if (value === 'push' || value === 'slide') onPatch({ pageTurn: value })
               }}
             >
-              <ToggleGroupItem value="push">推移翻页</ToggleGroupItem>
-              <ToggleGroupItem value="slide">滑动翻页</ToggleGroupItem>
+              <ToggleGroupItem value="push">{t('reader.footer.turnPush')}</ToggleGroupItem>
+              <ToggleGroupItem value="slide">{t('reader.footer.turnSlide')}</ToggleGroupItem>
             </ToggleGroup>
           ) : null
         ) : (
@@ -793,8 +795,8 @@ function ReaderSettingsPanel({
               if (value === '1' || value === '2') onPatch({ columns: Number(value) as 1 | 2 })
             }}
           >
-            <ToggleGroupItem value="1">单栏</ToggleGroupItem>
-            <ToggleGroupItem value="2">双栏</ToggleGroupItem>
+            <ToggleGroupItem value="1">{t('reader.footer.singleColumn')}</ToggleGroupItem>
+            <ToggleGroupItem value="2">{t('reader.footer.doubleColumn')}</ToggleGroupItem>
           </ToggleGroup>
         )}
       </div>
@@ -837,6 +839,7 @@ export const ReaderFooter = memo(function ReaderFooter({
   onKeepVisible,
   onRequestHide,
 }: Props) {
+  useI18n()
   const theme = resolveThemeName(settings.theme)
   const dark = THEMES[theme].dark
   const [scrubValue, setScrubValue] = useState<number | null>(null)
@@ -914,7 +917,7 @@ export const ReaderFooter = memo(function ReaderFooter({
       ) : (
         <div className={cn('grid gap-2 px-2.5 pt-2 pb-1.5 min-[260px]:px-3 sm:px-4 sm:pt-3 sm:pb-2', microHeight && 'gap-1 py-1.5')}>
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="min-w-0 flex-1 truncate opacity-75">{chapter || '阅读进度'}</span>
+            <span className="min-w-0 flex-1 truncate opacity-75">{chapter || t('reader.footer.readingProgress')}</span>
             <div className="flex shrink-0 items-center gap-0.5">
               {canGoBack ? (
                 <Button
@@ -922,8 +925,8 @@ export const ReaderFooter = memo(function ReaderFooter({
                   variant="ghost"
                   size="icon-xs"
                   className="rounded-full text-current hover:bg-current/10 hover:text-current"
-                  aria-label="返回上一位置"
-                  title="返回上一位置"
+                  aria-label={t('reader.footer.backLocation')}
+                  title={t('reader.footer.backLocation')}
                   onClick={() => onHistory(false)}
                 >
                   <Undo2 />
@@ -935,8 +938,8 @@ export const ReaderFooter = memo(function ReaderFooter({
                   variant="ghost"
                   size="icon-xs"
                   className="rounded-full text-current hover:bg-current/10 hover:text-current"
-                  aria-label="前进到下一位置"
-                  title="前进到下一位置"
+                  aria-label={t('reader.footer.forwardLocation')}
+                  title={t('reader.footer.forwardLocation')}
                   onClick={() => onHistory(true)}
                 >
                   <Redo2 />
@@ -950,7 +953,7 @@ export const ReaderFooter = memo(function ReaderFooter({
                       variant="ghost"
                       size="xs"
                       className="h-6 rounded-full px-2 font-mono text-xs tabular-nums text-current opacity-80 hover:bg-current/10 hover:text-current"
-                      title="点击输入页码跳转"
+                      title={t('reader.footer.jumpPageTitle')}
                     >
                       {scrubValue === null && locationCurrent
                         ? `${locationCurrent} / ${locationTotal}`
@@ -980,7 +983,7 @@ export const ReaderFooter = memo(function ReaderFooter({
               className="hidden shrink-0 rounded-full px-2 text-xs text-current opacity-80 hover:bg-current/10 hover:text-current min-[260px]:inline-flex"
               onClick={() => onSection(false)}
             >
-              上一章
+              {t('reader.footer.prevChapter')}
             </Button>
             {!mobile ? (
               <Button
@@ -988,8 +991,8 @@ export const ReaderFooter = memo(function ReaderFooter({
                 variant="ghost"
                 size="icon-xs"
                 className="hidden shrink-0 rounded-full text-current opacity-75 hover:bg-current/10 hover:text-current min-[420px]:inline-flex"
-                aria-label="上一页"
-                title="上一页"
+                aria-label={t('reader.footer.prevPage')}
+                title={t('reader.footer.prevPage')}
                 onClick={() => onTurn(false)}
               >
                 <ChevronLeft />
@@ -1006,7 +1009,7 @@ export const ReaderFooter = memo(function ReaderFooter({
               )}
               min={0}
               max={PROGRESS_SLIDER_MAX}
-              thumbLabel="阅读进度"
+              thumbLabel={t('reader.footer.readingProgress')}
               value={[sliderValue]}
               onPointerDown={() => scrubRef.current?.onPointerDown()}
               onValueChange={([value]) => scrubRef.current?.onValueChange(value)}
@@ -1021,8 +1024,8 @@ export const ReaderFooter = memo(function ReaderFooter({
                 variant="ghost"
                 size="icon-xs"
                 className="hidden shrink-0 rounded-full text-current opacity-75 hover:bg-current/10 hover:text-current min-[420px]:inline-flex"
-                aria-label="下一页"
-                title="下一页"
+                aria-label={t('reader.footer.nextPage')}
+                title={t('reader.footer.nextPage')}
                 onClick={() => onTurn(true)}
               >
                 <ChevronRight />
@@ -1035,7 +1038,7 @@ export const ReaderFooter = memo(function ReaderFooter({
               className="hidden shrink-0 rounded-full px-2 text-xs text-current opacity-80 hover:bg-current/10 hover:text-current min-[260px]:inline-flex"
               onClick={() => onSection(true)}
             >
-              下一章
+              {t('reader.footer.nextChapter')}
             </Button>
           </div>
         </div>
@@ -1045,46 +1048,46 @@ export const ReaderFooter = memo(function ReaderFooter({
         <Button
           type="button"
           variant="ghost"
-          aria-label="目录"
+          aria-label={t('reader.sidebar.tabToc')}
           aria-haspopup="dialog"
           className={tabClass(false)}
           onClick={() => onOpenTab('toc')}
         >
           <List className={microHeight ? 'size-4' : 'size-[18px]'} />
-          <span className={microHeight ? 'max-[260px]:hidden' : undefined}>目录</span>
+          <span className={microHeight ? 'max-[260px]:hidden' : undefined}>{t('reader.sidebar.tabToc')}</span>
         </Button>
         <Button
           type="button"
           variant="ghost"
-          aria-label="亮度"
+          aria-label={t('reader.footer.brightness')}
           aria-pressed={footerTab === 'brightness'}
           className={tabClass(footerTab === 'brightness')}
           onClick={() => onOpenTab('brightness')}
         >
           <SunMedium className={microHeight ? 'size-4' : 'size-[18px]'} />
-          <span className={microHeight ? 'max-[260px]:hidden' : undefined}>亮度</span>
+          <span className={microHeight ? 'max-[260px]:hidden' : undefined}>{t('reader.footer.brightness')}</span>
         </Button>
         <Button
           type="button"
           variant="ghost"
-          aria-label={dark ? '切换到日间模式' : '切换到夜间模式'}
+          aria-label={dark ? t('reader.footer.switchToDayMode') : t('reader.footer.switchToNightMode')}
           aria-pressed={dark}
           className={tabClass(false)}
           onClick={onToggleDark}
         >
           {dark ? <Sun className={microHeight ? 'size-4' : 'size-[18px]'} /> : <Moon className={microHeight ? 'size-4' : 'size-[18px]'} />}
-          <span className={microHeight ? 'max-[260px]:hidden' : undefined}>{dark ? '日间' : '夜间'}</span>
+          <span className={microHeight ? 'max-[260px]:hidden' : undefined}>{dark ? t('reader.footer.dayMode') : t('reader.footer.nightMode')}</span>
         </Button>
         <Button
           type="button"
           variant="ghost"
-          aria-label="设置"
+          aria-label={t('reader.footer.settings')}
           aria-pressed={footerTab === 'font'}
           className={tabClass(footerTab === 'font')}
           onClick={() => onOpenTab('font')}
         >
           {fixedLayout ? <ZoomIn className={microHeight ? 'size-4' : 'size-[18px]'} /> : <SettingsIcon className={microHeight ? 'size-4' : 'size-[18px]'} />}
-          <span className={microHeight ? 'max-[260px]:hidden' : undefined}>设置</span>
+          <span className={microHeight ? 'max-[260px]:hidden' : undefined}>{t('reader.footer.settings')}</span>
         </Button>
       </div>
     </footer>
@@ -1132,7 +1135,7 @@ function LocationJumpForm({
       <Input
         className="h-8 w-20 text-center"
         inputMode="numeric"
-        aria-label="跳转到位置"
+        aria-label={t('reader.footer.jumpToLocationAria')}
         value={draft}
         onFocus={() => setEditing(true)}
         onBlur={() => setEditing(false)}

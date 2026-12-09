@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, FileText, Folder, FolderTree, Search, X } from 'lucide-react'
 import type { PickedFolderFile } from '../api'
+import { useI18n } from '../i18n'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -56,6 +57,7 @@ export function FolderImportDialog({
   onCancel,
   onConfirm,
 }: Props) {
+  const { locale, t } = useI18n()
   const [selected, setSelected] = useState<Set<number>>(
     () => new Set(files.map((_, index) => index)),
   )
@@ -71,7 +73,7 @@ export function FolderImportDialog({
     setCollapsed(new Set())
   }, [open, files, folderName])
 
-  const tree = useMemo(() => buildImportTree(folderName, files), [folderName, files])
+  const tree = useMemo(() => buildImportTree(folderName, files), [folderName, files, locale])
   const filteredTree = useMemo(() => filterImportTree(tree, query), [tree, query])
   const hasSubfolders = useMemo(
     () => files.some((file) => (file.relativePath?.length ?? 0) > 0),
@@ -134,7 +136,11 @@ export function FolderImportDialog({
           >
             <button
               type="button"
-              aria-label={isCollapsed ? `展开目录 ${node.name}` : `收起目录 ${node.name}`}
+              aria-label={
+                isCollapsed
+                  ? t('library.folderImport.expandAria', { name: node.name })
+                  : t('library.folderImport.collapseAria', { name: node.name })
+              }
               onClick={() => toggleCollapse(node.id)}
               className="grid size-5 shrink-0 cursor-pointer place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
             >
@@ -146,7 +152,7 @@ export function FolderImportDialog({
             </button>
             <Checkbox
               checked={state}
-              aria-label={`勾选目录 ${node.name}`}
+              aria-label={t('library.folderImport.checkFolderAria', { name: node.name })}
               className="data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary/75 data-[state=indeterminate]:text-primary-foreground"
               onCheckedChange={(checked) => toggleIndices(node.allFileIndices, Boolean(checked))}
             />
@@ -204,12 +210,12 @@ export function FolderImportDialog({
         <DialogHeader className="min-w-0 shrink-0 pr-7">
           <DialogTitle className="flex min-w-0 items-center gap-2">
             <FolderTree className="size-4 shrink-0 text-muted-foreground" />
-            <span className="truncate">导入目录「{folderName}」</span>
+            <span className="truncate">{t('library.folderImport.title', { name: folderName })}</span>
           </DialogTitle>
           <DialogDescription>
             {parentShelfName
-              ? `将导入到「${parentShelfName}」下，勾选需要导入的书籍或子目录。`
-              : '勾选需要导入的书籍或子目录，取消勾选的文件不会导入。'}
+              ? t('library.folderImport.descIntoParent', { parent: parentShelfName })
+              : t('library.folderImport.descRoot')}
           </DialogDescription>
         </DialogHeader>
 
@@ -219,14 +225,14 @@ export function FolderImportDialog({
             <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="筛选书名或子目录…"
-              aria-label="筛选书名或子目录"
+              placeholder={t('library.folderImport.filterPlaceholder')}
+              aria-label={t('library.folderImport.filterAria')}
               className="h-8 pr-7 pl-8 text-xs"
             />
             {query ? (
               <button
                 type="button"
-                aria-label="清空筛选"
+                aria-label={t('library.folderImport.clearFilterAria')}
                 onClick={() => setQuery('')}
                 className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
               >
@@ -242,7 +248,11 @@ export function FolderImportDialog({
             disabled={visibleIndices.length === 0}
             onClick={() => toggleIndices(visibleIndices, !allVisibleSelected)}
           >
-            {allVisibleSelected ? '取消全选' : query.trim() ? '全选匹配项' : '全选'}
+            {allVisibleSelected
+              ? t('library.folderImport.deselectAll')
+              : query.trim()
+                ? t('library.folderImport.selectMatches')
+                : t('library.folderImport.selectAll')}
           </Button>
         </div>
 
@@ -250,10 +260,10 @@ export function FolderImportDialog({
           <div className="flex shrink-0 items-center justify-between gap-3 rounded-lg border border-border/70 bg-muted/35 px-3 py-2">
             <div className="min-w-0">
               <Label htmlFor="preserve-hierarchy" className="text-xs font-medium">
-                保留多层级子目录结构
+                {t('library.folderImport.preserveHierarchy')}
               </Label>
               <p className="text-[11px] text-muted-foreground">
-                按原文件夹层级在书架中自动创建对应的子目录
+                {t('library.folderImport.preserveHierarchyHint')}
               </p>
             </div>
             <Switch
@@ -272,19 +282,27 @@ export function FolderImportDialog({
             <div className="p-1.5 pr-2.5">{renderNode(filteredTree, false)}</div>
           ) : (
             <p className="px-3 py-10 text-center text-xs text-muted-foreground">
-              没有匹配的书籍或子目录
+              {t('library.folderImport.noMatches')}
             </p>
           )}
         </ScrollArea>
 
         <DialogFooter className="shrink-0 flex-row items-center justify-between gap-2 sm:justify-between">
           <span className="text-xs text-muted-foreground tabular-nums">
-            已选 {selected.size} / {files.length} 本
-            {selectedSubfolderCount > 0 ? ` · ${selectedSubfolderCount} 个子目录` : ''}
+            {selectedSubfolderCount > 0
+              ? t('library.folderImport.selectedSummaryWithSubfolders', {
+                  selected: selected.size,
+                  total: files.length,
+                  subfolders: selectedSubfolderCount,
+                })
+              : t('library.folderImport.selectedSummary', {
+                  selected: selected.size,
+                  total: files.length,
+                })}
           </span>
           <div className="flex items-center gap-2">
             <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
-              取消
+              {t('common.cancel')}
             </Button>
             <Button
               type="button"
@@ -294,7 +312,7 @@ export function FolderImportDialog({
                 onConfirm(chosen, preserveHierarchy)
               }}
             >
-              导入所选 {selected.size} 本
+              {t('library.folderImport.confirmImport', { count: selected.size })}
             </Button>
           </div>
         </DialogFooter>

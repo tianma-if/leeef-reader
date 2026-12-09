@@ -29,11 +29,34 @@ import { cn } from '@/lib/utils'
 import { createLeeefTransport, type LeeefUIMessage } from './agent'
 import { hasAiCredentials } from './provider'
 import { TOOL_LABELS } from './tools'
+import { t as translate, useI18n } from '../i18n'
+import { translateBackendMessage } from '../i18n/backendMessages'
 
 const SUGGESTED_PROMPTS = [
-  { title: '盘点书库', prompt: '我的书库里有哪些书？' },
-  { title: '在读进度', prompt: '最近在读什么进度？' },
-  { title: '检索书摘', prompt: '帮我找与“思考”相关的书摘' },
+  {
+    get title() {
+      return translate('ai.suggested.inventoryTitle')
+    },
+    get prompt() {
+      return translate('ai.suggested.inventoryPrompt')
+    },
+  },
+  {
+    get title() {
+      return translate('ai.suggested.progressTitle')
+    },
+    get prompt() {
+      return translate('ai.suggested.progressPrompt')
+    },
+  },
+  {
+    get title() {
+      return translate('ai.suggested.excerptsTitle')
+    },
+    get prompt() {
+      return translate('ai.suggested.excerptsPrompt')
+    },
+  },
 ]
 
 type AiScreenProps = {
@@ -97,6 +120,7 @@ export function AiAssistantSheet({
 }
 
 export function AiScreen({ onNavigateToSettings, inSheet = false }: AiScreenProps) {
+  const { t } = useI18n()
   const [settings, setSettings] = useState<Settings | null>(() => readCachedSettings())
 
   useEffect(() => {
@@ -130,14 +154,14 @@ export function AiScreen({ onNavigateToSettings, inSheet = false }: AiScreenProp
           <SheetHeader className="border-b border-border/50 px-5 pt-4 pb-3 pr-12">
             <SheetTitle className="flex items-center gap-2">
               <Sparkles className="size-4 text-primary" />
-              AI 助手
+              {t('ai.header.title')}
             </SheetTitle>
-            <SheetDescription className="sr-only">与你的书库和书摘对话</SheetDescription>
+            <SheetDescription className="sr-only">{t('ai.sheet.chatDesc')}</SheetDescription>
           </SheetHeader>
         ) : null}
         <main
           aria-busy="true"
-          aria-label="正在加载 AI 助手"
+          aria-label={t('ai.loading.aria')}
           className={cn(
             'mx-auto w-full max-w-3xl space-y-5',
             inSheet ? 'px-5 py-5' : 'px-5 pt-5 pb-24 md:px-8 md:pb-6',
@@ -158,24 +182,24 @@ export function AiScreen({ onNavigateToSettings, inSheet = false }: AiScreenProp
           <SheetHeader className="border-b border-border/50 px-5 pt-4 pb-3 pr-12">
             <SheetTitle className="flex items-center gap-2">
               <Sparkles className="size-4 text-primary" />
-              AI 助手
+              {t('ai.header.title')}
             </SheetTitle>
-            <SheetDescription className="sr-only">配置 AI 凭据以启用书库问答</SheetDescription>
+            <SheetDescription className="sr-only">{t('ai.sheet.configureDesc')}</SheetDescription>
           </SheetHeader>
         ) : null}
         <main className="mx-auto flex flex-1 max-w-md flex-col items-center justify-center px-5 py-12 text-center">
           <div className="mb-4 flex size-16 items-center justify-center rounded-2xl bg-muted/70 text-muted-foreground shadow-inner">
             <Bot className="size-8 stroke-[1.4]" />
           </div>
-          <h2 className="font-heading mb-2 text-xl font-semibold tracking-tight">未配置 AI 凭据</h2>
+          <h2 className="font-heading mb-2 text-xl font-semibold tracking-tight">
+            {t('ai.unconfigured.title')}
+          </h2>
           <p className="mb-6 text-xs leading-relaxed text-muted-foreground">
-            {isMobile()
-              ? '请在桌面设置里填写 OpenAI 兼容 Endpoint 和 API Key，再通过配对同步到手机。'
-              : '请在设置里填写 OpenAI 兼容 Endpoint 和 API Key。支持 DeepSeek、OpenRouter、ChatGPT 等各类模型。'}
+            {isMobile() ? t('ai.unconfigured.descMobile') : t('ai.unconfigured.descDesktop')}
           </p>
           {onNavigateToSettings ? (
             <Button className="rounded-full px-5" onClick={onNavigateToSettings}>
-              前往设置配置
+              {t('ai.unconfigured.goToSettings')}
             </Button>
           ) : null}
         </main>
@@ -187,12 +211,13 @@ export function AiScreen({ onNavigateToSettings, inSheet = false }: AiScreenProp
 }
 
 function AiChat({ settings, inSheet = false }: { settings: Settings; inSheet?: boolean }) {
+  const { t, locale } = useI18n()
   const [input, setInput] = useState('')
   const [initialMessages] = useState(() => readCachedAiMessages())
   const bottomRef = useRef<HTMLDivElement>(null)
   const transport = useMemo(
     () => createLeeefTransport(settings),
-    [settings.aiEndpoint, settings.aiKey, settings.aiModel],
+    [settings.aiEndpoint, settings.aiKey, settings.aiModel, locale],
   )
   const { messages, setMessages, sendMessage, status, stop, error, addToolApprovalResponse } =
     useChat<LeeefUIMessage>({
@@ -231,7 +256,7 @@ function AiChat({ settings, inSheet = false }: { settings: Settings; inSheet?: b
           <div className="flex min-w-0 items-center gap-2">
             <SheetTitle className="flex shrink-0 items-center gap-2">
               <Sparkles className="size-4 text-primary" />
-              AI 助手
+              {t('ai.header.title')}
             </SheetTitle>
             {settings.aiModel ? (
               <Badge
@@ -243,7 +268,7 @@ function AiChat({ settings, inSheet = false }: { settings: Settings; inSheet?: b
               </Badge>
             ) : null}
           </div>
-          <SheetDescription className="sr-only">与你的书库和书摘对话</SheetDescription>
+          <SheetDescription className="sr-only">{t('ai.sheet.chatDesc')}</SheetDescription>
           {messages.length > 0 ? (
             <Button
               type="button"
@@ -255,10 +280,10 @@ function AiChat({ settings, inSheet = false }: { settings: Settings; inSheet?: b
                 setMessages([])
                 writeCachedAiMessages([])
               }}
-              title="开启新对话"
+              title={t('ai.chat.newChatTitle')}
             >
               <RotateCcw className="size-3" />
-              新对话
+              {t('ai.chat.newChatButton')}
             </Button>
           ) : null}
         </SheetHeader>
@@ -269,7 +294,7 @@ function AiChat({ settings, inSheet = false }: { settings: Settings; inSheet?: b
               <Sparkles className="size-4" />
             </span>
             <h1 className="font-heading text-2xl font-semibold tracking-tight md:text-[1.75rem]">
-              AI 助手
+              {t('ai.header.title')}
             </h1>
           </div>
           <div className="flex items-center gap-2">
@@ -292,10 +317,10 @@ function AiChat({ settings, inSheet = false }: { settings: Settings; inSheet?: b
                   setMessages([])
                   writeCachedAiMessages([])
                 }}
-                title="开启新对话"
+                title={t('ai.chat.newChatTitle')}
               >
                 <RotateCcw className="size-3.5" />
-                新对话
+                {t('ai.chat.newChatButton')}
               </Button>
             ) : null}
           </div>
@@ -322,11 +347,9 @@ function AiChat({ settings, inSheet = false }: { settings: Settings; inSheet?: b
                   inSheet ? 'text-lg' : 'text-xl',
                 )}
               >
-                与你的书库和书摘对话
+                {t('ai.chat.emptyTitle')}
               </h2>
-              <p className="text-xs text-muted-foreground">
-                可随时检索书籍、查询在读进度、梳理书摘主题；涉及修改操作时会先向你确认。
-              </p>
+              <p className="text-xs text-muted-foreground">{t('ai.chat.emptyDesc')}</p>
             </div>
             <div
               className={cn(
@@ -395,7 +418,9 @@ function AiChat({ settings, inSheet = false }: { settings: Settings; inSheet?: b
                         key={index}
                         className="bg-muted/50 rounded-md p-2 text-xs text-muted-foreground font-mono leading-relaxed"
                       >
-                        <span className="font-semibold block mb-0.5">思考过程：</span>
+                        <span className="font-semibold block mb-0.5">
+                          {t('ai.chat.reasoningHeading')}
+                        </span>
                         {part.text}
                       </div>
                     )
@@ -444,13 +469,13 @@ function AiChat({ settings, inSheet = false }: { settings: Settings; inSheet?: b
             }
           }}
           rows={1}
-          placeholder="问书库、阅读进度或总结书摘…"
+          placeholder={t('ai.chat.inputPlaceholder')}
           disabled={busy}
           className="min-h-10 max-h-36 resize-none border-0 bg-transparent px-2.5 py-2 text-sm shadow-none focus-visible:ring-0"
         />
         <div className="flex items-center justify-between gap-2 px-1.5 pt-1">
           <span className="text-[11px] text-muted-foreground/75">
-            Enter 发送 · Shift + Enter 换行
+            {t('ai.chat.shortcutHint')}
           </span>
           {busy ? (
             <Button
@@ -459,8 +484,8 @@ function AiChat({ settings, inSheet = false }: { settings: Settings; inSheet?: b
               size="icon-sm"
               className="shrink-0 rounded-full"
               onClick={() => stop()}
-              title="停止生成"
-              aria-label="停止生成"
+              title={t('ai.chat.stopGeneration')}
+              aria-label={t('ai.chat.stopGeneration')}
             >
               <Square className="size-3.5 fill-current text-destructive" />
             </Button>
@@ -470,8 +495,8 @@ function AiChat({ settings, inSheet = false }: { settings: Settings; inSheet?: b
               size="icon-sm"
               className="shrink-0 rounded-full"
               disabled={!input.trim()}
-              title="发送"
-              aria-label="发送"
+              title={t('ai.chat.send')}
+              aria-label={t('ai.chat.send')}
             >
               <ArrowUp className="size-4" />
             </Button>
@@ -492,6 +517,7 @@ function ToolCallCard({
   onApprove: (id: string) => void
   onDeny: (id: string) => void
 }) {
+  const { t } = useI18n()
   const name = getToolName(part)
   const label = TOOL_LABELS[name] ?? name
   const waiting =
@@ -520,7 +546,7 @@ function ToolCallCard({
         {hasDetails ? (
           <CollapsibleTrigger asChild>
             <Button type="button" size="xs" variant="ghost" className="h-6 px-1.5 text-[11px] text-muted-foreground">
-              {open ? '收起详情' : '查看详情'}
+              {open ? t('ai.toolCard.collapseDetails') : t('ai.toolCard.viewDetails')}
               <ChevronDown className={`size-3 transition-transform ${open ? 'rotate-180' : ''}`} />
             </Button>
           </CollapsibleTrigger>
@@ -539,20 +565,22 @@ function ToolCallCard({
         ) : null}
       </CollapsibleContent>
       {part.state === 'output-error' ? (
-        <p className="text-destructive text-xs">{part.errorText}</p>
+        <p className="text-destructive text-xs">{translateBackendMessage(part.errorText)}</p>
       ) : null}
       {part.state === 'output-denied' ? (
         <p className="text-muted-foreground text-xs">
-          已拒绝{part.approval.reason ? `：${part.approval.reason}` : ''}
+          {part.approval.reason
+            ? t('ai.toolCard.deniedWithReason', { reason: part.approval.reason })
+            : t('ai.toolCard.denied')}
         </p>
       ) : null}
       {waiting ? (
         <div className="flex gap-2 pt-1">
           <Button size="xs" onClick={() => onApprove(part.approval.id)}>
-            允许执行
+            {t('ai.toolCard.approve')}
           </Button>
           <Button size="xs" variant="outline" onClick={() => onDeny(part.approval.id)}>
-            拒绝
+            {t('ai.toolCard.deny')}
           </Button>
         </div>
       ) : null}
@@ -563,19 +591,23 @@ function ToolCallCard({
 function toolStateLabel(part: ToolUIPart | DynamicToolUIPart): string {
   switch (part.state) {
     case 'input-streaming':
-      return '准备中'
+      return translate('ai.toolState.preparing')
     case 'input-available':
-      return '执行中'
+      return translate('ai.toolState.executing')
     case 'approval-requested':
-      return part.approval.isAutomatic ? '自动确认' : '等待用户确认'
+      return part.approval.isAutomatic
+        ? translate('ai.toolState.autoApproved')
+        : translate('ai.toolState.waitingApproval')
     case 'approval-responded':
-      return part.approval.approved ? '已允许' : '已拒绝'
+      return part.approval.approved
+        ? translate('ai.toolState.approved')
+        : translate('ai.toolState.denied')
     case 'output-available':
-      return '已完成'
+      return translate('ai.toolState.completed')
     case 'output-error':
-      return '失败'
+      return translate('ai.toolState.failed')
     case 'output-denied':
-      return '已拒绝'
+      return translate('ai.toolState.denied')
   }
 }
 

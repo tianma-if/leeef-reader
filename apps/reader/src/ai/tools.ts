@@ -7,6 +7,7 @@ import {
   matchesQuery,
   type LeeefLibrary,
 } from './library'
+import { t } from '../i18n'
 
 const limitField = z.number().int().min(1).max(200).optional()
 
@@ -27,27 +28,69 @@ export const WRITE_TOOL_NAMES = new Set([
 ])
 
 export const TOOL_LABELS: Record<string, string> = {
-  list_books: '列出书库',
-  search_books: '搜索书籍',
-  list_bookshelves: '列出书架',
-  list_tags: '列出标签',
-  search_excerpts: '搜索书摘',
-  list_bookmarks: '列出书签',
-  list_reading_history: '阅读记录',
-  get_reading_progress: '阅读进度',
-  update_book_metadata: '更新书籍信息',
-  delete_book: '删除书籍',
-  create_bookshelf: '创建书架',
-  add_book_to_bookshelf: '加入书架',
-  remove_book_from_bookshelf: '移出书架',
-  create_tag: '创建标签',
-  add_book_tag: '给书打标签',
-  remove_book_tag: '移除标签',
-  create_excerpt: '添加书摘',
-  delete_excerpt: '删除书摘',
-  create_bookmark: '添加书签',
-  delete_bookmark: '删除书签',
-  update_reading_progress: '更新进度',
+  get list_books() {
+    return t('ai.tool.list_books')
+  },
+  get search_books() {
+    return t('ai.tool.search_books')
+  },
+  get list_bookshelves() {
+    return t('ai.tool.list_bookshelves')
+  },
+  get list_tags() {
+    return t('ai.tool.list_tags')
+  },
+  get search_excerpts() {
+    return t('ai.tool.search_excerpts')
+  },
+  get list_bookmarks() {
+    return t('ai.tool.list_bookmarks')
+  },
+  get list_reading_history() {
+    return t('ai.tool.list_reading_history')
+  },
+  get get_reading_progress() {
+    return t('ai.tool.get_reading_progress')
+  },
+  get update_book_metadata() {
+    return t('ai.tool.update_book_metadata')
+  },
+  get delete_book() {
+    return t('ai.tool.delete_book')
+  },
+  get create_bookshelf() {
+    return t('ai.tool.create_bookshelf')
+  },
+  get add_book_to_bookshelf() {
+    return t('ai.tool.add_book_to_bookshelf')
+  },
+  get remove_book_from_bookshelf() {
+    return t('ai.tool.remove_book_from_bookshelf')
+  },
+  get create_tag() {
+    return t('ai.tool.create_tag')
+  },
+  get add_book_tag() {
+    return t('ai.tool.add_book_tag')
+  },
+  get remove_book_tag() {
+    return t('ai.tool.remove_book_tag')
+  },
+  get create_excerpt() {
+    return t('ai.tool.create_excerpt')
+  },
+  get delete_excerpt() {
+    return t('ai.tool.delete_excerpt')
+  },
+  get create_bookmark() {
+    return t('ai.tool.create_bookmark')
+  },
+  get delete_bookmark() {
+    return t('ai.tool.delete_bookmark')
+  },
+  get update_reading_progress() {
+    return t('ai.tool.update_reading_progress')
+  },
 }
 
 export function createLeeefToolActions(library: LeeefLibrary) {

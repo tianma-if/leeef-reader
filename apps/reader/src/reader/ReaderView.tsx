@@ -13,6 +13,7 @@ import {
   type Excerpt,
   type Settings,
 } from '../api'
+import { t, useI18n } from '../i18n'
 import {
   READER_POPUP_OVERLAY_SELECTOR,
   useAndroidBackHandler,
@@ -169,9 +170,11 @@ export function ReaderView({
   onClose,
   initialLocator,
   initialExcerptNav = null,
-  backLabel = '书架',
+  backLabel,
   preview = false,
 }: Props) {
+  const { t: translate } = useI18n()
+  const resolvedBackLabel = backLabel ?? translate('app.backToLibrary')
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<FoliateViewElement | null>(null)
   const excerptsRef = useRef<Excerpt[]>([])
@@ -184,7 +187,7 @@ export function ReaderView({
   const turnQueue = useRef<TurnQueue | null>(null)
   turnQueue.current ??= new TurnQueue((error) => {
     console.error('Page turn failed', error)
-    toast.error('翻页失败，请重试')
+    toast.error(t('reader.view.turnFailed'))
   })
 
   const [title, setTitle] = useState(book.title)
@@ -194,7 +197,7 @@ export function ReaderView({
   const [locator, setLocator] = useState(book.locator ?? '')
   const locatorRef = useRef(initialLocator || book.locator || '')
   const [error, setError] = useState<string | null>(null)
-  const [status, setStatus] = useState('正在打开…')
+  const [status, setStatus] = useState(() => t('reader.view.opening'))
   const [toc, setToc] = useState<TocItem[]>([])
   const [currentToc, setCurrentToc] = useState<TocItem>()
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([])
@@ -592,7 +595,7 @@ export function ReaderView({
     pendingPdfPageRef.current = detectCurrentPdfPage(viewRef.current, progressRef.current)
     pdfReflowOverrideRef.current = nextReflow
     patchSettings({ pdfReflow: nextReflow })
-    setStatus(nextReflow ? '正在切换重排视图…' : '正在切换原版视图…')
+    setStatus(nextReflow ? t('reader.view.switchingReflow') : t('reader.view.switchingOriginal'))
     setPdfReloadKey((key) => key + 1)
   }
 
@@ -621,9 +624,14 @@ export function ReaderView({
       })
       if (!remote) return
       lastSuggestedLocator.current = remote.locator
-      toast('阅读位置已有更新', {
-        description: remote.chapterTitle || `进度 ${Math.round(remote.progress * 100)}%`,
-        action: { label: '接续阅读', onClick: () => goToRef.current(remote.locator) },
+      toast(t('reader.view.remoteProgressUpdated'), {
+        description:
+          remote.chapterTitle ||
+          t('reader.view.remoteProgressPercent', { percent: Math.round(remote.progress * 100) }),
+        action: {
+          label: t('reader.view.continueReading'),
+          onClick: () => goToRef.current(remote.locator),
+        },
       })
     }).catch(() => () => undefined)
     return () => {
@@ -788,7 +796,7 @@ export function ReaderView({
     progressSaverRef.current = progressSaver
     const readingTimer = createReadingTimer((seconds) => api.recordSession(book.id, seconds))
     const flushReadingTime = () => {
-      void readingTimer.flush().catch(() => toast.error('阅读时长保存失败，将在下次记录时重试'))
+      void readingTimer.flush().catch(() => toast.error(t('reader.view.readingTimeSaveFailed')))
     }
     const onVisibility = () => {
       const visible = document.visibilityState === 'visible'
@@ -1437,7 +1445,7 @@ export function ReaderView({
       await view?.addAnnotation({ value: selected.cfi, color }).catch(console.error)
       return true
     } catch {
-      toast.error('书摘保存失败，请重试')
+      toast.error(t('reader.view.excerptSaveFailed'))
       return false
     } finally {
       savingExcerpt.current = false
@@ -1460,7 +1468,7 @@ export function ReaderView({
       if (previous) await view?.addAnnotation({ value: previous.locator, color: previous.color })
       else await view?.deleteAnnotation({ value: excerpt.locator })
     } catch {
-      toast.error('书摘移除失败，请重试')
+      toast.error(t('reader.view.excerptRemoveFailed'))
     } finally {
       savingExcerpt.current = false
     }
@@ -1473,7 +1481,7 @@ export function ReaderView({
       await operation()
       await reloadMarks()
     } catch {
-      toast.error('书签更新失败，请重试')
+      toast.error(t('reader.view.bookmarkUpdateFailed'))
     } finally {
       savingBookmark.current = false
     }
@@ -1622,7 +1630,7 @@ export function ReaderView({
         title={title}
         visible={preview || chrome.visible}
         preview={preview}
-        backLabel={backLabel}
+        backLabel={resolvedBackLabel}
         bookmarked={bookmarked}
         canBookmark={canBookmark}
         mobile={mobile}
@@ -1723,7 +1731,7 @@ export function ReaderView({
           mobile={mobile}
           onAiExplain={() => {
             if (selection.text.length > 16_000) {
-              toast.error('选中文字过长，请缩小到 16,000 字以内再提问')
+              toast.error(translate('reader.view.selectionTooLongForAi'))
               return
             }
             setAiSource({
@@ -1738,8 +1746,8 @@ export function ReaderView({
           }}
           onCopy={() => {
             void navigator.clipboard.writeText(selection.text)
-              .then(() => toast.success('已复制选中文字'))
-              .catch(() => toast.error('复制失败'))
+              .then(() => toast.success(translate('reader.view.copiedSelection')))
+              .catch(() => toast.error(translate('reader.view.copyFailed')))
             clearSelection()
           }}
           onColor={async (color) => {
@@ -1765,7 +1773,7 @@ export function ReaderView({
         />
       ) : null}
       {aiSource ? (
-        <Suspense fallback={<p role="status" className="absolute right-4 bottom-4 left-4 z-20 text-sm text-muted-foreground">正在加载阅读助手…</p>}>
+        <Suspense fallback={<p role="status" className="absolute right-4 bottom-4 left-4 z-20 text-sm text-muted-foreground">{translate('reader.view.loadingAiAssistant')}</p>}>
           <ReaderAiPanel key={`${book.id}:${aiSource.locator}`} bookId={book.id} source={aiSource}
             settings={settings} mobile={mobile} onClose={() => setAiSource(null)} onSaved={async () => {
               await reloadMarks()
@@ -1777,10 +1785,10 @@ export function ReaderView({
       {searchNav && !chrome.sidebar && chrome.footerTab === 'none' ? (
         <ReaderFloatingNav
           mobile={mobile}
-          label="搜索结果"
-          prevLabel="上一处"
-          nextLabel="下一处"
-          closeLabel="关闭搜索"
+          label={translate('reader.view.searchResultsNav')}
+          prevLabel={translate('reader.view.prevMatch')}
+          nextLabel={translate('reader.view.nextMatch')}
+          closeLabel={translate('reader.sidebar.closeSearch')}
           canPrev={searchNav.index > 0}
           canNext={searchNav.index < searchNav.hits.length - 1}
           onPrev={() => showSearchHit(searchNav.index - 1)}
@@ -1804,10 +1812,10 @@ export function ReaderView({
       {excerptNav && !chrome.sidebar && !searchNav && chrome.footerTab === 'none' ? (
         <ReaderFloatingNav
           mobile={mobile}
-          label="书摘导航"
-          prevLabel="上一条书摘"
-          nextLabel="下一条书摘"
-          closeLabel="关闭书摘导航"
+          label={translate('reader.view.excerptNav')}
+          prevLabel={translate('reader.view.prevExcerpt')}
+          nextLabel={translate('reader.view.nextExcerpt')}
+          closeLabel={translate('reader.view.closeExcerptNav')}
           canPrev={excerptNav.index > 0}
           canNext={excerptNav.index < excerptNav.items.length - 1}
           onPrev={() => stepExcerpt(-1)}
@@ -1825,8 +1833,8 @@ export function ReaderView({
               'gap-1.5 rounded-full font-medium tabular-nums text-current hover:bg-current/10 hover:text-current active:bg-current/15',
               mobile ? 'h-10 px-3 text-sm' : 'h-9 px-2.5 text-xs',
             )}
-            aria-label="返回书摘列表"
-            title="返回书摘列表"
+            aria-label={translate('reader.view.backToExcerptList')}
+            title={translate('reader.view.backToExcerptList')}
             onClick={returnToExcerptList}
           >
             <NotebookPen className={mobile ? 'size-4' : 'size-3.5'} />

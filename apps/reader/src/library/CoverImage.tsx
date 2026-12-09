@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, type Book } from '../api'
+import { useI18n } from '../i18n'
 
 type CoverPalette = {
   cloth: string
@@ -63,6 +64,7 @@ const formatLabel = (mediaType: string) => {
 }
 
 export function CoverImage({ book, compact = false }: { book: Book; compact?: boolean }) {
+  const { t } = useI18n()
   const coverPath = book.coverPath?.trim() ?? ''
   const hasCoverPath = Boolean(coverPath)
   const cacheKey = `${book.id}:${coverPath}`
@@ -245,8 +247,8 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
   }
 
   const palette = COVER_PALETTES[hashString(`${book.id}:${book.title}`) % COVER_PALETTES.length]
-  const displayTitle = book.title.trim() || '未命名书籍'
-  const firstChar = Array.from(displayTitle)[0] ?? '书'
+  const displayTitle = book.title.trim() || t('library.untitledBook')
+  const firstChar = Array.from(displayTitle)[0] ?? t('library.bookInitialFallback')
 
   if (compact) {
     return (
@@ -286,7 +288,7 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
         </div>
 
         <p className="mt-1 truncate text-[10px] font-medium text-[#5c6675]">
-          {book.author?.trim() || '未知作者'}
+          {book.author?.trim() || t('common.unknownAuthor')}
         </p>
       </div>
 

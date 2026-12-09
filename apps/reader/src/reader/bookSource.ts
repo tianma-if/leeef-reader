@@ -1,4 +1,5 @@
 import { api, type Book } from '../api'
+import { t } from '../i18n'
 import { txtToEpub } from '../lib/txtToEpub'
 
 let foliateLoaded: Promise<void> | undefined
@@ -48,7 +49,7 @@ export function loadFoliate() {
     script.onerror = () => {
       script.remove()
       foliateLoaded = undefined
-      reject(new Error('无法加载阅读引擎'))
+      reject(new Error(t('reader.error.loadEngineFailed')))
     }
     document.head.append(script)
   })

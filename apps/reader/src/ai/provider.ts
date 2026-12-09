@@ -1,5 +1,6 @@
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import type { Settings } from '../api'
+import { t } from '../i18n'
 
 export const DEFAULT_AI_MODEL = 'gpt-4o-mini'
 
@@ -12,7 +13,7 @@ export function createLeeefModel(settings: Settings) {
   const apiKey = settings.aiKey?.trim()
   const modelId = settings.aiModel?.trim() || DEFAULT_AI_MODEL
   if (!baseURL || !apiKey) {
-    throw new Error('未配置 AI Endpoint 或 API Key')
+    throw new Error(t('ai.provider.missingCredentials'))
   }
   const provider = createOpenAICompatible({
     name: 'leeef',

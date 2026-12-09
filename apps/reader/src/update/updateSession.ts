@@ -1,3 +1,6 @@
+import { t } from '../i18n'
+import { translateBackendMessage } from '../i18n/backendMessages'
+
 export type UpdatePlatform = 'desktop' | 'android' | 'ios'
 
 export type UpdatePhase =
@@ -163,12 +166,12 @@ export function shouldRecheckUpdateOnResume(
 }
 
 export function updateErrorMessage(error: unknown) {
-  if (error instanceof Error && error.message) return error.message
-  if (typeof error === 'string' && error) return error
+  if (error instanceof Error && error.message) return translateBackendMessage(error.message)
+  if (typeof error === 'string' && error) return translateBackendMessage(error)
   if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {
-    return error.message
+    return translateBackendMessage(error.message)
   }
-  return '请稍后重试'
+  return t('update.error.tryLater')
 }
 
 export function formatByteSize(bytes: number) {
@@ -186,61 +189,67 @@ export function formatPercent(value: number) {
 }
 
 export function updateStatusView(current: UpdateSnapshot): UpdateStatusView {
-  const versionName = current.version ? `Leeef Reader ${current.version}` : '新版本'
+  const versionName = current.version
+    ? `Leeef Reader ${current.version}`
+    : t('update.newVersionFallback')
   const verifying = current.phase === 'downloading' && current.progress?.percent === 100
   const spinning = current.phase === 'checking'
     || current.phase === 'downloading'
     || current.phase === 'waiting'
     || current.phase === 'installing'
   const percent = current.progress?.percent
-  let detail = '应用运行时会自动检查更新。'
-  let actionLabel = '检查更新'
+  let detail = t('update.status.idleDetail')
+  let actionLabel = t('update.status.checkAction')
   let actionKind: UpdateStatusView['actionKind'] = 'check'
   if (current.phase === 'checking') {
-    detail = '正在检查更新…'
-    actionLabel = '正在检查…'
+    detail = t('update.status.checkingDetail')
+    actionLabel = t('update.status.checkingAction')
   } else if (current.phase === 'current') {
-    detail = '当前已是最新版本。'
+    detail = t('update.status.currentDetail')
   } else if (verifying) {
-    detail = '正在校验安装包…'
-    actionLabel = '正在校验…'
+    detail = t('update.status.verifyingDetail')
+    actionLabel = t('update.status.verifyingAction')
   } else if (current.phase === 'downloading') {
-    detail = current.version ? `正在下载 ${current.version}…` : '正在下载更新…'
-    actionLabel = '正在下载…'
+    detail = current.version
+      ? t('update.status.downloadingVersionDetail', { version: current.version })
+      : t('update.status.downloadingDetail')
+    actionLabel = t('update.status.downloadingAction')
   } else if (current.phase === 'waiting') {
-    detail = '请在 Google Play 中确认更新。'
-    actionLabel = '等待确认…'
+    detail = t('update.status.waitingPlayDetail')
+    actionLabel = t('update.status.waitingAction')
   } else if (current.phase === 'available') {
-    detail = `${versionName} 已发布，尚未开始下载。`
-    actionLabel = '继续更新'
+    detail = t('update.status.availableDetail', { versionName })
+    actionLabel = t('update.status.continueAction')
   } else if (current.phase === 'ready') {
-    detail = `${versionName} 已下载，重启后即可使用。`
-    actionLabel = '立即重启'
+    detail = t('update.status.readyDetail', { versionName })
+    actionLabel = t('update.status.restartNowAction')
     actionKind = 'restart'
   } else if (current.phase === 'store') {
     detail = current.platform === 'ios'
-      ? `${versionName} 已在 App Store 提供。系统会按自动更新设置安装，也可以现在前往。`
-      : `${versionName} 已发布，可前往应用商店更新。`
-    actionLabel = current.platform === 'ios' ? '前往 App Store' : '前往 Google Play'
+      ? t('update.status.storeIosDetail', { versionName })
+      : t('update.status.storeOtherDetail', { versionName })
+    actionLabel = current.platform === 'ios'
+      ? t('update.status.openAppStore')
+      : t('update.status.openGooglePlay')
     actionKind = 'store'
   } else if (current.phase === 'installing') {
-    detail = '正在安装更新…'
-    actionLabel = '正在安装…'
+    detail = t('update.status.installingDetail')
+    actionLabel = t('update.status.installingAction')
     actionKind = 'restart'
   } else if (current.phase === 'failed') {
-    detail = '更新失败，请稍后重试。'
-    actionLabel = '重新检查'
+    detail = t('update.status.failedDetail')
+    actionLabel = t('update.status.recheckAction')
   } else if (current.phase === 'unsupported') {
     detail = current.platform === 'android'
-      ? '这台设备暂时无法通过 Google Play 检查更新。'
+      ? t('update.status.unsupportedAndroidDetail')
       : current.platform === 'ios'
-        ? '暂时无法检查 App Store 更新。'
-        : '当前环境无法检查更新。'
+        ? t('update.status.unsupportedIosDetail')
+        : t('update.status.unsupportedOtherDetail')
     if (current.platform === 'android') {
-      actionLabel = '前往 Google Play'
+      actionLabel = t('update.status.openGooglePlay')
       actionKind = 'store'
     } else {
-      actionLabel = '重新检查'
+      actionLabel = t('update.status.recheckAction')
     }
   }
   return {
@@ -254,7 +263,7 @@ export function updateStatusView(current: UpdateSnapshot): UpdateStatusView {
     showProgress: current.phase === 'downloading',
     indeterminate: current.phase === 'downloading' && percent == null,
     bytes: formatTransfer(current.phase === 'downloading' ? current.progress : undefined),
-    error: current.error ?? null,
+    error: current.error ? translateBackendMessage(current.error) : null,
     showManualDownload: (current.platform === 'desktop' || current.platform === 'android')
       && (current.phase === 'failed' || current.phase === 'unsupported'),
     showReleaseNotes: Boolean(current.version) && (
@@ -293,7 +302,7 @@ export async function applyUpdate() {
     if (current.platform === 'android') {
       await requirePorts().completeMobile()
     } else {
-      if (!held || held.closed) throw new Error('更新尚未准备好，请稍后重试')
+      if (!held || held.closed) throw new Error(t('update.error.notReady'))
       if (!held.installed) {
         await held.install()
         held.installed = true
@@ -320,7 +329,7 @@ export function stopUpdateSession() {
 }
 
 function requirePorts() {
-  if (!ports) throw new Error('更新尚未初始化')
+  if (!ports) throw new Error(t('update.error.notInitialized'))
   return ports
 }
 
@@ -332,7 +341,7 @@ function publish(next: UpdateSnapshot) {
 async function runCheck(gen: number, previous: UpdateSnapshot, interactive: boolean) {
   const active = requirePorts()
   const platform = active.platform()
-  // A quiet recheck keeps “已是最新” or “待重启” on screen instead of flashing “正在检查”.
+  // A quiet recheck keeps the current/ready/store state on screen instead of flashing checking.
   const quiet = !interactive && (
     previous.phase === 'current' || previous.phase === 'ready' || previous.phase === 'store'
   )
@@ -503,10 +512,10 @@ function publishMobile(status: MobileUpdateStatus): 'continue' | 'done' {
       publish({ ...base, phase: 'ready' })
       return 'done'
     case 'failed':
-      publish({ ...base, phase: 'failed', error: '更新下载失败' })
+      publish({ ...base, phase: 'failed', error: t('update.error.downloadFailed') })
       return 'done'
     case 'canceled':
-      publish({ ...base, phase: 'failed', error: '已取消更新' })
+      publish({ ...base, phase: 'failed', error: t('update.error.canceled') })
       return 'done'
     case 'awaitingConsent':
       publish({ ...base, phase: 'waiting' })
@@ -526,7 +535,7 @@ function publishMobile(status: MobileUpdateStatus): 'continue' | 'done' {
       publish({ ...base, phase: 'available' })
       return 'done'
     default:
-      publish({ ...base, phase: 'failed', error: '无法识别更新状态' })
+      publish({ ...base, phase: 'failed', error: t('update.error.unknownState') })
       return 'done'
   }
 }

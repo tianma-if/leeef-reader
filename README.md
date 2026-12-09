@@ -45,7 +45,7 @@
 - **Android**: Install via [Google Play](https://play.google.com/store/apps/details?id=dev.leeef.leeef_reader), or download the APK on [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest).
 - **iOS / iPadOS**: Install via the [App Store](https://apps.apple.com/app/id6805425493).
 
-> **UI Language Note**: The app interface is currently in Simplified Chinese (English UI localization is planned). Reading, search, AI Q&A, and all MCP tool schemas/descriptions fully support English—bilingual menu paths are included in [Quick Setup](#setup) below.
+> **Multi-Language UI**: Leeef Reader follows your system language by default and supports **English**, **简体中文**, **繁體中文**, **日本語**, **Deutsch**, **Español**, **Français**, and **Português (Brasil)** (switchable anytime per device from the bookshelf menu or `Settings → Reading & Appearance → UI Language`).
 
 ---
 
@@ -62,7 +62,7 @@
 
 - **Zero-account, own-cloud E2EE sync**: Connect your own S3-compatible bucket (Cloudflare R2, AWS S3, MinIO, etc.) or WebDAV server. Books, covers, progress, excerpts, notes, bookmarks, and shelves are end-to-end encrypted on-device before upload—zero subscription fees or vendor lock-in, backed by local version history and encrypted offline recovery packages.
 - **Configure once on desktop, auto-sync to mobile**: Pair desktop and mobile over local Wi-Fi via device discovery or QR code to transfer cloud, AI, and integration configs without typing keys on a phone screen. Any later model switches, key rotations, or sync updates on desktop are automatically synced encrypted through your cloud storage—no re-pairing ever needed ([design docs (zh-CN)](docs/trusted-device-sync.md)).
-- **EdgeEver excerpt sync**: Auto-sync excerpts and notes by book and chapter to [EdgeEver](https://github.com/tianma-if/edgeever) with generated chapter outlines, without overwriting your own handwritten prose ([sync docs (zh-CN)](docs/edgeever-excerpt-sync.md)).
+- **EdgeEver excerpt & stats sync**: Auto-sync excerpts and notes by book and chapter plus a low-frequency daily reading statistics overview note to [EdgeEver](https://github.com/tianma-if/edgeever) with generated outlines, without overwriting your own handwritten prose ([sync docs (zh-CN)](docs/edgeever-excerpt-sync.md)).
 
 <p align="center">
   <img src="assets/example/sync-edgeever-notes.png" alt="Example of Leeef Reader excerpts auto-synced to EdgeEver, organized by book and chapter with a document outline" width="820" />
@@ -87,11 +87,11 @@
 ## Quick Setup (2-Minute Cross-Device Workflow)
 
 1. **Configure once on desktop** (macOS / Windows):
-   - **Connect your AI Agent (MCP)**: Open `设置 (Settings) → AI 与集成 (AI & Integrations) → 本机 MCP 服务` and click **复制连接配置** (*Copy Connection Config*) to paste into Claude Code, Codex, or Antigravity (your agent can also help provision Cloudflare R2 / S3 or WebDAV if needed).
-   - **Enable private-cloud sync**: Open `设置 (Settings) → 多端同步 (Multi-Device Sync)`, enter your S3-compatible or WebDAV credentials, and set `同步范围` (*Sync Scope*) to **配置与书库** (*Settings & Library*).
-   - **Optional AI & EdgeEver**: Under `设置 (Settings) → AI 与集成 (AI & Integrations)`, add any OpenAI-compatible API key and optionally enable `EdgeEver 笔记同步` (*EdgeEver Sync*).
+   - **Connect your AI Agent (MCP)**: Open `Settings → AI & Integrations → Local MCP Server` and click **Copy Connection Config** to paste into Claude Code, Codex, or Antigravity (your agent can also help provision Cloudflare R2 / S3 or WebDAV if needed).
+   - **Enable private-cloud sync**: Open `Settings → Multi-Device Sync`, enter your S3-compatible or WebDAV credentials, and set `Sync Scope` to **Settings & Library**.
+   - **Optional AI & EdgeEver**: Under `Settings → AI & Integrations`, add any OpenAI-compatible API key and optionally enable `EdgeEver Note Sync`.
 2. **Pair your phone with desktop**:
-   - On the same Wi-Fi, open `设置 (Settings) → 多端同步 (Multi-Device Sync)` on both devices and tap **配对新设备** (*Pair New Device*). Select your computer or scan its QR code and confirm the verification code (or transfer via an encrypted offline recovery package if LAN discovery is restricted).
+   - On the same Wi-Fi, open `Settings → Multi-Device Sync` on both devices and tap **Pair New Device**. Select your computer or scan its QR code and confirm the verification code (or transfer via an encrypted offline recovery package if LAN discovery is restricted).
 3. **Read seamlessly across devices**:
    - Your encrypted library, reading progress, and AI assistant work immediately on mobile with zero manual key entry—and any future credential or preference updates on desktop are automatically pulled by your phone via your private cloud.
 

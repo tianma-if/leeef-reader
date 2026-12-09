@@ -49,6 +49,7 @@ import {
   type Shelf,
 } from '../api'
 import { prepareBookFile } from '../lib/bookFile'
+import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -76,6 +77,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { CoverImage } from './CoverImage'
@@ -128,6 +130,8 @@ import {
 } from '../notes/exportExcerpts'
 import { saveTextExport } from '../notes/saveExport'
 import type { SettingsSection } from '../settings/SettingsScreen'
+import { useI18n } from '../i18n'
+import { isPeerUploadPendingMessage } from '../i18n/backendMessages'
 
 type Props = {
   initialShelfId?: string | null
@@ -197,6 +201,7 @@ export function LibraryScreen({
   onOpenNotes,
   onNavigate,
 }: Props) {
+  const { locale, t } = useI18n()
   const [initialSnapshot] = useState(() => readLibrarySnapshot())
   const [books, setBooks] = useState<Book[]>(() => initialSnapshot?.books ?? [])
   const [shelves, setShelves] = useState<Shelf[]>(() => initialSnapshot?.shelves ?? [])
@@ -207,6 +212,7 @@ export function LibraryScreen({
     onActiveShelfChange?.(nextShelfId)
   }
   const [query, setQuery] = useState('')
+  const [searchFocused, setSearchFocused] = useState(false)
   const [sort, setSort] = useState<SortKey>('updated')
   const [statusFilter, setStatusFilter] = useState<ReadingStatusFilter>('all')
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -532,7 +538,7 @@ export function LibraryScreen({
       return
     }
     if (downloadingBookIds.has(book.id)) {
-      toast.info(`正在同步《${book.title}》，请稍候…`)
+      toast.info(t('library.toast.syncingBookWait', { title: book.title }))
       return
     }
     setDownloadingBookIds((current) => {
@@ -548,7 +554,7 @@ export function LibraryScreen({
       })
       .catch((cause) => {
         const message = String(cause)
-        if (message.includes('仍在从其他设备上传')) toast.info(message)
+        if (isPeerUploadPendingMessage(message)) toast.info(message)
         else toast.error(message)
       })
       .finally(() => {
@@ -570,7 +576,7 @@ export function LibraryScreen({
       return async () => decodeBase64(encoded)
     }
     return async () => {
-      throw new Error(`无法读取 ${file.name}`)
+      throw new Error(t('library.error.cannotReadFile', { name: file.name }))
     }
   }
 
@@ -607,17 +613,37 @@ export function LibraryScreen({
         ),
       ]
       if (result.failures.length) {
-        const prefix = folderNames.length === 1 ? `目录「${folderNames[0]}」导入完成` : '导入完成'
-        toast.error(`${prefix}：成功 ${result.succeeded} 本，失败 ${result.failures.length} 本`)
+        toast.error(
+          folderNames.length === 1
+            ? t('library.toast.importPartialInFolder', {
+                folder: folderNames[0],
+                succeeded: result.succeeded,
+                failed: result.failures.length,
+              })
+            : t('library.toast.importPartial', {
+                succeeded: result.succeeded,
+                failed: result.failures.length,
+              }),
+        )
       } else if (folderNames.length === 1) {
-        toast.success(`已导入 ${result.succeeded} 本书到目录「${folderNames[0]}」`)
+        toast.success(
+          t('library.toast.importedToFolder', {
+            count: result.succeeded,
+            folder: folderNames[0],
+          }),
+        )
       } else if (folderNames.length > 1) {
-        toast.success(`已导入 ${result.succeeded} 本书到 ${folderNames.length} 个目录`)
+        toast.success(
+          t('library.toast.importedToFolders', {
+            count: result.succeeded,
+            folders: folderNames.length,
+          }),
+        )
       } else {
-        toast.success(`已导入 ${result.succeeded} 本书`)
+        toast.success(t('library.toast.importedBooks', { count: result.succeeded }))
       }
       await reload().catch((cause) =>
-        toast.error(`导入结果已保存，刷新书架失败：${String(cause)}`),
+        toast.error(t('library.toast.refreshFailedAfterImport', { error: String(cause) })),
       )
     } catch (cause) {
       toast.error(String(cause))
@@ -656,9 +682,9 @@ export function LibraryScreen({
 
     if (!nonEmptyGroups.length) {
       if (emptyFolders.length === 1) {
-        toast.info(`目录「${emptyFolders[0]}」中没有找到可导入的电子书`)
+        toast.info(t('library.toast.noEbooksInNamedFolder', { folder: emptyFolders[0] }))
       } else if (emptyFolders.length > 1) {
-        toast.info('所选目录中没有找到可导入的电子书')
+        toast.info(t('library.toast.noEbooksInSelectedFolders'))
       }
       return
     }
@@ -701,7 +727,7 @@ export function LibraryScreen({
       }
 
       if (emptyFolders.length > 0) {
-        toast.info(`跳过空目录：${emptyFolders.join('、')}`)
+        toast.info(t('library.toast.skippedEmptyFolders', { folders: emptyFolders.join(', ') }))
       }
 
       const label = folderLabels.length === 1 ? folderLabels[0] : undefined
@@ -766,7 +792,7 @@ export function LibraryScreen({
       }
       const files = picked.files ?? []
       if (files.length === 0) {
-        toast.info(`目录「${picked.folderName}」中没有找到可导入的电子书`)
+        toast.info(t('library.toast.noEbooksInNamedFolder', { folder: picked.folderName }))
         return
       }
       setPendingFolderImport({ folderName: picked.folderName, files })
@@ -794,7 +820,7 @@ export function LibraryScreen({
         status: statusFilter,
         sort,
       }),
-    [books, shelves, query, statusFilter, sort],
+    [books, shelves, query, statusFilter, sort, locale],
   )
 
   const folderContent = useMemo(
@@ -809,7 +835,7 @@ export function LibraryScreen({
             sort,
           })
         : null,
-    [activeShelf, books, shelves, query, statusFilter, sort],
+    [activeShelf, books, shelves, query, statusFilter, sort, locale],
   )
 
   const displayedFolders = activeShelf ? (folderContent?.folders ?? []) : rootContent.folders
@@ -819,18 +845,25 @@ export function LibraryScreen({
   const shelfSummary = useMemo(() => {
     if (isFilteredView) {
       const parts: string[] = []
-      if (displayedFolders.length > 0) parts.push(`${displayedFolders.length} 个目录`)
-      parts.push(`${displayedBooks.length} 本书`)
-      return `匹配 ${parts.join(' · ')}`
+      if (displayedFolders.length > 0) {
+        parts.push(t('library.summary.foldersCount', { count: displayedFolders.length }))
+      }
+      parts.push(t('library.summary.booksCount', { count: displayedBooks.length }))
+      return t('library.summary.matched', { summary: parts.join(' · ') })
     }
     if (activeShelf) {
       const childFolderCount = folderContent?.childFolderCount ?? 0
       const totalInFolder = folderContent?.totalInFolder ?? 0
-      return `${childFolderCount > 0 ? `${childFolderCount} 个子目录 · ` : ''}${totalInFolder} 本书`
+      return childFolderCount > 0
+        ? t('library.folderCard.subfoldersAndBooksLong', {
+            subCount: childFolderCount,
+            count: totalInFolder,
+          })
+        : t('library.summary.booksCount', { count: totalInFolder })
     }
     const parts: string[] = []
-    if (books.length > 0) parts.push(`${books.length} 本藏书`)
-    if (shelves.length > 0) parts.push(`${shelves.length} 个目录`)
+    if (books.length > 0) parts.push(t('library.summary.libraryBooksCount', { count: books.length }))
+    if (shelves.length > 0) parts.push(t('library.summary.foldersCount', { count: shelves.length }))
     return parts.join(' · ')
   }, [
     isFilteredView,
@@ -841,6 +874,7 @@ export function LibraryScreen({
     folderContent?.totalInFolder,
     books.length,
     shelves.length,
+    t,
   ])
 
   const selectedInAnyShelf = useMemo(() => {
@@ -884,11 +918,20 @@ export function LibraryScreen({
       setNewShelfOpen(false)
       await reload()
       if (targetBookIds.length > 1) {
-        toast.success(`已创建目录「${trimmed}」并移入 ${targetBookIds.length} 本书`)
+        toast.success(
+          t('library.toast.createdFolderAndMovedMany', {
+            name: trimmed,
+            count: targetBookIds.length,
+          }),
+        )
       } else if (targetBookIds.length === 1) {
-        toast.success(`已创建目录「${trimmed}」并移入书籍`)
+        toast.success(t('library.toast.createdFolderAndMovedOne', { name: trimmed }))
       } else {
-        toast.success(parentId ? `已创建子目录「${trimmed}」` : `已创建目录「${trimmed}」`)
+        toast.success(
+          parentId
+            ? t('library.toast.createdSubfolder', { name: trimmed })
+            : t('library.toast.createdFolder', { name: trimmed }),
+        )
       }
     } catch (e) {
       toast.error(String(e))
@@ -913,7 +956,7 @@ export function LibraryScreen({
       setRenamingShelf(null)
       setRenameShelfName('')
       await reload()
-      toast.success(`目录已重命名为「${trimmed}」`)
+      toast.success(t('library.toast.renamedFolder', { name: trimmed }))
     } catch (e) {
       toast.error(String(e))
     }
@@ -930,11 +973,11 @@ export function LibraryScreen({
         const targetName = shelfNameById.get(targetParentId)
         toast.success(
           targetName
-            ? `已将目录「${movedName}」移入「${targetName}」`
-            : `已移动目录「${movedName}」`,
+            ? t('library.toast.movedFolderInto', { name: movedName, target: targetName })
+            : t('library.toast.movedFolder', { name: movedName }),
         )
       } else {
-        toast.success(`已将目录「${movedName}」移至书架根目录`)
+        toast.success(t('library.toast.movedFolderToRoot', { name: movedName }))
       }
     } catch (e) {
       toast.error(String(e))
@@ -953,7 +996,7 @@ export function LibraryScreen({
       }
       setDeletingShelf(null)
       await reload()
-      toast.success(`已解散目录「${target.name}」`)
+      toast.success(t('library.toast.dissolvedFolder', { name: target.name }))
     } catch (e) {
       toast.error(String(e))
     }
@@ -965,9 +1008,13 @@ export function LibraryScreen({
       await reload()
       if (shelfId) {
         const name = shelfNameById.get(shelfId)
-        toast.success(name ? `已移入「${name}」` : '已移入目录')
+        toast.success(
+          name
+            ? t('library.toast.movedToNamedFolder', { name })
+            : t('library.toast.movedToFolder'),
+        )
       } else {
-        toast.success('已移出目录')
+        toast.success(t('library.toast.removedFromFolder'))
       }
     } catch (e) {
       toast.error(String(e))
@@ -985,9 +1032,9 @@ export function LibraryScreen({
         api.moveBookToShelf(sourceBook.id, shelfId),
       ])
       await reload()
-      toast.success(`已合并为目录「${name}」`, {
+      toast.success(t('library.toast.mergedIntoFolder', { name }), {
         action: {
-          label: '重命名',
+          label: t('library.toast.renameAction'),
           onClick: () => openRenameShelfDialog({ id: shelfId, parentId: parentId ?? null, name, sortOrder: 0 }),
         },
       })
@@ -1221,9 +1268,13 @@ export function LibraryScreen({
       await reload()
       if (shelfId) {
         const name = shelfNameById.get(shelfId)
-        toast.success(name ? `已将 ${ids.length} 本书移入「${name}」` : '已移入目录')
+        toast.success(
+          name
+            ? t('library.toast.batchMovedToNamedFolder', { count: ids.length, name })
+            : t('library.toast.movedToFolder'),
+        )
       } else {
-        toast.success(`已将 ${ids.length} 本书移出目录`)
+        toast.success(t('library.toast.batchRemovedFromFolder', { count: ids.length }))
       }
     } catch (e) {
       toast.error(String(e))
@@ -1242,7 +1293,9 @@ export function LibraryScreen({
       setSelected(new Set())
       setSelecting(false)
       await reload()
-      toast.success(`已创建目录「${trimmed}」并移入 ${ids.length} 本书`)
+      toast.success(
+        t('library.toast.createdFolderAndMovedMany', { name: trimmed, count: ids.length }),
+      )
     } catch (e) {
       toast.error(String(e))
     }
@@ -1265,7 +1318,9 @@ export function LibraryScreen({
         await api.saveProgress(book.id, '', 0, undefined)
       }
       await reload()
-      toast.success(status === 'done' ? '已标记为已读' : '已标记为未读')
+      toast.success(
+        status === 'done' ? t('library.toast.markedFinished') : t('library.toast.markedUnread'),
+      )
     } catch (e) {
       toast.error(String(e))
     }
@@ -1275,7 +1330,7 @@ export function LibraryScreen({
     try {
       const excerpts = await api.listExcerpts(book.id)
       if (excerpts.length === 0) {
-        toast.info('这本书还没有书摘可导出')
+        toast.info(t('library.toast.noExcerptsToExport'))
         return
       }
       const saved = await saveTextExport(
@@ -1285,9 +1340,9 @@ export function LibraryScreen({
           format,
         ),
       )
-      if (saved) toast.success('书摘已导出')
+      if (saved) toast.success(t('library.toast.excerptsExported'))
     } catch (e) {
-      toast.error(`导出失败：${String(e)}`)
+      toast.error(t('library.toast.exportFailed', { error: String(e) }))
     }
   }
 
@@ -1328,7 +1383,7 @@ export function LibraryScreen({
         setSelected(new Set())
         setDeleteConfirmTarget(null)
         await reload()
-        toast.success('已删除选中书籍')
+        toast.success(t('library.toast.deletedSelectedBooks'))
       } catch (e) {
         toast.error(String(e))
       }
@@ -1338,26 +1393,28 @@ export function LibraryScreen({
         if (editing?.id === deleteConfirmTarget.id) setEditing(null)
         setDeleteConfirmTarget(null)
         await reload()
-        toast.success('已删除')
+        toast.success(t('library.toast.deleted'))
       } catch (e) {
         toast.error(String(e))
       }
     }
   }
 
-  const importButtonLabel = activeShelf ? '导入到此目录' : '导入书籍'
+  const importButtonLabel = activeShelf
+    ? t('library.import.toCurrentFolder')
+    : t('library.import.books')
   const importButton = (
     <Button type="button" disabled={busy} onClick={triggerBookFilePicker}>
       <Plus className="size-4" />
-      {busy ? '导入中…' : importButtonLabel}
+      {busy ? t('library.import.importing') : importButtonLabel}
     </Button>
   )
 
   const importTooltip = busy
-    ? '导入中…'
+    ? t('library.import.importing')
     : activeShelf
-      ? `导入到「${activeShelf.name}」或导入目录`
-      : '导入书籍或目录'
+      ? t('library.import.tooltipFolder', { name: activeShelf.name })
+      : t('library.import.tooltipRoot')
 
   const importIconButton = (
     <DropdownMenu>
@@ -1376,7 +1433,11 @@ export function LibraryScreen({
       <DropdownMenuContent align="end" sideOffset={6} className="w-52 p-1.5">
         <DropdownMenuItem className="gap-2 px-2 py-1.5" onSelect={triggerBookFilePicker}>
           <FilePlus className="size-4 text-muted-foreground" />
-          <span>{activeShelf ? '导入书籍到此目录…' : '导入书籍…'}</span>
+          <span>
+            {activeShelf
+              ? t('library.import.booksToCurrentMenu')
+              : t('library.import.booksMenu')}
+          </span>
         </DropdownMenuItem>
         <DropdownMenuItem
           className="gap-2 px-2 py-1.5"
@@ -1385,7 +1446,7 @@ export function LibraryScreen({
           }}
         >
           <FolderUp className="size-4 text-muted-foreground" />
-          <span>导入整个目录…</span>
+          <span>{t('library.import.entireFolderMenu')}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -1414,13 +1475,14 @@ export function LibraryScreen({
   )
   const syncBanner = useMemo(
     () => resolveLibrarySyncBanner(syncStatus, pendingFileCount),
-    [syncStatus, pendingFileCount],
+    [syncStatus, pendingFileCount, locale],
   )
   const canManualSync = Boolean(syncStatus?.paired && syncStatus?.configured)
 
   return (
     <main
       ref={mainRef}
+      aria-label={activeShelf ? undefined : t('library.header.title')}
       className={`group/library relative flex h-full min-h-0 flex-col ${
         bookDrag ? 'select-none' : ''
       }`}
@@ -1491,11 +1553,11 @@ export function LibraryScreen({
             </div>
             <p className="text-base font-medium">
               {activeShelf
-                ? `松开即可导入到「${activeShelf.name}」`
-                : '松开即可导入电子书或目录'}
+                ? t('library.import.dropToNamedFolder', { name: activeShelf.name })
+                : t('library.import.dropToRoot')}
             </p>
             <p className="text-xs text-muted-foreground">
-              支持 EPUB、TXT、MOBI、AZW3、FB2、PDF，拖入文件夹会自动保留多层级书架目录
+              {t('library.import.dropFormatsHint')}
             </p>
           </div>
         </div>
@@ -1508,18 +1570,27 @@ export function LibraryScreen({
         >
         <div
           data-tauri-drag-region={macDesktop ? '' : undefined}
-          className={`mx-auto flex min-h-[58px] max-w-7xl flex-col justify-center px-5 py-2.5 md:px-8 md:py-3 ${
-            macDesktop ? 'pl-[5rem] min-[1440px]:pl-8' : ''
-          }`}
+          className={cn(
+            'mx-auto flex min-h-[52px] max-w-7xl flex-col justify-center py-2 pr-4 sm:pr-5 md:pr-8',
+            macDesktop ? 'pl-[5.25rem] min-[1440px]:pl-8' : 'pl-4 sm:pl-5 md:pl-8',
+          )}
         >
           <header
             data-tauri-drag-region={macDesktop ? '' : undefined}
-            className="flex flex-wrap items-center gap-x-3 gap-y-2.5 md:flex-nowrap md:gap-x-3.5"
+            data-search-focused={searchFocused ? '' : undefined}
+            className={cn(
+              'group/header flex flex-wrap items-center gap-x-2.5 gap-y-2',
+              activeShelf
+                ? 'sm:flex-nowrap md:gap-x-3'
+                : macDesktop
+                  ? 'min-[450px]:flex-nowrap md:gap-x-3'
+                  : 'min-[380px]:flex-nowrap md:gap-x-3',
+            )}
           >
             {activeShelf ? (
               <div
                 data-tauri-drag-region={macDesktop ? '' : undefined}
-                className="flex min-w-0 flex-1 items-center gap-1 md:flex-initial"
+                className="flex min-w-0 flex-1 items-center gap-1 sm:flex-initial"
               >
                 <Button
                   type="button"
@@ -1527,13 +1598,15 @@ export function LibraryScreen({
                   size="sm"
                   className="-ml-2 h-8 shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
                   onClick={goUpOneLevel}
-                  aria-label="返回上一级"
+                  aria-label={t('library.header.backUpAria')}
                 >
                   <ArrowLeft className="size-4" />
-                  <span>{activeParentShelfId ? '上一级' : '书架'}</span>
+                  <span>
+                    {activeParentShelfId ? t('library.header.upOneLevel') : t('library.header.title')}
+                  </span>
                 </Button>
                 <nav
-                  aria-label="目录路径"
+                  aria-label={t('library.header.breadcrumbAria')}
                   data-tauri-drag-region={macDesktop ? '' : undefined}
                   className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]"
                 >
@@ -1544,7 +1617,7 @@ export function LibraryScreen({
                         onClick={returnToRoot}
                         className="shrink-0 cursor-pointer rounded px-1 py-0.5 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                       >
-                        书架
+                        {t('library.header.title')}
                       </button>
                       <span className="shrink-0 text-muted-foreground/50">/</span>
                     </>
@@ -1573,186 +1646,248 @@ export function LibraryScreen({
                   </h1>
                 </nav>
               </div>
-            ) : (
-              <h1
-                data-tauri-drag-region={macDesktop ? '' : undefined}
-                className="font-heading shrink-0 text-xl font-semibold tracking-tight md:text-[1.375rem]"
-              >
-                书架
-              </h1>
-            )}
+            ) : null}
 
             <div
               data-tauri-drag-region={macDesktop ? '' : undefined}
-              className="order-last flex w-full min-w-0 items-center gap-1.5 md:order-0 md:w-60 md:min-w-44 lg:w-72 xl:w-80"
+              onFocus={() => setSearchFocused(true)}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) {
+                  setSearchFocused(false)
+                }
+              }}
+              className={cn(
+                'relative flex min-w-0 items-center transition-[max-width,width] duration-200',
+                activeShelf
+                  ? 'order-last w-full max-w-64 sm:order-0 sm:w-40 sm:max-w-none md:w-48'
+                  : cn(
+                      'min-w-24 flex-1 max-w-44 sm:max-w-48 md:max-w-52',
+                      query
+                        ? 'sm:max-w-56 md:max-w-64'
+                        : 'sm:focus-within:max-w-56 md:focus-within:max-w-64',
+                      'max-[479px]:group-data-[search-focused]/header:max-w-none',
+                      macDesktop
+                        ? 'max-[449px]:order-last max-[449px]:basis-full max-[449px]:max-w-64'
+                        : 'max-[379px]:order-last max-[379px]:basis-full max-[379px]:max-w-64',
+                    ),
+              )}
             >
-              <div className="relative min-w-0 flex-1">
-                <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground/80" />
-                <Input
-                  ref={searchInputRef}
-                  className="h-8.5 rounded-full border-black/[0.07] bg-card/75 pr-8 pl-8.5 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_1px_2px_rgba(20,24,36,0.03)] backdrop-blur-sm dark:border-white/[0.1] dark:bg-card/65 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder={
-                    activeShelf ? '在当前目录搜索书名或作者…' : '搜索书名、作者或目录…'
-                  }
-                  aria-label={activeShelf ? '在当前目录搜索书名或作者' : '搜索书名、作者或目录'}
-                />
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                ref={searchInputRef}
+                className={cn(
+                  'h-7.5 rounded-full border-black/[0.06] bg-foreground/[0.045] pl-8 text-[13px] shadow-none transition-colors placeholder:text-muted-foreground/75 hover:bg-foreground/[0.065] focus-visible:border-ring/50 focus-visible:bg-card/95 dark:border-white/[0.09] dark:bg-white/[0.06] dark:hover:bg-white/[0.09] dark:focus-visible:bg-card/90',
+                  query ? 'pr-13.5' : 'pr-8',
+                )}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={
+                  activeShelf
+                    ? t('library.header.searchInFolderPlaceholder')
+                    : t('library.header.searchRootPlaceholder')
+                }
+                aria-label={
+                  activeShelf
+                    ? t('library.header.searchInFolderAria')
+                    : t('library.header.searchRootAria')
+                }
+              />
+              <div className="absolute top-1/2 right-1 z-10 flex -translate-y-1/2 items-center gap-0.5">
                 {query ? (
-                  <button
-                    type="button"
-                    aria-label="清空搜索"
-                    onClick={() => setQuery('')}
-                    className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted-foreground hover:text-foreground"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                ) : null}
-              </div>
-              <Button
-                type="button"
-                size="icon"
-                variant={filtersOpen || filtersActive ? 'secondary' : 'outline'}
-                className="relative size-8.5 shrink-0 rounded-full border-black/[0.07] bg-card/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_1px_2px_rgba(20,24,36,0.03)] backdrop-blur-sm dark:border-white/[0.1] dark:bg-card/65 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                aria-expanded={filtersOpen}
-                aria-controls="library-filters"
-                title="排序与阅读状态"
-                onClick={() => setFiltersOpen((open) => !open)}
-              >
-                <SlidersHorizontal className="size-3.5" />
-                <span className="sr-only">{filtersOpen ? '收起筛选' : '排序与阅读状态'}</span>
-                {filtersActive ? (
-                  <span
-                    className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-highlight-gold"
-                    aria-hidden
-                  />
-                ) : null}
-              </Button>
-            </div>
-
-            <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
-              <ToggleGroup
-                type="single"
-                variant="outline"
-                size="sm"
-                spacing={0}
-                value={viewMode}
-                onValueChange={(value) => {
-                  if (value === 'grid' || value === 'list') setViewModeAndSave(value)
-                }}
-                aria-label="书架视图切换"
-                className="mr-1"
-              >
-                <ToggleGroupItem value="grid" aria-label="网格视图" title="网格视图">
-                  <LayoutGrid className="size-3.5" />
-                </ToggleGroupItem>
-                <ToggleGroupItem value="list" aria-label="列表视图" title="列表视图">
-                  <ListIcon className="size-3.5" />
-                </ToggleGroupItem>
-              </ToggleGroup>
-
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={activeShelf ? '新建子目录' : '新建目录'}
-                title={activeShelf ? '新建子目录' : '新建目录'}
-                onClick={() => openCreateShelfDialog()}
-              >
-                <FolderPlus className="size-4" />
-              </Button>
-
-              {importIconButton}
-
-              <Button
-                type="button"
-                variant={selecting ? 'secondary' : 'ghost'}
-                size={selecting ? 'sm' : 'icon-sm'}
-                aria-label={selecting ? '完成选择' : '批量选择'}
-                title={selecting ? '完成选择' : '批量选择'}
-                aria-pressed={selecting}
-                disabled={displayedBooks.length === 0 && !selecting}
-                onClick={() => {
-                  setSelecting((current) => !current)
-                  setSelected(new Set())
-                }}
-              >
-                {selecting ? '完成' : <SquareCheck className="size-4" />}
-              </Button>
-
-              {activeShelf ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label="当前目录操作"
-                      title="目录操作"
-                    >
-                      <MoreVertical className="size-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" sideOffset={6} className="w-44 p-1.5">
-                    <DropdownMenuItem
-                      className="gap-2 px-2 py-1.5"
-                      onSelect={() => openRenameShelfDialog(activeShelf)}
-                    >
-                      <Pencil className="size-4 text-muted-foreground" />
-                      <span>重命名目录…</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      className="gap-2 px-2 py-1.5"
-                      onSelect={() => setMovingShelf(activeShelf)}
-                    >
-                      <FolderInput className="size-4 text-muted-foreground" />
-                      <span>移动到目录…</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      variant="destructive"
-                      className="gap-2 px-2 py-1.5"
-                      onSelect={() =>
-                        setDeletingShelf({
-                          shelf: activeShelf,
-                          bookCount: folderContent?.directBookCount ?? 0,
-                          childFolderCount: folderContent?.childFolderCount ?? 0,
-                        })
-                      }
-                    >
-                      <Trash2 className="size-4" />
-                      <span>解散目录…</span>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : null}
-
-              {!activeShelf && onNavigate ? (
-                <>
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon-sm"
-                    aria-label="书摘"
-                    title="书摘"
-                    onClick={() => onNavigate('notes')}
+                    size="icon-xs"
+                    aria-label={t('library.header.clearSearchAria')}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => setQuery('')}
+                    className="size-6 rounded-full text-muted-foreground hover:text-foreground"
                   >
-                    <StickyNote className="size-4" />
+                    <X className="size-3.5" />
                   </Button>
-                  {showAiShortcut ? (
+                ) : null}
+                <Button
+                  type="button"
+                  size="icon-xs"
+                  variant={filtersOpen || filtersActive ? 'secondary' : 'ghost'}
+                  className={cn(
+                    'relative size-6 rounded-full',
+                    filtersOpen || filtersActive
+                      ? 'text-foreground'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                  aria-expanded={filtersOpen}
+                  aria-controls="library-filters"
+                  title={t('library.header.sortAndStatus')}
+                  onClick={() => setFiltersOpen((open) => !open)}
+                >
+                  <SlidersHorizontal className="size-3.5" />
+                  <span className="sr-only">
+                    {filtersOpen
+                      ? t('library.header.collapseFilters')
+                      : t('library.header.sortAndStatus')}
+                  </span>
+                  {filtersActive ? (
+                    <span
+                      className="absolute top-1 right-1 size-1.5 rounded-full bg-highlight-gold"
+                      aria-hidden
+                    />
+                  ) : null}
+                </Button>
+              </div>
+            </div>
+
+            <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
+              <div
+                className={cn(
+                  'flex items-center gap-0.5 sm:gap-1',
+                  !activeShelf && 'max-[479px]:group-data-[search-focused]/header:hidden',
+                )}
+              >
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  size="sm"
+                  spacing={0}
+                  value={viewMode}
+                  onValueChange={(value) => {
+                    if (value === 'grid' || value === 'list') setViewModeAndSave(value)
+                  }}
+                  aria-label={t('library.header.viewSwitchAria')}
+                  className="mr-0.5"
+                >
+                  <ToggleGroupItem
+                    value="grid"
+                    aria-label={t('library.header.gridView')}
+                    title={t('library.header.gridView')}
+                  >
+                    <LayoutGrid className="size-3.5" />
+                  </ToggleGroupItem>
+                  <ToggleGroupItem
+                    value="list"
+                    aria-label={t('library.header.listView')}
+                    title={t('library.header.listView')}
+                  >
+                    <ListIcon className="size-3.5" />
+                  </ToggleGroupItem>
+                </ToggleGroup>
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={
+                    activeShelf ? t('library.header.newSubfolder') : t('library.header.newFolder')
+                  }
+                  title={
+                    activeShelf ? t('library.header.newSubfolder') : t('library.header.newFolder')
+                  }
+                  onClick={() => openCreateShelfDialog()}
+                >
+                  <FolderPlus className="size-4" />
+                </Button>
+
+                {importIconButton}
+
+                <Button
+                  type="button"
+                  variant={selecting ? 'secondary' : 'ghost'}
+                  size={selecting ? 'sm' : 'icon-sm'}
+                  aria-label={
+                    selecting ? t('library.header.finishSelection') : t('library.header.batchSelect')
+                  }
+                  title={
+                    selecting ? t('library.header.finishSelection') : t('library.header.batchSelect')
+                  }
+                  aria-pressed={selecting}
+                  disabled={displayedBooks.length === 0 && !selecting}
+                  onClick={() => {
+                    setSelecting((current) => !current)
+                    setSelected(new Set())
+                  }}
+                >
+                  {selecting ? t('library.header.done') : <SquareCheck className="size-4" />}
+                </Button>
+
+                {activeShelf ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t('library.header.currentFolderActionsAria')}
+                        title={t('library.folderMenu.actionsTitle')}
+                      >
+                        <MoreVertical className="size-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" sideOffset={6} className="w-44 p-1.5">
+                      <DropdownMenuItem
+                        className="gap-2 px-2 py-1.5"
+                        onSelect={() => openRenameShelfDialog(activeShelf)}
+                      >
+                        <Pencil className="size-4 text-muted-foreground" />
+                        <span>{t('library.folderMenu.rename')}</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        className="gap-2 px-2 py-1.5"
+                        onSelect={() => setMovingShelf(activeShelf)}
+                      >
+                        <FolderInput className="size-4 text-muted-foreground" />
+                        <span>{t('library.folderMenu.moveTo')}</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        variant="destructive"
+                        className="gap-2 px-2 py-1.5"
+                        onSelect={() =>
+                          setDeletingShelf({
+                            shelf: activeShelf,
+                            bookCount: folderContent?.directBookCount ?? 0,
+                            childFolderCount: folderContent?.childFolderCount ?? 0,
+                          })
+                        }
+                      >
+                        <Trash2 className="size-4" />
+                        <span>{t('library.folderMenu.dissolve')}</span>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : null}
+
+                {!activeShelf && onNavigate ? (
+                  <>
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      aria-label="AI 助手"
-                      title="AI 助手"
-                      onClick={() => onNavigate('ai')}
+                      aria-label={t('drawer.notes')}
+                      title={t('drawer.notes')}
+                      onClick={() => onNavigate('notes')}
                     >
-                      <Sparkles className="size-4" />
+                      <StickyNote className="size-4" />
                     </Button>
-                  ) : null}
-                </>
-              ) : null}
+                    {showAiShortcut ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t('drawer.aiAssistant')}
+                        title={t('drawer.aiAssistant')}
+                        onClick={() => onNavigate('ai')}
+                      >
+                        <Sparkles className="size-4" />
+                      </Button>
+                    ) : null}
+                  </>
+                ) : null}
+
+                <Separator
+                  orientation="vertical"
+                  className="mx-1 h-4 bg-border/80 data-vertical:self-center"
+                />
+              </div>
 
               <LibraryDrawerMenu onNavigate={onNavigate} />
             </div>
@@ -1764,40 +1899,40 @@ export function LibraryScreen({
               className="mt-2.5 flex flex-wrap items-center gap-2.5 rounded-2xl border border-black/[0.06] bg-card/75 px-3.5 py-2 shadow-[0_6px_20px_-8px_rgba(20,24,36,0.12),inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-md dark:border-white/[0.08] dark:bg-card/70 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
             >
               <div className="flex items-center gap-1.5">
-                <span className="text-xs text-muted-foreground">排序</span>
+                <span className="text-xs text-muted-foreground">{t('library.filter.sortLabel')}</span>
                 <Select value={sort} onValueChange={(value) => setSort(value as SortKey)}>
                   <SelectTrigger
-                    className="h-8 w-28 rounded-lg border-border/60 bg-background/80 text-xs"
-                    aria-label="排序"
+                    className="h-8 min-w-28 rounded-lg border-border/60 bg-background/80 text-xs"
+                    aria-label={t('library.filter.sortLabel')}
                   >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="updated">最近阅读</SelectItem>
-                    <SelectItem value="title">按标题</SelectItem>
-                    <SelectItem value="author">按作者</SelectItem>
-                    <SelectItem value="progress">按进度</SelectItem>
-                    <SelectItem value="created">导入时间</SelectItem>
+                    <SelectItem value="updated">{t('library.filter.sortUpdated')}</SelectItem>
+                    <SelectItem value="title">{t('library.filter.sortTitle')}</SelectItem>
+                    <SelectItem value="author">{t('library.filter.sortAuthor')}</SelectItem>
+                    <SelectItem value="progress">{t('library.filter.sortProgress')}</SelectItem>
+                    <SelectItem value="created">{t('library.filter.sortCreated')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="text-xs text-muted-foreground">状态</span>
+                <span className="text-xs text-muted-foreground">{t('library.filter.statusLabel')}</span>
                 <Select
                   value={statusFilter}
                   onValueChange={(value) => setStatusFilter(value as ReadingStatusFilter)}
                 >
                   <SelectTrigger
-                    className="h-8 w-28 rounded-lg border-border/60 bg-background/80 text-xs"
-                    aria-label="阅读状态"
+                    className="h-8 min-w-28 rounded-lg border-border/60 bg-background/80 text-xs"
+                    aria-label={t('library.filter.statusAria')}
                   >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">全部状态</SelectItem>
-                    <SelectItem value="unread">未读</SelectItem>
-                    <SelectItem value="reading">在读</SelectItem>
-                    <SelectItem value="finished">已读完</SelectItem>
+                    <SelectItem value="all">{t('library.filter.statusAll')}</SelectItem>
+                    <SelectItem value="unread">{t('library.filter.statusUnread')}</SelectItem>
+                    <SelectItem value="reading">{t('library.filter.statusReading')}</SelectItem>
+                    <SelectItem value="finished">{t('library.filter.statusFinished')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1812,7 +1947,7 @@ export function LibraryScreen({
                     setStatusFilter('all')
                   }}
                 >
-                  重置
+                  {t('library.filter.reset')}
                 </Button>
               ) : null}
             </div>
@@ -1824,7 +1959,7 @@ export function LibraryScreen({
         {!isLoading &&
         !isRootEmpty &&
         ((!isFolderEmpty && !isNoMatches && Boolean(shelfSummary)) || Boolean(syncBanner)) ? (
-          <div className="-mt-2 mb-1.5 flex h-4 items-center justify-between gap-3 px-0.5 text-[11px] leading-none text-muted-foreground md:-mt-3">
+          <div className="-mt-1.5 mb-2 flex h-4 items-center justify-between gap-3 px-0.5 text-[11px] leading-none text-muted-foreground md:-mt-2">
             {!isFolderEmpty && !isNoMatches && shelfSummary ? (
               <p className="shrink-0 text-muted-foreground/75 tabular-nums select-none">
                 {shelfSummary}
@@ -1878,7 +2013,7 @@ export function LibraryScreen({
                     onClick={() => void handleTriggerSync()}
                   >
                     <RefreshCw className={`size-2.5 ${triggeringSync ? 'animate-spin' : ''}`} />
-                    立即同步
+                    {t('drawer.syncNow')}
                   </Button>
                 ) : null}
               </div>
@@ -1889,18 +2024,28 @@ export function LibraryScreen({
         {busy && importProgress.total > 0 ? (
           <p role="status" className="mb-3 text-sm text-muted-foreground">
             {importProgress.label
-              ? `正在导入「${importProgress.label}」：${importProgress.completed} / ${importProgress.total} 本…`
-              : `正在导入 ${importProgress.completed} / ${importProgress.total} 本…`}
+              ? t('library.import.progressNamed', {
+                  label: importProgress.label,
+                  completed: importProgress.completed,
+                  total: importProgress.total,
+                })
+              : t('library.import.progress', {
+                  completed: importProgress.completed,
+                  total: importProgress.total,
+                })}
           </p>
         ) : null}
 
         {importFailures.length > 0 ? (
-          <section aria-label="导入失败的文件" className="mb-4 rounded-lg border p-3 text-sm">
-            <p>以下 {importFailures.length} 本未能导入，其余文件已处理：</p>
+          <section
+            aria-label={t('library.import.failedSectionAria')}
+            className="mb-4 rounded-lg border p-3 text-sm"
+          >
+            <p>{t('library.import.failedSummary', { count: importFailures.length })}</p>
             <ul className="my-2 max-h-40 space-y-1 overflow-y-auto">
               {importFailures.map(({ item, error }, index) => (
                 <li key={index} className="break-words">
-                  {item.name}：{error}
+                  {item.name}: {error}
                 </li>
               ))}
             </ul>
@@ -1910,10 +2055,10 @@ export function LibraryScreen({
               disabled={busy}
               onClick={() => void importItems(importFailures.map(({ item }) => item))}
             >
-              重试失败文件
+              {t('library.import.retryFailed')}
             </Button>
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => setImportFailures([])}>
-              关闭
+              {t('common.close')}
             </Button>
           </section>
         ) : null}
@@ -1923,7 +2068,7 @@ export function LibraryScreen({
         viewMode === 'grid' ? (
           <ul
             aria-busy="true"
-            aria-label="正在加载书架"
+            aria-label={t('library.loading.aria')}
             className={shelfGridClass}
           >
             {Array.from({ length: 14 }, (_, index) => (
@@ -1936,7 +2081,7 @@ export function LibraryScreen({
         ) : (
           <div
             aria-busy="true"
-            aria-label="正在加载书架"
+            aria-label={t('library.loading.aria')}
             className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/60 bg-card/85 shadow-2xs"
           >
             {Array.from({ length: 6 }, (_, index) => (
@@ -1970,14 +2115,16 @@ export function LibraryScreen({
             )}
           </div>
           <h3 className="font-heading mb-1.5 text-lg font-semibold">
-            {syncStatus?.running && syncStatus.libraryEnabled ? '正在同步云端书架…' : '书架还是空的'}
+            {syncStatus?.running && syncStatus.libraryEnabled
+              ? t('library.empty.syncingCloudTitle')
+              : t('library.empty.title')}
           </h3>
           <p className="mb-6 max-w-sm text-xs leading-relaxed text-muted-foreground">
             {syncStatus?.running && syncStatus.libraryEnabled
-              ? '书名与目录会优先同步显示，书籍文件随后在后台自动下载。'
-              : `支持导入 EPUB、TXT、MOBI、AZW3、FB2、PDF 电子书${
-                  desktop ? '，也可以直接将文件或文件夹拖拽到此窗口。' : '，或直接导入整个目录。'
-                }`}
+              ? t('library.empty.syncingCloudDesc')
+              : desktop
+                ? t('library.empty.descDesktop')
+                : t('library.empty.descMobile')}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2.5">
             {importButton}
@@ -1988,11 +2135,11 @@ export function LibraryScreen({
               onClick={() => void onImportFolder()}
             >
               <FolderUp className="size-4" />
-              导入目录
+              {t('library.empty.importFolder')}
             </Button>
             <Button type="button" variant="outline" onClick={() => openCreateShelfDialog()}>
               <FolderPlus className="size-4" />
-              新建目录
+              {t('library.header.newFolder')}
             </Button>
           </div>
         </div>
@@ -2002,10 +2149,10 @@ export function LibraryScreen({
             <FolderOpen className="size-8 stroke-[1.4]" />
           </div>
           <h3 className="font-heading mb-1.5 text-lg font-semibold">
-            「{activeShelf.name}」还是空的
+            {t('library.emptyFolder.title', { name: activeShelf.name })}
           </h3>
           <p className="mb-6 max-w-sm text-xs leading-relaxed text-muted-foreground">
-            可以直接导入书籍或子目录到这里，或在书架中选择已有书籍移入。
+            {t('library.emptyFolder.desc')}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2.5">
             {importButton}
@@ -2016,24 +2163,26 @@ export function LibraryScreen({
               onClick={() => void onImportFolder()}
             >
               <FolderUp className="size-4" />
-              导入目录
+              {t('library.empty.importFolder')}
             </Button>
             <Button type="button" variant="outline" onClick={() => openCreateShelfDialog()}>
               <FolderPlus className="size-4" />
-              新建子目录
+              {t('library.header.newSubfolder')}
             </Button>
             <Button type="button" variant="outline" onClick={goUpOneLevel}>
-              {activeParentShelfId ? '返回上一级' : '返回书架'}
+              {activeParentShelfId
+                ? t('library.header.backUpAria')
+                : t('library.emptyFolder.backToLibrary')}
             </Button>
           </div>
         </div>
       ) : isNoMatches ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/70 bg-card/40 px-4 py-16 text-center">
           <h3 className="font-heading mb-1 text-base font-semibold">
-            {activeShelf ? '当前目录下没有匹配的书' : '没有匹配的书'}
+            {activeShelf ? t('library.noMatches.inFolderTitle') : t('library.noMatches.rootTitle')}
           </h3>
           <p className="mb-4 max-w-sm text-xs leading-relaxed text-muted-foreground">
-            换个书名或作者，或调整筛选条件。
+            {t('library.noMatches.desc')}
           </p>
           <Button
             type="button"
@@ -2046,7 +2195,7 @@ export function LibraryScreen({
               setSort('updated')
             }}
           >
-            重置筛选
+            {t('library.noMatches.resetFilters')}
           </Button>
         </div>
       ) : viewMode === 'grid' ? (
@@ -2091,8 +2240,12 @@ export function LibraryScreen({
                   className={`group relative [contain:layout_style] ${bookDrag ? 'transition-transform duration-150' : ''} ${
                     isDraggedSource ? 'scale-[0.97] opacity-30' : ''
                   } ${isMergeTarget ? 'z-20 scale-[1.04]' : ''}`}
-                  title={`${book.title}${book.author ? ` — ${book.author}` : ''}${folderName ? `（${folderName}）` : ''}${
-                    isPlaceholder ? (isDownloading ? ' · 正在同步文件' : ' · 等待同步文件') : ''
+                  title={`${book.title}${book.author ? ` — ${book.author}` : ''}${folderName ? ` (${folderName})` : ''}${
+                    isPlaceholder
+                      ? isDownloading
+                        ? t('library.book.syncingFileSuffix')
+                        : t('library.book.pendingFileSuffix')
+                      : ''
                   }`}
                 >
                   <div
@@ -2114,12 +2267,29 @@ export function LibraryScreen({
                       className="block w-full cursor-pointer text-left group-data-[scrolling=true]/library:cursor-default"
                       aria-label={
                         selecting
-                          ? `${isSelected ? '取消选择' : '选择'}《${book.title}》`
+                          ? isSelected
+                            ? t('library.book.ariaDeselect', { title: book.title })
+                            : t('library.book.ariaSelect', { title: book.title })
                           : isPlaceholder
-                            ? `${isDownloading ? '正在同步' : '下载并打开'}《${book.title}》${
-                                book.author ? `，作者 ${book.author}` : ''
-                              }`
-                            : `打开《${book.title}》${book.author ? `，作者 ${book.author}` : ''}`
+                            ? isDownloading
+                              ? book.author
+                                ? t('library.book.ariaSyncingByAuthor', {
+                                    title: book.title,
+                                    author: book.author,
+                                  })
+                                : t('library.book.ariaSyncing', { title: book.title })
+                              : book.author
+                                ? t('library.book.ariaDownloadAndOpenByAuthor', {
+                                    title: book.title,
+                                    author: book.author,
+                                  })
+                                : t('library.book.ariaDownloadAndOpen', { title: book.title })
+                            : book.author
+                              ? t('library.book.ariaOpenByAuthor', {
+                                  title: book.title,
+                                  author: book.author,
+                                })
+                              : t('library.book.ariaOpen', { title: book.title })
                       }
                       aria-pressed={selecting ? isSelected : undefined}
                       onClick={() => {
@@ -2148,7 +2318,11 @@ export function LibraryScreen({
                           ) : (
                             <CloudDownload className="size-2.5" />
                           )}
-                          <span>{isDownloading ? '同步中' : '待同步'}</span>
+                          <span>
+                            {isDownloading
+                              ? t('library.book.badgeSyncing')
+                              : t('library.book.badgePending')}
+                          </span>
                         </span>
                       ) : null}
                       {isMergeTarget ? (
@@ -2160,7 +2334,7 @@ export function LibraryScreen({
                             <FolderPlus className="size-5" />
                           </span>
                           <span className="rounded-full bg-background/90 px-2 py-0.5 text-[11px] font-medium text-foreground shadow-xs">
-                            合并为目录
+                            {t('library.book.mergeIntoFolder')}
                           </span>
                         </div>
                       ) : null}
@@ -2201,15 +2375,19 @@ export function LibraryScreen({
                           />
                         </span>
                         <span className="shrink-0 font-medium text-muted-foreground tabular-nums">
-                          {finished ? '已读完' : `${pct}%`}
+                          {finished ? t('library.filter.statusFinished') : `${pct}%`}
                         </span>
                       </>
                     ) : isPlaceholder ? (
                       <span className={isDownloading ? 'text-primary' : 'text-muted-foreground/75'}>
-                        {isDownloading ? '同步文件中…' : '等待同步文件'}
+                        {isDownloading
+                          ? t('library.book.syncingFile')
+                          : t('library.book.waitingSyncFile')}
                       </span>
                     ) : (
-                      <span className="text-muted-foreground/65">未读</span>
+                      <span className="text-muted-foreground/65">
+                        {t('library.filter.statusUnread')}
+                      </span>
                     )}
                   </div>
                 </li>
@@ -2313,7 +2491,11 @@ export function LibraryScreen({
                             ) : (
                               <CloudDownload className="size-2.5" />
                             )}
-                            <span>{isDownloading ? '同步中' : '等待文件'}</span>
+                            <span>
+                              {isDownloading
+                                ? t('library.book.badgeSyncing')
+                                : t('library.book.badgeWaitingFile')}
+                            </span>
                           </Badge>
                         ) : null}
                         {folderName ? (
@@ -2327,7 +2509,7 @@ export function LibraryScreen({
                         ) : null}
                       </div>
                       <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                        {book.author || '未知作者'}
+                        {book.author || t('common.unknownAuthor')}
                         {book.chapterTitle ? ` · ${book.chapterTitle}` : ''}
                       </p>
                     </div>
@@ -2338,10 +2520,10 @@ export function LibraryScreen({
                     <div className="flex w-24 flex-col items-end gap-1">
                       <span className="text-xs text-muted-foreground tabular-nums">
                         {book.progress >= 0.999
-                          ? '已读完'
+                          ? t('library.filter.statusFinished')
                           : book.progress > 0.001
                             ? `${Math.round(book.progress * 100)}%`
-                            : '未读'}
+                            : t('library.filter.statusUnread')}
                       </span>
                       <Progress
                         value={Math.round(book.progress * 100)}
@@ -2372,8 +2554,8 @@ export function LibraryScreen({
           {bookDrag.target ? (
             <div className="absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground shadow-lg">
               {bookDrag.target.kind === 'book'
-                ? '松开合并为目录'
-                : `松开移入「${bookDrag.target.label}」`}
+                ? t('library.drag.releaseToMerge')
+                : t('library.drag.releaseToMove', { name: bookDrag.target.label })}
             </div>
           ) : null}
           {viewMode === 'grid' ? (
@@ -2396,7 +2578,9 @@ export function LibraryScreen({
       {/* Floating Batch Actions Bar */}
       {selecting ? (
         <div className="sticky bottom-4 z-[32] mt-6 flex flex-wrap items-center gap-2.5 rounded-2xl border border-white/75 bg-card/80 px-4 py-2.5 shadow-[0_14px_34px_-10px_rgba(20,24,36,0.22),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/12 dark:bg-card/75 dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.1)]">
-          <span className="text-sm font-medium">已选 {selected.size} 本书</span>
+          <span className="text-sm font-medium">
+            {t('library.batch.selectedBooks', { count: selected.size })}
+          </span>
           <Button
             type="button"
             variant="outline"
@@ -2407,8 +2591,8 @@ export function LibraryScreen({
             }}
           >
             {selected.size === displayedBooks.length && displayedBooks.length > 0
-              ? '取消全选'
-              : '全选'}
+              ? t('library.folderImport.deselectAll')
+              : t('library.folderImport.selectAll')}
           </Button>
           {selected.size > 0 ? (
             <>
@@ -2422,7 +2606,7 @@ export function LibraryScreen({
                 }}
               >
                 <FolderInput className="size-3.5" />
-                移入目录
+                {t('library.menu.moveToFolder')}
               </Button>
               {selectedInAnyShelf ? (
                 <Button
@@ -2432,7 +2616,7 @@ export function LibraryScreen({
                   onClick={() => void handleBatchMoveToShelf(null)}
                 >
                   <FolderOutput className="size-3.5" />
-                  移出目录
+                  {t('library.menu.removeFromFolder')}
                 </Button>
               ) : null}
               <Button
@@ -2443,7 +2627,7 @@ export function LibraryScreen({
                 onClick={() => setDeleteConfirmTarget('batch')}
               >
                 <Trash2 className="size-3.5" />
-                删除
+                {t('common.delete')}
               </Button>
             </>
           ) : null}
@@ -2469,26 +2653,26 @@ export function LibraryScreen({
                 .then(reload)
                 .then(() => {
                   setEditing(null)
-                  toast.success('书籍信息已更新')
+                  toast.success(t('library.toast.bookUpdated'))
                 })
             }}
           >
             <DialogHeader>
-              <DialogTitle>书籍详情</DialogTitle>
-              <DialogDescription>修改书籍元数据或调整所属分类目录。</DialogDescription>
+              <DialogTitle>{t('library.editDialog.title')}</DialogTitle>
+              <DialogDescription>{t('library.editDialog.desc')}</DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-3">
               <div className="grid gap-1.5">
-                <Label htmlFor="title">标题</Label>
+                <Label htmlFor="title">{t('library.editDialog.bookTitleLabel')}</Label>
                 <Input id="title" name="title" defaultValue={editing?.title} />
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor="author">作者</Label>
+                <Label htmlFor="author">{t('library.editDialog.authorLabel')}</Label>
                 <Input id="author" name="author" defaultValue={editing?.author ?? ''} />
               </div>
               <div className="grid gap-1.5">
                 <div className="flex items-center justify-between">
-                  <Label>所属目录</Label>
+                  <Label>{t('library.editDialog.folderLabel')}</Label>
                   <Button
                     type="button"
                     variant="link"
@@ -2499,7 +2683,7 @@ export function LibraryScreen({
                     }}
                   >
                     <FolderPlus className="mr-1 size-3" />
-                    新建目录
+                    {t('library.header.newFolder')}
                   </Button>
                 </div>
                 <Select
@@ -2510,11 +2694,13 @@ export function LibraryScreen({
                     void handleMoveBookToShelf(editing, nextShelfId)
                   }}
                 >
-                  <SelectTrigger className="w-full" aria-label="所属目录">
+                  <SelectTrigger className="w-full" aria-label={t('library.editDialog.folderLabel')}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={ROOT_SHELF_VALUE}>未分类（书架根目录）</SelectItem>
+                    <SelectItem value={ROOT_SHELF_VALUE}>
+                      {t('library.editDialog.uncategorizedRoot')}
+                    </SelectItem>
                     {shelfTreeOptions.map(({ shelf, pathLabel }) => (
                       <SelectItem key={shelf.id} value={shelf.id}>
                         {pathLabel}
@@ -2532,13 +2718,13 @@ export function LibraryScreen({
                   if (editing) setDeleteConfirmTarget(editing)
                 }}
               >
-                删除书籍
+                {t('library.editDialog.deleteBook')}
               </Button>
               <div className="flex gap-2">
                 <Button type="button" variant="outline" onClick={() => setEditing(null)}>
-                  取消
+                  {t('common.cancel')}
                 </Button>
-                <Button type="submit">保存</Button>
+                <Button type="submit">{t('common.save')}</Button>
               </div>
             </DialogFooter>
           </form>
@@ -2555,20 +2741,22 @@ export function LibraryScreen({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{activeShelf ? '新建子目录' : '新建目录'}</DialogTitle>
+            <DialogTitle>
+              {activeShelf ? t('library.header.newSubfolder') : t('library.header.newFolder')}
+            </DialogTitle>
             <DialogDescription>
               {pendingShelfBookIds.length > 0
-                ? '输入目录名称，创建后将自动移入所选书籍。'
+                ? t('library.newShelfDialog.descWithBooks')
                 : activeShelf
-                  ? `在「${activeShelf.name}」下创建一个新的子目录。`
-                  : '在书架创建一个新的分类目录。'}
+                  ? t('library.newShelfDialog.descSubfolder', { parent: activeShelf.name })
+                  : t('library.newShelfDialog.descRoot')}
             </DialogDescription>
           </DialogHeader>
           <div className="py-2">
             <Input
               value={newShelfName}
               onChange={(e) => setNewShelfName(e.target.value)}
-              placeholder="例如：小说、技术、历史…"
+              placeholder={t('library.newShelfDialog.placeholder')}
               autoFocus
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.nativeEvent.isComposing) void handleCreateShelf()
@@ -2584,14 +2772,16 @@ export function LibraryScreen({
                 setPendingShelfBookIds([])
               }}
             >
-              取消
+              {t('common.cancel')}
             </Button>
             <Button
               type="button"
               disabled={!newShelfName.trim()}
               onClick={() => void handleCreateShelf()}
             >
-              {pendingShelfBookIds.length > 0 ? '创建并移入' : '创建'}
+              {pendingShelfBookIds.length > 0
+                ? t('library.newShelfDialog.createAndMove')
+                : t('library.newShelfDialog.create')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2609,14 +2799,14 @@ export function LibraryScreen({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>重命名目录</DialogTitle>
-            <DialogDescription>修改当前分类目录的名称。</DialogDescription>
+            <DialogTitle>{t('library.renameDialog.title')}</DialogTitle>
+            <DialogDescription>{t('library.renameDialog.desc')}</DialogDescription>
           </DialogHeader>
           <div className="py-2">
             <Input
               value={renameShelfName}
               onChange={(e) => setRenameShelfName(e.target.value)}
-              placeholder="请输入目录名称"
+              placeholder={t('library.renameDialog.placeholder')}
               autoFocus
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.nativeEvent.isComposing) void handleRenameShelf()
@@ -2632,14 +2822,14 @@ export function LibraryScreen({
                 setRenameShelfName('')
               }}
             >
-              取消
+              {t('common.cancel')}
             </Button>
             <Button
               type="button"
               disabled={!renameShelfName.trim()}
               onClick={() => void handleRenameShelf()}
             >
-              保存
+              {t('common.save')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2654,37 +2844,54 @@ export function LibraryScreen({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>解散目录？</DialogTitle>
+            <DialogTitle>{t('library.dissolveDialog.title')}</DialogTitle>
             <DialogDescription>
               {deletingShelf
-                ? deletingShelf.bookCount > 0 || deletingShelf.childFolderCount > 0
-                  ? `解散后，「${deletingShelf.shelf.name}」将被移除，里面的${
-                      deletingShelf.childFolderCount > 0
-                        ? ` ${deletingShelf.childFolderCount} 个子目录`
-                        : ''
-                    }${
-                      deletingShelf.childFolderCount > 0 && deletingShelf.bookCount > 0 ? '和' : ''
-                    }${
-                      deletingShelf.bookCount > 0 ? ` ${deletingShelf.bookCount} 本书` : ''
-                    }会移到${
-                      normalizedShelfParentId(shelves, deletingShelf.shelf.id)
-                        ? '上一级目录'
-                        : '书架根目录'
-                    }，不会被删除。`
-                  : `确认要移除空目录「${deletingShelf.shelf.name}」吗？`
+                ? (() => {
+                    const hasParent = Boolean(
+                      normalizedShelfParentId(shelves, deletingShelf.shelf.id),
+                    )
+                    const { childFolderCount: folders, bookCount: booksCount } = deletingShelf
+                    const name = deletingShelf.shelf.name
+                    if (folders > 0 && booksCount > 0) {
+                      return t(
+                        hasParent
+                          ? 'library.dissolveDialog.descBothToParent'
+                          : 'library.dissolveDialog.descBothToRoot',
+                        { name, folders, books: booksCount },
+                      )
+                    }
+                    if (folders > 0) {
+                      return t(
+                        hasParent
+                          ? 'library.dissolveDialog.descFoldersToParent'
+                          : 'library.dissolveDialog.descFoldersToRoot',
+                        { name, folders },
+                      )
+                    }
+                    if (booksCount > 0) {
+                      return t(
+                        hasParent
+                          ? 'library.dissolveDialog.descBooksToParent'
+                          : 'library.dissolveDialog.descBooksToRoot',
+                        { name, books: booksCount },
+                      )
+                    }
+                    return t('library.dissolveDialog.descEmpty', { name })
+                  })()
                 : ''}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setDeletingShelf(null)}>
-              取消
+              {t('common.cancel')}
             </Button>
             <Button
               type="button"
               variant="destructive"
               onClick={() => void handleDeleteShelfConfirmed()}
             >
-              确认解散
+              {t('library.dissolveDialog.confirm')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2700,9 +2907,9 @@ export function LibraryScreen({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>移入目录</DialogTitle>
+            <DialogTitle>{t('library.batchMoveDialog.title')}</DialogTitle>
             <DialogDescription>
-              为选中的 {selected.size} 本书选择目标目录，或直接新建一个目录。
+              {t('library.batchMoveDialog.desc', { count: selected.size })}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-2">
@@ -2724,7 +2931,9 @@ export function LibraryScreen({
                       <Folder className="size-4 shrink-0 text-muted-foreground" />
                       <span className="truncate">{shelf.name}</span>
                       {isCurrent ? (
-                        <span className="ml-auto text-xs text-muted-foreground">当前目录</span>
+                        <span className="ml-auto text-xs text-muted-foreground">
+                          {t('library.batchMoveDialog.currentFolder')}
+                        </span>
                       ) : null}
                     </Button>
                   )
@@ -2732,20 +2941,20 @@ export function LibraryScreen({
               </div>
             ) : (
               <p className="rounded-lg border border-dashed border-border/70 px-3 py-4 text-center text-xs text-muted-foreground">
-                还没有目录，可以在下方输入名称直接创建并移入。
+                {t('library.batchMoveDialog.emptyFoldersHint')}
               </p>
             )}
 
             <div className="grid gap-1.5 border-t border-border/60 pt-3">
               <Label htmlFor="batch-new-shelf" className="text-xs text-muted-foreground">
-                或新建目录并移入
+                {t('library.batchMoveDialog.orCreateAndMove')}
               </Label>
               <div className="flex items-center gap-2">
                 <Input
                   id="batch-new-shelf"
                   value={batchNewShelfName}
                   onChange={(e) => setBatchNewShelfName(e.target.value)}
-                  placeholder="输入新目录名称…"
+                  placeholder={t('library.batchMoveDialog.newFolderPlaceholder')}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                       void handleBatchCreateAndMove()
@@ -2757,14 +2966,14 @@ export function LibraryScreen({
                   disabled={!batchNewShelfName.trim()}
                   onClick={() => void handleBatchCreateAndMove()}
                 >
-                  创建并移入
+                  {t('library.newShelfDialog.createAndMove')}
                 </Button>
               </div>
             </div>
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setBatchMoveOpen(false)}>
-              取消
+              {t('common.cancel')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2774,9 +2983,9 @@ export function LibraryScreen({
       <Dialog open={Boolean(movingShelf)} onOpenChange={(open) => !open && setMovingShelf(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>移动目录</DialogTitle>
+            <DialogTitle>{t('library.moveShelfDialog.title')}</DialogTitle>
             <DialogDescription>
-              {movingShelf ? `选择「${movingShelf.name}」的新上级目录。` : ''}
+              {movingShelf ? t('library.moveShelfDialog.desc', { name: movingShelf.name }) : ''}
             </DialogDescription>
           </DialogHeader>
           <div className="grid max-h-64 gap-1.5 overflow-y-auto py-2 pr-0.5">
@@ -2790,9 +2999,11 @@ export function LibraryScreen({
                   onClick={() => void handleMoveShelf(null)}
                 >
                   <FolderOpen className="size-4 shrink-0 text-muted-foreground" />
-                  <span>书架根目录</span>
+                  <span>{t('library.moveShelfDialog.rootShelf')}</span>
                   {normalizedShelfParentId(shelves, movingShelf.id) === null ? (
-                    <span className="ml-auto text-xs text-muted-foreground">当前位置</span>
+                    <span className="ml-auto text-xs text-muted-foreground">
+                      {t('library.moveShelfDialog.currentLocation')}
+                    </span>
                   ) : null}
                 </Button>
                 {moveShelfOptions.map(({ shelf, depth, pathLabel }) => {
@@ -2812,7 +3023,9 @@ export function LibraryScreen({
                       <Folder className="size-4 shrink-0 text-muted-foreground" />
                       <span className="truncate">{shelf.name}</span>
                       {isCurrentParent ? (
-                        <span className="ml-auto text-xs text-muted-foreground">当前位置</span>
+                        <span className="ml-auto text-xs text-muted-foreground">
+                          {t('library.moveShelfDialog.currentLocation')}
+                        </span>
                       ) : null}
                     </Button>
                   )
@@ -2822,7 +3035,7 @@ export function LibraryScreen({
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setMovingShelf(null)}>
-              取消
+              {t('common.cancel')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2854,23 +3067,25 @@ export function LibraryScreen({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>确认删除？</DialogTitle>
+            <DialogTitle>{t('library.deleteDialog.title')}</DialogTitle>
             <DialogDescription>
               {deleteConfirmTarget === 'batch'
-                ? `确认要从书架删除选中的 ${selected.size} 本书吗？此操作无法撤销。`
-                : `确认要删除《${(deleteConfirmTarget as Book)?.title}》吗？书籍文件与本地进度将被移除。`}
+                ? t('library.deleteDialog.descBatch', { count: selected.size })
+                : t('library.deleteDialog.descSingle', {
+                    title: (deleteConfirmTarget as Book)?.title ?? '',
+                  })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setDeleteConfirmTarget(null)}>
-              取消
+              {t('common.cancel')}
             </Button>
             <Button
               type="button"
               variant="destructive"
               onClick={() => void handleDeleteConfirmed()}
             >
-              确认删除
+              {t('library.deleteDialog.confirm')}
             </Button>
           </DialogFooter>
         </DialogContent>

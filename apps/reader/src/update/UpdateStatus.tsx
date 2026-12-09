@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { cn } from '@/lib/utils'
+import { t as translate, useI18n } from '../i18n'
 import {
   applyUpdate,
   checkForUpdate,
@@ -24,11 +25,12 @@ async function openRelease(url: string) {
   try {
     await openUrl(url)
   } catch (error) {
-    toast.error(`无法打开链接：${updateErrorMessage(error)}`)
+    toast.error(translate('update.toast.openUrlFailed', { error: updateErrorMessage(error) }))
   }
 }
 
 export function UpdateStatus() {
+  const { t, formatDateTime } = useI18n()
   const [snapshot, setSnapshot] = useState(() => updateSnapshot())
   useEffect(() => subscribeUpdate(setSnapshot), [])
   const view = updateStatusView(snapshot)
@@ -40,12 +42,12 @@ export function UpdateStatus() {
       return
     }
     void applyUpdate().catch((error) => {
-      toast.error(`无法应用更新：${updateErrorMessage(error)}`)
+      toast.error(t('update.toast.applyFailed', { error: updateErrorMessage(error) }))
     })
   }
 
   return (
-    <div aria-label="应用更新" className="space-y-3 px-4 py-3.5">
+    <div aria-label={t('update.status.sectionAria')} className="space-y-3 px-4 py-3.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 space-y-0.5" role="status" aria-live="polite">
           <div className="flex items-center gap-2">
@@ -60,7 +62,7 @@ export function UpdateStatus() {
             <p className="text-xs text-muted-foreground tabular-nums">{view.bytes}</p>
           ) : snapshot.checkedAt ? (
             <p className="text-xs text-muted-foreground">
-              最近检查：{new Date(snapshot.checkedAt).toLocaleString()}
+              {t('update.status.lastChecked', { time: formatDateTime(snapshot.checkedAt) })}
             </p>
           ) : null}
         </div>
@@ -104,7 +106,7 @@ export function UpdateStatus() {
               className="h-auto px-0 text-xs"
               onClick={() => void openRelease(releaseNotesUrl(version))}
             >
-              查看发布说明
+              {t('update.status.viewReleaseNotes')}
               <ExternalLink className="size-3" />
             </Button>
           )}
@@ -116,7 +118,7 @@ export function UpdateStatus() {
               className="h-auto px-0 text-xs"
               onClick={() => void openRelease(latestReleaseUrl)}
             >
-              从 GitHub 下载最新版
+              {t('update.status.downloadFromGitHub')}
               <ExternalLink className="size-3" />
             </Button>
           )}

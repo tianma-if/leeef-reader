@@ -1,4 +1,5 @@
 import type { Book, Excerpt } from '../api'
+import { compareLocaleStrings, t } from '../i18n'
 import { excerptTimestamp, sortExcerptsByBookOrder } from '../lib/excerptOrder'
 
 export { excerptTimestamp }
@@ -44,23 +45,23 @@ export function groupExcerptsByBook(excerpts: Excerpt[], books: Book[]): BookExc
       const book = booksById.get(bookId)
       return {
         bookId,
-        title: book?.title ?? items[0]?.bookTitle ?? '未命名书籍',
+        title: book?.title ?? items[0]?.bookTitle ?? t('library.untitledBook'),
         author: book?.author,
         excerpts: ordered(items),
       }
     })
-    .sort((left, right) => left.title.localeCompare(right.title))
+    .sort((left, right) => compareLocaleStrings(left.title, right.title))
 }
 
 export function bookExcerptMarkdown(document: BookExcerptDocument): string {
   const lines = [`# ${document.title}`]
-  if (document.author) lines.push('', `作者：${document.author}`)
-  lines.push('', `书摘：${document.excerpts.length} 条`)
+  if (document.author) lines.push('', t('notes.export.authorLine', { author: document.author }))
+  lines.push('', t('notes.export.countLine', { count: document.excerpts.length }))
 
   for (const [index, excerpt] of ordered(document.excerpts).entries()) {
-    lines.push('', `## 书摘 ${index + 1}`, '', markdownQuote(excerpt.quote))
+    lines.push('', t('notes.export.mdHeading', { index: index + 1 }), '', markdownQuote(excerpt.quote))
     if (excerpt.note) {
-      lines.push('', '**笔记**', '', trimOuterBlankLines(excerpt.note))
+      lines.push('', t('notes.export.mdNoteHeading'), '', trimOuterBlankLines(excerpt.note))
     }
     lines.push('', `— ${excerptDate(excerpt.createdAt)}`)
   }
@@ -70,12 +71,12 @@ export function bookExcerptMarkdown(document: BookExcerptDocument): string {
 
 export function bookExcerptText(document: BookExcerptDocument): string {
   const lines = [document.title]
-  if (document.author) lines.push(`作者：${document.author}`)
-  lines.push(`书摘：${document.excerpts.length} 条`)
+  if (document.author) lines.push(t('notes.export.authorLine', { author: document.author }))
+  lines.push(t('notes.export.countLine', { count: document.excerpts.length }))
 
   for (const [index, excerpt] of ordered(document.excerpts).entries()) {
-    lines.push('', `【书摘 ${index + 1}】`, trimOuterBlankLines(excerpt.quote))
-    if (excerpt.note) lines.push('', '笔记：', trimOuterBlankLines(excerpt.note))
+    lines.push('', t('notes.export.txtHeading', { index: index + 1 }), trimOuterBlankLines(excerpt.quote))
+    if (excerpt.note) lines.push('', t('notes.export.txtNoteHeading'), trimOuterBlankLines(excerpt.note))
     lines.push('', `— ${excerptDate(excerpt.createdAt)}`)
   }
 
@@ -97,6 +98,6 @@ export function safeExportFilename(title: string, format: ExcerptExportFormat): 
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 100) || '书摘'
-  return `${basename}-书摘.${format === 'markdown' ? 'md' : 'txt'}`
+    .slice(0, 100) || t('notes.export.filenameFallback')
+  return `${basename}-${t('notes.export.filenameSuffix')}.${format === 'markdown' ? 'md' : 'txt'}`
 }

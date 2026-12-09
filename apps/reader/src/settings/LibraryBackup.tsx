@@ -14,8 +14,10 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { PasswordInput, SettingChoices, SettingGroup, SettingRow } from './SettingControls'
+import { useI18n } from '../i18n'
 
 export function LibraryBackup() {
+  const { t } = useI18n()
   const [password, setPassword] = useState('')
   const [packageText, setPackageText] = useState('')
   const [fileName, setFileName] = useState('')
@@ -39,9 +41,9 @@ export function LibraryBackup() {
 
   return (
     <>
-      <SettingGroup title="书库加密备份">
+      <SettingGroup title={t('settings.backup.groupTitle')}>
         <SettingRow
-          title="独立备份密码"
+          title={t('settings.backup.passwordTitle')}
           icon={<KeyRound />}
           htmlFor="library-backup-password"
           vertical
@@ -52,7 +54,7 @@ export function LibraryBackup() {
               autoComplete="new-password"
               disabled={busy}
               value={password}
-              placeholder="输入至少 12 位密码"
+              placeholder={t('settings.backup.passwordPlaceholder')}
               onChange={(event) => {
                 setPassword(event.target.value)
                 setPreview(null)
@@ -63,10 +65,12 @@ export function LibraryBackup() {
                 {passwordValid ? (
                   <>
                     <Check className="size-3" />
-                    密码长度已满足要求
+                    {t('settings.backup.passwordValid')}
                   </>
                 ) : (
-                  `还需 ${Math.max(0, 12 - [...password].length)} 个字符`
+                  t('settings.backup.passwordNeedMore', {
+                    count: Math.max(0, 12 - [...password].length),
+                  })
                 )}
               </span>
               <span className="font-mono tabular-nums text-muted-foreground">
@@ -76,7 +80,7 @@ export function LibraryBackup() {
           </div>
         </SettingRow>
 
-        <SettingRow title="导出本地备份" icon={<Download />}>
+        <SettingRow title={t('settings.backup.exportRowTitle')} icon={<Download />}>
           <Button
             size="sm"
             disabled={busy || !passwordValid}
@@ -87,17 +91,17 @@ export function LibraryBackup() {
                   `Leeef-${new Date().toISOString().slice(0, 10)}.leeef-backup`,
                   content,
                 )
-                if (saved) toast.success('书库备份已保存')
+                if (saved) toast.success(t('settings.backup.savedToast'))
               })
             }
           >
             <Download className="size-3.5" />
-            {busy ? '正在处理…' : '导出备份'}
+            {busy ? t('settings.backup.processing') : t('settings.backup.exportButton')}
           </Button>
         </SettingRow>
 
         <SettingRow
-          title="从备份恢复"
+          title={t('settings.backup.restoreRowTitle')}
           icon={<Upload />}
           vertical={Boolean(fileName)}
         >
@@ -108,7 +112,7 @@ export function LibraryBackup() {
             accept=".leeef-backup"
             disabled={busy}
             className="hidden"
-            aria-label="选择要恢复的备份"
+            aria-label={t('settings.backup.selectRestoreAria')}
             onChange={(event) => {
               const file = event.target.files?.[0]
               event.target.value = ''
@@ -117,7 +121,7 @@ export function LibraryBackup() {
               setFileName('')
               if (file) {
                 void run(async () => {
-                  if (file.size > 384 * 1024 * 1024) throw new Error('备份文件超过当前支持大小')
+                  if (file.size > 384 * 1024 * 1024) throw new Error(t('backend.backup.fileTooLarge'))
                   const content = await file.text()
                   setPackageText(content)
                   setFileName(file.name)
@@ -139,7 +143,7 @@ export function LibraryBackup() {
               onClick={() => fileInputRef.current?.click()}
             >
               <Upload className="size-3.5" />
-              {fileName ? '重新选择文件' : '选择备份文件'}
+              {fileName ? t('settings.backup.reselectFile') : t('settings.backup.selectBackupFile')}
             </Button>
             {packageText && (
               <Button
@@ -149,7 +153,7 @@ export function LibraryBackup() {
                   void run(async () => setPreview(await api.libraryBackupPreview(packageText, password)))
                 }
               >
-                校验并预览
+                {t('settings.backup.verifyAndPreview')}
               </Button>
             )}
           </div>
@@ -159,15 +163,21 @@ export function LibraryBackup() {
       <Dialog open={preview !== null} onOpenChange={(open) => { if (!open && !busy) setPreview(null) }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>恢复书库备份</DialogTitle>
+            <DialogTitle>{t('settings.backup.restoreDialogTitle')}</DialogTitle>
             <DialogDescription>
               {preview
-                ? `${preview.books} 本书、${preview.excerpts} 条书摘、${preview.bookmarks} 个书签，共 ${(preview.bytes / 1024 / 1024).toFixed(1)} MiB。其中 ${preview.matchingBooks} 本已在本机。`
+                ? t('settings.backup.restoreDialogDesc', {
+                    books: preview.books,
+                    excerpts: preview.excerpts,
+                    bookmarks: preview.bookmarks,
+                    size: (preview.bytes / 1024 / 1024).toFixed(1),
+                    matching: preview.matchingBooks,
+                  })
                 : ''}
             </DialogDescription>
           </DialogHeader>
           <SettingChoices
-            label="已有记录的处理方式"
+            label={t('settings.backup.conflictLabel')}
             layout="list"
             disabled={busy}
             value={preferBackup ? 'backup' : 'local'}
@@ -175,21 +185,23 @@ export function LibraryBackup() {
             options={[
               {
                 value: 'local',
-                label: '合并，保留较新的记录',
-                description: '不覆盖本机较新的修改；同一书籍文件不会重复导入。',
+                label: t('settings.backup.mergeKeepNewer'),
+                description: t('settings.backup.mergeKeepNewerDesc'),
               },
               {
                 value: 'backup',
-                label: '匹配记录以备份版本为准',
-                description: '覆盖本机对应记录，可用于找回误删书摘或旧进度；本机独有书籍保留。',
+                label: t('settings.backup.preferBackup'),
+                description: t('settings.backup.preferBackupDesc'),
               },
             ]}
           />
           <p className="text-xs text-muted-foreground">
-            开启书库同步后，恢复结果也会同步到其它设备。
+            {t('settings.backup.syncNotice')}
           </p>
           <DialogFooter>
-            <Button variant="outline" disabled={busy} onClick={() => setPreview(null)}>取消</Button>
+            <Button variant="outline" disabled={busy} onClick={() => setPreview(null)}>
+              {t('common.cancel')}
+            </Button>
             <Button
               disabled={busy}
               onClick={() =>
@@ -198,11 +210,11 @@ export function LibraryBackup() {
                   setPreview(null)
                   setPackageText('')
                   setFileName('')
-                  toast.success('书库恢复完成')
+                  toast.success(t('settings.backup.restoredToast'))
                 })
               }
             >
-              {busy ? '恢复中…' : '确认恢复'}
+              {busy ? t('settings.backup.restoring') : t('settings.backup.confirmRestore')}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,4 +1,5 @@
 import type { PickedFolderFile } from '../api'
+import { compareLocaleStrings, t } from '../i18n'
 
 export type ImportTreeFile = {
   index: number
@@ -26,7 +27,7 @@ function fileExtension(name: string): string {
 export function buildImportTree(rootName: string, files: readonly PickedFolderFile[]): ImportTreeNode {
   const root: ImportTreeNode = {
     id: '__root__',
-    name: rootName.trim() || '目录',
+    name: rootName.trim() || t('library.folderFallback'),
     path: [],
     depth: 0,
     children: [],
@@ -70,8 +71,8 @@ export function buildImportTree(rootName: string, files: readonly PickedFolderFi
   })
 
   const finalize = (node: ImportTreeNode): number[] => {
-    node.children.sort((a, b) => a.name.localeCompare(b.name, 'zh'))
-    node.files.sort((a, b) => a.file.name.localeCompare(b.file.name, 'zh'))
+    node.children.sort((a, b) => compareLocaleStrings(a.name, b.name))
+    node.files.sort((a, b) => compareLocaleStrings(a.file.name, b.file.name))
     const indices: number[] = node.files.map((item) => item.index)
     for (const child of node.children) {
       indices.push(...finalize(child))

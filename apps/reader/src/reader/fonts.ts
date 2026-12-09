@@ -1,3 +1,5 @@
+import { t } from '../i18n'
+
 export type ReadingFontGroup = 'publisher' | 'reading' | 'system'
 
 export type ReadingFontFace = {
@@ -7,12 +9,12 @@ export type ReadingFontFace = {
 
 export type ReadingFont = {
   id: string
-  label: string
+  readonly label: string
   group: ReadingFontGroup
   family: string
   stack: string
   files: ReadingFontFace[]
-  sample: string
+  readonly sample: string
 }
 
 export const DEFAULT_FONT_ID = 'lxgw-wenkai'
@@ -20,16 +22,16 @@ export const DEFAULT_FONT_ID = 'lxgw-wenkai'
 export const READING_FONTS: ReadingFont[] = [
   {
     id: 'publisher',
-    label: '书籍原字体',
+    get label() { return t('font.publisher.label') },
     group: 'publisher',
     family: '',
     stack: 'Georgia, "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", serif',
     files: [],
-    sample: '保持排版',
+    get sample() { return t('font.publisher.sample') },
   },
   {
     id: 'lxgw-wenkai',
-    label: '霞鹜文楷',
+    get label() { return t('font.lxgwWenkai.label') },
     group: 'reading',
     family: 'LXGW WenKai',
     stack: '"LXGW WenKai", "Kaiti SC", "STKaiti", serif',
@@ -37,11 +39,11 @@ export const READING_FONTS: ReadingFont[] = [
       { file: 'lxgw-wenkai/regular.woff2', weight: '400' },
       { file: 'lxgw-wenkai/medium.woff2', weight: '500' },
     ],
-    sample: '落霞与孤鹜齐飞',
+    get sample() { return t('font.sample.cjk') },
   },
   {
     id: 'noto-serif-sc',
-    label: '思源宋体',
+    get label() { return t('font.notoSerifSc.label') },
     group: 'reading',
     family: 'Noto Serif SC',
     stack: '"Noto Serif SC", "Source Han Serif SC", "Songti SC", serif',
@@ -53,11 +55,11 @@ export const READING_FONTS: ReadingFont[] = [
       { file: 'noto-serif-sc/latin-500.woff2', weight: '500' },
       { file: 'noto-serif-sc/latin-ext-500.woff2', weight: '500' },
     ],
-    sample: '落霞与孤鹜齐飞',
+    get sample() { return t('font.sample.cjk') },
   },
   {
     id: 'noto-sans-sc',
-    label: '思源黑体',
+    get label() { return t('font.notoSansSc.label') },
     group: 'reading',
     family: 'Noto Sans SC',
     stack: '"Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif',
@@ -69,20 +71,20 @@ export const READING_FONTS: ReadingFont[] = [
       { file: 'noto-sans-sc/latin-500.woff2', weight: '500' },
       { file: 'noto-sans-sc/latin-ext-500.woff2', weight: '500' },
     ],
-    sample: '落霞与孤鹜齐飞',
+    get sample() { return t('font.sample.cjk') },
   },
   {
     id: 'zhuque-fangsong',
-    label: '朱雀仿宋',
+    get label() { return t('font.zhuqueFangsong.label') },
     group: 'reading',
     family: 'Zhuque Fangsong',
     stack: '"Zhuque Fangsong", FangSong, STFangsong, serif',
     files: [{ file: 'zhuque-fangsong/regular.ttf', weight: '400' }],
-    sample: '落霞与孤鹜齐飞',
+    get sample() { return t('font.sample.cjk') },
   },
   {
     id: 'literata',
-    label: 'Literata',
+    get label() { return t('font.literata.label') },
     group: 'reading',
     family: 'Literata',
     stack: 'Literata, Georgia, "Noto Serif SC", serif',
@@ -92,34 +94,34 @@ export const READING_FONTS: ReadingFont[] = [
       { file: 'literata/latin-500.woff2', weight: '500' },
       { file: 'literata/latin-ext-500.woff2', weight: '500' },
     ],
-    sample: 'A quick brown fox',
+    get sample() { return t('font.sample.latin') },
   },
   {
     id: 'sys-sans',
-    label: '系统黑体',
+    get label() { return t('font.sysSans.label') },
     group: 'system',
     family: '',
     stack: '"PingFang SC", "HarmonyOS Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif',
     files: [],
-    sample: '清风徐来',
+    get sample() { return t('font.sample.systemCjk') },
   },
   {
     id: 'sys-serif',
-    label: '系统宋体',
+    get label() { return t('font.sysSerif.label') },
     group: 'system',
     family: '',
     stack: '"Songti SC", "Noto Serif CJK SC", SimSun, serif',
     files: [],
-    sample: '清风徐来',
+    get sample() { return t('font.sample.systemCjk') },
   },
   {
     id: 'sys-kai',
-    label: '系统楷体',
+    get label() { return t('font.sysKai.label') },
     group: 'system',
     family: '',
     stack: '"Kaiti SC", STKaiti, KaiTi, serif',
     files: [],
-    sample: '清风徐来',
+    get sample() { return t('font.sample.systemCjk') },
   },
 ]
 
@@ -132,7 +134,7 @@ export const resolveFont = (value?: string): ReadingFont => {
   if (match) return match
   return {
     id: 'custom',
-    label: '自定义',
+    get label() { return t('font.custom.label') },
     group: 'publisher',
     family: trimmed,
     stack: trimmed,

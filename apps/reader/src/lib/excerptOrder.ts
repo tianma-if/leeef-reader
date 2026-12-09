@@ -1,4 +1,5 @@
 import type { Excerpt } from '../api'
+import { t } from '../i18n'
 
 export type ExcerptSortOrder = 'book' | 'newest' | 'oldest'
 
@@ -237,7 +238,7 @@ export function excerptChapterHeadings(
   const currentPath = excerptChapterPath(item, sharedPrefixes)
   const currentKey = excerptChapterGroupKey(item)
   if (index === 0) {
-    if (!currentPath.length) return [{ level: 0, label: '未分章' }]
+    if (!currentPath.length) return [{ level: 0, label: t('common.uncategorizedChapter') }]
     return currentPath.map((label, level) => ({ level, label }))
   }
   const previous = excerpts[index - 1]
@@ -247,7 +248,7 @@ export function excerptChapterHeadings(
     return []
   }
   if (!currentPath.length) {
-    return previousPath.length ? [{ level: 0, label: '未分章' }] : []
+    return previousPath.length ? [{ level: 0, label: t('common.uncategorizedChapter') }] : []
   }
   let common = 0
   while (
