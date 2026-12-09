@@ -5,9 +5,9 @@ use std::{cmp::Ordering, ops::Range};
 use time::{macros::format_description, UtcOffset};
 
 const HEADING: &str = "书摘";
-const SOURCE: &str = "来自 Leeef Reader";
-const DIVIDER: &str = "edgeeverMergeDivider";
-const MARKDOWN_DIVIDER: &str = "<!-- edgeever:merge-divider -->\n\n---";
+pub(super) const SOURCE: &str = "来自 Leeef Reader";
+pub(super) const DIVIDER: &str = "edgeeverMergeDivider";
+pub(super) const MARKDOWN_DIVIDER: &str = "<!-- edgeever:merge-divider -->\n\n---";
 
 pub(super) struct ExcerptNote {
     pub nodes: Vec<Value>,
@@ -22,15 +22,19 @@ pub(super) enum LegacyBody {
     Unchanged,
 }
 
-fn text(value: &str) -> Value {
+pub(super) fn text(value: &str) -> Value {
     json!({ "type": "text", "text": value })
 }
 
-fn heading(level: u8, value: &str) -> Value {
+pub(super) fn bold(value: &str) -> Value {
+    json!({ "type": "text", "text": value, "marks": [{ "type": "bold" }] })
+}
+
+pub(super) fn heading(level: u8, value: &str) -> Value {
     json!({ "type": "heading", "attrs": { "level": level }, "content": [text(value)] })
 }
 
-fn paragraph(content: Vec<Value>) -> Value {
+pub(super) fn paragraph(content: Vec<Value>) -> Value {
     if content.is_empty() {
         json!({ "type": "paragraph" })
     } else {
@@ -55,7 +59,7 @@ fn lines(value: &str) -> String {
     value.replace("\r\n", "\n").replace('\r', "\n")
 }
 
-fn one_line(value: &str) -> String {
+pub(super) fn one_line(value: &str) -> String {
     value.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
@@ -243,7 +247,7 @@ fn chapter_segments(
     }
 }
 
-fn escape_markdown(value: &str) -> String {
+pub(super) fn escape_markdown(value: &str) -> String {
     let mut escaped = String::new();
     for ch in value.chars() {
         if ch.is_ascii_punctuation() {
@@ -373,8 +377,7 @@ impl ExcerptNote {
                 .filter(|value| !value.is_empty())
             {
                 let note = lines(note);
-                let mut annotation =
-                    vec![json!({ "type": "text", "text": "批注", "marks": [{ "type": "bold" }] })];
+                let mut annotation = vec![bold("批注")];
                 annotation.extend(inline_lines(&format!(" {note}")));
                 nodes.push(paragraph(annotation));
                 markdown.push(format!(
@@ -453,7 +456,12 @@ impl ExcerptNote {
     }
 }
 
-fn replace_markdown(source: &str, start: &str, end: &str, replacement: &str) -> Option<String> {
+pub(super) fn replace_markdown(
+    source: &str,
+    start: &str,
+    end: &str,
+    replacement: &str,
+) -> Option<String> {
     let mut starts = source
         .match_indices(start)
         .filter(|(index, _)| *index == 0 || source.as_bytes()[*index - 1] == b'\n');
@@ -502,6 +510,14 @@ fn is_heading(node: &Value, level: u8, value: &str) -> bool {
 }
 
 fn managed_region(blocks: &[Value]) -> Result<Option<Range<usize>>, String> {
+    managed_region_for(blocks, HEADING, "EdgeEver 笔记中有多个 Leeef Reader 书摘区")
+}
+
+pub(super) fn managed_region_for(
+    blocks: &[Value],
+    section_heading: &str,
+    duplicate_error: &str,
+) -> Result<Option<Range<usize>>, String> {
     let mut start = None;
     let mut region = None;
     for (index, block) in blocks.iter().enumerate() {
@@ -514,7 +530,7 @@ fn managed_region(blocks: &[Value]) -> Result<Option<Range<usize>>, String> {
                 && plain_text(&blocks[index - 1]) == SOURCE
             {
                 if region.replace(from..index + 1).is_some() {
-                    return Err("EdgeEver 笔记中有多个 Leeef Reader 书摘区".into());
+                    return Err(duplicate_error.into());
                 }
                 start = None;
                 continue;
@@ -522,7 +538,7 @@ fn managed_region(blocks: &[Value]) -> Result<Option<Range<usize>>, String> {
         }
         if blocks
             .get(index + 1)
-            .is_some_and(|next| is_heading(next, 2, HEADING))
+            .is_some_and(|next| is_heading(next, 2, section_heading))
         {
             start = Some(index);
         }

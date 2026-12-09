@@ -87,6 +87,18 @@ pub struct EdgeEverExcerptNote {
     pub local_content_hash: String,
 }
 
+#[derive(Clone)]
+pub struct EdgeEverStatsNote {
+    pub instance_url: String,
+    pub memo_id: String,
+    pub revision: i64,
+    pub remote_content_hash: String,
+    pub local_content_hash: String,
+    pub data_fingerprint: String,
+    pub synced_day: String,
+    pub synced_at: i64,
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Bookmark {
@@ -264,6 +276,17 @@ pub fn open(root: PathBuf) -> Result<AppState, String> {
           remote_content_hash TEXT NOT NULL,
           local_content_hash TEXT NOT NULL,
           synced_at TEXT NOT NULL,
+          last_error TEXT
+        );
+        CREATE TABLE IF NOT EXISTS edgeever_stats_notes (
+          instance_url TEXT PRIMARY KEY,
+          memo_id TEXT NOT NULL,
+          revision INTEGER NOT NULL,
+          remote_content_hash TEXT NOT NULL,
+          local_content_hash TEXT NOT NULL,
+          data_fingerprint TEXT NOT NULL,
+          synced_day TEXT NOT NULL,
+          synced_at INTEGER NOT NULL,
           last_error TEXT
         );
         CREATE TABLE IF NOT EXISTS excerpt_chapters (
@@ -931,6 +954,78 @@ pub fn save_edgeever_sync_error(
     db.execute(
         "UPDATE edgeever_excerpt_notes SET last_error = ?2 WHERE book_id = ?1",
         params![book_id, error],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub fn edgeever_stats_note(
+    state: &AppState,
+    instance_url: &str,
+) -> Result<Option<EdgeEverStatsNote>, String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    db.query_row(
+        "SELECT instance_url, memo_id, revision, remote_content_hash, local_content_hash,
+                data_fingerprint, synced_day, synced_at
+         FROM edgeever_stats_notes WHERE instance_url = ?1",
+        params![instance_url],
+        |row| {
+            Ok(EdgeEverStatsNote {
+                instance_url: row.get(0)?,
+                memo_id: row.get(1)?,
+                revision: row.get(2)?,
+                remote_content_hash: row.get(3)?,
+                local_content_hash: row.get(4)?,
+                data_fingerprint: row.get(5)?,
+                synced_day: row.get(6)?,
+                synced_at: row.get(7)?,
+            })
+        },
+    )
+    .optional()
+    .map_err(|e| e.to_string())
+}
+
+pub fn save_edgeever_stats_note(state: &AppState, link: &EdgeEverStatsNote) -> Result<(), String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    db.execute(
+        "INSERT INTO edgeever_stats_notes(
+           instance_url, memo_id, revision, remote_content_hash, local_content_hash,
+           data_fingerprint, synced_day, synced_at, last_error
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, NULL)
+         ON CONFLICT(instance_url) DO UPDATE SET
+           memo_id = excluded.memo_id,
+           revision = excluded.revision,
+           remote_content_hash = excluded.remote_content_hash,
+           local_content_hash = excluded.local_content_hash,
+           data_fingerprint = excluded.data_fingerprint,
+           synced_day = excluded.synced_day,
+           synced_at = excluded.synced_at,
+           last_error = NULL",
+        params![
+            link.instance_url,
+            link.memo_id,
+            link.revision,
+            link.remote_content_hash,
+            link.local_content_hash,
+            link.data_fingerprint,
+            link.synced_day,
+            link.synced_at,
+        ],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub fn save_edgeever_stats_error(
+    state: &AppState,
+    instance_url: &str,
+    error: &str,
+) -> Result<(), String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    db.execute(
+        "UPDATE edgeever_stats_notes SET last_error = ?2 WHERE instance_url = ?1",
+        params![instance_url, error],
     )
     .map_err(|e| e.to_string())?;
     Ok(())

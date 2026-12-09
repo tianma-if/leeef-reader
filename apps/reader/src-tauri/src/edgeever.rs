@@ -1,21 +1,34 @@
 mod note;
+mod stats;
 
-use crate::db::{self, AppState, EdgeEverExcerptNote};
+use crate::db::{self, AppState, EdgeEverExcerptNote, EdgeEverStatsNote};
 use note::{ExcerptNote, LegacyBody};
 use reqwest::{Client, Method, StatusCode, Url};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use stats::StatsNote;
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex, OnceLock},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
+use time::OffsetDateTime;
 const IMPORT_ID: &str = "b87b6dfa-1284-4382-9bb5-cea4e59e0ed4";
 const FORMAT_VERSION: &str = "v2:";
 const INITIAL_SYNC_KEY: &str = "edgeever_initial_sync_scheduled";
+const STATS_QUIET_WINDOW_SECS: i64 = 5 * 60;
+const STATS_SAME_DAY_COOLDOWN_SECS: i64 = 8 * 60 * 60;
+const STATS_RETRY_BACKOFF: Duration = Duration::from_secs(2 * 60);
 
 static SYNC_LOCKS: OnceLock<Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>> = OnceLock::new();
+static STATS_SYNC_LOCK: OnceLock<Arc<tokio::sync::Mutex<()>>> = OnceLock::new();
+
+fn stats_sync_lock() -> Arc<tokio::sync::Mutex<()>> {
+    STATS_SYNC_LOCK
+        .get_or_init(|| Arc::new(tokio::sync::Mutex::new(())))
+        .clone()
+}
 
 fn sync_lock(book_id: &str) -> Arc<tokio::sync::Mutex<()>> {
     let locks = SYNC_LOCKS.get_or_init(|| Mutex::new(HashMap::new()));
@@ -391,6 +404,20 @@ pub(crate) async fn notebooks(
     Ok(notebooks)
 }
 
+fn record_attempt(state: &AppState, config: &Config, succeeded: bool) {
+    let key = target_key(&config.base_url, &config.notebook_id);
+    let attempt = SyncAttempt {
+        finished_at: SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as u64,
+        succeeded,
+    };
+    if let Ok(value) = serde_json::to_string(&attempt) {
+        let _ = db::kv_set(state, &format!("edgeever_last_attempt:{key}"), &value);
+    }
+}
+
 pub async fn sync_book(state: &AppState, book_id: &str) -> Result<bool, String> {
     let lock = sync_lock(book_id);
     let _guard = lock.lock().await;
@@ -400,17 +427,7 @@ pub async fn sync_book(state: &AppState, book_id: &str) -> Result<bool, String> 
     let generation = db::edgeever_pending_generation(state, book_id)?;
     let result = sync_book_unlocked(state, book_id, &config).await;
     if !matches!(result, Ok(None)) {
-        let key = target_key(&config.base_url, &config.notebook_id);
-        let attempt = SyncAttempt {
-            finished_at: SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_millis() as u64,
-            succeeded: result.is_ok(),
-        };
-        if let Ok(value) = serde_json::to_string(&attempt) {
-            let _ = db::kv_set(state, &format!("edgeever_last_attempt:{key}"), &value);
-        }
+        record_attempt(state, &config, result.is_ok());
     }
     let changed = result?.unwrap_or(false);
     if let Some(generation) = generation {
@@ -521,28 +538,90 @@ async fn update_memo(
     local_hash: &str,
     link: Option<&EdgeEverExcerptNote>,
 ) -> Result<(Memo, bool), String> {
+    let prior = link.map(|item| {
+        (
+            item.remote_content_hash.as_str(),
+            item.local_content_hash.as_str(),
+        )
+    });
+    patch_memo_with_merge(
+        client,
+        config,
+        memo_id,
+        local_hash,
+        prior,
+        None,
+        |remote_json, remote_md, prior_body_matches| {
+            let legacy = match link {
+                Some(link) if !link.local_content_hash.starts_with(FORMAT_VERSION) => {
+                    if prior_body_matches {
+                        LegacyBody::Unchanged
+                    } else {
+                        LegacyBody::Edited
+                    }
+                }
+                _ => LegacyBody::Unknown,
+            };
+            note.merge(remote_json, remote_md, legacy)
+        },
+    )
+    .await
+}
+
+async fn update_stats_memo(
+    client: &Client,
+    config: &Config,
+    memo_id: &str,
+    note: &StatsNote,
+    local_hash: &str,
+    link: Option<&EdgeEverStatsNote>,
+) -> Result<(Memo, bool), String> {
+    let prior = link.map(|item| {
+        (
+            item.remote_content_hash.as_str(),
+            item.local_content_hash.as_str(),
+        )
+    });
+    patch_memo_with_merge(
+        client,
+        config,
+        memo_id,
+        local_hash,
+        prior,
+        Some("EdgeEver 中的阅读统计笔记已移到废纸篓"),
+        |remote_json, remote_md, _| note.merge(remote_json, remote_md),
+    )
+    .await
+}
+
+async fn patch_memo_with_merge(
+    client: &Client,
+    config: &Config,
+    memo_id: &str,
+    local_hash: &str,
+    prior_hashes: Option<(&str, &str)>,
+    trashed_error: Option<&str>,
+    mut merge_fn: impl FnMut(&Value, &str, bool) -> Result<(Value, Option<String>), String>,
+) -> Result<(Memo, bool), String> {
     let path = format!("api/v1/memos/{}", urlencoding::encode(memo_id));
     let edit_path = format!("{path}/edit-sessions");
     for _ in 0..4 {
         let remote: MemoEnvelope = request_json(client, config, Method::GET, &path, None).await?;
         let remote = remote.memo;
+        if remote.is_deleted {
+            if let Some(msg) = trashed_error {
+                return Err(msg.into());
+            }
+        }
         let prior_body_matches =
-            link.is_some_and(|link| link.remote_content_hash == remote.content_hash);
-        if prior_body_matches && link.is_some_and(|link| link.local_content_hash == local_hash) {
+            prior_hashes.is_some_and(|(remote_hash, _)| remote_hash == remote.content_hash);
+        if prior_body_matches
+            && prior_hashes.is_some_and(|(_, saved_local)| saved_local == local_hash)
+        {
             return Ok((remote, false));
         }
-        let legacy = match link {
-            Some(link) if !link.local_content_hash.starts_with(FORMAT_VERSION) => {
-                if prior_body_matches {
-                    LegacyBody::Unchanged
-                } else {
-                    LegacyBody::Edited
-                }
-            }
-            _ => LegacyBody::Unknown,
-        };
         let (merged, markdown) =
-            note.merge(&remote.content_json, &remote.content_markdown, legacy)?;
+            merge_fn(&remote.content_json, &remote.content_markdown, prior_body_matches)?;
         if merged == remote.content_json
             && markdown
                 .as_deref()
@@ -579,6 +658,155 @@ async fn update_memo(
     Err("EdgeEver 笔记在同步期间连续变动，请稍后重试".into())
 }
 
+fn stats_sync_due_at(
+    state: &AppState,
+    config: &Config,
+    now: OffsetDateTime,
+) -> Result<bool, String> {
+    let existing = db::edgeever_stats_note(state, &config.instance_url)?;
+    let probe = stats::probe(state, now)?;
+    if !probe.has_activity && existing.is_none() {
+        return Ok(false);
+    }
+    if let Some(latest_ended) = probe.latest_session_ended_at {
+        let elapsed = probe.now_unix - latest_ended;
+        if (0..STATS_QUIET_WINDOW_SECS).contains(&elapsed) {
+            return Ok(false);
+        }
+    }
+    if let Some(link) = existing {
+        if link.data_fingerprint == probe.data_fingerprint {
+            return Ok(false);
+        }
+        if link.synced_day != probe.today {
+            return Ok(true);
+        }
+        return Ok(probe.now_unix.saturating_sub(link.synced_at) >= STATS_SAME_DAY_COOLDOWN_SECS);
+    }
+    Ok(true)
+}
+
+async fn sync_stats_at(
+    state: &AppState,
+    now: OffsetDateTime,
+    require_activity: bool,
+) -> Result<Option<bool>, String> {
+    let lock = stats_sync_lock();
+    let _guard = lock.lock().await;
+    let Some(config) = config(state)? else {
+        return Ok(None);
+    };
+    let result = sync_stats_unlocked(state, &config, now, require_activity).await;
+    if !matches!(result, Ok(None)) {
+        record_attempt(state, &config, result.is_ok());
+    }
+    if let Err(error) = &result {
+        let _ = db::save_edgeever_stats_error(state, &config.instance_url, error);
+    }
+    result
+}
+
+async fn sync_stats_unlocked(
+    state: &AppState,
+    config: &Config,
+    now: OffsetDateTime,
+    require_activity: bool,
+) -> Result<Option<bool>, String> {
+    let existing = db::edgeever_stats_note(state, &config.instance_url)?;
+    let probe = stats::probe(state, now)?;
+    let has_content = if require_activity {
+        probe.has_activity
+    } else {
+        probe.has_any_library_data
+    };
+    if !has_content && existing.is_none() {
+        return Ok(None);
+    }
+
+    let note = StatsNote::from_state(state, now)?;
+    let local_hash = format!("{}{}", stats::FORMAT_VERSION, digest(&note.markdown));
+    let client = client()?;
+    let (memo, changed) = if let Some(link) = &existing {
+        update_stats_memo(
+            &client,
+            config,
+            &link.memo_id,
+            &note,
+            &local_hash,
+            Some(link),
+        )
+        .await?
+    } else {
+        let notebook_id = if config.notebook_id.is_empty() {
+            let notebooks = list_notebooks(&client, config).await?;
+            inbox_notebook_id(&notebooks)?.to_string()
+        } else {
+            config.notebook_id.clone()
+        };
+        let response: ImportEnvelope = request_json(
+            &client,
+            config,
+            Method::POST,
+            "api/v1/imports/memos",
+            Some(json!({
+                "importId": IMPORT_ID,
+                "format": "markdown",
+                "notebookId": notebook_id,
+                "items": [{
+                    "externalId": stats::EXTERNAL_ID,
+                    "title": stats::TITLE,
+                    "contentMarkdown": note.markdown,
+                    "tags": ["Leeef Reader", "阅读统计"]
+                }]
+            })),
+        )
+        .await?;
+        let result = response
+            .results
+            .into_iter()
+            .next()
+            .ok_or("EdgeEver 未返回导入结果")?;
+        let memo = result.memo.ok_or_else(|| {
+            result
+                .error
+                .unwrap_or_else(|| "EdgeEver 未返回可同步的笔记".into())
+        })?;
+        if memo.is_deleted {
+            return Err("EdgeEver 中的阅读统计笔记已移到废纸篓".into());
+        }
+        if result.status == "created" {
+            (memo, true)
+        } else {
+            update_stats_memo(&client, config, &memo.id, &note, &local_hash, None).await?
+        }
+    };
+
+    db::save_edgeever_stats_note(
+        state,
+        &EdgeEverStatsNote {
+            instance_url: config.instance_url.clone(),
+            memo_id: memo.id,
+            revision: memo.revision,
+            remote_content_hash: memo.content_hash,
+            local_content_hash: local_hash,
+            data_fingerprint: note.data_fingerprint,
+            synced_day: note.synced_day,
+            synced_at: now.unix_timestamp(),
+        },
+    )?;
+    Ok(Some(changed))
+}
+
+async fn sync_stats_if_due_at(state: &AppState, now: OffsetDateTime) -> Result<bool, String> {
+    let Some(cfg) = config(state)? else {
+        return Ok(false);
+    };
+    if !stats_sync_due_at(state, &cfg, now)? {
+        return Ok(false);
+    }
+    Ok(sync_stats_at(state, now, true).await?.unwrap_or(false))
+}
+
 pub fn schedule(state: AppState, book_id: String) {
     if !matches!(config(&state), Ok(Some(_))) {
         return;
@@ -593,6 +821,7 @@ pub fn schedule(state: AppState, book_id: String) {
 
 pub fn start_background(state: AppState) {
     tauri::async_runtime::spawn(async move {
+        let mut last_failed_stats_attempt: Option<tokio::time::Instant> = None;
         loop {
             tokio::select! {
                 _ = tokio::time::sleep(Duration::from_secs(30)) => {},
@@ -604,6 +833,14 @@ pub fn start_background(state: AppState) {
             for book_id in db::pending_edgeever_books(&state).unwrap_or_default() {
                 if let Err(error) = sync_book(&state, &book_id).await {
                     let _ = db::save_edgeever_sync_error(&state, &book_id, &error);
+                }
+            }
+            let backoff_active = last_failed_stats_attempt
+                .is_some_and(|instant| instant.elapsed() < STATS_RETRY_BACKOFF);
+            if !backoff_active {
+                match sync_stats_if_due_at(&state, OffsetDateTime::now_utc()).await {
+                    Ok(_) => last_failed_stats_attempt = None,
+                    Err(_) => last_failed_stats_attempt = Some(tokio::time::Instant::now()),
                 }
             }
         }
@@ -647,6 +884,15 @@ pub async fn sync_all(state: &AppState) -> SyncResult {
                 let _ = db::save_edgeever_sync_error(state, &book.id, &error);
                 result.errors.push(format!("{}：{error}", book.title));
             }
+        }
+    }
+    match sync_stats_at(state, OffsetDateTime::now_utc(), false).await {
+        Ok(Some(true)) => result.synced += 1,
+        Ok(Some(false)) => result.skipped += 1,
+        Ok(None) => {}
+        Err(error) => {
+            result.failed += 1;
+            result.errors.push(format!("{}：{error}", stats::TITLE));
         }
     }
     result
@@ -1366,5 +1612,366 @@ mod tests {
         assert_eq!(changed.notebook_name.as_deref(), Some("精读"));
         assert_ne!(changed.target_key, initial.target_key);
         assert!(changed.last_attempt.is_none());
+    }
+
+    #[test]
+    fn stats_note_renders_overview_periods_habits_and_preserves_surrounding_prose() {
+        let root = tempfile::tempdir().expect("temporary app data directory");
+        let state = db::open(root.path().to_path_buf()).expect("open database");
+        let first = db::import_book(
+            &state,
+            "first.txt",
+            b"book-1",
+            "三体",
+            Some("刘慈欣"),
+            "text/plain",
+            None,
+        )
+        .unwrap();
+        let second = db::import_book(
+            &state,
+            "second.txt",
+            b"book-2",
+            "C++ *Primer* [5th]",
+            Some("Stanley *Lippman*"),
+            "text/plain",
+            None,
+        )
+        .unwrap();
+        let _unread = db::import_book(
+            &state,
+            "third.txt",
+            b"book-3",
+            "未读藏书",
+            None,
+            "text/plain",
+            None,
+        )
+        .unwrap();
+
+        db::save_progress(&state, &first.id, "epubcfi(/6/4)", 0.68, Some("第一章"), None).unwrap();
+        db::save_progress(&state, &second.id, "epubcfi(/6/10)", 1.0, Some("终章"), None).unwrap();
+        let ex1 = db::upsert_excerpt(
+            &state,
+            &first.id,
+            "epubcfi(/6/2)",
+            "给岁月以文明",
+            Some("经典名句"),
+            "yellow",
+        )
+        .unwrap();
+        db::add_bookmark(&state, &first.id, "epubcfi(/6/4)", Some("书签"), None).unwrap();
+
+        let offset = time::UtcOffset::from_hms(8, 0, 0).unwrap();
+        // Wednesday 2026-12-09 23:00:00 +08:00
+        let now = time::macros::datetime!(2026-12-09 23:00:00 +08:00);
+        // Session 1: Tuesday 2026-12-08 21:30..22:30 +08:00 (30m evening + 30m lateNight = 3600s)
+        let s1_start = time::macros::datetime!(2026-12-08 21:30:00 +08:00).unix_timestamp();
+        let s1_end = s1_start + 3600;
+        // Session 2: Wednesday 2026-12-09 20:00..20:45 +08:00 (45m evening = 2700s)
+        let s2_start = time::macros::datetime!(2026-12-09 20:00:00 +08:00).unix_timestamp();
+        let s2_end = s2_start + 2700;
+
+        {
+            let conn = state.db.lock().unwrap();
+            conn.execute(
+                "UPDATE excerpts SET created_at = ?2 WHERE id = ?1",
+                (&ex1, s2_start.to_string()),
+            )
+            .unwrap();
+            for (id, book_id, start, end) in [
+                ("s1", &second.id, s1_start, s1_end),
+                ("s2", &first.id, s2_start, s2_end),
+            ] {
+                conn.execute(
+                    "INSERT INTO reading_sessions(id, book_id, device_id, started_at, ended_at, duration_seconds, is_deleted, updated_at)
+                     VALUES (?1, ?2, 'dev', ?3, ?4, ?5, 0, ?4)",
+                    (id, book_id, start.to_string(), end.to_string(), end - start),
+                )
+                .unwrap();
+            }
+        }
+
+        let books = db::list_books(&state).unwrap();
+        let sessions = db::list_sessions(&state).unwrap();
+        let excerpts = db::list_excerpts(&state, None).unwrap();
+        let bookmarks = db::list_bookmarks(&state, None).unwrap();
+        let note = StatsNote::build(&books, &sessions, &excerpts, &bookmarks, now, offset);
+
+        assert_eq!(note.synced_day, "2026-12-09");
+        assert!(note
+            .markdown
+            .contains("**累计阅读** 1.8 小时（活跃 2 天 · 日均 53 分钟 · 共 2 次）"));
+        assert!(note
+            .markdown
+            .contains("**连续阅读** 当前连续 2 天 · 最长连续 2 天（2026-12-08 至 2026-12-09）"));
+        assert!(note
+            .markdown
+            .contains("**书库藏书** 共 3 本（1 本在读 · 1 本已读完 · 1 本未读 · 完读率 33%）"));
+        assert!(note
+            .markdown
+            .contains("**摘录笔记** 1 条书摘（含 1 条批注 · 覆盖 1 本书） · 1 个书签"));
+        assert!(note
+            .markdown
+            .contains("**今日** 45 分钟 · 1 本书 · 新增 1 条书摘"));
+        assert!(note
+            .markdown
+            .contains("**本周** 1.8 小时 · 活跃 2 天 · 2 本书 · 新增 1 条书摘"));
+        assert!(note.markdown.contains("**偏好画像** 偏爱夜晚阅读"));
+        assert!(note.markdown.contains("**2026-12-09（周三）** 45 分钟 · 三体"));
+        assert!(note
+            .markdown
+            .contains("**C++ \\*Primer\\* \\[5th\\]** · Stanley \\*Lippman\\* — 已读完 100% · 累计 1.0 小时（1 天） · 最近阅读 2026-12-08"));
+        assert!(note
+            .markdown
+            .contains("**三体** · 刘慈欣 — 在读 68% · 累计 45 分钟（1 天） · 1 条书摘（1 条批注） · 最近阅读 2026-12-09"));
+        assert!(!note.markdown.contains("未读藏书"));
+
+        // Verify ProseMirror paragraphs never emit adjacent text nodes with identical marks.
+        for block in &note.nodes {
+            if let Some(children) = block.get("content").and_then(Value::as_array) {
+                for pair in children.windows(2) {
+                    let both_text = pair[0]["type"] == "text" && pair[1]["type"] == "text";
+                    if both_text {
+                        assert_ne!(pair[0].get("marks"), pair[1].get("marks"));
+                    }
+                }
+            }
+        }
+
+        // Verify merging preserves surrounding user handwritten prose and images.
+        let before = json!({ "type": "paragraph", "content": [{ "type": "text", "text": "年度阅读目标：20 本" }] });
+        let after = json!({ "type": "paragraph", "content": [{ "type": "text", "text": "月底复盘手记" }] });
+        let mut remote_blocks = vec![before.clone()];
+        remote_blocks.extend(note.nodes.clone());
+        remote_blocks.push(after.clone());
+        let remote_doc = json!({ "type": "doc", "content": remote_blocks });
+        let remote_md = format!("年度阅读目标：20 本\n\n{}\n\n月底复盘手记", note.markdown);
+
+        let next_now = time::macros::datetime!(2026-12-10 09:00:00 +08:00);
+        let updated_note =
+            StatsNote::build(&books, &sessions, &excerpts, &bookmarks, next_now, offset);
+        let (merged_doc, merged_md) = updated_note.merge(&remote_doc, &remote_md).unwrap();
+        let merged_blocks = merged_doc["content"].as_array().unwrap();
+        assert_eq!(merged_blocks.first(), Some(&before));
+        assert_eq!(merged_blocks.last(), Some(&after));
+        let merged_md = merged_md.unwrap();
+        assert!(merged_md.starts_with("年度阅读目标：20 本\n\n"));
+        assert!(merged_md.ends_with("\n\n月底复盘手记"));
+        assert!(merged_md.contains("**统计截至** 2026-12-10"));
+    }
+
+    #[tokio::test]
+    async fn stats_sync_follows_daily_low_frequency_schedule_and_manual_sync_all() {
+        #[derive(Clone, Default)]
+        struct MultiMemoMock {
+            creates: Arc<AtomicUsize>,
+            updates: Arc<AtomicUsize>,
+            memos: Arc<Mutex<HashMap<String, Value>>>,
+            by_external: Arc<Mutex<HashMap<String, String>>>,
+        }
+
+        let mock = MultiMemoMock::default();
+        let app = Router::new()
+            .route(
+                "/api/v1/imports/memos",
+                post(
+                    |AxumState(mock): AxumState<MultiMemoMock>, Json(body): Json<Value>| async move {
+                        let item = &body["items"][0];
+                        let external_id = item["externalId"].as_str().unwrap().to_string();
+                        let mut by_external = mock.by_external.lock().unwrap();
+                        let mut memos = mock.memos.lock().unwrap();
+                        if let Some(existing_id) = by_external.get(&external_id) {
+                            let existing = memos.get(existing_id).unwrap().clone();
+                            return Json(json!({ "results": [{ "status": "skipped", "memo": existing }] }));
+                        }
+                        let idx = mock.creates.fetch_add(1, Ordering::SeqCst) + 1;
+                        let memo_id = format!("memo-{idx}");
+                        let markdown = item["contentMarkdown"].as_str().unwrap();
+                        let content_nodes = if external_id == stats::EXTERNAL_ID {
+                            vec![
+                                json!({ "type": "edgeeverMergeDivider" }),
+                                json!({ "type": "heading", "attrs": { "level": 2 }, "content": [{ "type": "text", "text": "阅读统计" }] }),
+                                json!({ "type": "paragraph", "content": [{ "type": "text", "text": "占位" }] }),
+                                json!({ "type": "paragraph", "content": [{ "type": "text", "text": "来自 Leeef Reader" }] }),
+                                json!({ "type": "edgeeverMergeDivider" }),
+                            ]
+                        } else {
+                            ExcerptNote::new(None, &[]).nodes
+                        };
+                        let memo = json!({
+                            "id": memo_id,
+                            "revision": 1,
+                            "contentHash": format!("hash-{memo_id}-1"),
+                            "contentMarkdown": markdown,
+                            "title": item["title"],
+                            "tags": item["tags"],
+                            "contentJson": { "type": "doc", "content": content_nodes }
+                        });
+                        by_external.insert(external_id, memo_id.clone());
+                        memos.insert(memo_id, memo.clone());
+                        Json(json!({ "results": [{ "status": "created", "memo": memo }] }))
+                    },
+                ),
+            )
+            .route(
+                "/api/v1/memos/{id}",
+                get(
+                    |AxumState(mock): AxumState<MultiMemoMock>,
+                     axum::extract::Path(id): axum::extract::Path<String>| async move {
+                        let memos = mock.memos.lock().unwrap();
+                        Json(json!({ "memo": memos.get(&id).unwrap() }))
+                    },
+                )
+                .patch(
+                    |AxumState(mock): AxumState<MultiMemoMock>,
+                     axum::extract::Path(id): axum::extract::Path<String>,
+                     Json(body): Json<Value>| async move {
+                        mock.updates.fetch_add(1, Ordering::SeqCst);
+                        let mut memos = mock.memos.lock().unwrap();
+                        let memo = memos.get_mut(&id).unwrap();
+                        let rev = memo["revision"].as_i64().unwrap() + 1;
+                        memo["revision"] = json!(rev);
+                        memo["contentHash"] = json!(format!("hash-{id}-{rev}"));
+                        memo["contentJson"] = body["contentJson"].clone();
+                        memo["contentMarkdown"] = body["contentMarkdown"].clone();
+                        Json(json!({ "memo": memo.clone() }))
+                    },
+                ),
+            )
+            .route(
+                "/api/v1/memos/{id}/edit-sessions",
+                post(
+                    |AxumState(mock): AxumState<MultiMemoMock>,
+                     axum::extract::Path(id): axum::extract::Path<String>| async move {
+                        let memos = mock.memos.lock().unwrap();
+                        let memo = memos.get(&id).unwrap();
+                        Json(json!({
+                            "editSession": {
+                                "id": format!("es-{id}"),
+                                "baseRevision": memo["revision"],
+                                "baseContentHash": memo["contentHash"]
+                            }
+                        }))
+                    },
+                ),
+            )
+            .with_state(mock.clone());
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        let root = tempfile::tempdir().unwrap();
+        let state = db::open(root.path().to_path_buf()).unwrap();
+        let settings = json!({
+            "edgeEverEnabled": true,
+            "edgeEverEndpoint": format!("http://{address}"),
+            "edgeEverToken": "token",
+            "edgeEverNotebookId": "notebook-1"
+        });
+        db::kv_set(&state, "settings", &settings.to_string()).unwrap();
+
+        let probe_offset = stats::current_local_offset(time::macros::datetime!(2026-12-09 12:00:00 UTC));
+        let t0 = time::Date::from_calendar_date(2026, time::Month::December, 9)
+            .unwrap()
+            .with_hms(9, 0, 0)
+            .unwrap()
+            .assume_offset(probe_offset);
+        // Empty DB does not create a stats memo.
+        assert!(!sync_stats_if_due_at(&state, t0).await.unwrap());
+        assert_eq!(mock.creates.load(Ordering::SeqCst), 0);
+
+        let book = db::import_book(
+            &state,
+            "stats.txt",
+            b"stats-book",
+            "置身事内",
+            Some("兰小欢"),
+            "text/plain",
+            None,
+        )
+        .unwrap();
+
+        let insert_session = |id: &str, ended: OffsetDateTime, secs: i64| {
+            let conn = state.db.lock().unwrap();
+            let start = (ended.unix_timestamp() - secs).to_string();
+            let end = ended.unix_timestamp().to_string();
+            conn.execute(
+                "INSERT INTO reading_sessions(id, book_id, device_id, started_at, ended_at, duration_seconds, is_deleted, updated_at)
+                 VALUES (?1, ?2, 'dev', ?3, ?4, ?5, 0, ?4)",
+                (id, &book.id, start, end, secs),
+            )
+            .unwrap();
+        };
+
+        // Session just ended 30s ago -> inside 5-minute quiet window, defer auto-sync.
+        insert_session("sess-1", t0, 1200);
+        assert!(
+            !sync_stats_if_due_at(&state, t0 + time::Duration::seconds(30))
+                .await
+                .unwrap()
+        );
+        assert_eq!(mock.creates.load(Ordering::SeqCst), 0);
+
+        // 5 minutes after session ends -> quiet window satisfied, creates stats memo.
+        let t_first_sync = t0 + time::Duration::minutes(5);
+        assert!(sync_stats_if_due_at(&state, t_first_sync).await.unwrap());
+        assert_eq!(mock.creates.load(Ordering::SeqCst), 1);
+
+        // Next day with NO new reading data -> idle day does NOT trigger redundant sync.
+        let t_idle_next_day = t0 + time::Duration::days(1);
+        assert!(!sync_stats_if_due_at(&state, t_idle_next_day).await.unwrap());
+        assert_eq!(mock.updates.load(Ordering::SeqCst), 0);
+
+        // Another reading session 1 hour after first sync on the SAME local day -> held by 8h cooldown.
+        let t_second_read = t0 + time::Duration::hours(1);
+        insert_session("sess-2", t_second_read, 1800);
+        assert!(
+            !sync_stats_if_due_at(&state, t_second_read + time::Duration::minutes(10))
+                .await
+                .unwrap()
+        );
+        assert_eq!(mock.updates.load(Ordering::SeqCst), 0);
+
+        // 8 hours after first sync (17:05 local) -> same-day low-frequency rollup updates the memo.
+        let t_after_cooldown = t_first_sync + time::Duration::hours(8);
+        assert!(sync_stats_if_due_at(&state, t_after_cooldown).await.unwrap());
+        assert_eq!(mock.updates.load(Ordering::SeqCst), 1);
+
+        // Late-night reading at 23:30 local (< 8h since 17:05), then day rolls over to 00:10 next day -> syncs on day rollover.
+        let t_late_night = t0 + time::Duration::hours(14) + time::Duration::minutes(30);
+        insert_session("sess-3", t_late_night, 900);
+        assert!(
+            !sync_stats_if_due_at(&state, t_late_night + time::Duration::minutes(10))
+                .await
+                .unwrap()
+        );
+        let t_next_day_morning = t0 + time::Duration::hours(15) + time::Duration::minutes(10);
+        assert!(sync_stats_if_due_at(&state, t_next_day_morning).await.unwrap());
+        assert_eq!(mock.updates.load(Ordering::SeqCst), 2);
+
+        // Manual `sync_all` syncs both book excerpts and reading stats immediately, bypassing cooldown.
+        db::upsert_excerpt(
+            &state,
+            &book.id,
+            "epubcfi(/6/2)",
+            "地方政府与经济发展",
+            None,
+            "yellow",
+        )
+        .unwrap();
+        let all_first = sync_all(&state).await;
+        assert_eq!(all_first.failed, 0);
+        assert_eq!(all_first.synced, 2);
+        assert_eq!(all_first.skipped, 0);
+
+        // Immediate second `sync_all` with unchanged data skips both memos without extra writes.
+        let updates_before = mock.updates.load(Ordering::SeqCst);
+        let all_second = sync_all(&state).await;
+        assert_eq!(all_second.failed, 0);
+        assert_eq!(all_second.synced, 0);
+        assert_eq!(all_second.skipped, 2);
+        assert_eq!(mock.updates.load(Ordering::SeqCst), updates_before);
     }
 }
