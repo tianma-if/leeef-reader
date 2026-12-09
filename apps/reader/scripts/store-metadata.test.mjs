@@ -1,0 +1,123 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import {
+  extractReleaseNotes,
+  formatGooglePlayChangelog,
+  prepareAppStoreAssets,
+  prepareGooglePlayAssets,
+  sanitizeAppStoreReleaseNotes,
+} from './store-metadata.mjs'
+
+const SAMPLE_RELEASE_BODY = `## 主要更新
+
+- 优化阅读器目录折叠交互：点击含子目录的父级目录项时直接展开或收起子章节。
+- 优化书架返回导航与移动端悬浮菜单边界避让，防止菜单超出屏幕可视范围。
+- 修复 Android 端从后台切回前台时可能出现短暂白屏的问题。
+
+关联 Issue：#56
+
+## Key Changes
+
+- Refine table-of-contents parent items to expand or collapse subchapters directly on tap.
+- Improve bookshelf back navigation and clamp mobile floating menus within viewport bounds.
+- Eliminate a brief blank screen when resuming from the background on Android.
+
+Related Issue: #56
+`
+
+test('extracts bilingual release bullets and strips Android-only bullets for App Store', () => {
+  const { zhBullets, enBullets } = extractReleaseNotes(SAMPLE_RELEASE_BODY)
+  assert.equal(zhBullets.length, 3)
+  assert.equal(enBullets.length, 3)
+
+  const zhIos = sanitizeAppStoreReleaseNotes(zhBullets, 'zh-Hans')
+  const enIos = sanitizeAppStoreReleaseNotes(enBullets, 'en-US')
+  assert(!/Android/i.test(zhIos))
+  assert(!/Android/i.test(enIos))
+  assert.equal(zhIos.split('\n').length, 2)
+  assert.equal(enIos.split('\n').length, 2)
+
+  // Cross-platform bullet mentioning both iOS and Android gets neutralized instead of dropped
+  const mixedZh = sanitizeAppStoreReleaseNotes(['- 优化 iOS 与 Android 端的翻页响应速度。'], 'zh-Hans')
+  assert.equal(mixedZh, '- 优化 移动端的翻页响应速度。')
+  assert(!/Android/i.test(mixedZh))
+
+  // Android-only release falls back cleanly
+  const onlyAndroid = sanitizeAppStoreReleaseNotes(['- 修复 Android 返回键问题。'], 'zh-Hans')
+  assert.equal(onlyAndroid, '- 稳定性与阅读细节体验优化。')
+})
+
+test('formats Google Play changelogs within 500 characters', () => {
+  const longBullets = Array.from({ length: 20 }, (_, i) => `- Improvement item number ${i + 1} with detailed user-facing explanation of reading smoothness.`)
+  const text = formatGooglePlayChangelog(longBullets, 'en-US', 500)
+  assert([...text].length <= 500)
+  assert(text.startsWith('• Improvement item number 1'))
+})
+
+test('validates real repository App Store metadata and bilingual iPhone/iPad screenshots', (t) => {
+  const out = mkdtempSync(join(tmpdir(), 'leeef-appstore-'))
+  t.after(() => rmSync(out, { recursive: true, force: true }))
+
+  prepareAppStoreAssets({ outputDir: out, releaseBody: SAMPLE_RELEASE_BODY })
+
+  for (const locale of ['zh-Hans', 'en-US']) {
+    const desc = readFileSync(join(out, 'fastlane/metadata', locale, 'description.txt'), 'utf8')
+    const keywords = readFileSync(join(out, 'fastlane/metadata', locale, 'keywords.txt'), 'utf8')
+    const promo = readFileSync(join(out, 'fastlane/metadata', locale, 'promotional_text.txt'), 'utf8')
+    assert(desc.length > 100 && [...desc].length <= 4000)
+    assert(!/Android|Google Play/i.test(desc))
+    assert(keywords.trim().length > 10 && [...keywords.trim()].length <= 100)
+    assert(promo.trim().length > 10 && [...promo.trim()].length <= 170)
+
+    const shots = readdirSync(join(out, 'fastlane/screenshots', locale)).sort()
+    assert.deepEqual(shots, [
+      '01-library.jpg',
+      '02-reader.jpg',
+      '03-notes.jpg',
+      '04-statistics.jpg',
+      '05-settings.jpg',
+      'ipad-01-library.jpg',
+      'ipad-02-reader.jpg',
+      'ipad-03-notes.jpg',
+      'ipad-04-statistics.jpg',
+      'ipad-05-settings.jpg',
+    ])
+  }
+})
+
+test('validates real repository Google Play listings, feature graphics, and 9:16 screenshots', (t) => {
+  const out = mkdtempSync(join(tmpdir(), 'leeef-gplay-'))
+  t.after(() => rmSync(out, { recursive: true, force: true }))
+
+  prepareGooglePlayAssets({
+    outputDir: out,
+    releaseBody: SAMPLE_RELEASE_BODY,
+    versionCode: 2031001,
+  })
+
+  for (const locale of ['zh-CN', 'en-US']) {
+    const base = join(out, 'metadata/android', locale)
+    const title = readFileSync(join(base, 'title.txt'), 'utf8')
+    const shortDesc = readFileSync(join(base, 'short_description.txt'), 'utf8')
+    const fullDesc = readFileSync(join(base, 'full_description.txt'), 'utf8')
+    const changelog = readFileSync(join(base, 'changelogs/2031001.txt'), 'utf8')
+
+    assert.equal(title, 'Leeef Reader')
+    assert(!title.endsWith('\n'))
+    assert(!shortDesc.includes('\n') && [...shortDesc].length <= 80)
+    assert(fullDesc.length > 100 && [...fullDesc].length <= 4000)
+    assert(changelog.length > 10 && [...changelog].length <= 500)
+
+    const shots = readdirSync(join(base, 'images/phoneScreenshots')).sort()
+    assert.deepEqual(shots, [
+      '01-library.jpg',
+      '02-reader.jpg',
+      '03-notes.jpg',
+      '04-statistics.jpg',
+      '05-settings.jpg',
+    ])
+  }
+})

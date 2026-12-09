@@ -13,6 +13,11 @@ on:
         required: true
         type: boolean
         default: true
+      sync_play_listing:
+        description: Sync bilingual store listings, graphics, and screenshots to Google Play
+        required: false
+        type: boolean
+        default: true
       upload_appstore:
         description: Upload the signed IPA to App Store Connect
         required: true
@@ -21,6 +26,11 @@ on:
       submit_appstore:
         description: Submit the processed build for App Review and release automatically after approval
         required: true
+        type: boolean
+        default: true
+      upload_appstore_screenshots:
+        description: Upload and overwrite bilingual iPhone and iPad screenshots on App Store Connect
+        required: false
         type: boolean
         default: true
       replace_rejected_appstore:
@@ -32,11 +42,15 @@ on:
         description: Optional CFBundleVersion override (default major*1000000+minor*1000+patch)
         required: false
         type: string
+      store_assets_ref:
+        description: Optional git ref for store-assets and store-metadata script (defaults to main for store-only runs)
+        required: false
+        type: string
       platforms:
         description: Which signed jobs to run
         required: true
         type: choice
-        options: [all, macos, windows, android, ios, appstore-submit]
+        options: [all, macos, windows, android, play-store, ios, appstore-submit, store-assets]
         default: all
       publish_draft:
         description: Audit all attached Draft assets, generate latest.json, and publish the release after selected jobs succeed
@@ -79,7 +93,11 @@ jobs:
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,name,isDraft,isPrerelease \
             --jq '{tag_name:.tagName,name:.name,draft:.isDraft,prerelease:.isPrerelease}' \
             > "$RUNNER_TEMP/release.json"
-          node apps/reader/scripts/release-assets.mjs preflight "$RUNNER_TEMP/release.json" "$RELEASE_PLATFORM"
+          preflight_platform="$RELEASE_PLATFORM"
+          if [ "$preflight_platform" = "play-store" ] || [ "$preflight_platform" = "store-assets" ]; then
+            preflight_platform="appstore-submit"
+          fi
+          node apps/reader/scripts/release-assets.mjs preflight "$RUNNER_TEMP/release.json" "$preflight_platform"
       - name: Require successful CI for the exact release commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -275,6 +293,144 @@ jobs:
         if: always()
         run: rm -f src-tauri/gen/android/keystore.properties "$RUNNER_TEMP/leeef-upload.jks"
 
+  play-store:
+    needs: [preflight, android]
+    if: >-
+      always() &&
+      github.repository == 'tianma-if/leeef-reader' &&
+      needs.preflight.result == 'success' &&
+      inputs.sync_play_listing &&
+      (inputs.platforms == 'all' || inputs.platforms == 'android' || inputs.platforms == 'play-store' || inputs.platforms == 'store-assets') &&
+      (inputs.platforms == 'play-store' || inputs.platforms == 'store-assets' || (inputs.upload_play && needs.android.result == 'success'))
+    name: Sync Google Play listing and screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: google-play
+    defaults:
+      run:
+        working-directory: apps/reader
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.release_tag }}
+      - name: Overlay latest store assets when requested
+        env:
+          STORE_ASSETS_REF: ${{ inputs.store_assets_ref || ((inputs.platforms == 'play-store' || inputs.platforms == 'store-assets') && 'main' || '') }}
+        run: |
+          set -euo pipefail
+          if [ -n "$STORE_ASSETS_REF" ]; then
+            cd "$GITHUB_WORKSPACE"
+            git fetch --depth=1 origin "$STORE_ASSETS_REF"
+            git checkout FETCH_HEAD -- store-assets apps/reader/scripts/store-metadata.mjs
+          fi
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler: "2.7.2"
+      - name: Resolve Android version and versionCode
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          version_code="$(node -e '
+            const parts = require("./package.json").version.split(".").map(Number);
+            if (parts.length !== 3 || parts.some((n) => !Number.isInteger(n))) {
+              throw new Error("package.json version must be X.Y.Z");
+            }
+            console.log(Math.max(26, parts[0] * 1000000 + parts[1] * 1000 + parts[2]));
+          ')"
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+          echo "ANDROID_VERSION_CODE=$version_code" >> "$GITHUB_ENV"
+          echo "Syncing Google Play store listing for version=$version versionCode=$version_code"
+      - name: Sync Google Play metadata, graphics, and screenshots
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          test -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
+          play_dir="$RUNNER_TEMP/google-play-sync"
+          mkdir -p "$play_dir/fastlane"
+
+          gh release view "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --json body \
+            --jq .body > "$play_dir/release.md"
+
+          REPO_ROOT="$GITHUB_WORKSPACE" \
+          node "$GITHUB_WORKSPACE/apps/reader/scripts/store-metadata.mjs" \
+            googleplay "$play_dir/release.md" "$play_dir" "$ANDROID_VERSION_CODE"
+
+          printf '%s\n' "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" > "$play_dir/service-account.json"
+          chmod 600 "$play_dir/service-account.json"
+
+          cat > "$play_dir/Gemfile" <<'RUBY'
+          source "https://rubygems.org"
+          gem "fastlane", "2.240.1"
+          RUBY
+
+          cat > "$play_dir/fastlane/Fastfile" <<'RUBY'
+          default_platform(:android)
+
+          platform :android do
+            lane :sync_listing do
+              require "supply"
+              require "supply/client"
+              require "supply/options"
+
+              json_key_path = File.join(ENV.fetch("PLAY_DIR"), "service-account.json")
+              metadata_root = File.join(ENV.fetch("PLAY_DIR"), "metadata/android")
+              package_name = "dev.leeef.leeef_reader"
+
+              Supply.config = FastlaneCore::Configuration.create(
+                Supply::Options.available_options,
+                {
+                  package_name: package_name,
+                  json_key: json_key_path,
+                  track: "production"
+                }
+              )
+              client = Supply::Client.make_from_config
+              client.begin_edit(package_name: package_name)
+              tracks = client.tracks("production")
+              releases = tracks.first&.releases || []
+              active_release = releases.find { |r| r.status == "completed" } || releases.first
+              live_version_code = active_release&.version_codes&.map(&:to_i)&.max
+              client.abort_current_edit
+              UI.important("Google Play production active version_code=#{live_version_code.inspect} (tag versionCode=#{ENV['ANDROID_VERSION_CODE']})")
+
+              upload_opts = {
+                package_name: package_name,
+                track: "production",
+                metadata_path: metadata_root,
+                json_key: json_key_path,
+                skip_upload_apk: true,
+                skip_upload_aab: true,
+                skip_upload_metadata: false,
+                skip_upload_changelogs: true,
+                skip_upload_images: false,
+                skip_upload_screenshots: false,
+                sync_image_upload: true
+              }
+              upload_opts[:version_code] = live_version_code if live_version_code
+              upload_to_play_store(**upload_opts)
+            end
+          end
+          RUBY
+
+          export BUNDLE_GEMFILE="$play_dir/Gemfile"
+          bundle _2.7.2_ config set path "$RUNNER_TEMP/fastlane-play-bundle"
+          bundle _2.7.2_ install --jobs 4 --retry 3
+          (
+            cd "$play_dir"
+            PLAY_DIR="$play_dir" bundle _2.7.2_ exec fastlane android sync_listing
+          )
+      - name: Remove Google Play service account key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/google-play-sync/service-account.json"
+
   ios:
     needs: preflight
     if: github.repository == 'tianma-if/leeef-reader' && (inputs.platforms == 'all' || inputs.platforms == 'ios')
@@ -425,11 +581,11 @@ jobs:
       github.repository == 'tianma-if/leeef-reader' &&
       needs.preflight.result == 'success' &&
       inputs.submit_appstore &&
-      (inputs.platforms == 'all' || inputs.platforms == 'ios' || inputs.platforms == 'appstore-submit') &&
-      (inputs.platforms == 'appstore-submit' || needs.ios.result == 'success')
+      (inputs.platforms == 'all' || inputs.platforms == 'ios' || inputs.platforms == 'appstore-submit' || inputs.platforms == 'store-assets') &&
+      (inputs.platforms == 'appstore-submit' || inputs.platforms == 'store-assets' || needs.ios.result == 'success')
     name: Submit iOS version for App Review
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     environment: app-store
     defaults:
       run:
@@ -438,6 +594,16 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.release_tag }}
+      - name: Overlay latest store assets when requested
+        env:
+          STORE_ASSETS_REF: ${{ inputs.store_assets_ref || ((inputs.platforms == 'appstore-submit' || inputs.platforms == 'store-assets') && 'main' || '') }}
+        run: |
+          set -euo pipefail
+          if [ -n "$STORE_ASSETS_REF" ]; then
+            cd "$GITHUB_WORKSPACE"
+            git fetch --depth=1 origin "$STORE_ASSETS_REF"
+            git checkout FETCH_HEAD -- store-assets apps/reader/scripts/store-metadata.mjs
+          fi
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
@@ -472,6 +638,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag }}
           REPLACE_REJECTED_APPSTORE: ${{ inputs.replace_rejected_appstore }}
+          UPLOAD_APPSTORE_SCREENSHOTS: ${{ inputs.upload_appstore_screenshots }}
         run: |
           set -euo pipefail
           submit_dir="$RUNNER_TEMP/app-store-submit"
@@ -482,75 +649,9 @@ jobs:
             --json body \
             --jq .body > "$submit_dir/release.md"
 
-          RELEASE_BODY="$submit_dir/release.md" \
-          ZH_RELEASE_NOTES="$submit_dir/release-notes-zh-Hans.txt" \
-          EN_RELEASE_NOTES="$submit_dir/release-notes-en-US.txt" \
-          ZH_STORE_METADATA="$GITHUB_WORKSPACE/store-assets/app-store/metadata.zh-CN.md" \
-          EN_STORE_METADATA="$GITHUB_WORKSPACE/store-assets/app-store/metadata.en-US.md" \
-          FASTLANE_METADATA_DIR="$submit_dir/fastlane/metadata" \
-          node <<'NODE'
-          const fs = require('node:fs')
-          const path = require('node:path')
-
-          const body = fs.readFileSync(process.env.RELEASE_BODY, 'utf8')
-          const extract = (start, end) => {
-            const match = body.match(new RegExp(`${start}\\s*\\n([\\s\\S]*?)(?=${end})`))
-            if (!match) throw new Error(`Missing release-note section: ${start}`)
-            const notes = match[1]
-              .split(/\r?\n/)
-              .filter((line) => /^-\s+/.test(line))
-              .join('\n')
-              .trim()
-            if (!notes) throw new Error(`Release-note section is empty: ${start}`)
-            if (notes.length > 4000) throw new Error(`Release notes exceed 4000 characters: ${start}`)
-            return `${notes}\n`
-          }
-
-          fs.writeFileSync(
-            process.env.ZH_RELEASE_NOTES,
-            extract('## 主要更新', '(?:\\n关联 Issue：|\\n## )'),
-          )
-          fs.writeFileSync(
-            process.env.EN_RELEASE_NOTES,
-            extract('## Key Changes', '(?:\\nRelated Issue:|\\n## |$)'),
-          )
-
-          const writeStoreMetadata = (sourcePath, locale, keywordsLabel, descriptionHeading) => {
-            const source = fs.readFileSync(sourcePath, 'utf8')
-            const localeDir = path.join(process.env.FASTLANE_METADATA_DIR, locale)
-            fs.mkdirSync(localeDir, { recursive: true })
-
-            const field = (label) => {
-              const match = source.match(new RegExp(`^- ${label}[：:]?\\s*(.+)$`, 'm'))
-              if (!match) throw new Error(`Missing App Store metadata field: ${label}`)
-              return match[1].trim()
-            }
-            const description = source.match(
-              new RegExp(`## ${descriptionHeading}\\s*\\n([\\s\\S]*?)(?=\\n## |$)`),
-            )
-            if (!description || !description[1].trim()) {
-              throw new Error(`Missing App Store description: ${locale}`)
-            }
-
-            fs.writeFileSync(path.join(localeDir, 'description.txt'), `${description[1].trim()}\n`)
-            fs.writeFileSync(path.join(localeDir, 'keywords.txt'), `${field(keywordsLabel)}\n`)
-            // App Store Connect carries supportUrl forward from the prior version.
-            // Its public API currently rejects otherwise valid supportUrl PATCH requests.
-          }
-
-          writeStoreMetadata(
-            process.env.ZH_STORE_METADATA,
-            'zh-Hans',
-            '关键词',
-            '描述',
-          )
-          writeStoreMetadata(
-            process.env.EN_STORE_METADATA,
-            'en-US',
-            'Keywords',
-            'Description',
-          )
-          NODE
+          REPO_ROOT="$GITHUB_WORKSPACE" \
+          node "$GITHUB_WORKSPACE/apps/reader/scripts/store-metadata.mjs" \
+            appstore "$submit_dir/release.md" "$submit_dir"
 
           APPSTORE_API_KEY_PATH="$submit_dir/api-key.json" \
           ruby -rjson -e '
@@ -666,6 +767,7 @@ jobs:
                 end
               end
 
+              upload_screenshots = ENV["UPLOAD_APPSTORE_SCREENSHOTS"] != "false"
               attempts = 0
               begin
                 attempts += 1
@@ -675,8 +777,12 @@ jobs:
                   app_version: ENV.fetch("APP_VERSION"),
                   build_number: ENV.fetch("IOS_BUNDLE_VERSION"),
                   platform: "ios",
+                  metadata_path: File.join(ENV.fetch("SUBMIT_DIR"), "fastlane/metadata"),
+                  screenshots_path: File.join(ENV.fetch("SUBMIT_DIR"), "fastlane/screenshots"),
                   skip_binary_upload: true,
-                  skip_screenshots: true,
+                  skip_screenshots: !upload_screenshots,
+                  overwrite_screenshots: upload_screenshots,
+                  screenshot_processing_timeout: 1800,
                   force: true,
                   submit_for_review: true,
                   automatic_release: true,
@@ -838,7 +944,7 @@ jobs:
           Remove-Item "$env:RUNNER_TEMP/leeef-signing.pfx", "$env:RUNNER_TEMP/windows-signing.json" -Force -ErrorAction SilentlyContinue
 
   finalize:
-    needs: [preflight, macos, windows, android, ios, ios-submit]
+    needs: [preflight, macos, windows, android, play-store, ios, ios-submit]
     if: >-
       always() && github.repository == 'tianma-if/leeef-reader' &&
       github.event_name == 'workflow_dispatch' && needs.preflight.result == 'success'
@@ -898,7 +1004,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false --latest
       - name: Keep failed release in Draft
-        if: failure()
+        if: >-
+          failure() &&
+          inputs.platforms != 'appstore-submit' &&
+          inputs.platforms != 'play-store' &&
+          inputs.platforms != 'store-assets'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft

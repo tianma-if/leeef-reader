@@ -65,7 +65,7 @@ Apple Team ID 当前为 `9KA3NM38B6`。iOS App Store bundle id 为 `dev.leeef.le
 - `ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`。
 - `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`：有对应应用发布权限的服务账号 JSON。
 
-首次 AAB 通常需在 Play Console 手工创建应用并上传；随后工作流才能通过 API 更新轨道。官方仓库的 `tauri-release.yml` 从正式 Tag 构建签名 AAB，并以 `production` + `completed` 提交 Google Play。每个新构建的 `versionCode` 必须高于 Play Console 已上传的构建；重试或提升同一已上传构建不需要重新构建。Play App Signing 与仓库外保存的 upload key 应同时启用。
+首次 AAB 通常需在 Play Console 手工创建应用并上传；随后工作流才能通过 API 更新轨道。官方仓库的 `tauri-release.yml` 从正式 Tag 构建签名 AAB，并以 `production` + `completed` 提交 Google Play，随后由 `play-store` 任务通过 Fastlane `supply` 自动同步 `store-assets/google-play/` 的中英文商店标题、简短/完整说明、512×512 图标、中英双语 1024×500 置顶大图以及 `store-assets/screenshots/android/{zh-CN,en-US}/` 的手机端截图（`sync_image_upload: true` 按 SHA-256 增量更新并清理旧截图）。每个新构建的 `versionCode` 必须高于 Play Console 已上传的构建；仅更新 Google Play 商店详情与截图时，可对已公开 Release 调度 `platforms: play-store`（或双商店一起用 `platforms: store-assets`）。Play App Signing 与仓库外保存的 upload key 应同时启用。
 
 `changes_not_sent_for_review` 默认关闭；只有 Play 明确要求人工送审时才开启。若签名 AAB 已成功构建并保留为 Actions artifact，但商店提交失败，可在最新工作流上设置 `artifact_run_id` 和 `release_tag` 重试上传：工作流会校验原始运行来自官方仓库、对应同一 Tag 提交，且签名构建、权限检查和资产保存均成功，然后复用该 AAB，不重编译、不移动 Tag。复用来源仅接受原始构建工作流，不接受仅上传的重试运行。
 
@@ -96,7 +96,7 @@ Leeef Reader 不申请 `android.permission.REQUEST_INSTALL_PACKAGES`。发布工
 - Variables：`APPSTORE_ISSUER_ID`、`APPSTORE_API_KEY_ID`。
 - Secrets：`APPSTORE_API_PRIVATE_KEY`（`.p8` 内容）、`APPSTORE_CERTIFICATES_FILE_BASE64`（Apple Distribution `.p12` 的 base64）、`APPSTORE_CERTIFICATES_PASSWORD`。
 
-API Key 至少需要 App Manager 权限。`tauri-release.yml` 的 iOS job 使用 `app-store` Environment：导入 Apple Distribution 证书，下载 bundle id `dev.leeef.leeefReader` 的 App Store provisioning profile，执行 `bun run tauri ios build --export-method app-store-connect`，把 IPA 上传到 App Store Connect，从 GitHub Release 双语说明生成“版本更新内容”，关联精确版本与 build，提交审核，并设置为审核通过后自动发布。关闭 `upload_appstore` 可复用已经处理完成的 build；关闭 `submit_appstore` 才会停止在仅上传/TestFlight 状态。当前 Tauri 包没有 Flutter 时代的 Share Extension；不要再去下载 `dev.leeef.leeefReader.ShareExtension` 的 profile。
+API Key 至少需要 App Manager 权限。`tauri-release.yml` 的 iOS job 使用 `app-store` Environment：导入 Apple Distribution 证书，下载 bundle id `dev.leeef.leeefReader` 的 App Store provisioning profile，执行 `bun run tauri ios build --export-method app-store-connect`，把 IPA 上传到 App Store Connect；`ios-submit` 从 GitHub Release 双语说明生成“版本更新内容”（自动剥离仅 Android 的条目以避免 App Review 竞品平台告警），同步 `store-assets/app-store/` 的中英双语描述、关键词、促销文本以及 `store-assets/screenshots/ios/{zh-Hans,en-US}/` 的 iPhone 与 iPad 截图（默认开启 `upload_appstore_screenshots: true` 覆盖旧截图），关联精确版本与 build，提交审核，并设置为审核通过后自动发布。关闭 `upload_appstore` 可复用已经处理完成的 build；关闭 `submit_appstore` 才会停止在仅上传/TestFlight 状态。当前 Tauri 包没有 Flutter 时代的 Share Extension；不要再去下载 `dev.leeef.leeefReader.ShareExtension` 的 profile。
 
 `CFBundleShortVersionString` 来自 `package.json` 版本。`CFBundleVersion` 默认是 `major * 1000000 + minor * 1000 + patch`（例如 2.2.0 → `2002000`），高于 Flutter 最后一次的 `25`。同一版本再次上传时用 `ios_build_number` 覆盖。工作流固定使用对应版本与 build 送审；上传成功、送审成功和正式上架是三个不同状态，发布审计必须分别记录。若 Apple 因缺少商店资料、协议或合规问卷拒绝送审，工作流必须失败并在 App Store Connect 补齐阻塞项后重跑，不能把仅上传成功当成发版完成。
 
@@ -137,15 +137,15 @@ Windows 使用 `windows-2022` Runner，从正式 Tag 构建 NSIS 安装器。`ta
 
 产物是 `Leeef-Reader-X.Y.Z-windows-x64-setup.exe`、同名 `.sig` 和 `SHA256SUMS-windows.txt`。Tauri 2 直接复用安装器进行更新，不需要另造更新 ZIP。`finalize` 下载该 Draft 的资产，生成同时包含 `darwin-aarch64`、`darwin-x86_64` 和 `windows-x86_64` 的 `latest.json`，并确认 URL、版本、签名与附件一致。单平台重试会保留已存在的另一桌面平台；发现残缺资产时失败，不会静默删除更新入口。
 
-手动选择 `platforms: windows` 只准备 Windows Draft 资产。`platforms: all` 才会在全部任务成功且资产审计通过后公开。所有构建上传必须针对 Draft；`appstore-submit` 只做商店送审，允许复用已公开 Release。`published` 事件只审计现有附件，失败恢复 Draft，不构建或上传资产。
+手动选择 `platforms: windows` 只准备 Windows Draft 资产。`platforms: all` 才会在全部任务成功且资产审计通过后公开。所有构建上传必须针对 Draft；`appstore-submit`、`play-store` 与 `store-assets` 只做商店图文同步与送审，允许复用已公开 Release。`published` 事件只审计现有附件，失败恢复 Draft，不构建或上传资产。
 
 Windows 和 macOS 在后台下载并验证更新，用户点击“立即重启”后才安装。Windows 安装阶段会退出应用并由安装器重启。正式发布不会在开发者本机下载安装包或启动应用。
 
-发布资产审计回归：
+发布资产与商店元数据审计回归：
 
 ```bash
 cd apps/reader
-node --test scripts/release-assets.test.mjs
+node --test scripts/release-assets.test.mjs scripts/store-metadata.test.mjs
 ```
 
 ## 发布检查

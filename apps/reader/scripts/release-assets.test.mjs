@@ -119,6 +119,8 @@ test('preflight validates versions, Draft state and release title', t => {
   assert.notEqual(run({ ...draft, name: 'informal title' }), 0)
   assert.notEqual(run(draft, 'all', 'v0.0.0'), 0)
   assert.equal(run({ ...draft, draft: false }, 'appstore-submit'), 0)
+  assert.equal(run({ ...draft, draft: false }, 'play-store'), 0)
+  assert.equal(run({ ...draft, draft: false }, 'store-assets'), 0)
 })
 
 test('releaseIssuesToClose selects current and older release issues only', t => {

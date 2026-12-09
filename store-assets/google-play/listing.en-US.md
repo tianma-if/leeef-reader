@@ -1,7 +1,7 @@
 # Google Play Store Listing (English, U.S.)
 
 - App name: Leeef Reader
-- Short description: Read six ebook formats offline; sync books, progress, and notes to your cloud.
+- Short description: Read 6 ebook formats offline; sync books, progress & notes to your own cloud.
 - Category: Books & Reference
 - Contact email: 1245207870@qq.com
 - Website: https://edgeever.org
@@ -9,19 +9,18 @@
 
 ## Full Description
 
-Leeef Reader is an offline-first, cross-platform ebook reader that keeps you in control of your data. Import and organize books without an account, then connect your own S3 or WebDAV storage when you want continuity across devices.
+Leeef Reader is an offline-first, cross-platform ebook reader that keeps you in control of your data. Import and organize books without an account, then connect your own S3 or WebDAV storage for end-to-end encrypted continuity across devices.
 
 Highlights:
 
-• EPUB, PDF, TXT, MOBI, AZW3, and FB2 support
-• File picker, multi-select, and system share imports
-• Shelves, tags, filters, sorting, and metadata editing
-• Interactive mobile page curl, slide, and continuous scrolling
-• Typography, spacing, margins, themes, dark mode, and Chinese conversion
-• Bookmarks, highlights, notes, share cards, and flexible exports
-• Reading time, streak, completion, and trend statistics
-• System or user-configured cloud text-to-speech
-• User-configured AI for explanations, translation, summaries, and questions
-• User-configured S3 or WebDAV sync for books, progress, highlights, and shelves
+• EPUB, PDF (with mobile-friendly PDF reflow, margin cropping, and theme adaptation), TXT, MOBI, AZW3, and FB2 support
+• File picker, folder batch import, and system share imports with automatic cover extraction
+• Bookshelf folders, filters, sorting, and metadata editing
+• Smooth finger-following slide page turns, continuous scrolling, and pull-down bookmark gesture
+• 5 bundled reading fonts, 9 paper & dark themes, 4 spacing presets, and Chinese conversion
+• Bookmarks, excerpts, notes, quote share cards, Markdown / TXT export, and EdgeEver auto-sync
+• 16-week reading heatmap, reading time, active days, and completion statistics
+• Built-in read-aloud plus user-configured AI for explanations, translation, summaries, and Q&A
+• End-to-end encrypted S3 or WebDAV sync for books, covers, progress, excerpts, and shelves
 
-Configure object storage, AI, and cloud TTS on a computer, then scan a pairing QR code on the phone; the Android app does not collect those credentials. Leeef keeps books and reading data on your device by default. It requires no Leeef account and includes no advertising or cross-app tracking. Online features require a network connection and third-party accounts or API credentials supplied by you.
+Configure object storage and AI once on desktop, then pair your phone over Wi-Fi or QR code; the Android app does not require typing API keys. Leeef keeps books and reading data on your device by default, requires no Leeef account, and includes no advertising or cross-app tracking. Online features require a network connection and third-party accounts or API credentials supplied by you.

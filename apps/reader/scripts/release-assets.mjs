@@ -140,7 +140,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const release = JSON.parse(readFileSync(directory, 'utf8'))
     assert.equal(release.tag_name, process.env.RELEASE_TAG)
     assert.equal(release.name, process.env.RELEASE_TAG, 'Release title must be vX.Y.Z')
-    if (required !== 'appstore-submit') {
+    if (!['appstore-submit', 'play-store', 'store-assets'].includes(required)) {
       assert.equal(release.draft, true, 'Builds may only upload to a Draft Release')
     }
     assert.equal(release.prerelease, false)
