@@ -538,3 +538,80 @@ export function resolveFolderBooks(input: {
     isFiltered: false,
   }
 }
+
+export function resolveLibraryContent(input: {
+  books: Book[]
+  shelves: Shelf[]
+  activeShelfId: string | null
+  query: string
+  status: ReadingStatusFilter
+  sort: SortKey
+}): {
+  folders: FolderSummary[]
+  books: Book[]
+  isFiltered: boolean
+  isGlobalSearch: boolean
+  folderStats: {
+    totalInFolder: number
+    directBookCount: number
+    childFolderCount: number
+  } | null
+} {
+  const isGlobalSearch = input.query.trim().length > 0
+
+  if (!input.activeShelfId) {
+    const root = resolveRootContent({
+      books: input.books,
+      shelves: input.shelves,
+      query: input.query,
+      status: input.status,
+      sort: input.sort,
+    })
+    return {
+      folders: root.folders,
+      books: root.books,
+      isFiltered: root.isFiltered,
+      isGlobalSearch,
+      folderStats: null,
+    }
+  }
+
+  const folder = resolveFolderBooks({
+    books: input.books,
+    shelves: input.shelves,
+    shelfId: input.activeShelfId,
+    query: '',
+    status: isGlobalSearch ? 'all' : input.status,
+    sort: input.sort,
+  })
+  const folderStats = {
+    totalInFolder: folder.totalInFolder,
+    directBookCount: folder.directBookCount,
+    childFolderCount: folder.childFolderCount,
+  }
+
+  if (isGlobalSearch) {
+    const globalResult = resolveRootContent({
+      books: input.books,
+      shelves: input.shelves,
+      query: input.query,
+      status: input.status,
+      sort: input.sort,
+    })
+    return {
+      folders: globalResult.folders,
+      books: globalResult.books,
+      isFiltered: true,
+      isGlobalSearch: true,
+      folderStats,
+    }
+  }
+
+  return {
+    folders: folder.folders,
+    books: folder.books,
+    isFiltered: folder.isFiltered,
+    isGlobalSearch: false,
+    folderStats,
+  }
+}

@@ -12,6 +12,7 @@ import {
   matchesReadingStatus,
   primaryShelfId,
   resolveFolderBooks,
+  resolveLibraryContent,
   resolveRootContent,
 } from './libraryFolders'
 
@@ -384,5 +385,69 @@ describe('libraryFolders', () => {
       resolveRootContent({ books, shelves: libraryShelves, query: '', status: 'all', sort: 'author' })
         .folders.map((folder) => folder.shelf.id),
     ).toEqual(['s-z', 's-a', 's-empty'])
+  })
+
+  it('always searches globally across all books and folders even while inside a folder', () => {
+    const books = [
+      makeBook({ id: 'b-scifi', title: '三体', progress: 0.5, shelfIds: ['shelf-scifi'] }),
+      makeBook({ id: 'b-history', title: '万历十五年', progress: 0.5, shelfIds: ['shelf-history'] }),
+      makeBook({ id: 'b-root', title: '三体前传', progress: 0, shelfIds: [] }),
+    ]
+
+    // Searching inside shelf-history still matches books in shelf-scifi and at root.
+    const globalBookSearch = resolveLibraryContent({
+      books,
+      shelves,
+      activeShelfId: 'shelf-history',
+      query: '三体',
+      status: 'all',
+      sort: 'updated',
+    })
+    expect(globalBookSearch.isGlobalSearch).toBe(true)
+    expect(globalBookSearch.isFiltered).toBe(true)
+    expect(globalBookSearch.books.map((book) => book.id)).toEqual(['b-scifi', 'b-root'])
+    expect(globalBookSearch.folderStats).toEqual({
+      totalInFolder: 1,
+      directBookCount: 1,
+      childFolderCount: 0,
+    })
+
+    // Searching inside an empty folder still finds matching folders and books across the library.
+    const fromEmptyFolder = resolveLibraryContent({
+      books,
+      shelves,
+      activeShelfId: 'shelf-empty',
+      query: '科幻',
+      status: 'all',
+      sort: 'updated',
+    })
+    expect(fromEmptyFolder.isGlobalSearch).toBe(true)
+    expect(fromEmptyFolder.folders.map((folder) => folder.shelf.id)).toEqual(['shelf-scifi'])
+    expect(fromEmptyFolder.folderStats?.totalInFolder).toBe(0)
+
+    // Combining query with reading status still searches globally across shelves.
+    const globalWithStatus = resolveLibraryContent({
+      books,
+      shelves,
+      activeShelfId: 'shelf-history',
+      query: '三体',
+      status: 'reading',
+      sort: 'updated',
+    })
+    expect(globalWithStatus.isGlobalSearch).toBe(true)
+    expect(globalWithStatus.books.map((book) => book.id)).toEqual(['b-scifi'])
+
+    // Status-only filtering without a search query stays scoped to the active folder.
+    const folderStatusOnly = resolveLibraryContent({
+      books,
+      shelves,
+      activeShelfId: 'shelf-history',
+      query: '   ',
+      status: 'reading',
+      sort: 'updated',
+    })
+    expect(folderStatusOnly.isGlobalSearch).toBe(false)
+    expect(folderStatusOnly.isFiltered).toBe(true)
+    expect(folderStatusOnly.books.map((book) => book.id)).toEqual(['b-history'])
   })
 })

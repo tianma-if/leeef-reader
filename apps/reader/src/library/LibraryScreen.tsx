@@ -92,8 +92,7 @@ import {
   getShelfPathLabel,
   normalizedShelfParentId,
   primaryShelfId,
-  resolveFolderBooks,
-  resolveRootContent,
+  resolveLibraryContent,
   type ReadingStatusFilter,
   type SortKey,
 } from './libraryFolders'
@@ -342,6 +341,7 @@ export function LibraryScreen({
   const openShelfById = (shelfId: string | null) => {
     setSelecting(false)
     setSelected(new Set())
+    setQuery('')
     setActiveShelfId(shelfId)
   }
 
@@ -812,36 +812,24 @@ export function LibraryScreen({
     }
   }
 
-  const rootContent = useMemo(
+  const libraryContent = useMemo(
     () =>
-      resolveRootContent({
+      resolveLibraryContent({
         books,
         shelves,
+        activeShelfId: activeShelf?.id ?? null,
         query,
         status: statusFilter,
         sort,
       }),
-    [books, shelves, query, statusFilter, sort, locale],
-  )
-
-  const folderContent = useMemo(
-    () =>
-      activeShelf
-        ? resolveFolderBooks({
-            books,
-            shelves,
-            shelfId: activeShelf.id,
-            query,
-            status: statusFilter,
-            sort,
-          })
-        : null,
     [activeShelf, books, shelves, query, statusFilter, sort, locale],
   )
 
-  const displayedFolders = activeShelf ? (folderContent?.folders ?? []) : rootContent.folders
-  const displayedBooks = activeShelf ? (folderContent?.books ?? []) : rootContent.books
-  const isFilteredView = activeShelf ? Boolean(folderContent?.isFiltered) : rootContent.isFiltered
+  const displayedFolders = libraryContent.folders
+  const displayedBooks = libraryContent.books
+  const isFilteredView = libraryContent.isFiltered
+  const isGlobalSearch = libraryContent.isGlobalSearch
+  const folderStats = libraryContent.folderStats
   const canDragMerge = !selecting && !isFilteredView && !busy
   const shelfSummary = useMemo(() => {
     if (isFilteredView) {
@@ -853,8 +841,8 @@ export function LibraryScreen({
       return t('library.summary.matched', { summary: parts.join(' · ') })
     }
     if (activeShelf) {
-      const childFolderCount = folderContent?.childFolderCount ?? 0
-      const totalInFolder = folderContent?.totalInFolder ?? 0
+      const childFolderCount = folderStats?.childFolderCount ?? 0
+      const totalInFolder = folderStats?.totalInFolder ?? 0
       return childFolderCount > 0
         ? t('library.folderCard.subfoldersAndBooksLong', {
             subCount: childFolderCount,
@@ -871,21 +859,21 @@ export function LibraryScreen({
     displayedFolders.length,
     displayedBooks.length,
     activeShelf,
-    folderContent?.childFolderCount,
-    folderContent?.totalInFolder,
+    folderStats?.childFolderCount,
+    folderStats?.totalInFolder,
     books.length,
     shelves.length,
     t,
   ])
 
   const selectedInAnyShelf = useMemo(() => {
-    if (activeShelf) return selected.size > 0
+    if (activeShelf && !isGlobalSearch) return selected.size > 0
     for (const id of selected) {
       const book = books.find((item) => item.id === id)
       if (book && primaryShelfId(book, validShelfIds) !== null) return true
     }
     return false
-  }, [activeShelf, selected, books, validShelfIds])
+  }, [activeShelf, isGlobalSearch, selected, books, validShelfIds])
 
   const toggleSelected = (id: string) => {
     setSelected((current) => {
@@ -1458,9 +1446,10 @@ export function LibraryScreen({
   const isRootEmpty = !activeShelf && books.length === 0 && shelves.length === 0
   const isFolderEmpty = Boolean(
     activeShelf &&
-      folderContent &&
-      folderContent.totalInFolder === 0 &&
-      folderContent.childFolderCount === 0,
+      !isGlobalSearch &&
+      folderStats &&
+      folderStats.totalInFolder === 0 &&
+      folderStats.childFolderCount === 0,
   )
   const isNoMatches =
     !isLoading &&
@@ -1682,16 +1671,8 @@ export function LibraryScreen({
                 )}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder={
-                  activeShelf
-                    ? t('library.header.searchInFolderPlaceholder')
-                    : t('library.header.searchRootPlaceholder')
-                }
-                aria-label={
-                  activeShelf
-                    ? t('library.header.searchInFolderAria')
-                    : t('library.header.searchRootAria')
-                }
+                placeholder={t('library.header.searchRootPlaceholder')}
+                aria-label={t('library.header.searchRootAria')}
               />
               <div className="absolute top-1/2 right-1 z-10 flex -translate-y-1/2 items-center gap-0.5">
                 {query ? (
@@ -1845,8 +1826,8 @@ export function LibraryScreen({
                         onSelect={() =>
                           setDeletingShelf({
                             shelf: activeShelf,
-                            bookCount: folderContent?.directBookCount ?? 0,
-                            childFolderCount: folderContent?.childFolderCount ?? 0,
+                            bookCount: folderStats?.directBookCount ?? 0,
+                            childFolderCount: folderStats?.childFolderCount ?? 0,
                           })
                         }
                       >
@@ -2180,7 +2161,9 @@ export function LibraryScreen({
       ) : isNoMatches ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/70 bg-card/40 px-4 py-16 text-center">
           <h3 className="font-heading mb-1 text-base font-semibold">
-            {activeShelf ? t('library.noMatches.inFolderTitle') : t('library.noMatches.rootTitle')}
+            {activeShelf && !isGlobalSearch
+              ? t('library.noMatches.inFolderTitle')
+              : t('library.noMatches.rootTitle')}
           </h3>
           <p className="mb-4 max-w-sm text-xs leading-relaxed text-muted-foreground">
             {t('library.noMatches.desc')}
@@ -2232,7 +2215,9 @@ export function LibraryScreen({
             const isPlaceholder = !book.isAvailableLocally
             const isDownloading = isBookDownloading(book, syncStatus, downloadingBookIds)
             const folderName =
-              isFilteredView && menuActions.currentShelfId && menuActions.currentShelfId !== activeShelf?.id
+              isFilteredView &&
+              menuActions.currentShelfId &&
+              (isGlobalSearch || menuActions.currentShelfId !== activeShelf?.id)
                 ? getShelfPathLabel(shelves, menuActions.currentShelfId)
                 : undefined
             return (
@@ -2425,7 +2410,9 @@ export function LibraryScreen({
             const isPlaceholder = !book.isAvailableLocally
             const isDownloading = isBookDownloading(book, syncStatus, downloadingBookIds)
             const folderName =
-              isFilteredView && menuActions.currentShelfId && menuActions.currentShelfId !== activeShelf?.id
+              isFilteredView &&
+              menuActions.currentShelfId &&
+              (isGlobalSearch || menuActions.currentShelfId !== activeShelf?.id)
                 ? getShelfPathLabel(shelves, menuActions.currentShelfId)
                 : undefined
             return (
