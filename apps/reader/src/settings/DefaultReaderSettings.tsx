@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { listen } from '@tauri-apps/api/event'
 import { BookCheck, Check, ExternalLink, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -144,6 +145,7 @@ export function DefaultReaderSettings() {
 
   useEffect(() => {
     if (!supportedRuntime) return
+    let disposed = false
     void refreshStatus()
     const onFocus = () => {
       void refreshStatus()
@@ -151,9 +153,16 @@ export function DefaultReaderSettings() {
     const onVisibility = () => {
       if (document.visibilityState === 'visible') void refreshStatus()
     }
+    const sub = listen<DefaultReaderStatus>('default-reader-updated', (event) => {
+      if (disposed || !event.payload) return
+      cachedDefaultReaderStatus = event.payload
+      setStatus(event.payload)
+    }).catch(() => () => undefined)
     window.addEventListener('focus', onFocus)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
+      disposed = true
+      void sub.then((unlisten) => unlisten()).catch(() => undefined)
       window.removeEventListener('focus', onFocus)
       document.removeEventListener('visibilitychange', onVisibility)
     }

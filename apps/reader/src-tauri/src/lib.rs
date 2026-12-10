@@ -822,6 +822,8 @@ pub fn run() {
             trusted_sync::start_background(app.handle().clone(), state.clone(), runtime.clone());
             edgeever::start_background(state.clone());
             app.manage(mcp::McpHandle::restore(&state, Some(app.handle().clone())));
+            #[cfg(desktop)]
+            let startup_state = state.clone();
             app.manage(state);
             app.manage(runtime);
             app.manage(epub::EpubCache::default());
@@ -829,7 +831,10 @@ pub fn run() {
             app.manage(reading_links::PendingReadingLink::default());
             #[cfg(desktop)]
             {
-                file_associations::ensure_open_with_registered();
+                file_associations::ensure_registered_on_startup(
+                    app.handle().clone(),
+                    startup_state,
+                );
                 opened_files::capture_startup_args(app.handle());
                 reading_links::listen(app.handle())?;
             }

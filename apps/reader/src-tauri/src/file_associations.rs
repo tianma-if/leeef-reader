@@ -1,5 +1,7 @@
 use serde::Serialize;
 
+use crate::db::{self, AppState};
+
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct FormatAssociationStatus {
@@ -23,6 +25,8 @@ pub struct DefaultReaderStatus {
 }
 
 pub const OPEN_WITH_ONLY_FORMATS: &[&str] = &["PDF", "TXT"];
+#[cfg(any(desktop, test))]
+const AUTO_REGISTER_KV_KEY: &str = "default_reader_auto_registered_v1";
 
 #[cfg(desktop)]
 struct PrimaryFormatSpec {
@@ -116,13 +120,45 @@ impl DefaultReaderStatus {
     }
 }
 
+#[cfg(any(desktop, test))]
+fn should_auto_register_defaults(state: &AppState) -> bool {
+    matches!(db::kv_get(state, AUTO_REGISTER_KV_KEY), Ok(None))
+}
+
+#[cfg(any(desktop, test))]
+fn mark_auto_registered(state: &AppState) {
+    let _ = db::kv_set(state, AUTO_REGISTER_KV_KEY, "1");
+}
+
+#[cfg(any(desktop, test))]
+fn run_auto_register_once<F>(state: &AppState, apply: F) -> Option<DefaultReaderStatus>
+where
+    F: FnOnce() -> Result<DefaultReaderStatus, String>,
+{
+    if !should_auto_register_defaults(state) {
+        return None;
+    }
+    let status = apply().ok()?;
+    mark_auto_registered(state);
+    Some(status)
+}
+
 #[cfg(desktop)]
-pub fn ensure_open_with_registered() {
-    tauri::async_runtime::spawn_blocking(|| {
+pub fn ensure_registered_on_startup(app: tauri::AppHandle, state: AppState) {
+    use tauri::Emitter;
+
+    let bundle_id = app.config().identifier.clone();
+    tauri::async_runtime::spawn_blocking(move || {
         #[cfg(target_os = "macos")]
         macos::register_current_app_bundle();
         #[cfg(windows)]
         let _ = windows_impl::register_open_with_and_capabilities();
+
+        if let Some(status) =
+            run_auto_register_once(&state, || apply_desktop_defaults(&bundle_id))
+        {
+            let _ = app.emit("default-reader-updated", &status);
+        }
     });
 }
 
@@ -143,17 +179,25 @@ pub async fn default_reader_status(app: tauri::AppHandle) -> Result<DefaultReade
 }
 
 #[tauri::command]
-pub async fn set_default_reader(app: tauri::AppHandle) -> Result<DefaultReaderStatus, String> {
+pub async fn set_default_reader(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+) -> Result<DefaultReaderStatus, String> {
     #[cfg(desktop)]
     {
         let bundle_id = app.config().identifier.clone();
-        tauri::async_runtime::spawn_blocking(move || apply_desktop_defaults(&bundle_id))
-            .await
-            .map_err(|error| error.to_string())?
+        let state = state.inner().clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let status = apply_desktop_defaults(&bundle_id)?;
+            mark_auto_registered(&state);
+            Ok(status)
+        })
+        .await
+        .map_err(|error| error.to_string())?
     }
     #[cfg(not(desktop))]
     {
-        let _ = app;
+        let _ = (app, state);
         Err("当前平台不支持设置系统默认阅读器".into())
     }
 }
@@ -420,7 +464,7 @@ mod macos {
 
     fn default_handler_for_uti(uti: &str) -> Option<String> {
         let uti_cf = CfString::new(uti)?;
-        for role in [K_LS_ROLES_VIEWER, K_LS_ROLES_ALL] {
+        for role in [K_LS_ROLES_ALL, K_LS_ROLES_VIEWER] {
             let raw = unsafe { LSCopyDefaultRoleHandlerForContentType(uti_cf.as_ref(), role) };
             if !raw.is_null() {
                 let value = unsafe { cf_string_to_rust(raw) };
@@ -494,27 +538,27 @@ mod macos {
             let Some(uti_cf) = CfString::new(uti) else {
                 continue;
             };
-            let status_all = unsafe {
+            let mut status = unsafe {
                 LSSetDefaultRoleHandlerForContentType(
                     uti_cf.as_ref(),
                     K_LS_ROLES_ALL,
                     bundle_cf.as_ref(),
                 )
             };
-            let status_viewer = unsafe {
-                LSSetDefaultRoleHandlerForContentType(
-                    uti_cf.as_ref(),
-                    K_LS_ROLES_VIEWER,
-                    bundle_cf.as_ref(),
-                )
-            };
-            if status_all == 0 || status_viewer == 0 {
+            if status != 0 {
+                status = unsafe {
+                    LSSetDefaultRoleHandlerForContentType(
+                        uti_cf.as_ref(),
+                        K_LS_ROLES_VIEWER,
+                        bundle_cf.as_ref(),
+                    )
+                };
+            }
+            if status == 0 {
                 succeeded_any = true;
             } else {
-                last_err = status_all;
-                if status_all == K_LS_APPLICATION_NOT_FOUND_ERR
-                    || status_viewer == K_LS_APPLICATION_NOT_FOUND_ERR
-                {
+                last_err = status;
+                if status == K_LS_APPLICATION_NOT_FOUND_ERR {
                     saw_app_not_found = true;
                 }
             }
@@ -908,5 +952,41 @@ mod linux_impl {
             }
         }
         Ok(query_status())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn startup_auto_register_runs_once_after_success_and_retries_if_initial_attempt_failed() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let state = db::open(dir.path().to_path_buf()).expect("open db");
+
+        assert!(should_auto_register_defaults(&state));
+
+        // Failed attempt (e.g. bundle not installed yet) must not burn the one-time marker.
+        let failed = run_auto_register_once(&state, || Err("bundle not installed".into()));
+        assert!(failed.is_none());
+        assert!(should_auto_register_defaults(&state));
+
+        // First successful launch records the device-local marker.
+        let mut calls = 0usize;
+        let first = run_auto_register_once(&state, || {
+            calls += 1;
+            Ok(DefaultReaderStatus::unsupported())
+        });
+        assert!(first.is_some());
+        assert_eq!(calls, 1);
+        assert!(!should_auto_register_defaults(&state));
+
+        // Subsequent startups must not re-run automatic default takeover.
+        let second = run_auto_register_once(&state, || {
+            calls += 1;
+            Ok(DefaultReaderStatus::unsupported())
+        });
+        assert!(second.is_none());
+        assert_eq!(calls, 1);
     }
 }
