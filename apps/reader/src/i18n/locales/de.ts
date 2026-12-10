@@ -998,8 +998,20 @@ export const de = {
   'settings.about.copyDiagnostics': 'Diagnosedaten kopieren',
   'settings.about.appUpdatesGroup': 'App-Updates',
   'settings.about.runtimeGroup': 'Laufzeitumgebung',
+  'settings.about.feedbackGroup': 'Feedback & Support',
   'settings.about.readFailed': 'App-Informationen konnten nicht geladen werden',
   'settings.about.reading': 'App-Informationen werden geladen…',
+
+  // Feedback
+  'feedback.title': 'Issue erstellen',
+  'feedback.description': 'Problem melden oder Funktion auf GitHub vorschlagen',
+  'feedback.issueTitlePrefix': '[Feedback] ',
+  'feedback.issueContentHeading': 'Feedback',
+  'feedback.issueContentPrompt': 'Beschreiben Sie das Problem, die Schritte zur Reproduktion oder die Funktion, die Sie sich wünschen.',
+  'feedback.systemInfoHeading': 'Systeminformationen',
+  'feedback.systemInfoNotice': 'Die folgenden Informationen wurden von Leeef Reader generiert, um bei der Fehlerdiagnose zu helfen.',
+  'feedback.privacyNotice': 'GitHub-Issues sind öffentlich. Geben Sie keine Passwörter, Tokens, Sync-URLs, KI-Schlüssel oder private Bibliotheksinhalte an.',
+  'feedback.openFailed': 'Feedback-Seite konnte nicht geöffnet werden: {error}',
 
   // McpSettings
   'settings.mcp.startFailed': 'MCP-Dienst konnte nicht gestartet werden: {error}',

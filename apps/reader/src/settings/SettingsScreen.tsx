@@ -110,6 +110,7 @@ import { EdgeEverStatusCard } from './EdgeEverStatusCard'
 import { DevicePairing } from './DevicePairing'
 import { PairedDevicesList } from './PairedDevicesList'
 import { AboutCard } from './AboutCard'
+import { FeedbackLink } from './FeedbackLink'
 import {
   LOCALE_ENDONYMS,
   SUPPORTED_LOCALES,
@@ -1350,6 +1351,8 @@ export function SettingsScreen({
                 </button>
               )
             })}
+            <div className="my-1 border-t border-border/60" role="separator" />
+            <FeedbackLink variant="sidebar" />
           </aside>
 
           <main className="relative min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-gutter:stable]">
@@ -1418,44 +1421,49 @@ export function SettingsScreen({
 
         <div className="px-4 pt-4 pb-10">
           {mobileSection === null ? (
-            <nav
-              aria-label={t('settings.header.categoriesAria')}
-              className="divide-y divide-border/45 overflow-hidden rounded-2xl border border-border/75 bg-card/90 shadow-2xs"
-            >
-              {SECTIONS.map((item) => {
-                const Icon = item.icon
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setSection(item.id)
-                      setMobileSection(item.id)
-                    }}
-                    className="flex w-full cursor-pointer items-center justify-between gap-4 px-4 py-3.5 text-left transition-colors hover:bg-muted/40"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div className="relative flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/80">
-                        <Icon className="size-4" />
-                        {item.id === 'sync' && syncDot && (
-                          <span
-                            className={cn(
-                              'absolute top-1 right-1 size-1.5 rounded-full ring-2 ring-card',
-                              syncDot,
-                            )}
-                            aria-hidden="true"
-                          />
-                        )}
+            <div className="grid gap-3">
+              <nav
+                aria-label={t('settings.header.categoriesAria')}
+                className="divide-y divide-border/45 overflow-hidden rounded-2xl border border-border/75 bg-card/90 shadow-2xs"
+              >
+                {SECTIONS.map((item) => {
+                  const Icon = item.icon
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setSection(item.id)
+                        setMobileSection(item.id)
+                      }}
+                      className="flex w-full cursor-pointer items-center justify-between gap-4 px-4 py-3.5 text-left transition-colors hover:bg-muted/40"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="relative flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/80">
+                          <Icon className="size-4" />
+                          {item.id === 'sync' && syncDot && (
+                            <span
+                              className={cn(
+                                'absolute top-1 right-1 size-1.5 rounded-full ring-2 ring-card',
+                                syncDot,
+                              )}
+                              aria-hidden="true"
+                            />
+                          )}
+                        </div>
+                        <span className="truncate text-[13px] font-normal leading-5 text-foreground">
+                          {item.label}
+                        </span>
                       </div>
-                      <span className="truncate text-[13px] font-normal leading-5 text-foreground">
-                        {item.label}
-                      </span>
-                    </div>
-                    <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
-                  </button>
-                )
-              })}
-            </nav>
+                      <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
+                    </button>
+                  )
+                })}
+              </nav>
+              <div className="divide-y divide-border/45 overflow-hidden rounded-2xl border border-border/75 bg-card/90 shadow-2xs">
+                <FeedbackLink variant="mobile-menu" />
+              </div>
+            </div>
           ) : (
             <>
               <div className="pb-14">{renderSectionContent(mobileSection)}</div>

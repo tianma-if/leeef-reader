@@ -996,8 +996,20 @@ export const zhCN = {
   'settings.about.copyDiagnostics': '复制诊断信息',
   'settings.about.appUpdatesGroup': '应用更新',
   'settings.about.runtimeGroup': '运行环境',
+  'settings.about.feedbackGroup': '反馈与支持',
   'settings.about.readFailed': '无法读取应用信息',
   'settings.about.reading': '正在读取应用信息…',
+
+  // Feedback
+  'feedback.title': '提个 Issue',
+  'feedback.description': '在 GitHub 报告问题或提出功能建议',
+  'feedback.issueTitlePrefix': '[反馈] ',
+  'feedback.issueContentHeading': '反馈内容',
+  'feedback.issueContentPrompt': '请描述遇到的问题、复现步骤，或你希望增加的功能。',
+  'feedback.systemInfoHeading': '系统信息',
+  'feedback.systemInfoNotice': '以下信息由 Leeef Reader 自动生成，可帮助定位问题。',
+  'feedback.privacyNotice': 'GitHub Issue 公开可见，请勿提交密码、Token、同步地址、AI 密钥或私人书库内容。',
+  'feedback.openFailed': '无法打开反馈页面：{error}',
 
   // McpSettings
   'settings.mcp.startFailed': '无法启动 MCP 服务：{error}',

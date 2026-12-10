@@ -998,8 +998,20 @@ export const ja = {
   'settings.about.copyDiagnostics': '診断情報をコピー',
   'settings.about.appUpdatesGroup': 'アプリのアップデート',
   'settings.about.runtimeGroup': '実行環境',
+  'settings.about.feedbackGroup': 'フィードバックとサポート',
   'settings.about.readFailed': 'アプリ情報を読み取れませんでした',
   'settings.about.reading': 'アプリ情報を読み込み中…',
+
+  // Feedback
+  'feedback.title': 'Issue を作成',
+  'feedback.description': 'GitHub で問題を報告するか機能を提案',
+  'feedback.issueTitlePrefix': '[フィードバック] ',
+  'feedback.issueContentHeading': 'フィードバック',
+  'feedback.issueContentPrompt': '問題、再現手順、または追加してほしい機能を書いてください。',
+  'feedback.systemInfoHeading': 'システム情報',
+  'feedback.systemInfoNotice': '次の情報は、問題の切り分けを助けるために Leeef Reader が自動生成しました。',
+  'feedback.privacyNotice': 'GitHub Issues は公開されます。パスワード、トークン、同期 URL、AI キー、非公開の蔵書内容は含めないでください。',
+  'feedback.openFailed': 'フィードバックページを開けませんでした：{error}',
 
   // McpSettings
   'settings.mcp.startFailed': 'MCP サービスを起動できませんでした：{error}',

@@ -998,8 +998,20 @@ export const ptBR = {
   'settings.about.copyDiagnostics': 'Copiar informações de diagnóstico',
   'settings.about.appUpdatesGroup': 'Atualizações do aplicativo',
   'settings.about.runtimeGroup': 'Ambiente de execução',
+  'settings.about.feedbackGroup': 'Feedback e suporte',
   'settings.about.readFailed': 'Não foi possível ler as informações do aplicativo',
   'settings.about.reading': 'Lendo informações do aplicativo…',
+
+  // Feedback
+  'feedback.title': 'Abrir um Issue',
+  'feedback.description': 'Relate um problema ou sugira um recurso no GitHub',
+  'feedback.issueTitlePrefix': '[Feedback] ',
+  'feedback.issueContentHeading': 'Feedback',
+  'feedback.issueContentPrompt': 'Descreva o problema, as etapas para reproduzi-lo ou o recurso que você gostaria de ver.',
+  'feedback.systemInfoHeading': 'Informações do sistema',
+  'feedback.systemInfoNotice': 'As informações a seguir foram geradas pelo Leeef Reader para ajudar a diagnosticar o problema.',
+  'feedback.privacyNotice': 'Os GitHub Issues são públicos. Não inclua senhas, tokens, URLs de sincronização, chaves de IA ou conteúdo privado da sua biblioteca.',
+  'feedback.openFailed': 'Não foi possível abrir a página de feedback: {error}',
 
   // McpSettings
   'settings.mcp.startFailed': 'Não foi possível iniciar o serviço MCP: {error}',

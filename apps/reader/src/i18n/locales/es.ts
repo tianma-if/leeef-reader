@@ -998,8 +998,20 @@ export const es = {
   'settings.about.copyDiagnostics': 'Copiar información de diagnóstico',
   'settings.about.appUpdatesGroup': 'Actualizaciones',
   'settings.about.runtimeGroup': 'Entorno de ejecución',
+  'settings.about.feedbackGroup': 'Comentarios y soporte',
   'settings.about.readFailed': 'No se pudo leer la información de la aplicación',
   'settings.about.reading': 'Leyendo información de la aplicación…',
+
+  // Feedback
+  'feedback.title': 'Crear un Issue',
+  'feedback.description': 'Informa de un problema o sugiere una función en GitHub',
+  'feedback.issueTitlePrefix': '[Feedback] ',
+  'feedback.issueContentHeading': 'Comentarios',
+  'feedback.issueContentPrompt': 'Describe el problema, los pasos para reproducirlo o la función que te gustaría ver.',
+  'feedback.systemInfoHeading': 'Información del sistema',
+  'feedback.systemInfoNotice': 'Leeef Reader generó la siguiente información para ayudar a diagnosticar el problema.',
+  'feedback.privacyNotice': 'Los issues de GitHub son públicos. No incluyas contraseñas, tokens, URLs de sincronización, claves de IA ni contenido privado de tu biblioteca.',
+  'feedback.openFailed': 'No se pudo abrir la página de comentarios: {error}',
 
   // McpSettings
   'settings.mcp.startFailed': 'No se pudo iniciar el servicio MCP: {error}',

@@ -998,8 +998,20 @@ export const zhTW = {
   'settings.about.copyDiagnostics': '複製診斷資訊',
   'settings.about.appUpdatesGroup': '應用程式更新',
   'settings.about.runtimeGroup': '執行環境',
+  'settings.about.feedbackGroup': '回饋與支援',
   'settings.about.readFailed': '無法讀取應用程式資訊',
   'settings.about.reading': '正在讀取應用程式資訊…',
+
+  // Feedback
+  'feedback.title': '提個 Issue',
+  'feedback.description': '在 GitHub 回報問題或提出功能建議',
+  'feedback.issueTitlePrefix': '[回饋] ',
+  'feedback.issueContentHeading': '回饋內容',
+  'feedback.issueContentPrompt': '請描述遇到的問題、重現步驟，或你希望增加的功能。',
+  'feedback.systemInfoHeading': '系統資訊',
+  'feedback.systemInfoNotice': '以下資訊由 Leeef Reader 自動產生，可協助定位問題。',
+  'feedback.privacyNotice': 'GitHub Issue 公開可見，請勿提交密碼、Token、同步位址、AI 金鑰或私人書庫內容。',
+  'feedback.openFailed': '無法開啟回饋頁面：{error}',
 
   // McpSettings
   'settings.mcp.startFailed': '無法啟動 MCP 服務：{error}',

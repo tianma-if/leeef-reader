@@ -4,18 +4,12 @@ import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { type AppInfo } from '../api'
+import { formatAppInfoFields } from '../lib/githubFeedback'
 import { fetchAppInfo, readCachedAppInfo } from '../lib/runtimeCache'
 import { UpdateStatus } from '../update/UpdateStatus'
+import { FeedbackLink } from './FeedbackLink'
 import { SettingGroup } from './SettingControls'
 import { useI18n } from '../i18n'
-
-const platforms: Record<string, { name: string; webview: string }> = {
-  android: { name: 'Android', webview: 'Android System WebView' },
-  ios: { name: 'iOS', webview: 'WebKit' },
-  linux: { name: 'Linux', webview: 'WebKitGTK' },
-  macos: { name: 'macOS', webview: 'WebKit' },
-  windows: { name: 'Windows', webview: 'WebView2' },
-}
 
 async function writeDiagnostics(text: string) {
   try {
@@ -66,28 +60,7 @@ export function AboutCard() {
     }
   }, [info])
 
-  const platform = info && platforms[info.platform]
-  const fields = info
-    ? [
-        { label: t('settings.about.fieldVersion'), value: info.version },
-        {
-          label: t('settings.about.fieldOs'),
-          value: [platform?.name ?? info.platform, info.osVersion].filter(Boolean).join(' '),
-        },
-        { label: t('settings.about.fieldArch'), value: info.arch },
-        {
-          label: t('settings.about.fieldBuildType'),
-          value: info.debug ? t('settings.about.buildDebug') : t('settings.about.buildRelease'),
-        },
-        { label: t('settings.about.fieldTauriVersion'), value: info.tauriVersion },
-        {
-          label: 'WebView',
-          value:
-            [platform?.webview, info.webviewVersion].filter(Boolean).join(' ') ||
-            t('settings.about.webviewUnknown'),
-        },
-      ]
-    : []
+  const fields = info ? formatAppInfoFields(info, t) : []
 
   const copyInfo = async () => {
     const details = fields.map(({ label, value }) =>
@@ -147,6 +120,10 @@ export function AboutCard() {
             {failed ? t('settings.about.readFailed') : t('settings.about.reading')}
           </p>
         )}
+      </SettingGroup>
+
+      <SettingGroup title={t('settings.about.feedbackGroup')}>
+        <FeedbackLink info={info ?? undefined} />
       </SettingGroup>
     </div>
   )
