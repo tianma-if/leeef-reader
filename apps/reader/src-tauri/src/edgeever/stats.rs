@@ -1,29 +1,50 @@
-use super::note::{
-    bold, heading, managed_region_for, one_line, paragraph, replace_markdown, text, DIVIDER,
-    MARKDOWN_DIVIDER, SOURCE,
-};
+use super::note::one_line;
 use crate::db::{self, parse_stored_time, AppState, Book, Bookmark, Excerpt, Session};
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use time::{Date, Duration, Month, OffsetDateTime, UtcOffset, Weekday};
 
-pub(super) const HEADING: &str = "阅读统计";
 pub(super) const TITLE: &str = "阅读统计";
 pub(super) const EXTERNAL_ID: &str = "leeef-reader:reading-stats";
-pub(super) const FORMAT_VERSION: &str = "stats-v1:";
+pub(super) const FORMAT_VERSION: &str = "stats-poster-v1:";
 
-const MAX_RECENT_DAYS: usize = 14;
-const MAX_BOOKS_PER_DAY: usize = 3;
-const MAX_LISTED_BOOKS: usize = 200;
+const POSTER_MARKER: &str = "edgeever-poster-v1";
+const CANVAS_WIDTH: i64 = 1080;
+const CANVAS_HEIGHT: i64 = 1440;
+const FONT_SERIF: &str = "思源宋体";
+const FONT_SANS: &str = "思源黑体";
+
+const BG_PAPER: &str = "#f5f0e6";
+const BG_CARD: &str = "#ffffff";
+const BG_TRACK: &str = "#f0ebe0";
+const BG_PILL: &str = "#e8e0cf";
+const BORDER_WARM: &str = "#e6dfd1";
+const INK_PRIMARY: &str = "#14211a";
+const INK_SECONDARY: &str = "#4a5b51";
+const INK_MUTED: &str = "#7b8a80";
+const INK_EMPTY: &str = "#a3afa7";
+const ACCENT_EMERALD: &str = "#16a06e";
+const ACCENT_SOFT_GREEN: &str = "#8ec4ab";
+const ACCENT_SAGE: &str = "#2f7d65";
+const ACCENT_SLATE: &str = "#5b7a6a";
+const ACCENT_AMBER: &str = "#c9963b";
+const ACCENT_AMBER_DARK: &str = "#b68025";
+const BADGE_EMERALD_BG: &str = "#eaf5ef";
+const BADGE_AMBER_BG: &str = "#f7efe0";
+const CARD_SHADOW_COLOR: &str = "rgba(20, 33, 26, 0.06)";
+
+const MAX_TOP_BOOKS: usize = 3;
 
 const WEEKDAY_LABELS: [&str; 7] = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+const WEEKDAY_SHORT: [&str; 7] = ["一", "二", "三", "四", "五", "六", "日"];
 
 const TIME_SLOTS: [(&str, &str); 4] = [
-    ("清晨", "05:00–11:00"),
-    ("午后", "11:00–17:00"),
-    ("夜晚", "17:00–22:00"),
-    ("深夜", "22:00–05:00"),
+    ("清晨", "05–11"),
+    ("午后", "11–17"),
+    ("夜晚", "17–22"),
+    ("深夜", "22–05"),
 ];
 
 pub(super) struct StatsProbe {
@@ -36,9 +57,8 @@ pub(super) struct StatsProbe {
 }
 
 pub(super) struct StatsNote {
-    pub nodes: Vec<Value>,
+    pub document: Value,
     pub markdown: String,
-    managed_markdown: String,
     pub data_fingerprint: String,
     pub synced_day: String,
 }
@@ -79,6 +99,10 @@ fn format_date(date: Date) -> String {
         u8::from(date.month()),
         date.day()
     )
+}
+
+fn format_short_date(date: Date) -> String {
+    format!("{:02}/{:02}", u8::from(date.month()), date.day())
 }
 
 fn weekday_monday_index(weekday: Weekday) -> usize {
@@ -141,12 +165,58 @@ pub(super) fn format_duration(seconds: i64) -> String {
     }
 }
 
-fn escape_inline_markdown(value: &str) -> String {
+fn format_compact_duration(seconds: i64) -> String {
+    if seconds <= 0 {
+        return String::new();
+    }
+    let minutes = ((seconds as f64) / 60.0).round().max(1.0) as i64;
+    if minutes < 60 {
+        return format!("{minutes}m");
+    }
+    let tenths = (((seconds as f64) / 3600.0) * 10.0).round() as i64;
+    if tenths >= 100 || tenths % 10 == 0 {
+        format!("{}h", (tenths + 5) / 10)
+    } else {
+        format!("{}.{}h", tenths / 10, tenths.rem_euclid(10))
+    }
+}
+
+fn display_units(ch: char) -> usize {
+    if ch.is_ascii() {
+        1
+    } else {
+        2
+    }
+}
+
+fn truncate_display_width(value: &str, max_units: usize) -> String {
+    let clean = one_line(value);
+    let total: usize = clean.chars().map(display_units).sum();
+    if total <= max_units {
+        return clean;
+    }
+    let budget = max_units.saturating_sub(2);
+    let mut used = 0usize;
+    let mut out = String::new();
+    for ch in clean.chars() {
+        let w = display_units(ch);
+        if used + w > budget {
+            break;
+        }
+        out.push(ch);
+        used += w;
+    }
+    out.push('…');
+    out
+}
+
+/// Escape text matching EdgeEver's `posterFallbackMarkdown`.
+fn escape_poster_fallback(value: &str) -> String {
     let mut escaped = String::with_capacity(value.len());
     for ch in value.chars() {
         if matches!(
             ch,
-            '\\' | '`' | '*' | '_' | '[' | ']' | '<' | '>' | '~' | '#' | '|'
+            '\\' | '`' | '*' | '_' | '{' | '}' | '[' | ']' | '<' | '>' | '#' | '!'
         ) {
             escaped.push('\\');
         }
@@ -155,33 +225,160 @@ fn escape_inline_markdown(value: &str) -> String {
     escaped
 }
 
-fn kv_card(rows: &[(&str, String)]) -> (Value, String) {
-    let mut content = Vec::with_capacity(rows.len() * 3);
-    let mut md_lines = Vec::with_capacity(rows.len());
-    for (index, (label, detail)) in rows.iter().enumerate() {
-        if index > 0 {
-            content.push(json!({ "type": "hardBreak" }));
-        }
-        let clean_label = one_line(label);
-        let clean_label = if clean_label.is_empty() {
-            "—".to_string()
-        } else {
-            clean_label
-        };
-        let clean_detail = one_line(detail);
-        content.push(bold(&clean_label));
-        if !clean_detail.is_empty() {
-            content.push(text(&format!(" {clean_detail}")));
-            md_lines.push(format!(
-                "**{}** {}",
-                escape_inline_markdown(&clean_label),
-                escape_inline_markdown(&clean_detail)
-            ));
-        } else {
-            md_lines.push(format!("**{}**", escape_inline_markdown(&clean_label)));
-        }
+fn serialize_poster_document(document: &Value) -> String {
+    let fallback = document["elements"]
+        .as_array()
+        .map(|elements| {
+            elements
+                .iter()
+                .filter(|el| el["type"] == "text")
+                .filter_map(|el| el["text"].as_str())
+                .map(escape_poster_fallback)
+                .filter(|text| !text.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n\n")
+        })
+        .unwrap_or_default();
+    let encoded = URL_SAFE_NO_PAD.encode(
+        serde_json::to_vec(document).expect("poster document always serializes to JSON"),
+    );
+    let marker = format!("<!-- {POSTER_MARKER}:{encoded} -->");
+    if fallback.is_empty() {
+        marker
+    } else {
+        format!("{fallback}\n\n{marker}")
     }
-    (paragraph(content), md_lines.join("  \n"))
+}
+
+pub(super) fn parse_poster_markdown(markdown: &str) -> Option<Value> {
+    let prefix = format!("{POSTER_MARKER}:");
+    let mut search = markdown;
+    while let Some(comment_start) = search.find("<!--") {
+        let after_open = &search[comment_start + 4..];
+        let Some(comment_end) = after_open.find("-->") else {
+            break;
+        };
+        let inner = after_open[..comment_end].trim();
+        if let Some(encoded) = inner.strip_prefix(&prefix) {
+            let encoded = encoded.trim();
+            if !encoded.is_empty()
+                && encoded.len() <= 2_000_000
+                && encoded
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+            {
+                let bytes = URL_SAFE_NO_PAD.decode(encoded).ok()?;
+                return serde_json::from_slice(&bytes).ok();
+            }
+        }
+        search = &after_open[comment_end + 3..];
+    }
+    None
+}
+
+fn rect_el(
+    id: &str,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    fill: &str,
+    radius: Option<f64>,
+    group: Option<&str>,
+) -> Value {
+    let mut obj = json!({
+        "id": id,
+        "name": id,
+        "type": "rect",
+        "role": "decor",
+        "x": x,
+        "y": y,
+        "width": width.max(1.0),
+        "height": height.max(1.0),
+        "fill": fill,
+        "rotation": 0,
+        "opacity": 1,
+        "locked": false
+    });
+    if let Some(r) = radius {
+        obj["radius"] = json!(r);
+    }
+    if let Some(group_id) = group {
+        obj["groupId"] = json!(group_id);
+    }
+    obj
+}
+
+fn card_el(id: &str, x: f64, y: f64, width: f64, height: f64, group: &str) -> Value {
+    json!({
+        "id": id,
+        "name": id,
+        "type": "rect",
+        "role": "decor",
+        "x": x,
+        "y": y,
+        "width": width,
+        "height": height,
+        "fill": BG_CARD,
+        "radius": 22,
+        "stroke": BORDER_WARM,
+        "strokeWidth": 1.5,
+        "shadow": {
+            "color": CARD_SHADOW_COLOR,
+            "blur": 18,
+            "offsetX": 0,
+            "offsetY": 6
+        },
+        "rotation": 0,
+        "opacity": 1,
+        "locked": false,
+        "groupId": group
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn text_el(
+    id: &str,
+    content: &str,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    font_size: f64,
+    font_family: &str,
+    bold: bool,
+    fill: &str,
+    align: &str,
+    role: Option<&str>,
+    group: Option<&str>,
+) -> Value {
+    let mut obj = json!({
+        "id": id,
+        "name": id,
+        "type": "text",
+        "text": content,
+        "sourceText": content,
+        "x": x,
+        "y": y,
+        "width": width.max(1.0),
+        "height": height.max(1.0),
+        "fill": fill,
+        "fontSize": font_size,
+        "fontFamily": font_family,
+        "fontWeight": if bold { "bold" } else { "normal" },
+        "textAlign": align,
+        "lineHeight": 1.25,
+        "rotation": 0,
+        "opacity": 1,
+        "locked": false
+    });
+    if let Some(role) = role {
+        obj["role"] = json!(role);
+    }
+    if let Some(group_id) = group {
+        obj["groupId"] = json!(group_id);
+    }
+    obj
 }
 
 fn compute_data_fingerprint(
@@ -459,7 +656,7 @@ impl StatsNote {
         let mut total_seconds = 0i64;
         let mut total_sessions = 0usize;
         let mut all_active_dates = BTreeSet::<Date>::new();
-        let mut daily_books = BTreeMap::<Date, (i64, HashMap<String, i64>)>::new();
+        let mut daily_seconds = BTreeMap::<Date, i64>::new();
         let mut slot_seconds = [0i64; 4];
         let mut weekday_seconds = [0i64; 7];
         let mut book_accum = HashMap::<String, BookAccum>::new();
@@ -494,13 +691,7 @@ impl StatsNote {
             total_seconds += secs;
             total_sessions += 1;
             all_active_dates.insert(day);
-
-            let day_entry = daily_books.entry(day).or_default();
-            day_entry.0 += secs;
-            *day_entry
-                .1
-                .entry(item.session.book_id.clone())
-                .or_default() += secs;
+            *daily_seconds.entry(day).or_default() += secs;
 
             distribute_session(
                 item.start,
@@ -571,7 +762,6 @@ impl StatsNote {
 
         let mut finished_books = 0usize;
         let mut reading_books = 0usize;
-        let mut unread_books = 0usize;
         for book in books {
             let book_secs = book_accum
                 .get(&book.id)
@@ -580,8 +770,6 @@ impl StatsNote {
                 finished_books += 1;
             } else if book.progress > 0.01 || book_secs > 0 {
                 reading_books += 1;
-            } else {
-                unread_books += 1;
             }
         }
         let total_books = books.len();
@@ -599,211 +787,660 @@ impl StatsNote {
         };
         let streaks = compute_streaks(&all_active_dates, today);
 
-        let mut nodes = vec![json!({ "type": DIVIDER }), heading(2, HEADING)];
-        let mut markdown = vec![MARKDOWN_DIVIDER.to_owned(), format!("## {HEADING}")];
+        let slot_total: i64 = slot_seconds.iter().sum();
+        let (top_slot_idx, _) = slot_seconds
+            .iter()
+            .enumerate()
+            .max_by_key(|(idx, &secs)| (secs, std::cmp::Reverse(*idx)))
+            .expect("4 time slots");
+        let (top_wd_idx, &max_wd_secs) = weekday_seconds
+            .iter()
+            .enumerate()
+            .max_by_key(|(idx, &secs)| (secs, std::cmp::Reverse(*idx)))
+            .expect("7 weekdays");
 
-        // 1. 总览
-        nodes.push(heading(3, "总览"));
-        markdown.push("### 总览".into());
-        let cumulative_detail = if active_days_count > 0 {
+        let badge_text = "LEEEF READER · 阅读统计";
+        let subtitle_text = if slot_total > 0 {
             format!(
-                "{}（活跃 {} 天 · 日均 {} · 共 {} 次）",
+                "累计 {} · 活跃 {} 天 · 偏爱{}阅读",
                 format_duration(total_seconds),
+                active_days_count,
+                TIME_SLOTS[top_slot_idx].0
+            )
+        } else if total_books > 0 {
+            format!("书库共 {total_books} 本藏书 · 开始阅读后将自动记录阅读足迹")
+        } else {
+            "开始阅读后，这里会自动记录你的阅读足迹".into()
+        };
+
+        let mut elements: Vec<Value> = Vec::with_capacity(120);
+
+        // --- Header Zone (y = 42..196) ---
+        elements.push(rect_el(
+            "header-accent",
+            64.0,
+            58.0,
+            68.0,
+            8.0,
+            ACCENT_EMERALD,
+            Some(4.0),
+            Some("header"),
+        ));
+        elements.push(text_el(
+            "header-badge",
+            badge_text,
+            146.0,
+            47.0,
+            560.0,
+            30.0,
+            21.0,
+            FONT_SANS,
+            true,
+            ACCENT_EMERALD,
+            "left",
+            Some("badge"),
+            Some("header"),
+        ));
+        elements.push(rect_el(
+            "header-date-pill",
+            778.0,
+            42.0,
+            238.0,
+            38.0,
+            BG_PILL,
+            Some(19.0),
+            Some("header"),
+        ));
+        elements.push(text_el(
+            "header-date",
+            &format!("截至 {synced_day}"),
+            778.0,
+            49.0,
+            238.0,
+            26.0,
+            19.0,
+            FONT_SANS,
+            false,
+            INK_SECONDARY,
+            "center",
+            Some("decor"),
+            Some("header"),
+        ));
+        elements.push(text_el(
+            "header-title",
+            TITLE,
+            64.0,
+            90.0,
+            620.0,
+            68.0,
+            54.0,
+            FONT_SERIF,
+            true,
+            INK_PRIMARY,
+            "left",
+            Some("title"),
+            Some("header"),
+        ));
+        elements.push(text_el(
+            "header-subtitle",
+            &truncate_display_width(&subtitle_text, 70),
+            64.0,
+            164.0,
+            952.0,
+            32.0,
+            23.0,
+            FONT_SANS,
+            false,
+            INK_SECONDARY,
+            "left",
+            Some("subtitle"),
+            Some("header"),
+        ));
+
+        // --- Section 1: Core KPI 2x2 Grid (y = 222..514) ---
+        let kpi_total_val = format_duration(total_seconds);
+        let kpi_total_sub = if active_days_count > 0 {
+            format!(
+                "活跃 {} 天 · 日均 {} · 共 {} 次",
                 active_days_count,
                 format_duration(avg_daily_seconds),
                 total_sessions
             )
         } else {
-            "0 分钟（暂无阅读时长记录）".into()
+            "暂无阅读时长记录".into()
         };
-        let streak_detail = match (streaks.longest_start, streaks.longest_end) {
+
+        let kpi_streak_val = format!("{} 天", streaks.current);
+        let kpi_streak_sub = match (streaks.longest_start, streaks.longest_end) {
             (Some(start), Some(end)) if streaks.longest > 0 => format!(
-                "当前连续 {} 天 · 最长连续 {} 天（{} 至 {}）",
-                streaks.current,
+                "最长连续 {} 天（{}–{}）",
                 streaks.longest,
-                format_date(start),
-                format_date(end)
+                format_short_date(start),
+                format_short_date(end)
             ),
-            _ => "当前连续 0 天 · 最长连续 0 天".into(),
+            _ => "等待开启连续阅读记录".into(),
         };
-        let library_detail = if total_books > 0 {
-            format!(
-                "共 {} 本（{} 本在读 · {} 本已读完 · {} 本未读 · 完读率 {}%）",
-                total_books, reading_books, finished_books, unread_books, completion_rate
-            )
+
+        let kpi_library_val = format!("{total_books} 本藏书");
+        let kpi_library_sub = if total_books > 0 {
+            format!("在读 {reading_books} · 已读完 {finished_books} · 完读率 {completion_rate}%")
         } else {
             "书架暂无藏书".into()
         };
-        let excerpt_detail = if total_excerpts > 0 || total_bookmarks > 0 {
-            let mut parts = vec![format!(
-                "{} 条书摘（含 {} 条批注 · 覆盖 {} 本书）",
-                total_excerpts,
-                total_notes,
-                excerpt_books.len()
-            )];
+
+        let kpi_excerpts_val = format!("{total_excerpts} 条书摘");
+        let kpi_excerpts_sub = if total_excerpts > 0 || total_bookmarks > 0 {
             if total_bookmarks > 0 {
-                parts.push(format!("{total_bookmarks} 个书签"));
+                format!(
+                    "含 {} 条批注 · 覆盖 {} 本 · {} 书签",
+                    total_notes,
+                    excerpt_books.len(),
+                    total_bookmarks
+                )
+            } else {
+                format!("含 {} 条批注 · 覆盖 {} 本书", total_notes, excerpt_books.len())
             }
-            parts.join(" · ")
         } else {
-            "0 条书摘".into()
+            "暂无书摘与书签".into()
         };
-        let overview_rows = [
-            ("累计阅读", cumulative_detail),
-            ("连续阅读", streak_detail),
-            ("书库藏书", library_detail),
-            ("摘录笔记", excerpt_detail),
-            ("统计截至", synced_day.clone()),
-        ];
-        let (overview_node, overview_md) = kv_card(&overview_rows);
-        nodes.push(overview_node);
-        markdown.push(overview_md);
 
-        // 2. 周期时长
-        nodes.push(heading(3, "周期时长"));
-        markdown.push("### 周期时长".into());
-        let format_today = |p: &PeriodAccum| -> String {
-            if p.seconds <= 0 && p.excerpts == 0 {
-                return "暂未阅读".into();
-            }
-            let mut parts = vec![format_duration(p.seconds)];
-            if !p.books.is_empty() {
-                parts.push(format!("{} 本书", p.books.len()));
-            }
-            if p.excerpts > 0 {
-                parts.push(format!("新增 {} 条书摘", p.excerpts));
-            }
-            parts.join(" · ")
-        };
-        let format_period = |p: &PeriodAccum| -> String {
-            if p.seconds <= 0 && p.excerpts == 0 {
-                return "暂无记录".into();
-            }
-            let mut parts = vec![
-                format_duration(p.seconds),
-                format!("活跃 {} 天", p.active_days.len()),
-                format!("{} 本书", p.books.len()),
-            ];
-            if p.excerpts > 0 {
-                parts.push(format!("新增 {} 条书摘", p.excerpts));
-            }
-            parts.join(" · ")
-        };
-        let period_rows = [
-            ("今日", format_today(&today_period)),
-            ("本周", format_period(&week_period)),
-            ("本月", format_period(&month_period)),
-            ("今年", format_period(&year_period)),
+        let kpi_cards = [
+            (
+                "kpi-total",
+                64.0,
+                222.0,
+                ACCENT_EMERALD,
+                "累计阅读",
+                kpi_total_val,
+                kpi_total_sub,
+            ),
+            (
+                "kpi-streak",
+                550.0,
+                222.0,
+                ACCENT_AMBER,
+                "连续阅读",
+                kpi_streak_val,
+                kpi_streak_sub,
+            ),
+            (
+                "kpi-library",
+                64.0,
+                378.0,
+                ACCENT_SAGE,
+                "书库进度",
+                kpi_library_val,
+                kpi_library_sub,
+            ),
+            (
+                "kpi-excerpts",
+                550.0,
+                378.0,
+                ACCENT_SLATE,
+                "书摘批注",
+                kpi_excerpts_val,
+                kpi_excerpts_sub,
+            ),
         ];
-        let (period_node, period_md) = kv_card(&period_rows);
-        nodes.push(period_node);
-        markdown.push(period_md);
 
-        // 3. 阅读习惯
-        nodes.push(heading(3, "阅读习惯"));
-        markdown.push("### 阅读习惯".into());
-        let slot_total: i64 = slot_seconds.iter().sum();
-        if slot_total > 0 {
-            let (top_slot_idx, _) = slot_seconds
-                .iter()
-                .enumerate()
-                .max_by_key(|(idx, &secs)| (secs, std::cmp::Reverse(*idx)))
-                .expect("4 time slots");
-            let (top_wd_idx, _) = weekday_seconds
-                .iter()
-                .enumerate()
-                .max_by_key(|(idx, &secs)| (secs, std::cmp::Reverse(*idx)))
-                .expect("7 weekdays");
-            let summary = format!(
-                "偏爱{}阅读 · {}最投入",
-                TIME_SLOTS[top_slot_idx].0, WEEKDAY_LABELS[top_wd_idx]
-            );
-            let slot_line = TIME_SLOTS
-                .iter()
-                .enumerate()
-                .map(|(idx, (label, _))| {
-                    let secs = slot_seconds[idx];
-                    let share = ((secs as f64 / slot_total as f64) * 100.0).round() as i64;
-                    format!("{label} {share}%（{}）", format_duration(secs))
-                })
-                .collect::<Vec<_>>()
-                .join(" · ");
-            let weekday_line = WEEKDAY_LABELS
-                .iter()
-                .enumerate()
-                .map(|(idx, label)| format!("{label} {}", format_duration(weekday_seconds[idx])))
-                .collect::<Vec<_>>()
-                .join(" · ");
-            let habit_rows = [
-                ("偏好画像", summary),
-                ("时段分布", slot_line),
-                ("星期分布", weekday_line),
-            ];
-            let (habit_node, habit_md) = kv_card(&habit_rows);
-            nodes.push(habit_node);
-            markdown.push(habit_md);
-        } else {
-            let empty_habit = "积累阅读时长后生成偏好画像";
-            nodes.push(paragraph(vec![text(empty_habit)]));
-            markdown.push(empty_habit.into());
+        for (group, x, y, accent, label, value, caption) in kpi_cards {
+            elements.push(card_el(&format!("{group}-card"), x, y, 466.0, 136.0, group));
+            elements.push(rect_el(
+                &format!("{group}-bar"),
+                x + 24.0,
+                y + 24.0,
+                6.0,
+                22.0,
+                accent,
+                Some(3.0),
+                Some(group),
+            ));
+            elements.push(text_el(
+                &format!("{group}-label"),
+                label,
+                x + 40.0,
+                y + 21.0,
+                396.0,
+                26.0,
+                20.0,
+                FONT_SANS,
+                true,
+                INK_MUTED,
+                "left",
+                Some("decor"),
+                Some(group),
+            ));
+            elements.push(text_el(
+                &format!("{group}-value"),
+                &truncate_display_width(&value, 20),
+                x + 24.0,
+                y + 54.0,
+                418.0,
+                46.0,
+                38.0,
+                FONT_SERIF,
+                true,
+                INK_PRIMARY,
+                "left",
+                Some("decor"),
+                Some(group),
+            ));
+            elements.push(text_el(
+                &format!("{group}-sub"),
+                &truncate_display_width(&caption, 40),
+                x + 24.0,
+                y + 104.0,
+                418.0,
+                24.0,
+                18.0,
+                FONT_SANS,
+                false,
+                INK_SECONDARY,
+                "left",
+                Some("decor"),
+                Some(group),
+            ));
         }
 
-        // 4. 近期足迹 (up to latest 14 active days)
-        if !daily_books.is_empty() {
-            nodes.push(heading(3, "近期足迹"));
-            markdown.push("### 近期足迹".into());
-            let mut recent_rows = Vec::new();
-            for (&day, (day_secs, day_book_map)) in daily_books.iter().rev().take(MAX_RECENT_DAYS) {
-                let wd_label = WEEKDAY_LABELS[weekday_monday_index(day.weekday())];
-                let day_label = format!("{}（{}）", format_date(day), wd_label);
-                let mut ordered_books: Vec<(&str, i64)> = day_book_map
-                    .iter()
-                    .filter_map(|(book_id, &secs)| {
-                        let book = books_by_id.get(book_id.as_str())?;
-                        Some((book.title.as_str(), secs))
-                    })
-                    .collect();
-                ordered_books.sort_unstable_by(|(a_title, a_secs), (b_title, b_secs)| {
-                    b_secs.cmp(a_secs).then_with(|| a_title.cmp(b_title))
-                });
-                let total_day_books = ordered_books.len();
-                let titles: Vec<String> = ordered_books
-                    .into_iter()
-                    .take(MAX_BOOKS_PER_DAY)
-                    .map(|(title, _)| {
-                        let clean = one_line(title);
-                        if clean.is_empty() {
-                            "未命名书籍".into()
-                        } else {
-                            clean
-                        }
-                    })
-                    .collect();
-                let books_summary = if titles.is_empty() {
-                    String::new()
-                } else if total_day_books > MAX_BOOKS_PER_DAY {
-                    format!(" · {} 等 {} 本", titles.join("、"), total_day_books)
+        // --- Section 2: Period Strip (y = 534..664) ---
+        elements.push(card_el(
+            "period-card",
+            64.0,
+            534.0,
+            952.0,
+            130.0,
+            "period-strip",
+        ));
+
+        let period_items = [
+            (
+                "today",
+                "今日",
+                &today_period,
+                if today_period.seconds > 0 {
+                    if today_period.excerpts > 0 {
+                        format!(
+                            "{} 本 · {} 书摘",
+                            today_period.books.len().max(1),
+                            today_period.excerpts
+                        )
+                    } else {
+                        format!("{} 本书", today_period.books.len().max(1))
+                    }
+                } else if today_period.excerpts > 0 {
+                    format!("新增 {} 条书摘", today_period.excerpts)
                 } else {
-                    format!(" · {}", titles.join("、"))
-                };
-                recent_rows.push((
-                    day_label,
-                    format!("{}{}", format_duration(*day_secs), books_summary),
+                    "暂未阅读".into()
+                },
+            ),
+            (
+                "week",
+                "本周",
+                &week_period,
+                if week_period.seconds > 0 {
+                    format!(
+                        "活跃 {} 天 · {} 本",
+                        week_period.active_days.len(),
+                        week_period.books.len()
+                    )
+                } else if week_period.excerpts > 0 {
+                    format!("新增 {} 条书摘", week_period.excerpts)
+                } else {
+                    "暂无记录".into()
+                },
+            ),
+            (
+                "month",
+                "本月",
+                &month_period,
+                if month_period.seconds > 0 {
+                    format!(
+                        "活跃 {} 天 · {} 本",
+                        month_period.active_days.len(),
+                        month_period.books.len()
+                    )
+                } else if month_period.excerpts > 0 {
+                    format!("新增 {} 条书摘", month_period.excerpts)
+                } else {
+                    "暂无记录".into()
+                },
+            ),
+            (
+                "year",
+                "今年",
+                &year_period,
+                if year_period.seconds > 0 {
+                    format!(
+                        "活跃 {} 天 · {} 本",
+                        year_period.active_days.len(),
+                        year_period.books.len()
+                    )
+                } else if year_period.excerpts > 0 {
+                    format!("新增 {} 条书摘", year_period.excerpts)
+                } else {
+                    "暂无记录".into()
+                },
+            ),
+        ];
+
+        for (idx, (key, label, period, detail)) in period_items.into_iter().enumerate() {
+            let col_x = 64.0 + (idx as f64) * 238.0;
+            if idx > 0 {
+                elements.push(rect_el(
+                    &format!("period-div-{idx}"),
+                    col_x,
+                    562.0,
+                    1.5,
+                    74.0,
+                    BORDER_WARM,
+                    None,
+                    Some("period-strip"),
                 ));
             }
-            let recent_refs: Vec<(&str, String)> = recent_rows
-                .iter()
-                .map(|(label, detail)| (label.as_str(), detail.clone()))
-                .collect();
-            let (recent_node, recent_md) = kv_card(&recent_refs);
-            nodes.push(recent_node);
-            markdown.push(recent_md);
+            elements.push(text_el(
+                &format!("period-{key}-label"),
+                label,
+                col_x + 12.0,
+                552.0,
+                214.0,
+                26.0,
+                19.0,
+                FONT_SANS,
+                true,
+                INK_MUTED,
+                "center",
+                Some("decor"),
+                Some("period-strip"),
+            ));
+            let val_text = if period.seconds > 0 {
+                format_duration(period.seconds)
+            } else {
+                "—".into()
+            };
+            elements.push(text_el(
+                &format!("period-{key}-val"),
+                &val_text,
+                col_x + 12.0,
+                582.0,
+                214.0,
+                38.0,
+                29.0,
+                FONT_SERIF,
+                true,
+                if period.seconds > 0 {
+                    INK_PRIMARY
+                } else {
+                    INK_EMPTY
+                },
+                "center",
+                Some("decor"),
+                Some("period-strip"),
+            ));
+            elements.push(text_el(
+                &format!("period-{key}-sub"),
+                &truncate_display_width(&detail, 22),
+                col_x + 10.0,
+                626.0,
+                218.0,
+                24.0,
+                17.0,
+                FONT_SANS,
+                false,
+                INK_SECONDARY,
+                "center",
+                Some("decor"),
+                Some("period-strip"),
+            ));
         }
 
-        // 5. 书籍阅读清单
-        nodes.push(heading(3, "书籍阅读清单"));
-        markdown.push("### 书籍阅读清单".into());
+        // --- Section 3: Habits Visual Charts (y = 684..994) ---
+        // Left card: Weekday vertical bar chart
+        elements.push(card_el(
+            "weekday-card",
+            64.0,
+            684.0,
+            466.0,
+            310.0,
+            "weekday-chart",
+        ));
+        elements.push(text_el(
+            "weekday-title",
+            "星期分布",
+            90.0,
+            708.0,
+            200.0,
+            30.0,
+            22.0,
+            FONT_SANS,
+            true,
+            INK_PRIMARY,
+            "left",
+            Some("decor"),
+            Some("weekday-chart"),
+        ));
+        let wd_badge = if max_wd_secs > 0 {
+            format!("{}最投入", WEEKDAY_LABELS[top_wd_idx])
+        } else {
+            "待积累".into()
+        };
+        elements.push(text_el(
+            "weekday-badge",
+            &wd_badge,
+            290.0,
+            710.0,
+            214.0,
+            26.0,
+            18.0,
+            FONT_SANS,
+            true,
+            if max_wd_secs > 0 {
+                ACCENT_EMERALD
+            } else {
+                INK_MUTED
+            },
+            "right",
+            Some("decor"),
+            Some("weekday-chart"),
+        ));
 
+        for (i, &short_label) in WEEKDAY_SHORT.iter().enumerate() {
+            let col_x = 92.0 + (i as f64) * 59.0;
+            let bar_x = col_x + 15.0;
+            let secs = weekday_seconds[i];
+            let is_top = max_wd_secs > 0 && i == top_wd_idx;
+
+            elements.push(rect_el(
+                &format!("weekday-track-{i}"),
+                bar_x,
+                786.0,
+                26.0,
+                142.0,
+                BG_TRACK,
+                Some(8.0),
+                Some("weekday-chart"),
+            ));
+
+            if secs > 0 && max_wd_secs > 0 {
+                let ratio = (secs as f64 / max_wd_secs as f64).clamp(0.0, 1.0);
+                let bar_h = (ratio * 142.0).round().clamp(10.0, 142.0);
+                let bar_y = 786.0 + (142.0 - bar_h);
+                elements.push(rect_el(
+                    &format!("weekday-bar-{i}"),
+                    bar_x,
+                    bar_y,
+                    26.0,
+                    bar_h,
+                    if is_top {
+                        ACCENT_EMERALD
+                    } else {
+                        ACCENT_SOFT_GREEN
+                    },
+                    Some(8.0),
+                    Some("weekday-chart"),
+                ));
+                elements.push(text_el(
+                    &format!("weekday-val-{i}"),
+                    &format_compact_duration(secs),
+                    col_x,
+                    758.0,
+                    56.0,
+                    22.0,
+                    15.0,
+                    FONT_SANS,
+                    is_top,
+                    if is_top { ACCENT_EMERALD } else { INK_MUTED },
+                    "center",
+                    Some("decor"),
+                    Some("weekday-chart"),
+                ));
+            }
+
+            elements.push(text_el(
+                &format!("weekday-lbl-{i}"),
+                short_label,
+                col_x,
+                940.0,
+                56.0,
+                26.0,
+                19.0,
+                FONT_SANS,
+                is_top,
+                if is_top {
+                    ACCENT_EMERALD
+                } else {
+                    INK_SECONDARY
+                },
+                "center",
+                Some("decor"),
+                Some("weekday-chart"),
+            ));
+        }
+
+        // Right card: Time-of-day horizontal distribution bars
+        elements.push(card_el(
+            "timeslot-card",
+            550.0,
+            684.0,
+            466.0,
+            310.0,
+            "timeslot-chart",
+        ));
+        elements.push(text_el(
+            "timeslot-title",
+            "时段分布",
+            576.0,
+            708.0,
+            200.0,
+            30.0,
+            22.0,
+            FONT_SANS,
+            true,
+            INK_PRIMARY,
+            "left",
+            Some("decor"),
+            Some("timeslot-chart"),
+        ));
+        let slot_badge = if slot_total > 0 {
+            format!("偏爱{}", TIME_SLOTS[top_slot_idx].0)
+        } else {
+            "待积累".into()
+        };
+        elements.push(text_el(
+            "timeslot-badge",
+            &slot_badge,
+            776.0,
+            710.0,
+            214.0,
+            26.0,
+            18.0,
+            FONT_SANS,
+            true,
+            if slot_total > 0 {
+                ACCENT_AMBER_DARK
+            } else {
+                INK_MUTED
+            },
+            "right",
+            Some("decor"),
+            Some("timeslot-chart"),
+        ));
+
+        for (i, &(label, range)) in TIME_SLOTS.iter().enumerate() {
+            let row_y = 758.0 + (i as f64) * 56.0;
+            let secs = slot_seconds[i];
+            let is_top = slot_total > 0 && i == top_slot_idx;
+            let share = if slot_total > 0 {
+                ((secs as f64 / slot_total as f64) * 100.0).round() as i64
+            } else {
+                0
+            };
+
+            elements.push(text_el(
+                &format!("timeslot-lbl-{i}"),
+                &format!("{label} {range}"),
+                576.0,
+                row_y,
+                190.0,
+                24.0,
+                18.0,
+                FONT_SANS,
+                is_top,
+                if is_top { INK_PRIMARY } else { INK_SECONDARY },
+                "left",
+                Some("decor"),
+                Some("timeslot-chart"),
+            ));
+            let val_str = if secs > 0 {
+                format!("{share}% · {}", format_duration(secs))
+            } else {
+                "0%".into()
+            };
+            elements.push(text_el(
+                &format!("timeslot-val-{i}"),
+                &val_str,
+                766.0,
+                row_y + 1.0,
+                224.0,
+                24.0,
+                17.0,
+                FONT_SANS,
+                is_top,
+                if is_top { INK_PRIMARY } else { INK_MUTED },
+                "right",
+                Some("decor"),
+                Some("timeslot-chart"),
+            ));
+            elements.push(rect_el(
+                &format!("timeslot-track-{i}"),
+                576.0,
+                row_y + 30.0,
+                414.0,
+                12.0,
+                BG_TRACK,
+                Some(6.0),
+                Some("timeslot-chart"),
+            ));
+            if secs > 0 && slot_total > 0 {
+                let ratio = (secs as f64 / slot_total as f64).clamp(0.0, 1.0);
+                let fill_w = (ratio * 414.0).round().clamp(12.0, 414.0);
+                elements.push(rect_el(
+                    &format!("timeslot-bar-{i}"),
+                    576.0,
+                    row_y + 30.0,
+                    fill_w,
+                    12.0,
+                    if is_top {
+                        ACCENT_EMERALD
+                    } else {
+                        ACCENT_SOFT_GREEN
+                    },
+                    Some(6.0),
+                    Some("timeslot-chart"),
+                ));
+            }
+        }
+
+        // --- Section 4: Top Books Progress Card (y = 1014..1354) ---
         let mut active_books: Vec<(&Book, BookAccum)> = books
             .iter()
             .filter_map(|book| {
@@ -827,125 +1464,270 @@ impl StatsNote {
                 .then_with(|| a_book.id.cmp(&b_book.id))
         });
 
-        if active_books.is_empty() {
-            let empty_books = "暂无在读或已记录时长的书籍";
-            nodes.push(paragraph(vec![text(empty_books)]));
-            markdown.push(empty_books.into());
+        let total_active = active_books.len();
+        elements.push(card_el("books-card", 64.0, 1014.0, 952.0, 340.0, "top-books"));
+        elements.push(text_el(
+            "books-title",
+            "常读书籍",
+            92.0,
+            1038.0,
+            260.0,
+            30.0,
+            22.0,
+            FONT_SANS,
+            true,
+            INK_PRIMARY,
+            "left",
+            Some("decor"),
+            Some("top-books"),
+        ));
+        let books_right = if total_active > 0 {
+            format!("按累计时长 · 共 {total_active} 本有记录")
         } else {
-            let total_active = active_books.len();
-            for (book, accum) in active_books.into_iter().take(MAX_LISTED_BOOKS) {
-                let title = {
-                    let clean = one_line(&book.title);
-                    if clean.is_empty() {
+            "暂无阅读记录".into()
+        };
+        elements.push(text_el(
+            "books-summary",
+            &books_right,
+            360.0,
+            1041.0,
+            628.0,
+            26.0,
+            18.0,
+            FONT_SANS,
+            false,
+            INK_MUTED,
+            "right",
+            Some("decor"),
+            Some("top-books"),
+        ));
+        elements.push(rect_el(
+            "books-divider",
+            92.0,
+            1080.0,
+            896.0,
+            1.5,
+            BORDER_WARM,
+            None,
+            Some("top-books"),
+        ));
+
+        if active_books.is_empty() {
+            elements.push(text_el(
+                "books-empty",
+                "开始阅读后，这里会自动展示你的常读书籍与阅读进度",
+                92.0,
+                1190.0,
+                896.0,
+                32.0,
+                22.0,
+                FONT_SANS,
+                false,
+                INK_MUTED,
+                "center",
+                Some("decor"),
+                Some("top-books"),
+            ));
+        } else {
+            for (idx, (book, accum)) in active_books.into_iter().take(MAX_TOP_BOOKS).enumerate() {
+                let row_y = 1102.0 + (idx as f64) * 80.0;
+                let progress = book.progress.clamp(0.0, 1.0);
+                let finished = progress >= 0.999;
+                let pct = (progress * 100.0).round() as i64;
+
+                let clean_title = {
+                    let t = one_line(&book.title);
+                    if t.is_empty() {
                         "未命名书籍".to_string()
                     } else {
-                        clean
+                        t
                     }
                 };
-                let status_label = if book.progress >= 0.999 {
-                    "已读完 100%".to_string()
-                } else if book.progress > 0.01 || accum.reading_seconds > 0 {
-                    let pct = (book.progress.clamp(0.0, 1.0) * 100.0).round() as i64;
-                    format!("在读 {pct}%")
-                } else {
-                    "未读 0%".to_string()
-                };
-
-                let mut metrics = vec![status_label];
-                if accum.reading_seconds > 0 {
-                    metrics.push(format!(
-                        "累计 {}（{} 天）",
-                        format_duration(accum.reading_seconds),
-                        accum.active_days.len()
-                    ));
-                }
-                if accum.excerpt_count > 0 {
-                    if accum.note_count > 0 {
-                        metrics.push(format!(
-                            "{} 条书摘（{} 条批注）",
-                            accum.excerpt_count, accum.note_count
-                        ));
-                    } else {
-                        metrics.push(format!("{} 条书摘", accum.excerpt_count));
-                    }
-                }
-                if let Some(last_read) = accum.last_read_at {
-                    metrics.push(format!(
-                        "最近阅读 {}",
-                        format_date(last_read.to_offset(offset).date())
-                    ));
-                }
-
-                let author_prefix = book
+                let display_title = match book
                     .author
                     .as_deref()
                     .map(one_line)
-                    .filter(|value| !value.is_empty())
-                    .map(|author| format!(" · {author} — "))
-                    .unwrap_or_else(|| " — ".into());
-                let suffix = format!("{author_prefix}{}", metrics.join(" · "));
+                    .filter(|a| !a.is_empty())
+                {
+                    Some(author) => truncate_display_width(&format!("{clean_title} · {author}"), 40),
+                    None => truncate_display_width(&clean_title, 40),
+                };
 
-                nodes.push(paragraph(vec![bold(&title), text(&suffix)]));
-                markdown.push(format!(
-                    "**{}**{}",
-                    escape_inline_markdown(&title),
-                    escape_inline_markdown(&suffix)
+                let status_str = if finished {
+                    "已读完".to_string()
+                } else {
+                    format!("在读 {pct}%")
+                };
+                let metric_str = if accum.reading_seconds > 0 {
+                    format!("{} · {status_str}", format_duration(accum.reading_seconds))
+                } else if accum.excerpt_count > 0 {
+                    format!("{status_str} · {} 条书摘", accum.excerpt_count)
+                } else {
+                    status_str
+                };
+
+                elements.push(rect_el(
+                    &format!("book-{idx}-rank-bg"),
+                    92.0,
+                    row_y + 2.0,
+                    46.0,
+                    32.0,
+                    if finished {
+                        BADGE_AMBER_BG
+                    } else {
+                        BADGE_EMERALD_BG
+                    },
+                    Some(10.0),
+                    Some("top-books"),
                 ));
-            }
-            if total_active > MAX_LISTED_BOOKS {
-                let omitted = format!("另有 {} 本已记录书籍未展开", total_active - MAX_LISTED_BOOKS);
-                nodes.push(paragraph(vec![text(&omitted)]));
-                markdown.push(omitted);
+                elements.push(text_el(
+                    &format!("book-{idx}-rank"),
+                    &format!("{:02}", idx + 1),
+                    92.0,
+                    row_y + 7.0,
+                    46.0,
+                    24.0,
+                    17.0,
+                    FONT_SANS,
+                    true,
+                    if finished {
+                        ACCENT_AMBER_DARK
+                    } else {
+                        ACCENT_EMERALD
+                    },
+                    "center",
+                    Some("decor"),
+                    Some("top-books"),
+                ));
+                elements.push(text_el(
+                    &format!("book-{idx}-title"),
+                    &display_title,
+                    152.0,
+                    row_y + 2.0,
+                    516.0,
+                    30.0,
+                    22.0,
+                    FONT_SANS,
+                    true,
+                    INK_PRIMARY,
+                    "left",
+                    Some("decor"),
+                    Some("top-books"),
+                ));
+                elements.push(text_el(
+                    &format!("book-{idx}-metric"),
+                    &truncate_display_width(&metric_str, 26),
+                    676.0,
+                    row_y + 5.0,
+                    312.0,
+                    26.0,
+                    19.0,
+                    FONT_SANS,
+                    false,
+                    INK_SECONDARY,
+                    "right",
+                    Some("decor"),
+                    Some("top-books"),
+                ));
+                elements.push(rect_el(
+                    &format!("book-{idx}-track"),
+                    152.0,
+                    row_y + 44.0,
+                    836.0,
+                    10.0,
+                    BG_TRACK,
+                    Some(5.0),
+                    Some("top-books"),
+                ));
+                if pct > 0 {
+                    let fill_w = (progress * 836.0).round().clamp(10.0, 836.0);
+                    elements.push(rect_el(
+                        &format!("book-{idx}-fill"),
+                        152.0,
+                        row_y + 44.0,
+                        fill_w,
+                        10.0,
+                        if finished {
+                            ACCENT_AMBER
+                        } else {
+                            ACCENT_EMERALD
+                        },
+                        Some(5.0),
+                        Some("top-books"),
+                    ));
+                }
             }
         }
 
-        nodes.push(paragraph(vec![text(SOURCE)]));
-        markdown.push(SOURCE.into());
-        nodes.push(json!({ "type": DIVIDER }));
-        markdown.push(MARKDOWN_DIVIDER.to_owned());
+        // --- Footer Zone (y = 1380..1408) ---
+        elements.push(text_el(
+            "footer-brand",
+            "来自 Leeef Reader · 自动同步阅读统计",
+            64.0,
+            1380.0,
+            580.0,
+            26.0,
+            18.0,
+            FONT_SANS,
+            false,
+            INK_MUTED,
+            "left",
+            Some("decor"),
+            Some("footer"),
+        ));
+        let footer_right = match daily_seconds.keys().next_back() {
+            Some(&last_day) => format!("最近活跃 {}", format_date(last_day)),
+            None => format!("统计截至 {synced_day}"),
+        };
+        elements.push(text_el(
+            "footer-meta",
+            &footer_right,
+            650.0,
+            1380.0,
+            366.0,
+            26.0,
+            18.0,
+            FONT_SANS,
+            false,
+            INK_MUTED,
+            "right",
+            Some("decor"),
+            Some("footer"),
+        ));
 
-        let managed_markdown = markdown.join("\n\n");
+        let document = json!({
+            "schemaVersion": 1,
+            "width": CANVAS_WIDTH,
+            "height": CANVAS_HEIGHT,
+            "background": BG_PAPER,
+            "templateId": "editorial",
+            "platformId": "portrait",
+            "copy": {
+                "badge": badge_text,
+                "title": TITLE,
+                "subtitle": subtitle_text
+            },
+            "elements": elements
+        });
+        let markdown = serialize_poster_document(&document);
+
         Self {
-            nodes,
-            markdown: managed_markdown.clone(),
-            managed_markdown,
+            document,
+            markdown,
             data_fingerprint,
             synced_day,
         }
     }
 
-    pub fn merge(&self, remote: &Value, remote_markdown: &str) -> Result<(Value, Option<String>), String> {
-        let mut doc = remote.clone();
-        let blocks = doc
-            .get_mut("content")
-            .and_then(Value::as_array_mut)
-            .ok_or("EdgeEver 未返回可编辑的笔记正文")?;
-
-        let markdown = if let Some(region) = managed_region_for(
-            blocks,
-            HEADING,
-            "EdgeEver 笔记中有多个 Leeef Reader 阅读统计区",
-        )? {
-            blocks.splice(region, self.nodes.iter().cloned());
-            let start = format!("{MARKDOWN_DIVIDER}\n\n## {HEADING}\n");
-            let end = format!("\n{SOURCE}\n\n{MARKDOWN_DIVIDER}");
-            replace_markdown(remote_markdown, &start, &end, &self.managed_markdown)
-        } else if remote_markdown.trim().is_empty()
-            && blocks.iter().all(|block| {
-                block["type"] == "paragraph"
-                    && block
-                        .get("content")
-                        .and_then(Value::as_array)
-                        .is_none_or(Vec::is_empty)
-            })
-        {
-            *blocks = self.nodes.clone();
-            Some(self.managed_markdown.clone())
-        } else {
-            blocks.extend(self.nodes.iter().cloned());
-            Some(format!("{remote_markdown}\n\n{}", self.managed_markdown))
+    /// Returns `true` when `remote_markdown` already stores an equivalent poster
+    /// document (ignoring EdgeEver's client-rendered `previewResourceId`).
+    pub fn matches_remote_poster(&self, remote_markdown: &str) -> bool {
+        let Some(mut parsed) = parse_poster_markdown(remote_markdown) else {
+            return false;
         };
-
-        Ok((doc, markdown))
+        if let Some(obj) = parsed.as_object_mut() {
+            obj.remove("previewResourceId");
+        }
+        parsed == self.document
     }
 }

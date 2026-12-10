@@ -576,22 +576,45 @@ async fn update_stats_memo(
     local_hash: &str,
     link: Option<&EdgeEverStatsNote>,
 ) -> Result<(Memo, bool), String> {
-    let prior = link.map(|item| {
-        (
-            item.remote_content_hash.as_str(),
-            item.local_content_hash.as_str(),
-        )
-    });
-    patch_memo_with_merge(
-        client,
-        config,
-        memo_id,
-        local_hash,
-        prior,
-        Some("EdgeEver 中的阅读统计笔记已移到废纸篓"),
-        |remote_json, remote_md, _| note.merge(remote_json, remote_md),
-    )
-    .await
+    let path = format!("api/v1/memos/{}", urlencoding::encode(memo_id));
+    let edit_path = format!("{path}/edit-sessions");
+    for _ in 0..4 {
+        let remote: MemoEnvelope = request_json(client, config, Method::GET, &path, None).await?;
+        let remote = remote.memo;
+        if remote.is_deleted {
+            return Err("EdgeEver 中的阅读统计笔记已移到废纸篓".into());
+        }
+        let prior_matches = link.is_some_and(|item| {
+            item.remote_content_hash == remote.content_hash
+                && item.local_content_hash == local_hash
+        });
+        if prior_matches || note.matches_remote_poster(&remote.content_markdown) {
+            return Ok((remote, false));
+        }
+
+        let session: EditSessionEnvelope =
+            request_json(client, config, Method::POST, &edit_path, Some(json!({}))).await?;
+        let session = session.edit_session;
+        if session.base_revision != remote.revision
+            || session.base_content_hash != remote.content_hash
+        {
+            continue;
+        }
+        let body = json!({
+            "expectedRevision": session.base_revision,
+            "expectedContentHash": session.base_content_hash,
+            "editSessionId": session.id,
+            "contentMarkdown": note.markdown
+        });
+        let updated =
+            request_json::<MemoEnvelope>(client, config, Method::PATCH, &path, Some(body)).await;
+        match updated {
+            Ok(updated) => return Ok((updated.memo, true)),
+            Err(error) if error.status == Some(StatusCode::CONFLICT) => continue,
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Err("EdgeEver 笔记在同步期间连续变动，请稍后重试".into())
 }
 
 async fn patch_memo_with_merge(
@@ -675,6 +698,9 @@ fn stats_sync_due_at(
         }
     }
     if let Some(link) = existing {
+        if !link.local_content_hash.starts_with(stats::FORMAT_VERSION) {
+            return Ok(true);
+        }
         if link.data_fingerprint == probe.data_fingerprint {
             return Ok(false);
         }
@@ -908,6 +934,7 @@ mod tests {
         routing::{get, post},
         Json, Router,
     };
+    use base64::Engine as _;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
     fn excerpt_date(text: &str) -> bool {
@@ -1615,7 +1642,7 @@ mod tests {
     }
 
     #[test]
-    fn stats_note_renders_overview_periods_habits_and_preserves_surrounding_prose() {
+    fn stats_poster_renders_editorial_cards_charts_books_and_valid_edgeever_schema() {
         let root = tempfile::tempdir().expect("temporary app data directory");
         let state = db::open(root.path().to_path_buf()).expect("open database");
         let first = db::import_book(
@@ -1699,66 +1726,115 @@ mod tests {
         let note = StatsNote::build(&books, &sessions, &excerpts, &bookmarks, now, offset);
 
         assert_eq!(note.synced_day, "2026-12-09");
-        assert!(note
+        assert!(note.markdown.contains("<!-- edgeever-poster-v1:"));
+        let marker_body = note
             .markdown
-            .contains("**累计阅读** 1.8 小时（活跃 2 天 · 日均 53 分钟 · 共 2 次）"));
-        assert!(note
-            .markdown
-            .contains("**连续阅读** 当前连续 2 天 · 最长连续 2 天（2026-12-08 至 2026-12-09）"));
-        assert!(note
-            .markdown
-            .contains("**书库藏书** 共 3 本（1 本在读 · 1 本已读完 · 1 本未读 · 完读率 33%）"));
-        assert!(note
-            .markdown
-            .contains("**摘录笔记** 1 条书摘（含 1 条批注 · 覆盖 1 本书） · 1 个书签"));
-        assert!(note
-            .markdown
-            .contains("**今日** 45 分钟 · 1 本书 · 新增 1 条书摘"));
-        assert!(note
-            .markdown
-            .contains("**本周** 1.8 小时 · 活跃 2 天 · 2 本书 · 新增 1 条书摘"));
-        assert!(note.markdown.contains("**偏好画像** 偏爱夜晚阅读"));
-        assert!(note.markdown.contains("**2026-12-09（周三）** 45 分钟 · 三体"));
-        assert!(note
-            .markdown
-            .contains("**C++ \\*Primer\\* \\[5th\\]** · Stanley \\*Lippman\\* — 已读完 100% · 累计 1.0 小时（1 天） · 最近阅读 2026-12-08"));
-        assert!(note
-            .markdown
-            .contains("**三体** · 刘慈欣 — 在读 68% · 累计 45 分钟（1 天） · 1 条书摘（1 条批注） · 最近阅读 2026-12-09"));
-        assert!(!note.markdown.contains("未读藏书"));
+            .split("<!-- edgeever-poster-v1:")
+            .nth(1)
+            .unwrap()
+            .split("-->")
+            .next()
+            .unwrap()
+            .trim();
+        assert!(
+            !marker_body.contains('='),
+            "base64url poster marker must omit padding"
+        );
 
-        // Verify ProseMirror paragraphs never emit adjacent text nodes with identical marks.
-        for block in &note.nodes {
-            if let Some(children) = block.get("content").and_then(Value::as_array) {
-                for pair in children.windows(2) {
-                    let both_text = pair[0]["type"] == "text" && pair[1]["type"] == "text";
-                    if both_text {
-                        assert_ne!(pair[0].get("marks"), pair[1].get("marks"));
-                    }
-                }
+        let parsed = stats::parse_poster_markdown(&note.markdown).expect("valid poster JSON");
+        assert_eq!(parsed, note.document);
+        assert_eq!(parsed["schemaVersion"], 1);
+        assert_eq!(parsed["width"], 1080);
+        assert_eq!(parsed["height"], 1440);
+        assert_eq!(parsed["background"], "#f5f0e6");
+        assert_eq!(parsed["templateId"], "editorial");
+        assert_eq!(parsed["platformId"], "portrait");
+
+        let elements = parsed["elements"].as_array().unwrap();
+        assert!(elements.len() <= 500);
+        let mut seen_ids = std::collections::HashSet::new();
+        let mut by_id = HashMap::<String, &Value>::new();
+        for el in elements {
+            let id = el["id"].as_str().unwrap();
+            assert!(!id.is_empty() && id.len() <= 160);
+            assert!(id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-'));
+            assert!(seen_ids.insert(id.to_string()), "duplicate element id {id}");
+            assert!(el["width"].as_f64().unwrap() >= 1.0);
+            assert!(el["height"].as_f64().unwrap() >= 1.0);
+            if el["type"] == "text" {
+                assert!(el["fontSize"].as_f64().unwrap() >= 4.0);
+                assert!(matches!(
+                    el["fontWeight"].as_str(),
+                    Some("normal" | "bold")
+                ));
+                assert!(matches!(
+                    el["textAlign"].as_str(),
+                    Some("left" | "center" | "right")
+                ));
             }
+            by_id.insert(id.to_string(), el);
         }
 
-        // Verify merging preserves surrounding user handwritten prose and images.
-        let before = json!({ "type": "paragraph", "content": [{ "type": "text", "text": "年度阅读目标：20 本" }] });
-        let after = json!({ "type": "paragraph", "content": [{ "type": "text", "text": "月底复盘手记" }] });
-        let mut remote_blocks = vec![before.clone()];
-        remote_blocks.extend(note.nodes.clone());
-        remote_blocks.push(after.clone());
-        let remote_doc = json!({ "type": "doc", "content": remote_blocks });
-        let remote_md = format!("年度阅读目标：20 本\n\n{}\n\n月底复盘手记", note.markdown);
+        assert_eq!(by_id["header-date"]["text"], "截至 2026-12-09");
+        assert_eq!(by_id["kpi-total-value"]["text"], "1.8 小时");
+        assert_eq!(
+            by_id["kpi-total-sub"]["text"],
+            "活跃 2 天 · 日均 53 分钟 · 共 2 次"
+        );
+        assert_eq!(by_id["kpi-streak-value"]["text"], "2 天");
+        assert_eq!(
+            by_id["kpi-streak-sub"]["text"],
+            "最长连续 2 天（12/08–12/09）"
+        );
+        assert_eq!(by_id["kpi-library-value"]["text"], "3 本藏书");
+        assert_eq!(
+            by_id["kpi-library-sub"]["text"],
+            "在读 1 · 已读完 1 · 完读率 33%"
+        );
+        assert_eq!(by_id["kpi-excerpts-value"]["text"], "1 条书摘");
+        assert_eq!(
+            by_id["kpi-excerpts-sub"]["text"],
+            "含 1 条批注 · 覆盖 1 本 · 1 书签"
+        );
+        assert_eq!(by_id["period-today-val"]["text"], "45 分钟");
+        assert_eq!(by_id["period-today-sub"]["text"], "1 本 · 1 书摘");
+        assert_eq!(by_id["period-week-val"]["text"], "1.8 小时");
+        assert_eq!(by_id["weekday-badge"]["text"], "周二最投入");
+        assert!(by_id.contains_key("weekday-bar-1")); // Tuesday
+        assert!(by_id.contains_key("weekday-bar-2")); // Wednesday
+        assert!(!by_id.contains_key("weekday-bar-0")); // Monday has 0s
+        assert_eq!(by_id["timeslot-badge"]["text"], "偏爱夜晚");
+        assert_eq!(
+            by_id["book-0-title"]["text"],
+            "C++ *Primer* [5th] · Stanley *Lippman*"
+        );
+        assert_eq!(by_id["book-0-metric"]["text"], "1.0 小时 · 已读完");
+        assert_eq!(by_id["book-0-fill"]["fill"], "#c9963b");
+        assert_eq!(by_id["book-1-title"]["text"], "三体 · 刘慈欣");
+        assert_eq!(by_id["book-1-metric"]["text"], "45 分钟 · 在读 68%");
+        assert!(!note.markdown.contains("未读藏书"));
+        // Fallback Markdown escapes special Markdown characters cleanly.
+        assert!(note
+            .markdown
+            .contains("C++ \\*Primer\\* \\[5th\\] · Stanley \\*Lippman\\*"));
+
+        // EdgeEver adding previewResourceId must still be recognized as identical content.
+        let mut with_preview = note.document.clone();
+        with_preview["previewResourceId"] = json!("res_preview_123");
+        let encoded_with_preview = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .encode(serde_json::to_vec(&with_preview).unwrap());
+        let remote_with_preview = format!(
+            "![Poster](/api/v1/resources/res_preview_123/blob)\n\n<!-- edgeever-poster-v1:{encoded_with_preview} -->"
+        );
+        assert!(note.matches_remote_poster(&remote_with_preview));
+        assert!(!note.matches_remote_poster("## 旧版阅读统计\n\n手写内容"));
 
         let next_now = time::macros::datetime!(2026-12-10 09:00:00 +08:00);
         let updated_note =
             StatsNote::build(&books, &sessions, &excerpts, &bookmarks, next_now, offset);
-        let (merged_doc, merged_md) = updated_note.merge(&remote_doc, &remote_md).unwrap();
-        let merged_blocks = merged_doc["content"].as_array().unwrap();
-        assert_eq!(merged_blocks.first(), Some(&before));
-        assert_eq!(merged_blocks.last(), Some(&after));
-        let merged_md = merged_md.unwrap();
-        assert!(merged_md.starts_with("年度阅读目标：20 本\n\n"));
-        assert!(merged_md.ends_with("\n\n月底复盘手记"));
-        assert!(merged_md.contains("**统计截至** 2026-12-10"));
+        assert!(!updated_note.matches_remote_poster(&remote_with_preview));
     }
 
     #[tokio::test]
@@ -1789,13 +1865,11 @@ mod tests {
                         let memo_id = format!("memo-{idx}");
                         let markdown = item["contentMarkdown"].as_str().unwrap();
                         let content_nodes = if external_id == stats::EXTERNAL_ID {
-                            vec![
-                                json!({ "type": "edgeeverMergeDivider" }),
-                                json!({ "type": "heading", "attrs": { "level": 2 }, "content": [{ "type": "text", "text": "阅读统计" }] }),
-                                json!({ "type": "paragraph", "content": [{ "type": "text", "text": "占位" }] }),
-                                json!({ "type": "paragraph", "content": [{ "type": "text", "text": "来自 Leeef Reader" }] }),
-                                json!({ "type": "edgeeverMergeDivider" }),
-                            ]
+                            assert!(
+                                stats::parse_poster_markdown(markdown).is_some(),
+                                "stats import must be a valid edgeever-poster-v1 document"
+                            );
+                            vec![json!({ "type": "paragraph", "content": [{ "type": "text", "text": "阅读统计" }] })]
                         } else {
                             ExcerptNote::new(None, &[]).nodes
                         };
@@ -1833,7 +1907,12 @@ mod tests {
                         let rev = memo["revision"].as_i64().unwrap() + 1;
                         memo["revision"] = json!(rev);
                         memo["contentHash"] = json!(format!("hash-{id}-{rev}"));
-                        memo["contentJson"] = body["contentJson"].clone();
+                        if let Some(content_json) = body.get("contentJson") {
+                            memo["contentJson"] = content_json.clone();
+                        } else {
+                            let md = body["contentMarkdown"].as_str().unwrap();
+                            assert!(stats::parse_poster_markdown(md).is_some());
+                        }
                         memo["contentMarkdown"] = body["contentMarkdown"].clone();
                         Json(json!({ "memo": memo.clone() }))
                     },
@@ -1914,7 +1993,7 @@ mod tests {
         );
         assert_eq!(mock.creates.load(Ordering::SeqCst), 0);
 
-        // 5 minutes after session ends -> quiet window satisfied, creates stats memo.
+        // 5 minutes after session ends -> quiet window satisfied, creates stats poster memo.
         let t_first_sync = t0 + time::Duration::minutes(5);
         assert!(sync_stats_if_due_at(&state, t_first_sync).await.unwrap());
         assert_eq!(mock.creates.load(Ordering::SeqCst), 1);
@@ -1934,7 +2013,7 @@ mod tests {
         );
         assert_eq!(mock.updates.load(Ordering::SeqCst), 0);
 
-        // 8 hours after first sync (17:05 local) -> same-day low-frequency rollup updates the memo.
+        // 8 hours after first sync (17:05 local) -> same-day low-frequency rollup updates the poster.
         let t_after_cooldown = t_first_sync + time::Duration::hours(8);
         assert!(sync_stats_if_due_at(&state, t_after_cooldown).await.unwrap());
         assert_eq!(mock.updates.load(Ordering::SeqCst), 1);
@@ -1966,12 +2045,70 @@ mod tests {
         assert_eq!(all_first.synced, 2);
         assert_eq!(all_first.skipped, 0);
 
-        // Immediate second `sync_all` with unchanged data skips both memos without extra writes.
+        // Simulate EdgeEver Desktop rendering and saving `previewResourceId` into the poster.
+        {
+            let mut memos = mock.memos.lock().unwrap();
+            let stats_id = mock
+                .by_external
+                .lock()
+                .unwrap()
+                .get(stats::EXTERNAL_ID)
+                .unwrap()
+                .clone();
+            let stats_memo = memos.get_mut(&stats_id).unwrap();
+            let mut doc =
+                stats::parse_poster_markdown(stats_memo["contentMarkdown"].as_str().unwrap())
+                    .unwrap();
+            doc["previewResourceId"] = json!("res_rendered_png");
+            let encoded = base64::engine::general_purpose::URL_SAFE_NO_PAD
+                .encode(serde_json::to_vec(&doc).unwrap());
+            stats_memo["contentMarkdown"] = json!(format!(
+                "![Poster](/api/v1/resources/res_rendered_png/blob)\n\n<!-- edgeever-poster-v1:{encoded} -->"
+            ));
+            stats_memo["revision"] = json!(stats_memo["revision"].as_i64().unwrap() + 1);
+            stats_memo["contentHash"] = json!("hash-with-preview");
+        }
+
+        // Immediate second `sync_all` with unchanged data skips both memos and preserves previewResourceId.
         let updates_before = mock.updates.load(Ordering::SeqCst);
         let all_second = sync_all(&state).await;
         assert_eq!(all_second.failed, 0);
         assert_eq!(all_second.synced, 0);
         assert_eq!(all_second.skipped, 2);
         assert_eq!(mock.updates.load(Ordering::SeqCst), updates_before);
+
+        // Legacy Markdown stats note (stats-v1) is automatically due and replaced in-place with poster.
+        let stats_id = mock
+            .by_external
+            .lock()
+            .unwrap()
+            .get(stats::EXTERNAL_ID)
+            .unwrap()
+            .clone();
+        {
+            let mut memos = mock.memos.lock().unwrap();
+            let stats_memo = memos.get_mut(&stats_id).unwrap();
+            stats_memo["contentMarkdown"] = json!("旧版 Markdown 阅读统计正文");
+            stats_memo["contentHash"] = json!("legacy-md-hash");
+        }
+        {
+            let mut link = db::edgeever_stats_note(&state, &format!("http://{address}"))
+                .unwrap()
+                .unwrap();
+            link.local_content_hash = "stats-v1:legacy".into();
+            link.remote_content_hash = "legacy-md-hash".into();
+            db::save_edgeever_stats_note(&state, &link).unwrap();
+        }
+        assert!(sync_stats_if_due_at(&state, t_next_day_morning).await.unwrap());
+        let migrated_md = mock
+            .memos
+            .lock()
+            .unwrap()
+            .get(&stats_id)
+            .unwrap()["contentMarkdown"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        assert!(stats::parse_poster_markdown(&migrated_md).is_some());
     }
 }
