@@ -268,7 +268,7 @@ mod macos {
             in_tag: CFStringRef,
             in_conforming_to_uti: CFStringRef,
         ) -> CFStringRef;
-        fn UTTypeCopyAllIdentifiersForTag(
+        fn UTTypeCreateAllIdentifiersForTag(
             in_tag_class: CFStringRef,
             in_tag: CFStringRef,
             in_conforming_to_uti: CFStringRef,
@@ -401,7 +401,7 @@ mod macos {
             return Vec::new();
         };
         let arr = unsafe {
-            UTTypeCopyAllIdentifiersForTag(tag_class.as_ref(), tag.as_ref(), std::ptr::null())
+            UTTypeCreateAllIdentifiersForTag(tag_class.as_ref(), tag.as_ref(), std::ptr::null())
         };
         if arr.is_null() {
             return Vec::new();
