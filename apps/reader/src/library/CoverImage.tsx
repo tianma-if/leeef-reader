@@ -53,6 +53,17 @@ function hashString(input: string): number {
   return hash >>> 0
 }
 
+export function compactMicroLabel(title: string, fallback: string): string {
+  const trimmed = title.trim()
+  if (!trimmed) return fallback
+  const cleaned = trimmed
+    .replace(/^[\s《〈「『【\[（("“‘'·\-—]+/, '')
+    .replace(/[\s》〉」』】\]）)"”’']+$/g, '')
+    .trim()
+  const chars = Array.from(cleaned || trimmed)
+  return chars.slice(0, 2).join('') || fallback
+}
+
 const formatLabel = (mediaType: string) => {
   const lower = mediaType.toLowerCase()
   if (lower.includes('pdf')) return 'PDF'
@@ -248,22 +259,42 @@ export function CoverImage({ book, compact = false }: { book: Book; compact?: bo
 
   const palette = COVER_PALETTES[hashString(`${book.id}:${book.title}`) % COVER_PALETTES.length]
   const displayTitle = book.title.trim() || t('library.untitledBook')
-  const firstChar = Array.from(displayTitle)[0] ?? t('library.bookInitialFallback')
 
   if (compact) {
+    const microLabel = compactMicroLabel(displayTitle, t('library.bookInitialFallback'))
     return (
       <div
-        className={`relative flex size-full flex-col justify-center overflow-hidden ${palette.cloth} select-none`}
+        className={`@container relative flex size-full flex-col overflow-hidden ${palette.cloth} select-none`}
       >
+        {/* Subtle paper-cloth lighting */}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/14 via-transparent to-slate-950/12" />
-        <div className="relative flex items-center justify-center bg-[#f7f9fb] py-1 pl-1 shadow-2xs">
-          <span className="font-serif text-[11px] font-semibold leading-none text-[#1e2530]">
-            {firstChar}
+
+        {/* Top cloth band */}
+        <div className="h-[12%] shrink-0" />
+
+        {/* Miniature Penguin-inspired neutral paper title band */}
+        <div className="relative z-0 flex h-[58%] shrink-0 flex-col justify-center overflow-hidden border-y border-slate-900/[0.07] bg-[#f7f9fb] px-0.5 shadow-2xs @min-[24px]:py-0.5 @min-[24px]:pr-0.5 @min-[24px]:pl-1.5 @min-[32px]:pr-1 @min-[38px]:py-1 @min-[38px]:pl-2 @min-[60px]:justify-start @min-[60px]:pr-1.5 @min-[60px]:pl-2.5 @min-[64px]:py-1.5">
+          <div
+            className={`mb-1 hidden h-[1.5px] w-2.5 shrink-0 rounded-full @min-[60px]:block ${palette.accent}`}
+          />
+          {/* Ultra-small thumbnails (<24px): crisp 2-char label without cramped ellipsis */}
+          <span className="block text-center font-serif text-[6.5px] font-bold leading-none tracking-tighter text-[#1e2530] whitespace-nowrap @min-[24px]:hidden">
+            {microLabel}
           </span>
+          {/* Small to medium thumbnails (>=24px): multi-line title scaling with cover width */}
+          <div className="hidden min-w-0 @min-[24px]:block">
+            <p className="font-serif text-[7px] font-bold leading-[1.15] tracking-tight text-[#1e2530] [overflow-wrap:anywhere] line-clamp-2 @min-[32px]:text-[8px] @min-[32px]:leading-[1.18] @min-[38px]:text-[8.5px] @min-[38px]:leading-[1.2] @min-[48px]:text-[9px] @min-[48px]:leading-[1.22] @min-[48px]:line-clamp-3 @min-[60px]:text-[10px] @min-[60px]:leading-[1.25]">
+              {displayTitle}
+            </p>
+          </div>
         </div>
+
+        {/* Bottom cloth band */}
+        <div className="flex-1" />
+
         {/* Book spine crease */}
-        <div className="pointer-events-none absolute inset-y-0 left-0 w-1.5 bg-gradient-to-r from-slate-950/20 to-transparent" />
-        <div className="pointer-events-none absolute inset-y-0 left-1.5 w-px bg-white/25" />
+        <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-0.5 bg-gradient-to-r from-slate-950/20 to-transparent @min-[24px]:w-1 @min-[60px]:w-1.5" />
+        <div className="pointer-events-none absolute inset-y-0 left-0.5 z-10 w-px bg-white/25 @min-[24px]:left-1 @min-[60px]:left-1.5" />
       </div>
     )
   }
