@@ -95,6 +95,7 @@ import {
 } from '../lib/appTheme'
 import { LibraryBackup } from './LibraryBackup'
 import { LibraryHistory } from './LibraryHistory'
+import { DefaultReaderSettings } from './DefaultReaderSettings'
 import { McpSettings } from './McpSettings'
 import { SyncCenter } from './SyncCenter'
 import {
@@ -587,6 +588,8 @@ export function SettingsScreen({
                 </div>
               </SettingRow>
             </SettingGroup>
+
+            {desktop && <DefaultReaderSettings />}
 
             <SettingGroup title={t('settings.reading.typographyGroup')}>
               <SettingRow title={t('settings.reading.readingFont')} icon={<BookOpenText />}>

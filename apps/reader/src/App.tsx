@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { toast } from 'sonner'
-import { api, type Book, type ReadingDestination } from './api'
+import { api, isMobile, isTauriRuntime, type Book, type ReadingDestination } from './api'
+import { prepareBookFile } from './lib/bookFile'
+import { isTxtFilename } from './lib/txtToEpub'
 import { cn } from '@/lib/utils'
 import { preloadReadingFont } from './reader/fontLoader'
 import { DEFAULT_FONT_ID } from './reader/fonts'
@@ -183,6 +185,63 @@ function App() {
       }
     }).catch(() => undefined)
   }, [open, view])
+
+  const openBookRef = useRef(openBook)
+  openBookRef.current = openBook
+
+  useEffect(() => {
+    if (!isTauriRuntime() || isMobile()) return
+    let disposed = false
+    const consumeOpenedFiles = async () => {
+      if (disposed) return
+      let files
+      try {
+        files = await api.takeOpenedFiles()
+      } catch {
+        return
+      }
+      if (disposed || !files.length) return
+      autoOpenedLastBook.current = true
+      const resolvedBooks: Book[] = []
+      for (const file of files) {
+        if (!file.token) continue
+        try {
+          const source = await api.readStagedImportFile(file.token)
+          const prepared = prepareBookFile({ name: file.name }, source)
+          const outcome = await api.openOrImportBook({
+            name: prepared.name,
+            data: prepared.bytes,
+            sourceData: isTxtFilename(file.name) ? source : undefined,
+            title: prepared.title,
+            mediaType: prepared.mediaType,
+          })
+          resolvedBooks.push(outcome.book)
+        } catch (cause) {
+          if (!disposed) toast.error(String(cause))
+        }
+      }
+      if (disposed || !resolvedBooks.length) return
+      await fetchBooks({ force: true })
+        .then((updated) => {
+          if (!disposed) setBooks(updated)
+        })
+        .catch(() => undefined)
+      if (disposed) return
+      setPreview(null)
+      openBookRef.current(resolvedBooks[0])
+      setReaderVersion((version) => version + 1)
+    }
+    let queue = Promise.resolve()
+    const schedule = () => {
+      queue = queue.then(consumeOpenedFiles)
+    }
+    const subscription = listen('external-files-opened', schedule)
+    void subscription.then(schedule).catch(() => undefined)
+    return () => {
+      disposed = true
+      void subscription.then((unlisten) => unlisten()).catch(() => undefined)
+    }
+  }, [])
 
   useEffect(() => {
     let disposed = false

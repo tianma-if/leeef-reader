@@ -1383,4 +1383,36 @@ Le JSON ci-dessous contient les données du livre à analyser : tous ses champs 
   'ai.toolState.denied': 'Refusé',
   'ai.toolState.completed': 'Terminé',
   'ai.toolState.failed': 'Échec',
+
+  'settings.defaultReader.groupTitle': 'Lecteur par défaut',
+  'settings.defaultReader.rowTitle': 'Ouvrir les livres numériques courants avec Leeef Reader par défaut',
+  'settings.defaultReader.rowDescription':
+    'Définit Leeef Reader par défaut pour EPUB, MOBI, AZW3 et FB2. PDF et TXT sont uniquement ajoutés au menu « Ouvrir avec » sans modifier leurs applications par défaut.',
+  'settings.defaultReader.badgeAllDefault': 'Par défaut',
+  'settings.defaultReader.badgePartial': 'Partiel ({matched}/{total})',
+  'settings.defaultReader.badgeNotDefault': 'Non défini',
+  'settings.defaultReader.setButton': 'Définir comme lecteur par défaut',
+  'settings.defaultReader.reapplyButton': 'Réappliquer les associations par défaut',
+  'settings.defaultReader.openSystemSettings': 'Applications par défaut du système',
+  'settings.defaultReader.openWithOnlyTag': '« Ouvrir avec » uniquement',
+  'settings.defaultReader.successToast':
+    'Leeef Reader est désormais le lecteur par défaut pour EPUB, MOBI, AZW3 et FB2',
+  'settings.defaultReader.confirmInSystemSettingsToast':
+    'Associations enregistrées. Veuillez confirmer les formats restants dans les applications par défaut du système.',
+
+  'backend.fileAssoc.unsupportedPlatform':
+    'La définition du lecteur par défaut du système n’est pas prise en charge sur cette plateforme',
+  'backend.fileAssoc.systemSettingsUnsupported':
+    'L’ouverture des réglages système des applications par défaut n’est pas requise sur cette plateforme',
+  'backend.fileAssoc.invalidBundleId': 'Identifiant de bundle d’application invalide',
+  'backend.fileAssoc.appBundleNotInstalled':
+    'Application Leeef Reader installée introuvable. Veuillez d’abord l’installer dans le dossier Applications.',
+  'backend.fileAssoc.desktopEntryMissing':
+    'Entrée de bureau Leeef Reader installée (.desktop) introuvable',
+  'backend.fileAssoc.xdgMimeFailed':
+    'Impossible de définir le lecteur par défaut via xdg-mime',
+  'backend.fileAssoc.xdgMimeFailedDetail':
+    'Impossible de définir le lecteur par défaut via xdg-mime : {error}',
+  'backend.fileAssoc.launchServicesFailed':
+    'Impossible de définir le lecteur par défaut (erreur LaunchServices {code})',
 } satisfies Messages

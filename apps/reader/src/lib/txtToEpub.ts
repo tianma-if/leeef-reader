@@ -102,8 +102,29 @@ const chapterXhtml = (title: string, paragraphs: string[]) => `<?xml version="1.
 </html>
 `
 
+const FIXED_ZIP_MTIME = new Date(1980, 0, 1, 0, 0, 0)
+
+const deterministicTxtId = (bytes: Uint8Array, filename: string) => {
+  let h1 = 0x811c9dc5
+  let h2 = 0x01000193
+  const nameBytes = strToU8(filename)
+  for (let i = 0; i < nameBytes.length; i++) {
+    h1 ^= nameBytes[i]
+    h1 = Math.imul(h1, 0x01000193)
+  }
+  for (let i = 0; i < bytes.length; i++) {
+    const b = bytes[i]
+    h1 ^= b
+    h1 = Math.imul(h1, 0x01000193)
+    h2 ^= b + (i & 0xff)
+    h2 = Math.imul(h2, 0x85ebca6b)
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`
+}
+
 export const txtToEpub = (bytes: Uint8Array, filename: string) => {
   const title = filename.replace(/\.[^.]+$/, '') || t('common.untitled')
+  const bookId = `leeef-txt-${deterministicTxtId(bytes, filename)}`
   const chapters = splitChapters(decodeText(bytes), title)
   const manifestItems = chapters
     .map(
@@ -137,7 +158,7 @@ export const txtToEpub = (bytes: Uint8Array, filename: string) => {
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
     <dc:title>${escapeXml(title)}</dc:title>
     <dc:language>zh-CN</dc:language>
-    <dc:identifier id="bookid">leeef-txt-${Date.now()}</dc:identifier>
+    <dc:identifier id="bookid">${bookId}</dc:identifier>
   </metadata>
   <manifest>
     <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
@@ -151,7 +172,7 @@ export const txtToEpub = (bytes: Uint8Array, filename: string) => {
     'OEBPS/toc.ncx': strToU8(`<?xml version="1.0" encoding="UTF-8"?>
 <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
   <head>
-    <meta name="dtb:uid" content="leeef-txt"/>
+    <meta name="dtb:uid" content="${bookId}"/>
   </head>
   <docTitle><text>${escapeXml(title)}</text></docTitle>
   <navMap>
@@ -167,7 +188,7 @@ ${navPoints}
     )
   })
 
-  return zipSync(files, { level: 0 })
+  return zipSync(files, { level: 0, mtime: FIXED_ZIP_MTIME })
 }
 
 export const isTxtFilename = (name: string) => name.toLowerCase().endsWith('.txt')

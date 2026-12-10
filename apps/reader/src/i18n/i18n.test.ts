@@ -188,5 +188,15 @@ describe('translateBackendMessage', () => {
     const vpnTranslated = translateBackendMessage(vpnRaw, 'de')
     expect(vpnTranslated).toContain(t('backend.pairing.connectFailedLan', undefined, 'de'))
     expect(vpnTranslated).toContain(t('backend.pairing.vpnHint', undefined, 'de'))
+
+    expect(
+      translateBackendMessage(
+        '未找到已安装的 Leeef Reader 应用包，请先将应用安装到「应用程序」目录后再设为默认阅读器',
+        'en',
+      ),
+    ).toBe(t('backend.fileAssoc.appBundleNotInstalled', undefined, 'en'))
+    expect(
+      translateBackendMessage('设置默认阅读器失败（LaunchServices 错误码 -10814）', 'ja'),
+    ).toContain('-10814')
   })
 })

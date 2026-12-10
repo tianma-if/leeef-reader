@@ -13,7 +13,7 @@ const MAX_BOOK_BYTES: u64 = 128 * 1024 * 1024;
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct ImportBookInput {
-    /// Absolute path to a local EPUB, TXT, PDF, FB2, MOBI, or AZW3 file (up to 128 MiB).
+    /// Absolute path to a local EPUB, TXT, PDF, FB2, MOBI, AZW3, or AZW file (up to 128 MiB).
     path: PathBuf,
     /// Overrides the EPUB title. Falls back to the filename without its extension.
     title: Option<String>,
@@ -54,10 +54,11 @@ impl BookImport {
             Some("pdf") => "application/pdf",
             Some("fb2") => "application/x-fictionbook+xml",
             Some("mobi") => "application/mobi",
-            Some("azw3") => "application/azw3",
+            Some("azw3" | "azw") => "application/azw3",
             _ => {
                 return Err(
-                    "unsupported ebook extension; use EPUB, TXT, PDF, FB2, MOBI, or AZW3".into(),
+                    "unsupported ebook extension; use EPUB, TXT, PDF, FB2, MOBI, AZW3, or AZW"
+                        .into(),
                 )
             }
         };

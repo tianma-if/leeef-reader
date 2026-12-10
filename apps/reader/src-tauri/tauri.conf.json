@@ -50,6 +50,87 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": ["epub"],
+        "name": "EPUB Document",
+        "description": "EPUB E-Book",
+        "mimeType": "application/epub+zip",
+        "contentTypes": ["org.idpf.epub-container"],
+        "role": "Viewer",
+        "rank": "Default"
+      },
+      {
+        "ext": ["mobi"],
+        "name": "MOBI Document",
+        "description": "MOBI E-Book",
+        "mimeType": "application/x-mobipocket-ebook",
+        "role": "Viewer",
+        "rank": "Default",
+        "exportedType": {
+          "identifier": "org.mobipocket.mobi",
+          "conformsTo": ["public.data", "public.content"]
+        }
+      },
+      {
+        "ext": ["azw3", "azw"],
+        "name": "Kindle E-Book",
+        "description": "Kindle E-Book",
+        "mimeType": "application/vnd.amazon.ebook",
+        "role": "Viewer",
+        "rank": "Default",
+        "exportedType": {
+          "identifier": "com.amazon.azw",
+          "conformsTo": ["public.data", "public.content"]
+        }
+      },
+      {
+        "ext": ["azw3"],
+        "name": "Kindle AZW3 E-Book",
+        "description": "Kindle AZW3 E-Book",
+        "contentTypes": ["com.amazon.azw3"],
+        "role": "Viewer",
+        "rank": "Default"
+      },
+      {
+        "ext": ["fb2"],
+        "name": "FB2 Document",
+        "description": "FictionBook E-Book",
+        "mimeType": "application/x-fictionbook+xml",
+        "role": "Viewer",
+        "rank": "Default",
+        "exportedType": {
+          "identifier": "org.fictionbook.fb2",
+          "conformsTo": ["public.xml", "public.text", "public.content"]
+        }
+      },
+      {
+        "ext": ["fb2"],
+        "name": "FictionBook Document",
+        "description": "FictionBook E-Book",
+        "contentTypes": ["com.readest.fb2", "ru.gribuser.fb2"],
+        "role": "Viewer",
+        "rank": "Default"
+      },
+      {
+        "ext": ["pdf"],
+        "name": "PDF Document",
+        "description": "PDF Document",
+        "mimeType": "application/pdf",
+        "contentTypes": ["com.adobe.pdf"],
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": ["txt"],
+        "name": "Plain Text Document",
+        "description": "Plain Text Document",
+        "mimeType": "text/plain",
+        "contentTypes": ["public.plain-text"],
+        "role": "Viewer",
+        "rank": "Alternate"
+      }
     ]
   },
   "plugins": {

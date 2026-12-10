@@ -1383,4 +1383,35 @@ O JSON abaixo contém dados do livro a serem analisados; todos os campos (inclui
   'ai.toolState.denied': 'Recusado',
   'ai.toolState.completed': 'Concluído',
   'ai.toolState.failed': 'Falhou',
+
+  'settings.defaultReader.groupTitle': 'Leitor padrão',
+  'settings.defaultReader.rowTitle': 'Abrir e-books comuns com o Leeef Reader por padrão',
+  'settings.defaultReader.rowDescription':
+    'Define o Leeef Reader como padrão para EPUB, MOBI, AZW3 e FB2. PDF e TXT são adicionados apenas ao menu “Abrir com” do sistema, sem alterar seus aplicativos padrão.',
+  'settings.defaultReader.badgeAllDefault': 'Padrão',
+  'settings.defaultReader.badgePartial': 'Parcial ({matched}/{total})',
+  'settings.defaultReader.badgeNotDefault': 'Não padrão',
+  'settings.defaultReader.setButton': 'Definir como leitor padrão',
+  'settings.defaultReader.reapplyButton': 'Reaplicar associações padrão',
+  'settings.defaultReader.openSystemSettings': 'Aplicativos padrão do sistema',
+  'settings.defaultReader.openWithOnlyTag': 'Apenas “Abrir com”',
+  'settings.defaultReader.successToast':
+    'O Leeef Reader agora é o leitor padrão para EPUB, MOBI, AZW3 e FB2',
+  'settings.defaultReader.confirmInSystemSettingsToast':
+    'Associações registradas. Confirme os formatos restantes em Aplicativos padrão do sistema.',
+
+  'backend.fileAssoc.unsupportedPlatform':
+    'Definir o leitor padrão do sistema não é compatível nesta plataforma',
+  'backend.fileAssoc.systemSettingsUnsupported':
+    'Não é necessário abrir as configurações de aplicativos padrão do sistema nesta plataforma',
+  'backend.fileAssoc.invalidBundleId': 'Identificador de pacote do aplicativo inválido',
+  'backend.fileAssoc.appBundleNotInstalled':
+    'Pacote instalado do Leeef Reader não encontrado. Instale o Leeef Reader na pasta Aplicativos primeiro.',
+  'backend.fileAssoc.desktopEntryMissing':
+    'Entrada de área de trabalho instalada do Leeef Reader (.desktop) não encontrada',
+  'backend.fileAssoc.xdgMimeFailed': 'Falha ao definir o leitor padrão via xdg-mime',
+  'backend.fileAssoc.xdgMimeFailedDetail':
+    'Falha ao definir o leitor padrão via xdg-mime: {error}',
+  'backend.fileAssoc.launchServicesFailed':
+    'Falha ao definir o leitor padrão (erro do LaunchServices {code})',
 } satisfies Messages

@@ -16,6 +16,8 @@ mod desktop;
 mod mobile;
 
 #[cfg(desktop)]
+pub use desktop::is_supported_book_path;
+#[cfg(desktop)]
 use desktop::NativeBridge;
 #[cfg(mobile)]
 use mobile::NativeBridge;

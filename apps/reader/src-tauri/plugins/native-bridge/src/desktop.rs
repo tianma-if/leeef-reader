@@ -12,7 +12,7 @@ use crate::models::{
     SaveTextFileRequest, SaveTextFileResponse,
 };
 
-const BOOK_EXTENSIONS: &[&str] = &["epub", "txt", "mobi", "azw3", "fb2", "pdf"];
+const BOOK_EXTENSIONS: &[&str] = &["epub", "txt", "mobi", "azw3", "azw", "fb2", "pdf"];
 const MAX_SCAN_DEPTH: usize = 16;
 const MAX_STAGED_FILES: usize = 4096;
 
@@ -176,6 +176,22 @@ impl<R: Runtime> NativeBridge<R> {
             });
         }
         groups
+    }
+
+    pub fn stage_open_files(&self, paths: Vec<PathBuf>) -> Vec<PickedFolderFile> {
+        let valid: Vec<PathBuf> = paths
+            .into_iter()
+            .filter(|path| {
+                std::fs::metadata(path)
+                    .map(|meta| meta.is_file())
+                    .unwrap_or(false)
+                    && is_supported_book_path(path)
+            })
+            .collect();
+        if valid.is_empty() {
+            return Vec::new();
+        }
+        self.stage_paths(valid)
     }
 
     pub async fn read_staged_import_file(&self, token: &str) -> crate::Result<Vec<u8>> {

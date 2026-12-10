@@ -2510,6 +2510,7 @@ dependencies = [
  "tokio-util",
  "urlencoding",
  "uuid",
+ "winreg",
  "x25519-dalek",
  "zip 2.4.2",
 ]

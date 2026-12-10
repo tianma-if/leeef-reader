@@ -2,6 +2,43 @@
   "$schema": "https://schema.tauri.app/config/2",
   "bundle": {
     "targets": ["nsis"],
+    "fileAssociations": [
+      {
+        "ext": ["epub"],
+        "name": "LeeefReader.epub",
+        "description": "EPUB E-Book",
+        "mimeType": "application/epub+zip",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["mobi"],
+        "name": "LeeefReader.mobi",
+        "description": "MOBI E-Book",
+        "mimeType": "application/x-mobipocket-ebook",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["azw3"],
+        "name": "LeeefReader.azw3",
+        "description": "Kindle AZW3 E-Book",
+        "mimeType": "application/vnd.amazon.ebook",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["azw"],
+        "name": "LeeefReader.azw",
+        "description": "Kindle AZW E-Book",
+        "mimeType": "application/vnd.amazon.ebook",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["fb2"],
+        "name": "LeeefReader.fb2",
+        "description": "FictionBook E-Book",
+        "mimeType": "application/x-fictionbook+xml",
+        "role": "Viewer"
+      }
+    ],
     "windows": {
       "digestAlgorithm": "sha256",
       "nsis": {

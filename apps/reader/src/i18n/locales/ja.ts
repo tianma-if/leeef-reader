@@ -1383,4 +1383,35 @@ export const ja = {
   'ai.toolState.denied': '拒否済み',
   'ai.toolState.completed': '完了',
   'ai.toolState.failed': '失敗',
+
+  'settings.defaultReader.groupTitle': '既定のリーダー',
+  'settings.defaultReader.rowTitle': '主要な電子書籍を既定で Leeef Reader で開く',
+  'settings.defaultReader.rowDescription':
+    'EPUB・MOBI・AZW3・FB2 の既定のアプリを Leeef Reader に設定します。PDF と TXT は「このアプリケーションで開く」メニューへの追加のみ行い、現在の既定アプリは変更しません。',
+  'settings.defaultReader.badgeAllDefault': '既定に設定済み',
+  'settings.defaultReader.badgePartial': '一部設定済み ({matched}/{total})',
+  'settings.defaultReader.badgeNotDefault': '未設定',
+  'settings.defaultReader.setButton': '既定のリーダーに設定',
+  'settings.defaultReader.reapplyButton': '関連付けを再適用',
+  'settings.defaultReader.openSystemSettings': 'システムの既定のアプリ設定',
+  'settings.defaultReader.openWithOnlyTag': '「開く」メニューのみ',
+  'settings.defaultReader.successToast':
+    'EPUB・MOBI・AZW3・FB2 の既定のリーダーを Leeef Reader に設定しました',
+  'settings.defaultReader.confirmInSystemSettingsToast':
+    'ファイルの関連付けを登録しました。残りの形式はシステムの「既定のアプリ」設定でご確認ください。',
+
+  'backend.fileAssoc.unsupportedPlatform':
+    '現在のプラットフォームでは既定のリーダー設定に対応していません',
+  'backend.fileAssoc.systemSettingsUnsupported':
+    '現在のプラットフォームではシステムの既定のアプリ画面を開く必要はありません',
+  'backend.fileAssoc.invalidBundleId': '無効なアプリケーション Bundle Identifier です',
+  'backend.fileAssoc.appBundleNotInstalled':
+    'インストール済みの Leeef Reader アプリが見つかりません。先に「アプリケーション」フォルダへインストールしてください。',
+  'backend.fileAssoc.desktopEntryMissing':
+    'インストール済みの Leeef Reader デスクトップエントリ（.desktop）が見つかりません',
+  'backend.fileAssoc.xdgMimeFailed': 'xdg-mime による既定のリーダー設定に失敗しました',
+  'backend.fileAssoc.xdgMimeFailedDetail':
+    'xdg-mime による既定のリーダー設定に失敗しました: {error}',
+  'backend.fileAssoc.launchServicesFailed':
+    '既定のリーダー設定に失敗しました（LaunchServices エラーコード {code}）',
 } satisfies Messages

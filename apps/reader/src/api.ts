@@ -43,6 +43,26 @@ export type Book = {
 
 export type ReadingDestination = { book: Book; previewLocator: string | null }
 
+export type OpenOrImportOutcome = { book: Book; imported: boolean }
+
+export type FormatAssociationStatus = {
+  format: string
+  extensions: string[]
+  isDefault: boolean
+}
+
+export type DefaultReaderStatus = {
+  supported: boolean
+  platform: string
+  allDefault: boolean
+  defaultCount: number
+  totalCount: number
+  formats: FormatAssociationStatus[]
+  openWithOnlyFormats: string[]
+  canOpenSystemSettings: boolean
+  needsSystemSettingsConfirmation: boolean
+}
+
 export type Excerpt = {
   id: string
   bookId: string
@@ -242,6 +262,7 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
 }
 
 export const api = {
+  takeOpenedFiles: () => call<PickedFolderFile[]>('take_opened_files'),
   takeReadingLink: () => call<ReadingDestination | null>('take_reading_link'),
   listBooks: () => call<Book[]>('list_books'),
   importBook: (input: {
@@ -256,6 +277,26 @@ export const api = {
       payload: {
         name: input.name,
         data: toB64(input.data),
+        title: input.title ?? null,
+        author: input.author ?? null,
+        mediaType: input.mediaType,
+        cover: input.cover ? toB64(input.cover) : null,
+      },
+    }),
+  openOrImportBook: (input: {
+    name: string
+    data: Uint8Array
+    sourceData?: Uint8Array
+    title?: string
+    author?: string
+    mediaType: string
+    cover?: Uint8Array
+  }) =>
+    call<OpenOrImportOutcome>('open_or_import_book', {
+      payload: {
+        name: input.name,
+        data: toB64(input.data),
+        sourceData: input.sourceData ? toB64(input.sourceData) : null,
         title: input.title ?? null,
         author: input.author ?? null,
         mediaType: input.mediaType,
@@ -370,6 +411,9 @@ export const api = {
   mcpStart: () => call<McpStatus>('mcp_start'),
   mcpStop: () => call<McpStatus>('mcp_stop'),
   mcpStatus: () => call<McpStatus>('mcp_status'),
+  defaultReaderStatus: () => call<DefaultReaderStatus>('default_reader_status'),
+  setDefaultReader: () => call<DefaultReaderStatus>('set_default_reader'),
+  openSystemDefaultApps: () => call<void>('open_system_default_apps'),
   pairingStart: () => call<PairingOffer>('pairing_start'),
   pairingJoin: (code: string, replaceExisting = false) =>
     call<SettingsSyncStatus>('pairing_join', { code, replaceExisting }),

@@ -1381,6 +1381,33 @@ export const zhCN = {
   'ai.toolState.denied': '已拒绝',
   'ai.toolState.completed': '已完成',
   'ai.toolState.failed': '失败',
+
+  'settings.defaultReader.groupTitle': '默认阅读器',
+  'settings.defaultReader.rowTitle': '使用 Leeef Reader 默认打开常见电子书',
+  'settings.defaultReader.rowDescription':
+    '将 EPUB、MOBI、AZW3、FB2 设为默认打开；PDF 与 TXT 仅加入系统「打开方式」菜单，不更改原有默认应用。',
+  'settings.defaultReader.badgeAllDefault': '已设为默认',
+  'settings.defaultReader.badgePartial': '部分关联 ({matched}/{total})',
+  'settings.defaultReader.badgeNotDefault': '未设为默认',
+  'settings.defaultReader.setButton': '设为默认阅读器',
+  'settings.defaultReader.reapplyButton': '重新应用默认关联',
+  'settings.defaultReader.openSystemSettings': '系统默认应用设置',
+  'settings.defaultReader.openWithOnlyTag': '仅「打开方式」',
+  'settings.defaultReader.successToast':
+    '已将 EPUB、MOBI、AZW3、FB2 的默认打开方式设为 Leeef Reader',
+  'settings.defaultReader.confirmInSystemSettingsToast':
+    '已注册文件关联，部分格式需在系统「默认应用」设置中确认切换',
+
+  'backend.fileAssoc.unsupportedPlatform': '当前平台不支持设置系统默认阅读器',
+  'backend.fileAssoc.systemSettingsUnsupported': '当前平台无需跳转系统默认应用设置页',
+  'backend.fileAssoc.invalidBundleId': '无效的应用 Bundle Identifier',
+  'backend.fileAssoc.appBundleNotInstalled':
+    '未找到已安装的 Leeef Reader 应用包，请先将应用安装到「应用程序」目录后再设为默认阅读器',
+  'backend.fileAssoc.desktopEntryMissing':
+    '未找到已安装的 Leeef Reader 桌面入口文件（.desktop）',
+  'backend.fileAssoc.xdgMimeFailed': '调用 xdg-mime 设置默认阅读器失败',
+  'backend.fileAssoc.xdgMimeFailedDetail': '调用 xdg-mime 设置默认阅读器失败：{error}',
+  'backend.fileAssoc.launchServicesFailed': '设置默认阅读器失败（LaunchServices 错误码 {code}）',
 } as const
 
 export type MessageKey = keyof typeof zhCN

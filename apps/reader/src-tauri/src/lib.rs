@@ -3,8 +3,10 @@ mod cfi;
 mod db;
 mod edgeever;
 mod epub;
+mod file_associations;
 mod library_sync;
 mod mcp;
+mod opened_files;
 mod reading_links;
 mod trusted_sync;
 
@@ -18,6 +20,18 @@ use tauri::{Emitter, Manager, State};
 struct ImportPayload {
     name: String,
     data: String,
+    title: Option<String>,
+    author: Option<String>,
+    media_type: String,
+    cover: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OpenOrImportPayload {
+    name: String,
+    data: String,
+    source_data: Option<String>,
     title: Option<String>,
     author: Option<String>,
     media_type: String,
@@ -100,6 +114,66 @@ fn import_book(state: State<AppState>, payload: ImportPayload) -> Result<db::Boo
         &payload.media_type,
         cover.as_deref(),
     )
+}
+
+#[tauri::command]
+async fn open_or_import_book(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    runtime: State<'_, trusted_sync::SyncRuntime>,
+    payload: OpenOrImportPayload,
+) -> Result<db::OpenOrImportOutcome, String> {
+    let state = state.inner().clone();
+    let runtime = runtime.inner().clone();
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
+        use base64::Engine as _;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(payload.data)
+            .map_err(|e| e.to_string())?;
+        let source_bytes = payload
+            .source_data
+            .as_ref()
+            .map(|raw| {
+                base64::engine::general_purpose::STANDARD
+                    .decode(raw)
+                    .map_err(|e| e.to_string())
+            })
+            .transpose()?;
+        let cover = payload
+            .cover
+            .as_ref()
+            .map(|c| {
+                base64::engine::general_purpose::STANDARD
+                    .decode(c)
+                    .map_err(|e| e.to_string())
+            })
+            .transpose()?;
+        let mut package = epub::Package::open(&bytes, &payload.media_type);
+        let (title, author) = epub::import_metadata(
+            package.as_ref(),
+            &payload.name,
+            payload.title,
+            payload.author,
+        );
+        let cover = cover.or_else(|| package.as_mut()?.cover());
+        db::open_or_import_book(
+            &state,
+            &payload.name,
+            &bytes,
+            source_bytes.as_deref(),
+            &title,
+            author.as_deref(),
+            &payload.media_type,
+            cover.as_deref(),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    if outcome.imported {
+        let _ = app.emit("library-synced", ());
+        runtime.trigger();
+    }
+    Ok(outcome)
 }
 
 #[tauri::command]
@@ -713,7 +787,9 @@ async fn library_backup_restore(
 pub fn run() {
     let builder = tauri::Builder::default();
     #[cfg(any(windows, target_os = "linux"))]
-    let builder = builder.plugin(tauri_plugin_single_instance::init(|_, _, _| {}));
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+        opened_files::handle_single_instance(app, &argv, &cwd);
+    }));
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_deep_link::init());
     builder
@@ -749,9 +825,14 @@ pub fn run() {
             app.manage(state);
             app.manage(runtime);
             app.manage(epub::EpubCache::default());
+            app.manage(opened_files::PendingOpenedFiles::default());
             app.manage(reading_links::PendingReadingLink::default());
             #[cfg(desktop)]
-            reading_links::listen(app.handle())?;
+            {
+                file_associations::ensure_open_with_registered();
+                opened_files::capture_startup_args(app.handle());
+                reading_links::listen(app.handle())?;
+            }
             Ok(())
         })
         .on_window_event(|_window, _event| {
@@ -787,6 +868,7 @@ pub fn run() {
             get_app_info,
             list_books,
             import_book,
+            open_or_import_book,
             delete_book,
             update_book,
             book_bytes,
@@ -826,6 +908,10 @@ pub fn run() {
             mcp_start,
             mcp_stop,
             mcp_status,
+            file_associations::default_reader_status,
+            file_associations::set_default_reader,
+            file_associations::open_system_default_apps,
+            opened_files::take_opened_files,
             reading_links::take_reading_link,
             pairing_start,
             pairing_join,
@@ -848,6 +934,12 @@ pub fn run() {
             library_backup_preview,
             library_backup_restore
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Leeef Reader");
+        .build(tauri::generate_context!())
+        .expect("error while building Leeef Reader")
+        .run(|_app, _event| {
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            if let tauri::RunEvent::Opened { urls } = _event {
+                opened_files::handle_opened_urls(_app, &urls);
+            }
+        });
 }

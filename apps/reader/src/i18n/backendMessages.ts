@@ -31,6 +31,7 @@ const EXACT_MESSAGE_MAP: ReadonlyArray<readonly [string, MessageKey]> = [
 
   // db.rs
   ['导入后未找到书籍', 'backend.db.bookNotFoundAfterImport'],
+  ['未找到书籍', 'backend.sync.bookNotFound'],
   ['书籍文件尚未下载到本地', 'backend.db.bookNotDownloaded'],
   ['本地书籍文件不存在', 'backend.db.localFileMissing'],
   ['此书摘已删除或不在此书库中', 'backend.db.excerptDeletedOrMissing'],
@@ -191,6 +192,20 @@ const EXACT_MESSAGE_MAP: ReadonlyArray<readonly [string, MessageKey]> = [
   ['无法读取文件', 'backend.native.cannotReadImportFile'],
   ['无法打开文件选择器。', 'backend.native.cannotOpenFilePicker'],
   ['无法打开目录选择器。', 'backend.native.cannotOpenFolderPicker'],
+
+  // file_associations.rs
+  ['当前平台不支持设置系统默认阅读器', 'backend.fileAssoc.unsupportedPlatform'],
+  ['当前平台无需跳转系统默认应用设置页', 'backend.fileAssoc.systemSettingsUnsupported'],
+  ['无效的应用 Bundle Identifier', 'backend.fileAssoc.invalidBundleId'],
+  [
+    '未找到已安装的 Leeef Reader 应用包，请先将应用安装到「应用程序」目录后再设为默认阅读器',
+    'backend.fileAssoc.appBundleNotInstalled',
+  ],
+  [
+    '未找到已安装的 Leeef Reader 桌面入口文件（.desktop）',
+    'backend.fileAssoc.desktopEntryMissing',
+  ],
+  ['调用 xdg-mime 设置默认阅读器失败', 'backend.fileAssoc.xdgMimeFailed'],
 ]
 
 const EXACT_LOOKUP = new Map<string, MessageKey>(EXACT_MESSAGE_MAP)
@@ -293,6 +308,11 @@ export function translateBackendMessage(
     return t('backend.edgeever.requestFailed', { status: match[1], detail: match[2] }, locale)
   }
 
+  match = unwrapped.match(/^设置默认阅读器失败（LaunchServices 错误码 (-?\d+)）$/)
+  if (match) {
+    return t('backend.fileAssoc.launchServicesFailed', { code: match[1] }, locale)
+  }
+
   const prefixPatterns: ReadonlyArray<readonly [string, MessageKey, string]> = [
     ['EdgeEver 连接失败：', 'backend.edgeever.connectFailed', 'error'],
     ['EdgeEver 响应无效：', 'backend.edgeever.invalidResponse', 'error'],
@@ -316,6 +336,7 @@ export function translateBackendMessage(
     ['无法访问导入缓存：', 'backend.native.importCacheFailed', 'error'],
     ['无法准备导出文件：', 'backend.native.prepareExportFailed', 'error'],
     ['无法保存导出文件：', 'backend.native.saveExportFailed', 'error'],
+    ['调用 xdg-mime 设置默认阅读器失败：', 'backend.fileAssoc.xdgMimeFailedDetail', 'error'],
   ]
 
   for (const [prefix, key, paramName] of prefixPatterns) {

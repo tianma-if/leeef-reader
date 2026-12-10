@@ -1383,4 +1383,31 @@ export const zhTW = {
   'ai.toolState.denied': '已拒絕',
   'ai.toolState.completed': '已完成',
   'ai.toolState.failed': '失敗',
+
+  'settings.defaultReader.groupTitle': '預設閱讀器',
+  'settings.defaultReader.rowTitle': '使用 Leeef Reader 預設開啟常見電子書',
+  'settings.defaultReader.rowDescription':
+    '將 EPUB、MOBI、AZW3、FB2 設為預設開啟；PDF 與 TXT 僅加入系統「打開檔案的應用程式」選單，不變更原有預設應用程式。',
+  'settings.defaultReader.badgeAllDefault': '已設為預設',
+  'settings.defaultReader.badgePartial': '部分關聯 ({matched}/{total})',
+  'settings.defaultReader.badgeNotDefault': '未設為預設',
+  'settings.defaultReader.setButton': '設為預設閱讀器',
+  'settings.defaultReader.reapplyButton': '重新套用預設關聯',
+  'settings.defaultReader.openSystemSettings': '系統預設應用程式設定',
+  'settings.defaultReader.openWithOnlyTag': '僅「打開方式」',
+  'settings.defaultReader.successToast':
+    '已將 EPUB、MOBI、AZW3、FB2 的預設開啟方式設為 Leeef Reader',
+  'settings.defaultReader.confirmInSystemSettingsToast':
+    '已註冊檔案關聯，部分格式需在系統「預設應用程式」設定中確認切換',
+
+  'backend.fileAssoc.unsupportedPlatform': '目前平台不支援設定系統預設閱讀器',
+  'backend.fileAssoc.systemSettingsUnsupported': '目前平台無需前往系統預設應用程式設定頁',
+  'backend.fileAssoc.invalidBundleId': '無效的應用程式 Bundle Identifier',
+  'backend.fileAssoc.appBundleNotInstalled':
+    '找不到已安裝的 Leeef Reader 應用程式套件，請先將應用程式安裝至「應用程式」目錄後再設為預設閱讀器',
+  'backend.fileAssoc.desktopEntryMissing':
+    '找不到已安裝的 Leeef Reader 桌面入口檔案（.desktop）',
+  'backend.fileAssoc.xdgMimeFailed': '呼叫 xdg-mime 設定預設閱讀器失敗',
+  'backend.fileAssoc.xdgMimeFailedDetail': '呼叫 xdg-mime 設定預設閱讀器失敗：{error}',
+  'backend.fileAssoc.launchServicesFailed': '設定預設閱讀器失敗（LaunchServices 錯誤碼 {code}）',
 } satisfies Messages

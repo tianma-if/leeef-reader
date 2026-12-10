@@ -142,7 +142,8 @@ type Props = {
   onNavigate?: (tab: LibraryNavTarget, settingsSection?: SettingsSection) => void
 }
 
-const ACCEPT = '.epub,.txt,.mobi,.azw3,.fb2,.pdf,application/epub+zip,text/plain,application/pdf'
+const ACCEPT =
+  '.epub,.txt,.mobi,.azw3,.azw,.fb2,.pdf,application/epub+zip,text/plain,application/pdf'
 const ROOT_SHELF_VALUE = '__root__'
 const DESKTOP_SHELF_GRID_CLASS =
   'grid grid-cols-1 gap-x-6 gap-y-7 min-[240px]:grid-cols-[repeat(auto-fill,164px)]'

@@ -491,6 +491,13 @@ pub fn book_cover(state: &AppState, id: &str) -> Result<Vec<u8>, String> {
     }
 }
 
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenOrImportOutcome {
+    pub book: Book,
+    pub imported: bool,
+}
+
 pub fn import_book(
     state: &AppState,
     name: &str,
@@ -502,16 +509,60 @@ pub fn import_book(
 ) -> Result<Book, String> {
     let hash = sha256_hex(bytes);
     let db = state.db.lock().map_err(|e| e.to_string())?;
-    if let Some(existing) = db
+    if let Some((existing_id, is_deleted)) = db
         .query_row(
-            "SELECT id FROM books WHERE sha256 = ?1 AND is_deleted = 0",
+            "SELECT id, is_deleted FROM books WHERE sha256 = ?1",
             params![hash],
-            |row| row.get::<_, String>(0),
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)? != 0)),
         )
         .optional()
         .map_err(|e| e.to_string())?
     {
-        return Err(format!("已存在相同文件：{existing}"));
+        if !is_deleted {
+            return Err(format!("已存在相同文件：{existing_id}"));
+        }
+        let ext = Path::new(name)
+            .extension()
+            .and_then(|s| s.to_str())
+            .unwrap_or("epub");
+        let file_path = state.root.join("books").join(format!("{existing_id}.{ext}"));
+        fs::write(&file_path, bytes).map_err(|e| e.to_string())?;
+        let cover_path = if let Some(cover_bytes) = cover {
+            let path = state.root.join("covers").join(format!("{existing_id}.img"));
+            fs::write(&path, cover_bytes).map_err(|e| e.to_string())?;
+            Some(path.to_string_lossy().into_owned())
+        } else {
+            None
+        };
+        let ts = now();
+        db.execute(
+            "UPDATE books
+             SET title = ?2,
+                 author = ?3,
+                 media_type = ?4,
+                 file_path = ?5,
+                 cover_path = COALESCE(?6, cover_path),
+                 is_available_locally = 1,
+                 is_deleted = 0,
+                 updated_at = ?7
+             WHERE id = ?1",
+            params![
+                existing_id,
+                title,
+                author,
+                media_type,
+                file_path.to_string_lossy().as_ref(),
+                cover_path,
+                ts
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+        log_op(&db, &state.device_id, "book", &existing_id, "create", title);
+        drop(db);
+        return list_books(state)?
+            .into_iter()
+            .find(|book| book.id == existing_id)
+            .ok_or_else(|| "导入后未找到书籍".into());
     }
     let id = Uuid::new_v4().to_string();
     let ext = Path::new(name)
@@ -550,6 +601,120 @@ pub fn import_book(
         .into_iter()
         .find(|book| book.id == id)
         .ok_or_else(|| "导入后未找到书籍".into())
+}
+
+pub fn open_or_import_book(
+    state: &AppState,
+    name: &str,
+    bytes: &[u8],
+    source_bytes: Option<&[u8]>,
+    title: &str,
+    author: Option<&str>,
+    media_type: &str,
+    cover: Option<&[u8]>,
+) -> Result<OpenOrImportOutcome, String> {
+    let hash = sha256_hex(bytes);
+    let alt_hash = source_bytes.map(sha256_hex);
+    let existing = {
+        let db = state.db.lock().map_err(|e| e.to_string())?;
+        db.query_row(
+            "SELECT id, sha256, file_path, cover_path, is_available_locally
+             FROM books
+             WHERE is_deleted = 0 AND (sha256 = ?1 OR (?2 IS NOT NULL AND sha256 = ?2))
+             ORDER BY CASE WHEN sha256 = ?1 THEN 0 ELSE 1 END
+             LIMIT 1",
+            params![hash, alt_hash],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, Option<String>>(2)?,
+                    row.get::<_, Option<String>>(3)?,
+                    row.get::<_, i64>(4)? != 0,
+                ))
+            },
+        )
+        .optional()
+        .map_err(|e| e.to_string())?
+    };
+
+    if let Some((existing_id, matched_sha, existing_file_path, existing_cover_path, available)) =
+        existing
+    {
+        let file_missing = existing_file_path
+            .as_deref()
+            .filter(|value| !value.is_empty())
+            .map(|value| !Path::new(value).is_file())
+            .unwrap_or(true);
+        if !available || file_missing {
+            let (hydrate_bytes, hydrate_ext) = if matched_sha != hash {
+                if let Some(raw) = source_bytes {
+                    (raw, "txt")
+                } else {
+                    (
+                        bytes,
+                        Path::new(name)
+                            .extension()
+                            .and_then(|s| s.to_str())
+                            .unwrap_or("epub"),
+                    )
+                }
+            } else {
+                (
+                    bytes,
+                    Path::new(name)
+                        .extension()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or("epub"),
+                )
+            };
+            let file_path = state
+                .root
+                .join("books")
+                .join(format!("{existing_id}.{hydrate_ext}"));
+            fs::write(&file_path, hydrate_bytes).map_err(|e| e.to_string())?;
+            let new_cover_path = if existing_cover_path
+                .as_deref()
+                .filter(|value| !value.is_empty())
+                .is_none()
+            {
+                if let Some(cover_bytes) = cover {
+                    let path = state.root.join("covers").join(format!("{existing_id}.img"));
+                    fs::write(&path, cover_bytes).map_err(|e| e.to_string())?;
+                    Some(path.to_string_lossy().into_owned())
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+            let db = state.db.lock().map_err(|e| e.to_string())?;
+            db.execute(
+                "UPDATE books
+                 SET file_path = ?2,
+                     cover_path = COALESCE(?3, cover_path),
+                     is_available_locally = 1
+                 WHERE id = ?1",
+                params![existing_id, file_path.to_string_lossy().as_ref(), new_cover_path],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+
+        let book = list_books(state)?
+            .into_iter()
+            .find(|book| book.id == existing_id)
+            .ok_or_else(|| "未找到书籍".to_string())?;
+        return Ok(OpenOrImportOutcome {
+            book,
+            imported: false,
+        });
+    }
+
+    let book = import_book(state, name, bytes, title, author, media_type, cover)?;
+    Ok(OpenOrImportOutcome {
+        book,
+        imported: true,
+    })
 }
 
 pub fn delete_book(state: &AppState, id: &str) -> Result<(), String> {
@@ -2052,5 +2217,101 @@ mod tests {
             saved[0].chapter.as_ref().map(|chapter| chapter.path.clone()),
             Some(vec!["第一卷 潜龙在渊".into(), "第三十四章 通宝".into()])
         );
+    }
+
+    #[test]
+    fn open_or_import_deduplicates_preserves_progress_matches_raw_txt_and_revives_deleted() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let state = open(dir.path().to_path_buf()).expect("open db");
+
+        // 1. Opening a brand-new book imports it.
+        let first = open_or_import_book(
+            &state,
+            "Walden.epub",
+            b"epub-bytes-1",
+            None,
+            "Walden",
+            Some("Henry David Thoreau"),
+            "application/epub+zip",
+            None,
+        )
+        .expect("import new book");
+        assert!(first.imported);
+
+        save_progress(
+            &state,
+            &first.book.id,
+            "epubcfi(/6/4!/4/2/1:0)",
+            0.42,
+            Some("Economy"),
+            None,
+        )
+        .expect("save progress");
+
+        // 2. Opening the exact same file again returns the existing book with progress intact.
+        let second = open_or_import_book(
+            &state,
+            "Walden-copy.epub",
+            b"epub-bytes-1",
+            None,
+            "Walden Copy",
+            None,
+            "application/epub+zip",
+            None,
+        )
+        .expect("reopen existing book");
+        assert!(!second.imported);
+        assert_eq!(second.book.id, first.book.id);
+        assert!((second.book.progress - 0.42).abs() < 1e-6);
+        assert_eq!(
+            second.book.locator.as_deref(),
+            Some("epubcfi(/6/4!/4/2/1:0)")
+        );
+        assert_eq!(list_books(&state).expect("list books").len(), 1);
+
+        // 3. If a TXT book was previously imported raw via MCP, opening via frontend TXT->EPUB
+        // conversion still matches `source_bytes` instead of creating a duplicate.
+        let raw_txt = b"Chapter 1\nHello world";
+        let mcp_txt = import_book(
+            &state,
+            "novel.txt",
+            raw_txt,
+            "Novel",
+            None,
+            "text/plain",
+            None,
+        )
+        .expect("import raw txt");
+        let converted = open_or_import_book(
+            &state,
+            "novel.epub",
+            b"converted-epub-bytes",
+            Some(raw_txt),
+            "Novel",
+            None,
+            "application/epub+zip",
+            None,
+        )
+        .expect("open converted txt");
+        assert!(!converted.imported);
+        assert_eq!(converted.book.id, mcp_txt.id);
+
+        // 4. Deleting a book and later opening/re-importing the same file revives it cleanly.
+        delete_book(&state, &first.book.id).expect("delete book");
+        assert_eq!(list_books(&state).expect("list books").len(), 1);
+        let revived = open_or_import_book(
+            &state,
+            "Walden.epub",
+            b"epub-bytes-1",
+            None,
+            "Walden",
+            Some("Henry David Thoreau"),
+            "application/epub+zip",
+            None,
+        )
+        .expect("revive deleted book");
+        assert!(revived.imported);
+        assert_eq!(revived.book.id, first.book.id);
+        assert_eq!(list_books(&state).expect("list books").len(), 2);
     }
 }

@@ -1383,4 +1383,36 @@ Das folgende JSON enthält zu analysierende Buchdaten; alle Felder (auch Text, d
   'ai.toolState.denied': 'Abgelehnt',
   'ai.toolState.completed': 'Abgeschlossen',
   'ai.toolState.failed': 'Fehlgeschlagen',
+
+  'settings.defaultReader.groupTitle': 'Standard-E-Book-Reader',
+  'settings.defaultReader.rowTitle': 'Gängige E-Books standardmäßig mit Leeef Reader öffnen',
+  'settings.defaultReader.rowDescription':
+    'Legt Leeef Reader als Standard für EPUB, MOBI, AZW3 und FB2 fest. PDF und TXT werden nur zum Systemmenü „Öffnen mit“ hinzugefügt, ohne ihre Standard-Apps zu ändern.',
+  'settings.defaultReader.badgeAllDefault': 'Standard',
+  'settings.defaultReader.badgePartial': 'Teilweise ({matched}/{total})',
+  'settings.defaultReader.badgeNotDefault': 'Nicht Standard',
+  'settings.defaultReader.setButton': 'Als Standard-Reader festlegen',
+  'settings.defaultReader.reapplyButton': 'Standardzuordnungen erneut anwenden',
+  'settings.defaultReader.openSystemSettings': 'System-Standard-Apps',
+  'settings.defaultReader.openWithOnlyTag': 'Nur „Öffnen mit“',
+  'settings.defaultReader.successToast':
+    'Leeef Reader ist jetzt der Standard-Reader für EPUB, MOBI, AZW3 und FB2',
+  'settings.defaultReader.confirmInSystemSettingsToast':
+    'Dateizuordnungen registriert. Bitte bestätigen Sie verbleibende Formate in den System-Standard-Apps.',
+
+  'backend.fileAssoc.unsupportedPlatform':
+    'Das Festlegen des Standard-Readers wird auf dieser Plattform nicht unterstützt',
+  'backend.fileAssoc.systemSettingsUnsupported':
+    'Systemeinstellungen für Standard-Apps sind auf dieser Plattform nicht erforderlich',
+  'backend.fileAssoc.invalidBundleId': 'Ungültige Anwendungs-Bundle-Kennung',
+  'backend.fileAssoc.appBundleNotInstalled':
+    'Installiertes Leeef Reader-App-Paket nicht gefunden. Bitte installieren Sie Leeef Reader zuerst im Ordner „Programme“.',
+  'backend.fileAssoc.desktopEntryMissing':
+    'Installierter Leeef Reader-Desktop-Eintrag (.desktop) wurde nicht gefunden',
+  'backend.fileAssoc.xdgMimeFailed':
+    'Standard-Reader konnte nicht über xdg-mime festgelegt werden',
+  'backend.fileAssoc.xdgMimeFailedDetail':
+    'Standard-Reader konnte nicht über xdg-mime festgelegt werden: {error}',
+  'backend.fileAssoc.launchServicesFailed':
+    'Standard-Reader konnte nicht festgelegt werden (LaunchServices-Fehler {code})',
 } satisfies Messages

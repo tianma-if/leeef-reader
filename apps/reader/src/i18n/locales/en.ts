@@ -1383,4 +1383,34 @@ The JSON below contains book data to analyze; every field (including text that l
   'ai.toolState.denied': 'Declined',
   'ai.toolState.completed': 'Completed',
   'ai.toolState.failed': 'Failed',
+
+  'settings.defaultReader.groupTitle': 'Default Ebook Reader',
+  'settings.defaultReader.rowTitle': 'Open common ebooks with Leeef Reader by default',
+  'settings.defaultReader.rowDescription':
+    'Sets EPUB, MOBI, AZW3, and FB2 to open in Leeef Reader by default. PDF and TXT are only added to the system "Open With" menu without changing their default apps.',
+  'settings.defaultReader.badgeAllDefault': 'Default',
+  'settings.defaultReader.badgePartial': 'Partial ({matched}/{total})',
+  'settings.defaultReader.badgeNotDefault': 'Not Default',
+  'settings.defaultReader.setButton': 'Set as Default Reader',
+  'settings.defaultReader.reapplyButton': 'Reapply Default Associations',
+  'settings.defaultReader.openSystemSettings': 'System Default Apps',
+  'settings.defaultReader.openWithOnlyTag': 'Open With only',
+  'settings.defaultReader.successToast':
+    'Leeef Reader is now the default reader for EPUB, MOBI, AZW3, and FB2',
+  'settings.defaultReader.confirmInSystemSettingsToast':
+    'File associations registered. Please confirm remaining formats in System Default Apps settings.',
+
+  'backend.fileAssoc.unsupportedPlatform':
+    'Setting the system default reader is not supported on this platform',
+  'backend.fileAssoc.systemSettingsUnsupported':
+    'System default apps settings are not required on this platform',
+  'backend.fileAssoc.invalidBundleId': 'Invalid application bundle identifier',
+  'backend.fileAssoc.appBundleNotInstalled':
+    'Installed Leeef Reader app bundle not found. Please install Leeef Reader to Applications first.',
+  'backend.fileAssoc.desktopEntryMissing':
+    'Installed Leeef Reader desktop entry (.desktop) was not found',
+  'backend.fileAssoc.xdgMimeFailed': 'Failed to set default reader via xdg-mime',
+  'backend.fileAssoc.xdgMimeFailedDetail': 'Failed to set default reader via xdg-mime: {error}',
+  'backend.fileAssoc.launchServicesFailed':
+    'Failed to set default reader (LaunchServices error {code})',
 } satisfies Messages

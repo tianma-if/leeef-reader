@@ -1383,4 +1383,36 @@ El JSON que aparece a continuación contiene datos del libro por analizar; todos
   'ai.toolState.denied': 'Rechazado',
   'ai.toolState.completed': 'Completado',
   'ai.toolState.failed': 'Error',
+
+  'settings.defaultReader.groupTitle': 'Lector predeterminado',
+  'settings.defaultReader.rowTitle': 'Abrir libros electrónicos comunes con Leeef Reader de forma predeterminada',
+  'settings.defaultReader.rowDescription':
+    'Establece Leeef Reader como predeterminado para EPUB, MOBI, AZW3 y FB2. PDF y TXT solo se añaden al menú «Abrir con» del sistema sin cambiar sus aplicaciones predeterminadas.',
+  'settings.defaultReader.badgeAllDefault': 'Predeterminado',
+  'settings.defaultReader.badgePartial': 'Parcial ({matched}/{total})',
+  'settings.defaultReader.badgeNotDefault': 'No predeterminado',
+  'settings.defaultReader.setButton': 'Establecer como lector predeterminado',
+  'settings.defaultReader.reapplyButton': 'Reaplicar asociaciones predeterminadas',
+  'settings.defaultReader.openSystemSettings': 'Aplicaciones predeterminadas del sistema',
+  'settings.defaultReader.openWithOnlyTag': 'Solo «Abrir con»',
+  'settings.defaultReader.successToast':
+    'Leeef Reader es ahora el lector predeterminado para EPUB, MOBI, AZW3 y FB2',
+  'settings.defaultReader.confirmInSystemSettingsToast':
+    'Asociaciones registradas. Confirma los formatos restantes en Aplicaciones predeterminadas del sistema.',
+
+  'backend.fileAssoc.unsupportedPlatform':
+    'Esta plataforma no admite configurar el lector predeterminado del sistema',
+  'backend.fileAssoc.systemSettingsUnsupported':
+    'No es necesario abrir los ajustes de aplicaciones predeterminadas del sistema en esta plataforma',
+  'backend.fileAssoc.invalidBundleId': 'Identificador de paquete de aplicación no válido',
+  'backend.fileAssoc.appBundleNotInstalled':
+    'No se encontró el paquete instalado de Leeef Reader. Instala primero Leeef Reader en Aplicaciones.',
+  'backend.fileAssoc.desktopEntryMissing':
+    'No se encontró la entrada de escritorio instalada de Leeef Reader (.desktop)',
+  'backend.fileAssoc.xdgMimeFailed':
+    'No se pudo establecer el lector predeterminado mediante xdg-mime',
+  'backend.fileAssoc.xdgMimeFailedDetail':
+    'No se pudo establecer el lector predeterminado mediante xdg-mime: {error}',
+  'backend.fileAssoc.launchServicesFailed':
+    'No se pudo establecer el lector predeterminado (error de LaunchServices {code})',
 } satisfies Messages
