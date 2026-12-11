@@ -62,7 +62,7 @@
 
 - **Zero-account, own-cloud E2EE sync**: Connect your own S3-compatible bucket (Cloudflare R2, AWS S3, MinIO, etc.) or WebDAV server. Books, covers, progress, excerpts, notes, bookmarks, and shelves are end-to-end encrypted on-device before upload—zero subscription fees or vendor lock-in, backed by local version history and encrypted offline recovery packages.
 - **Configure once on desktop, auto-sync to mobile**: Pair desktop and mobile over local Wi-Fi via device discovery or QR code to transfer cloud, AI, and integration configs without typing keys on a phone screen. Any later model switches, key rotations, or sync updates on desktop are automatically synced encrypted through your cloud storage—no re-pairing ever needed ([design docs (zh-CN)](docs/trusted-device-sync.md)).
-- **EdgeEver excerpt & stats sync**: Auto-sync excerpts and notes by book and chapter plus a low-frequency daily reading statistics poster note to [EdgeEver](https://github.com/tianma-if/edgeever) with generated outlines, without overwriting your own handwritten prose in excerpt notes ([sync docs (zh-CN)](docs/edgeever-excerpt-sync.md)).
+- **EdgeEver excerpt & stats sync**: Auto-sync excerpts and notes by book and chapter to [EdgeEver](https://github.com/tianma-if/edgeever) with generated outlines without overwriting your own handwritten prose, plus an optional (off by default) low-frequency daily reading statistics poster note ([sync docs (zh-CN)](docs/edgeever-excerpt-sync.md)).
 
 <p align="center">
   <img src="assets/example/sync-edgeever-notes.png" alt="Example of Leeef Reader excerpts auto-synced to EdgeEver, organized by book and chapter with a document outline" width="820" />

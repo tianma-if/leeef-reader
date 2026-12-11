@@ -47,6 +47,8 @@ pub(crate) struct EdgeEverSettings {
     #[serde(default)]
     edge_ever_enabled: bool,
     #[serde(default)]
+    edge_ever_sync_stats: bool,
+    #[serde(default)]
     edge_ever_endpoint: String,
     #[serde(default)]
     edge_ever_token: String,
@@ -62,6 +64,8 @@ struct Config {
     instance_url: String,
     token: String,
     notebook_id: String,
+    sync_excerpts: bool,
+    sync_stats: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -86,6 +90,8 @@ pub struct Notebook {
 #[serde(rename_all = "camelCase")]
 pub struct SyncStatus {
     enabled: bool,
+    excerpts_enabled: bool,
+    stats_enabled: bool,
     configured: bool,
     notebook_selected: bool,
     notebook_name: Option<String>,
@@ -158,7 +164,7 @@ fn config(state: &AppState) -> Result<Option<Config>, String> {
 }
 
 fn config_from_settings(settings: &EdgeEverSettings) -> Result<Option<Config>, String> {
-    if !settings.edge_ever_enabled {
+    if !settings.edge_ever_enabled && !settings.edge_ever_sync_stats {
         return Ok(None);
     }
     if settings.edge_ever_endpoint.trim().is_empty() || settings.edge_ever_token.trim().is_empty() {
@@ -171,35 +177,57 @@ fn config_from_settings(settings: &EdgeEverSettings) -> Result<Option<Config>, S
         instance_url,
         token: settings.edge_ever_token.trim().to_string(),
         notebook_id: settings.edge_ever_notebook_id.trim().to_string(),
+        sync_excerpts: settings.edge_ever_enabled,
+        sync_stats: settings.edge_ever_sync_stats,
     }))
 }
 
 pub(crate) fn persist_settings(state: &AppState, value: &Value) -> Result<(), String> {
     let raw = value.to_string();
-    let is_configured = |raw: &str| {
-        serde_json::from_str::<EdgeEverSettings>(raw)
-            .is_ok_and(|settings| matches!(config_from_settings(&settings), Ok(Some(_))))
+    let excerpts_configured = |raw: &str| {
+        serde_json::from_str::<EdgeEverSettings>(raw).is_ok_and(|settings| {
+            matches!(
+                config_from_settings(&settings),
+                Ok(Some(Config {
+                    sync_excerpts: true,
+                    ..
+                }))
+            )
+        })
+    };
+    let stats_configured = |raw: &str| {
+        serde_json::from_str::<EdgeEverSettings>(raw).is_ok_and(|settings| {
+            matches!(
+                config_from_settings(&settings),
+                Ok(Some(Config {
+                    sync_stats: true,
+                    ..
+                }))
+            )
+        })
     };
 
     let mut db = state.db.lock().map_err(|e| e.to_string())?;
     let tx = db.transaction().map_err(|e| e.to_string())?;
-    let mut queued = false;
+    let previous_raw = db::kv_get_on(&tx, "settings")?;
+    let mut notify = false;
     if db::kv_get_on(&tx, INITIAL_SYNC_KEY)?.is_none() {
         // Treat an already enabled installation as initialized when upgrading.
-        let was_configured = db::kv_get_on(&tx, "settings")?
-            .as_deref()
-            .is_some_and(is_configured);
-        if was_configured || is_configured(&raw) {
+        let was_configured = previous_raw.as_deref().is_some_and(excerpts_configured);
+        if was_configured || excerpts_configured(&raw) {
             if !was_configured {
                 db::queue_existing_edgeever_books(&tx)?;
-                queued = true;
+                notify = true;
             }
             db::kv_set_on(&tx, INITIAL_SYNC_KEY, "1")?;
         }
     }
+    if !previous_raw.as_deref().is_some_and(stats_configured) && stats_configured(&raw) {
+        notify = true;
+    }
     db::kv_set_on(&tx, "settings", &raw)?;
     tx.commit().map_err(|e| e.to_string())?;
-    if queued {
+    if notify {
         state.edgeever_sync_trigger.notify_one();
     }
     Ok(())
@@ -249,12 +277,17 @@ pub fn status(state: &AppState) -> Result<SyncStatus, String> {
     } else {
         Some("等待分类".into())
     };
+    let excerpts_enabled = settings.edge_ever_enabled;
+    let stats_enabled = settings.edge_ever_sync_stats;
+    let enabled = excerpts_enabled || stats_enabled;
     Ok(SyncStatus {
-        enabled: settings.edge_ever_enabled,
+        enabled,
+        excerpts_enabled,
+        stats_enabled,
         configured,
         notebook_selected,
         notebook_name,
-        target_key: target_key.filter(|_| configured && settings.edge_ever_enabled),
+        target_key: target_key.filter(|_| configured && enabled),
         last_attempt,
     })
 }
@@ -424,6 +457,9 @@ pub async fn sync_book(state: &AppState, book_id: &str) -> Result<bool, String> 
     let Some(config) = config(state)? else {
         return Ok(false);
     };
+    if !config.sync_excerpts {
+        return Ok(false);
+    }
     let generation = db::edgeever_pending_generation(state, book_id)?;
     let result = sync_book_unlocked(state, book_id, &config).await;
     if !matches!(result, Ok(None)) {
@@ -722,6 +758,9 @@ async fn sync_stats_at(
     let Some(config) = config(state)? else {
         return Ok(None);
     };
+    if !config.sync_stats {
+        return Ok(None);
+    }
     let result = sync_stats_unlocked(state, &config, now, require_activity).await;
     if !matches!(result, Ok(None)) {
         record_attempt(state, &config, result.is_ok());
@@ -827,6 +866,9 @@ async fn sync_stats_if_due_at(state: &AppState, now: OffsetDateTime) -> Result<b
     let Some(cfg) = config(state)? else {
         return Ok(false);
     };
+    if !cfg.sync_stats {
+        return Ok(false);
+    }
     if !stats_sync_due_at(state, &cfg, now)? {
         return Ok(false);
     }
@@ -834,7 +876,13 @@ async fn sync_stats_if_due_at(state: &AppState, now: OffsetDateTime) -> Result<b
 }
 
 pub fn schedule(state: AppState, book_id: String) {
-    if !matches!(config(&state), Ok(Some(_))) {
+    if !matches!(
+        config(&state),
+        Ok(Some(Config {
+            sync_excerpts: true,
+            ..
+        }))
+    ) {
         return;
     }
     let _ = db::queue_edgeever_book(&state, &book_id);
@@ -853,20 +901,24 @@ pub fn start_background(state: AppState) {
                 _ = tokio::time::sleep(Duration::from_secs(30)) => {},
                 _ = state.edgeever_sync_trigger.notified() => {},
             }
-            if !matches!(config(&state), Ok(Some(_))) {
+            let Ok(Some(cfg)) = config(&state) else {
                 continue;
-            }
-            for book_id in db::pending_edgeever_books(&state).unwrap_or_default() {
-                if let Err(error) = sync_book(&state, &book_id).await {
-                    let _ = db::save_edgeever_sync_error(&state, &book_id, &error);
+            };
+            if cfg.sync_excerpts {
+                for book_id in db::pending_edgeever_books(&state).unwrap_or_default() {
+                    if let Err(error) = sync_book(&state, &book_id).await {
+                        let _ = db::save_edgeever_sync_error(&state, &book_id, &error);
+                    }
                 }
             }
-            let backoff_active = last_failed_stats_attempt
-                .is_some_and(|instant| instant.elapsed() < STATS_RETRY_BACKOFF);
-            if !backoff_active {
-                match sync_stats_if_due_at(&state, OffsetDateTime::now_utc()).await {
-                    Ok(_) => last_failed_stats_attempt = None,
-                    Err(_) => last_failed_stats_attempt = Some(tokio::time::Instant::now()),
+            if cfg.sync_stats {
+                let backoff_active = last_failed_stats_attempt
+                    .is_some_and(|instant| instant.elapsed() < STATS_RETRY_BACKOFF);
+                if !backoff_active {
+                    match sync_stats_if_due_at(&state, OffsetDateTime::now_utc()).await {
+                        Ok(_) => last_failed_stats_attempt = None,
+                        Err(_) => last_failed_stats_attempt = Some(tokio::time::Instant::now()),
+                    }
                 }
             }
         }
@@ -883,42 +935,43 @@ pub async fn sync_all(state: &AppState) -> SyncResult {
         failed: 0,
         errors: Vec::new(),
     };
-    if !configured {
+    let Some(cfg) = configured_value else {
         result.errors.push("EdgeEver 同步尚未完整配置".into());
         return result;
-    }
-    let instance_url = configured_value
-        .as_ref()
-        .map(|value| value.instance_url.as_str())
-        .unwrap_or_default();
-    for book in db::list_books(state).unwrap_or_default() {
-        let has_excerpts = !db::list_excerpts(state, Some(&book.id))
-            .unwrap_or_default()
-            .is_empty();
-        let has_remote_note = db::edgeever_excerpt_note(state, &book.id, instance_url)
-            .ok()
-            .flatten()
-            .is_some();
-        if !has_excerpts && !has_remote_note {
-            continue;
-        }
-        match sync_book(state, &book.id).await {
-            Ok(true) => result.synced += 1,
-            Ok(false) => result.skipped += 1,
-            Err(error) => {
-                result.failed += 1;
-                let _ = db::save_edgeever_sync_error(state, &book.id, &error);
-                result.errors.push(format!("{}：{error}", book.title));
+    };
+    if cfg.sync_excerpts {
+        let instance_url = cfg.instance_url.as_str();
+        for book in db::list_books(state).unwrap_or_default() {
+            let has_excerpts = !db::list_excerpts(state, Some(&book.id))
+                .unwrap_or_default()
+                .is_empty();
+            let has_remote_note = db::edgeever_excerpt_note(state, &book.id, instance_url)
+                .ok()
+                .flatten()
+                .is_some();
+            if !has_excerpts && !has_remote_note {
+                continue;
+            }
+            match sync_book(state, &book.id).await {
+                Ok(true) => result.synced += 1,
+                Ok(false) => result.skipped += 1,
+                Err(error) => {
+                    result.failed += 1;
+                    let _ = db::save_edgeever_sync_error(state, &book.id, &error);
+                    result.errors.push(format!("{}：{error}", book.title));
+                }
             }
         }
     }
-    match sync_stats_at(state, OffsetDateTime::now_utc(), false).await {
-        Ok(Some(true)) => result.synced += 1,
-        Ok(Some(false)) => result.skipped += 1,
-        Ok(None) => {}
-        Err(error) => {
-            result.failed += 1;
-            result.errors.push(format!("{}：{error}", stats::TITLE));
+    if cfg.sync_stats {
+        match sync_stats_at(state, OffsetDateTime::now_utc(), false).await {
+            Ok(Some(true)) => result.synced += 1,
+            Ok(Some(false)) => result.skipped += 1,
+            Ok(None) => {}
+            Err(error) => {
+                result.failed += 1;
+                result.errors.push(format!("{}：{error}", stats::TITLE));
+            }
         }
     }
     result
@@ -1943,7 +1996,7 @@ mod tests {
 
         let root = tempfile::tempdir().unwrap();
         let state = db::open(root.path().to_path_buf()).unwrap();
-        let settings = json!({
+        let mut settings = json!({
             "edgeEverEnabled": true,
             "edgeEverEndpoint": format!("http://{address}"),
             "edgeEverToken": "token",
@@ -1951,16 +2004,17 @@ mod tests {
         });
         db::kv_set(&state, "settings", &settings.to_string()).unwrap();
 
+        let default_status = status(&state).unwrap();
+        assert!(default_status.enabled);
+        assert!(default_status.excerpts_enabled);
+        assert!(!default_status.stats_enabled);
+
         let probe_offset = stats::current_local_offset(time::macros::datetime!(2026-12-09 12:00:00 UTC));
         let t0 = time::Date::from_calendar_date(2026, time::Month::December, 9)
             .unwrap()
             .with_hms(9, 0, 0)
             .unwrap()
             .assume_offset(probe_offset);
-        // Empty DB does not create a stats memo.
-        assert!(!sync_stats_if_due_at(&state, t0).await.unwrap());
-        assert_eq!(mock.creates.load(Ordering::SeqCst), 0);
-
         let book = db::import_book(
             &state,
             "stats.txt",
@@ -1984,8 +2038,28 @@ mod tests {
             .unwrap();
         };
 
-        // Session just ended 30s ago -> inside 5-minute quiet window, defer auto-sync.
+        // Reading stats sync is OFF by default even when EdgeEver excerpt sync is enabled.
         insert_session("sess-1", t0, 1200);
+        let t_first_sync = t0 + time::Duration::minutes(5);
+        assert!(!sync_stats_if_due_at(&state, t_first_sync).await.unwrap());
+        let off_sync = sync_all(&state).await;
+        assert_eq!(off_sync.failed, 0);
+        assert_eq!(off_sync.synced, 0);
+        assert_eq!(off_sync.skipped, 0);
+        assert_eq!(mock.creates.load(Ordering::SeqCst), 0);
+
+        // Enabling the dedicated reading stats switch wakes the background sync worker.
+        settings["edgeEverSyncStats"] = json!(true);
+        crate::trusted_sync::save_settings(&state, settings.clone()).unwrap();
+        tokio::time::timeout(
+            Duration::from_secs(1),
+            state.edgeever_sync_trigger.notified(),
+        )
+        .await
+        .expect("enabling stats sync wakes the sync worker");
+        assert!(status(&state).unwrap().stats_enabled);
+
+        // Session just ended 30s ago -> inside 5-minute quiet window, defer auto-sync.
         assert!(
             !sync_stats_if_due_at(&state, t0 + time::Duration::seconds(30))
                 .await
@@ -1994,7 +2068,6 @@ mod tests {
         assert_eq!(mock.creates.load(Ordering::SeqCst), 0);
 
         // 5 minutes after session ends -> quiet window satisfied, creates stats poster memo.
-        let t_first_sync = t0 + time::Duration::minutes(5);
         assert!(sync_stats_if_due_at(&state, t_first_sync).await.unwrap());
         assert_eq!(mock.creates.load(Ordering::SeqCst), 1);
 
@@ -2110,5 +2183,27 @@ mod tests {
             .unwrap()
             .to_string();
         assert!(stats::parse_poster_markdown(&migrated_md).is_some());
+
+        // Stats-only mode (excerpts OFF, stats ON) skips excerpt sync and only syncs reading stats.
+        let mut stats_only = settings.clone();
+        stats_only["edgeEverEnabled"] = json!(false);
+        stats_only["edgeEverSyncStats"] = json!(true);
+        db::kv_set(&state, "settings", &stats_only.to_string()).unwrap();
+        let stats_only_status = status(&state).unwrap();
+        assert!(stats_only_status.enabled);
+        assert!(!stats_only_status.excerpts_enabled);
+        assert!(stats_only_status.stats_enabled);
+        assert!(!sync_book(&state, &book.id).await.unwrap());
+        let stats_only_all = sync_all(&state).await;
+        assert_eq!(stats_only_all.failed, 0);
+        assert_eq!(stats_only_all.synced + stats_only_all.skipped, 1);
+
+        // Empty DB with stats sync enabled still does not create a stats memo.
+        let empty_root = tempfile::tempdir().unwrap();
+        let empty_state = db::open(empty_root.path().to_path_buf()).unwrap();
+        db::kv_set(&empty_state, "settings", &stats_only.to_string()).unwrap();
+        let creates_before = mock.creates.load(Ordering::SeqCst);
+        assert!(!sync_stats_if_due_at(&empty_state, t0).await.unwrap());
+        assert_eq!(mock.creates.load(Ordering::SeqCst), creates_before);
     }
 }

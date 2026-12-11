@@ -60,11 +60,15 @@ export function EdgeEverStatusCard() {
   }, [])
 
   const attempt = status?.lastAttempt
-  const enabledLabel = status?.enabled
-    ? status.configured
-      ? t('settings.edgeeverCard.enabled')
-      : t('settings.edgeeverCard.incomplete')
-    : t('settings.edgeeverCard.disabled')
+  const resolveSyncLabel = (flag: boolean | undefined) =>
+    flag
+      ? status?.configured
+        ? t('settings.edgeeverCard.enabled')
+        : t('settings.edgeeverCard.incomplete')
+      : t('settings.edgeeverCard.disabled')
+  const enabledLabel = resolveSyncLabel(status?.enabled)
+  const excerptsLabel = resolveSyncLabel(status?.excerptsEnabled)
+  const statsLabel = resolveSyncLabel(status?.statsEnabled)
   const resolvedNotebookName = status?.notebookName
     ? status.notebookSelected
       ? status.notebookName
@@ -89,7 +93,13 @@ export function EdgeEverStatusCard() {
               <dt className="shrink-0 text-muted-foreground">
                 {t('settings.edgeeverCard.excerptSyncLabel')}
               </dt>
-              <dd className="text-right font-normal text-foreground">{enabledLabel}</dd>
+              <dd className="text-right font-normal text-foreground">{excerptsLabel}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
+              <dt className="shrink-0 text-muted-foreground">
+                {t('settings.edgeeverCard.statsSyncLabel')}
+              </dt>
+              <dd className="text-right font-normal text-foreground">{statsLabel}</dd>
             </div>
             <div className="flex items-center justify-between gap-3 px-4 py-3">
               <dt className="shrink-0 text-muted-foreground">

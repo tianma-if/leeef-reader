@@ -128,6 +128,7 @@ export type Settings = {
   autoSync?: boolean
   chinese?: 'original' | 'simplified' | 'traditional'
   edgeEverEnabled?: boolean
+  edgeEverSyncStats?: boolean
   edgeEverEndpoint?: string
   edgeEverToken?: string
   edgeEverNotebookId?: string
@@ -138,6 +139,8 @@ export type EdgeEverNotebook = { id: string; name: string }
 
 export type EdgeEverStatus = {
   enabled: boolean
+  excerptsEnabled: boolean
+  statsEnabled: boolean
   configured: boolean
   notebookSelected: boolean
   notebookName: string | null

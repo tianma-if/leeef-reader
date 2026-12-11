@@ -60,7 +60,7 @@
 
 - **无账号自有云端到端同步**：接入你自己的 S3 兼容存储（Cloudflare R2、AWS S3、MinIO 等）或 WebDAV，书籍、封面、进度、书摘、批注、书签与书架均在本机端到端加密后同步——零订阅费、无平台锁定，配合本机历史版本回滚与离线加密恢复包，换机或误删都能安心找回。
 - **电脑一次配置，手机免密持续同步**：同一 Wi-Fi 下扫码或局域网发现即可将云存储、AI 模型与集成配置加密同步至手机，无需在手机屏幕输入长串密钥；后续在电脑端更换模型、轮换密钥或调整同步设置，均通过私有云加密自动下发至手机，无需二次配对（[设计说明](docs/trusted-device-sync.md)）。
-- **EdgeEver 书摘与统计同步**：将书摘与批注按书建档、按章节自动汇总至 [EdgeEver](https://github.com/tianma-if/edgeever) 并按天低频更新「阅读统计」海报笔记，自动生成目录大纲，同时保护书摘笔记中你的手写正文不被覆盖（[同步说明](docs/edgeever-excerpt-sync.md)）。
+- **EdgeEver 书摘与统计同步**：将书摘与批注按书建档、按章节自动汇总至 [EdgeEver](https://github.com/tianma-if/edgeever) 并自动生成目录大纲，同时保护书摘笔记中你的手写正文不被覆盖；另可选开启（默认关闭）按天低频更新的「阅读统计」海报笔记（[同步说明](docs/edgeever-excerpt-sync.md)）。
 
 <p align="center">
   <img src="assets/example/sync-edgeever-notes.png" alt="Leeef Reader 同步至 EdgeEver 的书摘示例：按书建档、按章节自动分组并生成目录大纲" width="820" />

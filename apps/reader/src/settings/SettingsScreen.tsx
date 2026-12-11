@@ -4,6 +4,7 @@ import {
   ALargeSmall,
   AlignVerticalSpaceAround,
   ArrowLeft,
+  BarChart3,
   BookMarked,
   BookOpen,
   BookOpenText,
@@ -294,7 +295,7 @@ export function SettingsScreen({
         settingsLoadedRef.current = true
         persistedRef.current = settings
         setValue(settings)
-        if (desktop && settings.edgeEverEnabled) {
+        if (desktop && (settings.edgeEverEnabled || settings.edgeEverSyncStats)) {
           void fetchEdgeEverNotebooks()
             .then((notebooks) => {
               if (!disposed) setEdgeEverNotebooks(notebooks)
@@ -419,8 +420,9 @@ export function SettingsScreen({
     Math.abs(resolveParagraphSpacing(value.paragraphSpacing) - DEFAULT_PARAGRAPH_SPACING) > 1e-6 ||
     resolvePageMargin(value.pageMargin) !== DEFAULT_PAGE_MARGIN
   const aiConfigured = hasAiCredentials(value)
+  const edgeEverAnyEnabled = Boolean(value.edgeEverEnabled || value.edgeEverSyncStats)
   const edgeEverConfigured = Boolean(
-    value.edgeEverEnabled && value.edgeEverEndpoint?.trim() && value.edgeEverToken?.trim(),
+    edgeEverAnyEnabled && value.edgeEverEndpoint?.trim() && value.edgeEverToken?.trim(),
   )
 
   const syncDot = syncStatus?.lastError
@@ -1062,7 +1064,7 @@ export function SettingsScreen({
                     variant={edgeEverConfigured ? 'default' : 'secondary'}
                     className="text-[11px] font-normal"
                   >
-                    {value.edgeEverEnabled
+                    {edgeEverAnyEnabled
                       ? edgeEverConfigured
                         ? t('settings.integrations.edgeEverEnabledBadge')
                         : t('settings.integrations.edgeEverIncompleteBadge')
@@ -1075,6 +1077,13 @@ export function SettingsScreen({
                   icon={<BookMarked />}
                   checked={value.edgeEverEnabled === true}
                   onChange={(edgeEverEnabled) => patch({ edgeEverEnabled })}
+                />
+                <SettingSwitchRow
+                  title={t('settings.integrations.edgeEverStatsSyncSwitch')}
+                  description={t('settings.integrations.edgeEverStatsSyncDescription')}
+                  icon={<BarChart3 />}
+                  checked={value.edgeEverSyncStats === true}
+                  onChange={(edgeEverSyncStats) => patch({ edgeEverSyncStats })}
                 />
                 <div className="space-y-3.5 px-4 py-4">
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -1169,14 +1178,18 @@ export function SettingsScreen({
                     size="sm"
                     disabled={
                       edgeEverBusy ||
-                      !value.edgeEverEnabled ||
+                      !edgeEverAnyEnabled ||
                       !value.edgeEverEndpoint?.trim() ||
                       !value.edgeEverToken?.trim()
                     }
                     onClick={() => {
                       setEdgeEverBusy(true)
                       const nextValue = value
-                      void prepareEdgeEverExcerptChapters()
+                      void (
+                        nextValue.edgeEverEnabled
+                          ? prepareEdgeEverExcerptChapters()
+                          : Promise.resolve()
+                      )
                         .then(() => saveSettingsCached(nextValue))
                         .then(() => {
                           settingsLoadedRef.current = true
@@ -1199,7 +1212,11 @@ export function SettingsScreen({
                     }}
                   >
                     <RefreshCw className={cn('size-3.5', edgeEverBusy && 'animate-spin')} />
-                    {t('settings.integrations.syncAllExcerptsNow')}
+                    {value.edgeEverEnabled && value.edgeEverSyncStats
+                      ? t('settings.integrations.syncExcerptsAndStatsNow')
+                      : value.edgeEverSyncStats
+                        ? t('settings.integrations.syncStatsNow')
+                        : t('settings.integrations.syncAllExcerptsNow')}
                   </Button>
                 </div>
               </SettingGroup>
