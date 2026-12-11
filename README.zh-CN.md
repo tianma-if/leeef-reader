@@ -10,7 +10,7 @@
     <a href="https://github.com/tianma-if/leeef-reader/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/tianma-if/leeef-reader/ci.yml?branch=main&amp;label=CI" alt="CI 状态" /></a>
     <a href="https://github.com/tianma-if/leeef-reader/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/leeef-reader?color=eab308&amp;label=Stars" alt="GitHub Stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL_v3-2563eb" alt="License: AGPL v3" /></a>
-    <a href="#sponsor"><img src="https://img.shields.io/badge/Sponsor-%E7%88%B1%E5%8F%91%E7%94%B5-946ce6" alt="在爱发电赞助支持" /></a>
+    <a href="#sponsor"><img src="https://img.shields.io/badge/Sponsor-%E6%94%AF%E6%8C%81%E9%A1%B9%E7%9B%AE-ea4aaa?logo=github-sponsors" alt="赞助与支持" /></a>
   </p>
   <p>
     <b>简体中文</b> | <a href="README.md">English</a>
@@ -179,7 +179,7 @@ assets/brand                Logo 与品牌标识
 
 Leeef Reader 是一款免费开源项目。持续推进 macOS、Windows、Android 与 iOS 跨平台开发、真机回归测试以及签名与发布维护，都需要长期的时间与资源投入。
 
-- [在爱发电支持 Leeef Reader](https://afdian.com/a/tianma-if) —— 自愿赞助，助力项目持续演进
+- [支持 Leeef Reader](docs/sponsor.zh-CN.md) —— 通过微信支付或支付宝自愿赞助
 
 ## 致谢
 

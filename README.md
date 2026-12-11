@@ -10,7 +10,7 @@
     <a href="https://github.com/tianma-if/leeef-reader/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/tianma-if/leeef-reader/ci.yml?branch=main&amp;label=CI" alt="CI Status" /></a>
     <a href="https://github.com/tianma-if/leeef-reader/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/leeef-reader?color=eab308&amp;label=Stars" alt="GitHub Stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL_v3-2563eb" alt="License: AGPL v3" /></a>
-    <a href="#sponsor"><img src="https://img.shields.io/badge/Sponsor-Afdian-946ce6" alt="Sponsor Leeef Reader on Afdian" /></a>
+    <a href="#sponsor"><img src="https://img.shields.io/badge/Sponsor-Leeef_Reader-ea4aaa?logo=github-sponsors" alt="Sponsor &amp; Support" /></a>
   </p>
   <p>
     <a href="README.zh-CN.md">简体中文</a> | <b>English</b>
@@ -169,7 +169,7 @@ assets/brand                Logo and brand marks
 
 Leeef Reader is a free, open-source project. Sustaining cross-platform development across macOS, Windows, Android, and iOS, real-device testing, and code-signing infrastructure takes ongoing effort and resources.
 
-- [Sponsor on Afdian](https://afdian.com/a/tianma-if) — Voluntary support for continued development
+- [Support Leeef Reader](docs/sponsor.md) — Voluntary donation via WeChat Pay or Alipay
 
 ## Acknowledgements
 
