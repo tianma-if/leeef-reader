@@ -172,7 +172,7 @@ The Leeef Reader name, logo, and other brand identifiers distinguish the officia
 
 ## Disclaimer
 
-Leeef Reader is a local reading app and does not provide or host any book content—please make sure you have the right to use the files you import. If you choose to connect third-party services such as AI models or cloud storage, their use and privacy are governed by those providers' own terms.
+Leeef Reader is a local ebook reader and multi-device sync tool. It does not provide, bundle, or host any book sources or ebook content—please support legitimate editions and ensure you have the right to use the files you import. Books and excerpts shown in documentation or screenshots are for local feature demonstration only; if any content raises copyright or privacy concerns, please contact the maintainers for prompt removal. If you choose to connect third-party services such as AI models or cloud storage, their use and privacy are governed by those providers' own terms.
 
 ## License
 
