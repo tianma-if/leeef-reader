@@ -142,9 +142,19 @@ assets/brand                Logo 与品牌标识
 - **发布包与更新日志**：[GitHub Releases](https://github.com/tianma-if/leeef-reader/releases)
 - **隐私政策**：[privacy-policy.zh-CN.md](store-assets/privacy-policy.zh-CN.md)
 
+### 微信交流群
+
+欢迎加入 **天马 AI 交流群**，这里聚集了大量 Vibe Coding 与 AI 玩家，一起交流前沿 AI 生产力、个人知识管理与内容创作实践。
+
+> 扫描下方二维码或添加微信 `m1245207870`（备注“Leeef 进群”），群主将手动邀请入群。
+
+<p align="center">
+  <img src="assets/readme/wechat-group-qr.jpg" alt="微信联系人二维码" width="260" />
+</p>
+
 ## 关联项目
 
-- [EdgeEver](https://github.com/tianma-if/edgeever) —— 开源 AI 原生笔记应用与个人知识库（Cloudflare 100% 免费托管或 Docker 自托管），Leeef Reader 原生支持将书摘按书按章自动同步至 EdgeEver。
+- [EdgeEver](https://github.com/tianma-if/edgeever) —— 开源 AI 原生笔记应用与个人知识库（Cloudflare 100% 免费托管或 Docker 自托管），Leeef Reader 原生支持将书摘（按书按章）与阅读统计自动同步至 EdgeEver。
 
 <a id="sponsor"></a>
 ## 赞助与支持
