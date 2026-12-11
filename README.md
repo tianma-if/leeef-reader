@@ -45,16 +45,13 @@
 - **Android**: Install via [Google Play](https://play.google.com/store/apps/details?id=dev.leeef.leeef_reader), or download the APK on [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest).
 - **iOS / iPadOS**: Install via the [App Store](https://apps.apple.com/app/id6805425493).
 
-> **Multi-Language UI**: Leeef Reader follows your system language by default and supports **English**, **简体中文**, **繁體中文**, **日本語**, **Deutsch**, **Español**, **Français**, and **Português (Brasil)** (switchable anytime per device from the bookshelf menu or `Settings → Reading & Appearance → UI Language`).
-
 ---
 
 <a id="reading"></a>
 ## 1. Reading Experience
 
 - **Ultra-smooth page turning**: Powered by GPU compositing and native iOS / Android rendering, supporting interruptible rapid swipes and chapter preloading for stutter-free reading—finger-following slide turns on mobile, animated paging on desktop, plus continuous scrolling.
-- **Typography, themes & read-aloud**: 5 bundled reading fonts (Noto Serif SC, Noto Sans SC, LXGW WenKai, Zhuque Fangsong, and Literata), 9 paper and dark reading themes, 4 spacing presets, Simplified / Traditional Chinese conversion, and built-in TTS read-aloud.
-- **Broad formats & PDF reflow**: Supports EPUB, PDF (with mobile-friendly **PDF reflow mode**, automatic margin cropping, and theme paper adaptation), TXT (auto-detecting Chinese encoding and chapters), MOBI, AZW3, and FB2.
+- **Broad formats & reading essentials**: Supports EPUB, PDF (with **PDF reflow** and margin cropping), TXT, MOBI, AZW3, and FB2; includes curated fonts, paper & dark themes, Simplified/Traditional Chinese conversion, TTS read-aloud, and UI support for 8 common languages.
 - **Excerpts, quote cards & reading stats**: Whole-page pull-down gesture to toggle bookmarks, cross-book excerpt & note search, Markdown / TXT export, shareable quote image cards, and reading statistics (reading time, streaks, active days, and reading habits).
 
 <a id="sync"></a>
