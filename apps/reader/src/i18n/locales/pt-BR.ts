@@ -1009,6 +1009,11 @@ export const ptBR = {
   'feedback.privacyNotice': 'Os GitHub Issues são públicos. Não inclua senhas, tokens, URLs de sincronização, chaves de IA ou conteúdo privado da sua biblioteca.',
   'feedback.openFailed': 'Não foi possível abrir a página de feedback: {error}',
 
+  // AuthorX
+  'authorX.title': 'Seguir o autor no X',
+  'authorX.description': 'Siga @tianma_if no X para novidades e conversas',
+  'authorX.openFailed': 'Não foi possível abrir o perfil no X: {error}',
+
   // McpSettings
   'settings.mcp.startFailed': 'Não foi possível iniciar o serviço MCP: {error}',
   'settings.mcp.stopFailed': 'Não foi possível desativar o serviço MCP: {error}',

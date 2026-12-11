@@ -111,7 +111,6 @@ import { EdgeEverStatusCard } from './EdgeEverStatusCard'
 import { DevicePairing } from './DevicePairing'
 import { PairedDevicesList } from './PairedDevicesList'
 import { AboutCard } from './AboutCard'
-import { FeedbackLink } from './FeedbackLink'
 import {
   LOCALE_ENDONYMS,
   SUPPORTED_LOCALES,
@@ -1368,8 +1367,6 @@ export function SettingsScreen({
                 </button>
               )
             })}
-            <div className="my-1 border-t border-border/60" role="separator" />
-            <FeedbackLink variant="sidebar" />
           </aside>
 
           <main className="relative min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-gutter:stable]">
@@ -1477,9 +1474,6 @@ export function SettingsScreen({
                   )
                 })}
               </nav>
-              <div className="divide-y divide-border/45 overflow-hidden rounded-2xl border border-border/75 bg-card/90 shadow-2xs">
-                <FeedbackLink variant="mobile-menu" />
-              </div>
             </div>
           ) : (
             <>

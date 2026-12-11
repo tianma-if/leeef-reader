@@ -1007,6 +1007,11 @@ export const zhCN = {
   'feedback.privacyNotice': 'GitHub Issue 公开可见，请勿提交密码、Token、同步地址、AI 密钥或私人书库内容。',
   'feedback.openFailed': '无法打开反馈页面：{error}',
 
+  // AuthorX
+  'authorX.title': '关注作者',
+  'authorX.description': '在 X (@tianma_if) 获取更新动态与交流',
+  'authorX.openFailed': '无法打开作者主页：{error}',
+
   // McpSettings
   'settings.mcp.startFailed': '无法启动 MCP 服务：{error}',
   'settings.mcp.stopFailed': '无法停用 MCP 服务：{error}',

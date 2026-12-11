@@ -1009,6 +1009,11 @@ export const de = {
   'feedback.privacyNotice': 'GitHub-Issues sind öffentlich. Geben Sie keine Passwörter, Tokens, Sync-URLs, KI-Schlüssel oder private Bibliotheksinhalte an.',
   'feedback.openFailed': 'Feedback-Seite konnte nicht geöffnet werden: {error}',
 
+  // AuthorX
+  'authorX.title': 'Autor auf X folgen',
+  'authorX.description': 'Folge @tianma_if auf X für Updates und Austausch',
+  'authorX.openFailed': 'X-Profil konnte nicht geöffnet werden: {error}',
+
   // McpSettings
   'settings.mcp.startFailed': 'MCP-Dienst konnte nicht gestartet werden: {error}',
   'settings.mcp.stopFailed': 'MCP-Dienst konnte nicht gestoppt werden: {error}',

@@ -1009,6 +1009,11 @@ export const ja = {
   'feedback.privacyNotice': 'GitHub Issues は公開されます。パスワード、トークン、同期 URL、AI キー、非公開の蔵書内容は含めないでください。',
   'feedback.openFailed': 'フィードバックページを開けませんでした：{error}',
 
+  // AuthorX
+  'authorX.title': '開発者をフォロー',
+  'authorX.description': 'X (@tianma_if) で更新情報や最新のお知らせを見る',
+  'authorX.openFailed': 'X プロフィールを開けませんでした：{error}',
+
   // McpSettings
   'settings.mcp.startFailed': 'MCP サービスを起動できませんでした：{error}',
   'settings.mcp.stopFailed': 'MCP サービスを停止できませんでした：{error}',

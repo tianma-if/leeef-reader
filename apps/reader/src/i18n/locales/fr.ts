@@ -1009,6 +1009,11 @@ export const fr = {
   'feedback.privacyNotice': 'Les tickets GitHub sont publics. N’incluez pas de mots de passe, jetons, URL de synchronisation, clés IA ou contenu privé de votre bibliothèque.',
   'feedback.openFailed': 'Impossible d’ouvrir la page de commentaires : {error}',
 
+  // AuthorX
+  'authorX.title': 'Suivre le créateur sur X',
+  'authorX.description': 'Suivez @tianma_if sur X pour les nouveautés et échanges',
+  'authorX.openFailed': 'Impossible d’ouvrir le profil X : {error}',
+
   // McpSettings
   'settings.mcp.startFailed': 'Impossible de démarrer le service MCP : {error}',
   'settings.mcp.stopFailed': 'Impossible d’arrêter le service MCP : {error}',

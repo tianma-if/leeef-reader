@@ -7,6 +7,7 @@ import { type AppInfo } from '../api'
 import { formatAppInfoFields } from '../lib/githubFeedback'
 import { fetchAppInfo, readCachedAppInfo } from '../lib/runtimeCache'
 import { UpdateStatus } from '../update/UpdateStatus'
+import { AuthorXLink } from './AuthorXLink'
 import { FeedbackLink } from './FeedbackLink'
 import { SettingGroup } from './SettingControls'
 import { useI18n } from '../i18n'
@@ -124,6 +125,7 @@ export function AboutCard() {
 
       <SettingGroup title={t('settings.about.feedbackGroup')}>
         <FeedbackLink info={info ?? undefined} />
+        <AuthorXLink />
       </SettingGroup>
     </div>
   )

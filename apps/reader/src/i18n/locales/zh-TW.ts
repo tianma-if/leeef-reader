@@ -1009,6 +1009,11 @@ export const zhTW = {
   'feedback.privacyNotice': 'GitHub Issue 公開可見，請勿提交密碼、Token、同步位址、AI 金鑰或私人書庫內容。',
   'feedback.openFailed': '無法開啟回饋頁面：{error}',
 
+  // AuthorX
+  'authorX.title': '追蹤作者',
+  'authorX.description': '在 X (@tianma_if) 獲取更新動態與交流',
+  'authorX.openFailed': '無法開啟作者主頁：{error}',
+
   // McpSettings
   'settings.mcp.startFailed': '無法啟動 MCP 服務：{error}',
   'settings.mcp.stopFailed': '無法停用 MCP 服務：{error}',

@@ -1009,6 +1009,11 @@ export const en = {
   'feedback.privacyNotice': 'GitHub Issues are public. Do not include passwords, tokens, sync URLs, AI keys, or private library content.',
   'feedback.openFailed': 'Unable to open feedback page: {error}',
 
+  // AuthorX
+  'authorX.title': 'Follow the creator',
+  'authorX.description': 'Follow @tianma_if on X for updates and discussion',
+  'authorX.openFailed': 'Unable to open X profile: {error}',
+
   // McpSettings
   'settings.mcp.startFailed': 'Unable to start MCP service: {error}',
   'settings.mcp.stopFailed': 'Unable to stop MCP service: {error}',
