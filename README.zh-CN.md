@@ -25,7 +25,7 @@
     <a href="#community">💬 社区与反馈</a>
   </p>
   <p>
-    <img src="assets/readme/leeef-reader-hero-zh-CN.webp" alt="Leeef Reader 的经典名著书架、书摘管理与手机端《瓦尔登湖》书摘预览" width="900" />
+    <img src="assets/readme/leeef-reader-hero-zh-CN.webp" alt="Leeef Reader 手机端阅读页与桌面端书架实机预览" width="900" />
   </p>
 </div>
 

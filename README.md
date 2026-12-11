@@ -25,7 +25,7 @@
     <a href="#community">💬 Community</a>
   </p>
   <p>
-    <img src="assets/readme/leeef-reader-hero-en.webp" alt="Leeef Reader bookshelf of classics, excerpt hub, and mobile reading preview of Walden" width="900" />
+    <img src="assets/readme/leeef-reader-hero-en.webp" alt="Leeef Reader mobile reading and desktop bookshelf preview" width="900" />
   </p>
 </div>
 
