@@ -148,6 +148,10 @@ assets/brand                Logo and brand marks
 
 - [EdgeEver](https://github.com/tianma-if/edgeever) — Open-source AI-native note-taking app & personal knowledge base (100% free on Cloudflare or Docker), natively supported for Leeef Reader book-and-chapter excerpt and reading-stats sync.
 
+## Friendly Links
+
+- [LINUX DO](https://linux.do/) — A community for sharing technology and open-source projects.
+
 <a id="sponsor"></a>
 ## Sponsor & Support
 

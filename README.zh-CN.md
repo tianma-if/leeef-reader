@@ -156,6 +156,10 @@ assets/brand                Logo 与品牌标识
 
 - [EdgeEver](https://github.com/tianma-if/edgeever) —— 开源 AI 原生笔记应用与个人知识库（Cloudflare 100% 免费托管或 Docker 自托管），Leeef Reader 原生支持将书摘（按书按章）与阅读统计自动同步至 EdgeEver。
 
+## 友情链接
+
+- [LINUX DO](https://linux.do/) —— 技术交流与开源项目分享社区。
+
 <a id="sponsor"></a>
 ## 赞助与支持
 
