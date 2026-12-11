@@ -282,11 +282,6 @@ export const zhCN = {
   'drawer.openLastBookOnLaunch': '启动时打开上次阅读的书籍',
   'drawer.fullscreen': '全屏显示',
   'drawer.alwaysOnTop': '窗口置顶',
-  'drawer.readingPreferences': '阅读偏好设置',
-  'drawer.advancedSettings': '高级设置',
-  'drawer.multiDeviceSync': '多端同步',
-  'drawer.dataAndBackup': '数据与备份',
-  'drawer.aiAndIntegrations': 'AI 与集成',
   'drawer.aboutApp': '关于 Leeef Reader',
 
   // Library helpers & sync banner

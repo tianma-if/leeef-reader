@@ -284,11 +284,6 @@ export const es = {
   'drawer.openLastBookOnLaunch': 'Abrir el último libro al iniciar',
   'drawer.fullscreen': 'Pantalla completa',
   'drawer.alwaysOnTop': 'Mantener ventana encima',
-  'drawer.readingPreferences': 'Preferencias de lectura',
-  'drawer.advancedSettings': 'Ajustes avanzados',
-  'drawer.multiDeviceSync': 'Sincronización multidispositivo',
-  'drawer.dataAndBackup': 'Datos y copia de seguridad',
-  'drawer.aiAndIntegrations': 'IA e integraciones',
   'drawer.aboutApp': 'Acerca de Leeef Reader',
 
   // Library helpers & sync banner

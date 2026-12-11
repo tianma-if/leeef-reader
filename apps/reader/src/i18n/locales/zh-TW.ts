@@ -284,11 +284,6 @@ export const zhTW = {
   'drawer.openLastBookOnLaunch': '啟動時開啟上次閱讀的書籍',
   'drawer.fullscreen': '全螢幕顯示',
   'drawer.alwaysOnTop': '視窗置頂',
-  'drawer.readingPreferences': '閱讀偏好設定',
-  'drawer.advancedSettings': '進階設定',
-  'drawer.multiDeviceSync': '多裝置同步',
-  'drawer.dataAndBackup': '資料與備份',
-  'drawer.aiAndIntegrations': 'AI 與整合',
   'drawer.aboutApp': '關於 Leeef Reader',
 
   // Library helpers & sync banner

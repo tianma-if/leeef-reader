@@ -2,12 +2,10 @@ import { useEffect, useState } from 'react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
   BarChart3,
-  Check,
   ChevronRight,
   Cloud,
   CloudOff,
   ExternalLink,
-  HardDrive,
   Info,
   Languages,
   Maximize2,
@@ -17,7 +15,6 @@ import {
   Pin,
   RefreshCw,
   Settings as SettingsIcon,
-  SlidersHorizontal,
   Sparkles,
   StickyNote,
   Sun,
@@ -71,9 +68,7 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
   const { locale, preference, setPreference, t } = useI18n()
   const { theme = 'system', systemTheme, setTheme } = useTheme()
   const [open, setOpen] = useState(false)
-  const [expandedSection, setExpandedSection] = useState<
-    'theme' | 'language' | 'advanced' | null
-  >(null)
+  const [expandedSection, setExpandedSection] = useState<'theme' | 'language' | null>(null)
   const [syncStatus, setSyncStatus] = useState<SettingsSyncStatus | null>(() =>
     readCachedSyncStatus(),
   )
@@ -443,95 +438,19 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
               ) : null}
             </>
           )}
-
-          <DropdownMenuItem
-            className="gap-2.5 px-2.5 py-1.5"
-            onSelect={() => onNavigate?.('settings', 'reading')}
-          >
-            <SettingsIcon className="size-4 text-muted-foreground" />
-            <span>{t('drawer.readingPreferences')}</span>
-          </DropdownMenuItem>
         </DropdownMenuGroup>
 
         <DropdownMenuSeparator />
 
         <DropdownMenuGroup>
-          {desktop ? (
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger className="gap-2.5 px-2.5 py-1.5">
-                <SlidersHorizontal className="size-4 text-muted-foreground" />
-                <span>{t('drawer.advancedSettings')}</span>
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="w-44 p-1">
-                <DropdownMenuItem
-                  className="gap-2 py-1.5"
-                  onSelect={() => onNavigate?.('settings', 'sync')}
-                >
-                  <Cloud className="size-3.5 text-muted-foreground" />
-                  {t('drawer.multiDeviceSync')}
-                  {syncConnected ? <Check className="ml-auto size-3.5 text-primary" /> : null}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="gap-2 py-1.5"
-                  onSelect={() => onNavigate?.('settings', 'backup')}
-                >
-                  <HardDrive className="size-3.5 text-muted-foreground" />
-                  {t('drawer.dataAndBackup')}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="gap-2 py-1.5"
-                  onSelect={() => onNavigate?.('settings', 'integrations')}
-                >
-                  <Sparkles className="size-3.5 text-muted-foreground" />
-                  {t('drawer.aiAndIntegrations')}
-                </DropdownMenuItem>
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-          ) : (
-            <>
-              <DropdownMenuItem
-                className="gap-2.5 px-2.5 py-1.5"
-                onSelect={(event) => {
-                  event.preventDefault()
-                  setExpandedSection((prev) => (prev === 'advanced' ? null : 'advanced'))
-                }}
-              >
-                <SlidersHorizontal className="size-4 text-muted-foreground" />
-                <span>{t('drawer.advancedSettings')}</span>
-                <ChevronRight
-                  className={`ml-auto size-4 text-muted-foreground transition-transform duration-150 ${
-                    expandedSection === 'advanced' ? 'rotate-90' : ''
-                  }`}
-                />
-              </DropdownMenuItem>
-              {expandedSection === 'advanced' ? (
-                <div className="my-0.5 ml-3.5 border-l border-border/70 pl-1.5">
-                  <DropdownMenuItem
-                    className="gap-2 py-1.5"
-                    onSelect={() => onNavigate?.('settings', 'sync')}
-                  >
-                    <Cloud className="size-3.5 text-muted-foreground" />
-                    {t('drawer.multiDeviceSync')}
-                    {syncConnected ? <Check className="ml-auto size-3.5 text-primary" /> : null}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="gap-2 py-1.5"
-                    onSelect={() => onNavigate?.('settings', 'backup')}
-                  >
-                    <HardDrive className="size-3.5 text-muted-foreground" />
-                    {t('drawer.dataAndBackup')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="gap-2 py-1.5"
-                    onSelect={() => onNavigate?.('settings', 'integrations')}
-                  >
-                    <Sparkles className="size-3.5 text-muted-foreground" />
-                    {t('drawer.aiAndIntegrations')}
-                  </DropdownMenuItem>
-                </div>
-              ) : null}
-            </>
-          )}
+          <DropdownMenuItem
+            className="gap-2.5 px-2.5 py-1.5"
+            onSelect={() => onNavigate?.('settings')}
+          >
+            <SettingsIcon className="size-4 text-muted-foreground" />
+            <span className="flex-1">{t('settings.header.title')}</span>
+            <ChevronRight className="size-3.5 text-muted-foreground" />
+          </DropdownMenuItem>
         </DropdownMenuGroup>
 
         <DropdownMenuSeparator />

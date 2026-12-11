@@ -284,11 +284,6 @@ export const ptBR = {
   'drawer.openLastBookOnLaunch': 'Abrir o último livro lido ao iniciar',
   'drawer.fullscreen': 'Tela cheia',
   'drawer.alwaysOnTop': 'Manter janela no topo',
-  'drawer.readingPreferences': 'Preferências de leitura',
-  'drawer.advancedSettings': 'Configurações avançadas',
-  'drawer.multiDeviceSync': 'Sincronização entre dispositivos',
-  'drawer.dataAndBackup': 'Dados e backup',
-  'drawer.aiAndIntegrations': 'IA e integrações',
   'drawer.aboutApp': 'Sobre o Leeef Reader',
 
   // Library helpers & sync banner

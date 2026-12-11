@@ -284,11 +284,6 @@ export const ja = {
   'drawer.openLastBookOnLaunch': '起動時に前回読んでいた本を開く',
   'drawer.fullscreen': 'フルスクリーン表示',
   'drawer.alwaysOnTop': '常に最前面に表示',
-  'drawer.readingPreferences': '読書環境設定',
-  'drawer.advancedSettings': '詳細設定',
-  'drawer.multiDeviceSync': 'マルチデバイス同期',
-  'drawer.dataAndBackup': 'データとバックアップ',
-  'drawer.aiAndIntegrations': 'AI と連携',
   'drawer.aboutApp': 'Leeef Reader について',
 
   // Library helpers & sync banner
