@@ -95,6 +95,21 @@
 3. **Read seamlessly across devices**:
    - Your encrypted library, reading progress, and AI assistant work immediately on mobile with zero manual key entry—and any future credential or preference updates on desktop are automatically pulled by your phone via your private cloud.
 
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/example/setting/sync-multi-device.png" alt="Leeef Reader Multi-Device Sync settings showing S3-compatible or WebDAV storage and paired devices" width="420" />
+      <br />
+      <sub>Settings → Multi-Device Sync: private-cloud storage &amp; paired devices</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/example/setting/mcp.png" alt="Leeef Reader AI &amp; Integrations settings showing Local MCP Server one-click JSON config, custom AI model, and EdgeEver sync" width="420" />
+      <br />
+      <sub>Settings → AI &amp; Integrations: Local MCP Server, AI model &amp; EdgeEver sync</sub>
+    </td>
+  </tr>
+</table>
+
 ---
 
 <a id="developer-guide"></a>

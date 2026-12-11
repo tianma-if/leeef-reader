@@ -93,6 +93,21 @@
 3. **跨端自动接续阅读**：
    - 配对完成后手机零输入即享同步书库与 AI 助手；此后电脑端修改任何模型、密钥或偏好，手机端都会在启动、切回前台或联网时从你的私有云自动拉取生效。
 
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/example/setting/sync-multi-device.png" alt="Leeef Reader 多端同步设置页：配置 S3 兼容存储或 WebDAV 并管理已配对设备" width="420" />
+      <br />
+      <sub>设置 → 多端同步：私有云存储与已配对设备</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/example/setting/mcp.png" alt="Leeef Reader AI 与集成设置页：本机 MCP 服务一键复制连接配置、自定义 AI 模型与 EdgeEver 笔记同步" width="420" />
+      <br />
+      <sub>设置 → AI 与集成：本机 MCP 服务、AI 模型与 EdgeEver 同步</sub>
+    </td>
+  </tr>
+</table>
+
 ---
 
 <a id="developer-guide"></a>
