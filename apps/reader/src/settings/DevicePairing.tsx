@@ -106,6 +106,10 @@ export function DevicePairing({
   const [filename, setFilename] = useState('')
   const fileInput = useRef<HTMLInputElement>(null)
   const startingHost = useRef(false)
+  const onStatusRef = useRef(onStatus)
+  onStatusRef.current = onStatus
+  const tRef = useRef(t)
+  tRef.current = t
 
   useEffect(() => () => { startingHost.current = false }, [])
 
@@ -147,10 +151,13 @@ export function DevicePairing({
         if (!current.active) {
           setOffer(null)
           if (current.completed) {
-            toast.success(t('settings.pairing.pairedToast'))
-            void api.settingsSyncStatus().then(onStatus).catch(() => undefined)
+            toast.success(tRef.current('settings.pairing.pairedToast'))
+            void api
+              .settingsSyncStatus()
+              .then((latest) => onStatusRef.current(latest))
+              .catch(() => undefined)
           } else {
-            setError(t('settings.pairing.inviteEnded'))
+            setError(tRef.current('settings.pairing.inviteEnded'))
           }
           return
         }
@@ -165,7 +172,7 @@ export function DevicePairing({
       window.clearTimeout(timer)
       void api.pairingStop(sessionId).catch(() => undefined)
     }
-  }, [open, sessionId, onStatus])
+  }, [open, sessionId])
 
   const finishJoin = (latest: SettingsSyncStatus, imported: boolean) => {
     onStatus(latest)
@@ -226,7 +233,10 @@ export function DevicePairing({
         return
       }
       setOffer(invite)
-      void api.settingsSyncStatus().then(onStatus).catch(() => undefined)
+      void api
+        .settingsSyncStatus()
+        .then((latest) => onStatusRef.current(latest))
+        .catch(() => undefined)
     } catch (cause) {
       if (startingHost.current) setError(String(cause))
     } finally {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import {
   ALargeSmall,
@@ -252,10 +252,10 @@ export function SettingsScreen({
   const persistedRef = useRef<Settings>(initialFullSettings ?? {})
   const settingsLoadedRef = useRef(initialFullSettings !== null)
 
-  const setSyncStatus = (status: SettingsSyncStatus) => {
+  const setSyncStatus = useCallback((status: SettingsSyncStatus) => {
     writeCachedSyncStatus(status)
     setSyncStatusState(status)
-  }
+  }, [])
 
   useEffect(() => {
     if (initialSection) {
