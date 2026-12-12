@@ -70,9 +70,10 @@
 <a id="ai"></a>
 ## 3. Native MCP & AI
 
-- **Built-in local MCP server**: Enabled automatically on desktop (can be disabled anytime)—copy the connection config in one click to connect Claude Code, Codex, Antigravity, or any MCP-compatible AI agent to query book metadata, full text, excerpts, and reading stats on demand, or delegate bulk imports, bookshelf organization, and metadata cleanup (mutations require confirmation).
+- **Built-in local MCP server**: Enabled automatically on desktop (can be disabled anytime)—copy the connection config in one click to connect Claude Code, Codex, Antigravity, or any MCP-compatible AI agent to query book metadata, full text, excerpts, and reading stats on demand, configure and test multi-device S3/WebDAV sync, or delegate bulk imports, bookshelf organization, and metadata cleanup (mutations require confirmation).
 - **Bring-your-own AI model**: Configure any OpenAI-compatible API (OpenAI, DeepSeek, OpenRouter, etc.) once on desktop—auto-synced to mobile—for cross-book Q&A and in-reader passage explanation, translation, and chapter summarization.
 - **Example MCP prompts**:
+  - *"Configure multi-device sync using my Cloudflare R2 bucket, test read/write connectivity, and enable full library sync."*
   - *"Import the ebooks in `~/Downloads/ebooks`, organize them into bookshelves by topic, and fill in missing descriptions."*
   - *"Where did I leave off in Walden? Give me a spoiler-free recap up to my current reading position."*
   - *"Search all my excerpts for passages about 'living deliberately' and include deep links back to the original pages."*
@@ -108,8 +109,8 @@
 ## Quick Setup (2-Minute Cross-Device Workflow)
 
 1. **Configure once on desktop** (macOS / Windows):
-   - **Connect your AI Agent (MCP)**: Open `Settings → AI & Integrations → Local MCP Server` and click **Copy Connection Config** to paste into Claude Code, Codex, or Antigravity (your agent can also help provision Cloudflare R2 / S3 or WebDAV if needed).
-   - **Enable private-cloud sync**: Open `Settings → Multi-Device Sync`, enter your S3-compatible or WebDAV credentials, and set `Sync Scope` to **Settings & Library**.
+   - **Connect your AI Agent (MCP)**: Open `Settings → AI & Integrations → Local MCP Server` and click **Copy Connection Config** to paste into Claude Code, Codex, or Antigravity (your agent can also help provision Cloudflare R2 / S3 or WebDAV and write/test the sync config directly via MCP).
+   - **Enable private-cloud sync**: Open `Settings → Multi-Device Sync` (or delegate it to your connected AI agent via MCP), enter your S3-compatible or WebDAV credentials, and set `Sync Scope` to **Settings & Library**.
    - **Optional AI & EdgeEver**: Under `Settings → AI & Integrations`, add any OpenAI-compatible API key and optionally enable `EdgeEver Note Sync`.
 2. **Pair your phone with desktop**:
    - On the same Wi-Fi, open `Settings → Multi-Device Sync` on both devices and tap **Pair New Device**. Select your computer or scan its QR code and confirm the verification code (or transfer via an encrypted offline recovery package if LAN discovery is restricted).

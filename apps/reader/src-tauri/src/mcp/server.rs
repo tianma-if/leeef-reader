@@ -27,6 +27,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::db::{self, AppState};
+use crate::trusted_sync::{self, SyncRuntime};
 
 use super::content::extract_book_text;
 use super::import::{BookImport, ImportBookInput};
@@ -34,6 +35,10 @@ use super::reading::{
     self, ExcerptSearchInput, ExcerptSearchOutput, ExcerptSummary, ReadingActivityInput,
     ReadingActivityOutput, ReadingProgressOutput, ReadingRecapOutput, ReadingSessionsInput,
     ReadingSessionsOutput, ReadingStatsInput, ReadingStatsOutput,
+};
+use super::sync::{
+    self, SyncStatusOutput, TestSyncConnectionInput, TestSyncConnectionOutput, TriggerSyncOutput,
+    UpdateSyncConfigInput,
 };
 
 const PLAN_TTL: Duration = Duration::from_secs(300);
@@ -53,6 +58,7 @@ struct WritePlan {
 pub struct LeeefMcp {
     state: AppState,
     app: Option<AppHandle>,
+    sync_runtime: SyncRuntime,
     plans: Arc<Mutex<HashMap<String, WritePlan>>>,
     #[allow(dead_code)]
     tool_router: ToolRouter<Self>,
@@ -340,10 +346,11 @@ fn matches_query(haystack: &str, query: &str) -> bool {
 }
 
 impl LeeefMcp {
-    pub fn new(state: AppState, app: Option<AppHandle>) -> Self {
+    pub fn new(state: AppState, app: Option<AppHandle>, sync_runtime: SyncRuntime) -> Self {
         Self {
             state,
             app,
+            sync_runtime,
             plans: Arc::new(Mutex::new(HashMap::new())),
             tool_router: Self::tool_router(),
         }
@@ -594,6 +601,20 @@ impl LeeefMcp {
                 )
                 .map_err(err)?;
                 Ok((input.book_id, Uuid::new_v4().to_string()))
+            }
+            "update_sync_config" => {
+                let input: UpdateSyncConfigInput =
+                    serde_json::from_value(payload.clone()).map_err(|e| err(e.to_string()))?;
+                let current = trusted_sync::load_settings_object(&self.state).map_err(err)?;
+                let next = sync::merge_sync_settings(&current, &input).map_err(err)?;
+                trusted_sync::save_settings(&self.state, serde_json::Value::Object(next))
+                    .map_err(err)?;
+                self.sync_runtime.trigger();
+                if let Some(app) = &self.app {
+                    let _ = app.emit("settings-synced", ());
+                    let _ = app.emit("settings-sync-status", self.sync_runtime.status(&self.state));
+                }
+                Ok(("sync-config".into(), Uuid::new_v4().to_string()))
             }
             other => Err(err(format!("unsupported write action {other}"))),
         }
@@ -1127,6 +1148,94 @@ impl LeeefMcp {
     }
 
     #[tool(
+        description = "Read multi-device sync status, paired devices, and redacted sync storage configuration (credentials are never returned)."
+    )]
+    fn get_sync_status(&self) -> Result<Json<SyncStatusOutput>, McpError> {
+        sync::status_output(&self.state, &self.sync_runtime)
+            .map(Json)
+            .map_err(err)
+    }
+
+    #[tool(
+        description = "Test read/write connectivity to an S3-compatible (e.g. Cloudflare R2, AWS S3, MinIO) or WebDAV sync backend without saving settings. Omit all arguments to test the currently saved backend."
+    )]
+    async fn test_sync_connection(
+        &self,
+        Parameters(input): Parameters<TestSyncConnectionInput>,
+    ) -> Result<Json<TestSyncConnectionOutput>, McpError> {
+        let settings = sync::resolve_test_settings(&self.state, &input).map_err(err)?;
+        let result = trusted_sync::test_backend_connection(&settings)
+            .await
+            .map_err(err)?;
+        Ok(Json(result.into()))
+    }
+
+    #[tool(
+        description = "Plan updating multi-device sync configuration (S3-compatible storage or WebDAV backend, library sync scope, auto-sync). Preserves unrelated settings and redacts credentials from summaries and audit logs. Returns a plan that requires confirm_write and apply_write."
+    )]
+    fn update_sync_config(
+        &self,
+        Parameters(input): Parameters<UpdateSyncConfigInput>,
+    ) -> Result<Json<PlanWriteOutput>, McpError> {
+        let current = trusted_sync::load_settings_object(&self.state).map_err(err)?;
+        let next = sync::merge_sync_settings(&current, &input).map_err(err)?;
+        let summary = sync::plan_summary(&current, &next, &input);
+        self.queue_plan(
+            "update_sync_config",
+            serde_json::to_value(&input).map_err(|e| err(e.to_string()))?,
+            summary,
+        )
+    }
+
+    #[tool(
+        description = "Run an immediate multi-device sync round using the configured cloud backend and return the updated sync status."
+    )]
+    async fn trigger_sync(&self) -> Result<Json<TriggerSyncOutput>, McpError> {
+        let current = self.sync_runtime.status(&self.state);
+        if !current.configured {
+            return Err(err(
+                "sync backend is not configured; call update_sync_config first",
+            ));
+        }
+        if !current.paired {
+            let status = sync::status_output(&self.state, &self.sync_runtime).map_err(err)?;
+            return Ok(Json(TriggerSyncOutput {
+                ok: false,
+                triggered: false,
+                message: "Cloud sync backend is configured, but no E2EE sync space exists yet. Open Settings -> Sync in Leeef Reader to pair another device or export a recovery package first."
+                    .into(),
+                status,
+            }));
+        }
+        match trusted_sync::sync_now_optional_app(
+            self.app.as_ref(),
+            &self.state,
+            &self.sync_runtime,
+        )
+        .await
+        {
+            Ok(_) => {
+                let status = sync::status_output(&self.state, &self.sync_runtime).map_err(err)?;
+                Ok(Json(TriggerSyncOutput {
+                    ok: true,
+                    triggered: true,
+                    message: "Sync completed.".into(),
+                    status,
+                }))
+            }
+            Err(error) => {
+                let status = sync::status_output(&self.state, &self.sync_runtime).map_err(err)?;
+                Ok(Json(TriggerSyncOutput {
+                    ok: false,
+                    triggered: true,
+                    message: error,
+                    status,
+                }))
+            }
+        }
+    }
+
+    #[tool(
         description = "Confirm a previously reviewed write plan and receive a one-time apply token."
     )]
     fn confirm_write(
@@ -1209,11 +1318,16 @@ impl LeeefMcp {
                     }
                 }),
         };
+        let audit_payload = if action == "update_sync_config" {
+            sync::redact_audit_payload(&payload)
+        } else {
+            payload.clone()
+        };
         let audit = outcome.as_ref().ok().map(|outcome| {
             db::audit(
                 &self.state,
                 &action,
-                &json!({"planId": input.plan_id, "entityId": outcome.entity_id, "payload": payload}),
+                &json!({"planId": input.plan_id, "entityId": outcome.entity_id, "payload": audit_payload}),
                 "applied",
             )
             .map_err(err)
@@ -1263,7 +1377,7 @@ impl ServerHandler for LeeefMcp {
         .with_server_info(Implementation::new("leeef", env!("CARGO_PKG_VERSION")))
         .with_protocol_version(ProtocolVersion::V_2024_11_05)
         .with_instructions(
-            "Leeef library MCP. Read tools query the same SQLite database as the reader. Cite the book, chapter when known, and openUrl when quoting highlights. Use get_reading_recap for the latest saved position, get_reading_stats for overall reading statistics, streaks, habits, and daily trends, get_reading_activity for date-scoped reviews with excerpts, and list_reading_sessions for raw session history. Write tools return a plan that must be confirmed and applied.",
+            "Leeef library MCP. Read tools query the same SQLite database as the reader. Cite the book, chapter when known, and openUrl when quoting highlights. Use get_reading_recap for the latest saved position, get_reading_stats for overall reading statistics, streaks, habits, and daily trends, get_reading_activity for date-scoped reviews with excerpts, and list_reading_sessions for raw session history. Use get_sync_status, test_sync_connection, update_sync_config, and trigger_sync to inspect, test, configure, and run multi-device S3/WebDAV sync (credentials are write-only and never returned). Write tools return a plan that must be confirmed and applied.",
         )
     }
 
@@ -1276,6 +1390,7 @@ impl ServerHandler for LeeefMcp {
             resources: vec![
                 Resource::new("leeef://library", "Leeef library"),
                 Resource::new("leeef://stats", "Leeef reading statistics"),
+                Resource::new("leeef://sync", "Leeef sync configuration and status"),
             ],
             ..Default::default()
         })
@@ -1324,6 +1439,10 @@ impl ServerHandler for LeeefMcp {
             ["stats"] => {
                 let output = reading::stats(&self.state, ReadingStatsInput::default())
                     .map_err(err)?;
+                Self::json_resource(&uri, output)
+            }
+            ["sync"] => {
+                let output = sync::status_output(&self.state, &self.sync_runtime).map_err(err)?;
                 Self::json_resource(&uri, output)
             }
             ["books", book_id] => {
@@ -1410,8 +1529,9 @@ pub fn serve(
     token: String,
     cancel: CancellationToken,
     app: Option<AppHandle>,
+    sync_runtime: SyncRuntime,
 ) {
-    let mcp = LeeefMcp::new(state, app);
+    let mcp = LeeefMcp::new(state, app, sync_runtime);
     let service = StreamableHttpService::new(
         move || Ok(mcp.clone()),
         LocalSessionManager::default().into(),

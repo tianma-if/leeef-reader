@@ -205,16 +205,29 @@ pub struct SyncStatus {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PairedDevice {
-    id: String,
-    name: Option<String>,
+    pub id: String,
+    pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    platform: Option<String>,
+    pub platform: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    os_version: Option<String>,
+    pub os_version: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    model: Option<String>,
+    pub model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    last_seen_at: Option<u64>,
+    pub last_seen_at: Option<u64>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncConnectionTestResult {
+    pub ok: bool,
+    pub backend: String,
+    pub endpoint: String,
+    pub can_write: bool,
+    pub can_read: bool,
+    pub cleaned_up: bool,
+    pub latency_ms: u64,
+    pub message: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -316,7 +329,7 @@ pub fn start_background(app: AppHandle, state: AppState, runtime: SyncRuntime) {
         tokio::time::sleep(Duration::from_secs(2)).await;
         loop {
             if auto_sync_enabled(&state) {
-                run_and_publish(&app, &state, &runtime).await;
+                run_and_publish(Some(&app), &state, &runtime).await;
             }
             tokio::select! {
                 _ = runtime.notify.notified() => {
@@ -333,6 +346,14 @@ pub async fn sync_now(
     state: &AppState,
     runtime: &SyncRuntime,
 ) -> Result<SyncStatus, String> {
+    sync_now_optional_app(Some(app), state, runtime).await
+}
+
+pub async fn sync_now_optional_app(
+    app: Option<&AppHandle>,
+    state: &AppState,
+    runtime: &SyncRuntime,
+) -> Result<SyncStatus, String> {
     run_and_publish(app, state, runtime).await;
     let status = runtime.status(state);
     if let Some(error) = &status.last_error {
@@ -340,6 +361,122 @@ pub async fn sync_now(
     } else {
         Ok(status)
     }
+}
+
+pub fn load_settings_object(state: &AppState) -> Result<Map<String, Value>, String> {
+    settings_object(state)
+}
+
+pub fn validate_backend_settings(settings: &Map<String, Value>) -> Result<(), String> {
+    configured_backend_from(settings).map(|_| ())
+}
+
+pub async fn test_backend_connection(
+    settings: &Map<String, Value>,
+) -> Result<SyncConnectionTestResult, String> {
+    const CONNECTION_CHECK_PATH: &str = "trusted/.leeef-connection-check";
+    const CONNECTION_CHECK_TIMEOUT: Duration = Duration::from_secs(30);
+
+    let backend = configured_backend_from(settings)?;
+    let (backend_name, endpoint) = match &backend {
+        RemoteBackend::WebDav { endpoint, .. } => ("webdav".to_string(), sanitize_endpoint_url(endpoint)),
+        RemoteBackend::S3 { endpoint, .. } => ("s3".to_string(), sanitize_endpoint_url(endpoint)),
+    };
+    let probe = format!("leeef-connection-check:{}", uuid::Uuid::new_v4()).into_bytes();
+    let started = Instant::now();
+
+    let work = async {
+        if let Err(error) = backend.write(CONNECTION_CHECK_PATH, probe.clone()).await {
+            return SyncConnectionTestResult {
+                ok: false,
+                backend: backend_name.clone(),
+                endpoint: endpoint.clone(),
+                can_write: false,
+                can_read: false,
+                cleaned_up: false,
+                latency_ms: started.elapsed().as_millis() as u64,
+                message: error,
+            };
+        }
+
+        match backend.read(CONNECTION_CHECK_PATH).await {
+            Ok(Some(bytes)) if bytes == probe => {}
+            Ok(Some(_)) => {
+                let cleaned_up = backend.delete(CONNECTION_CHECK_PATH).await.is_ok();
+                return SyncConnectionTestResult {
+                    ok: false,
+                    backend: backend_name.clone(),
+                    endpoint: endpoint.clone(),
+                    can_write: true,
+                    can_read: false,
+                    cleaned_up,
+                    latency_ms: started.elapsed().as_millis() as u64,
+                    message: "同步后端读取回校验内容不一致".into(),
+                };
+            }
+            Ok(None) => {
+                return SyncConnectionTestResult {
+                    ok: false,
+                    backend: backend_name.clone(),
+                    endpoint: endpoint.clone(),
+                    can_write: true,
+                    can_read: false,
+                    cleaned_up: false,
+                    latency_ms: started.elapsed().as_millis() as u64,
+                    message: "同步后端写入后无法读取测试对象".into(),
+                };
+            }
+            Err(error) => {
+                let cleaned_up = backend.delete(CONNECTION_CHECK_PATH).await.is_ok();
+                return SyncConnectionTestResult {
+                    ok: false,
+                    backend: backend_name.clone(),
+                    endpoint: endpoint.clone(),
+                    can_write: true,
+                    can_read: false,
+                    cleaned_up,
+                    latency_ms: started.elapsed().as_millis() as u64,
+                    message: error,
+                };
+            }
+        }
+
+        let cleaned_up = backend.delete(CONNECTION_CHECK_PATH).await.is_ok();
+        let message = if cleaned_up {
+            "Connected and verified read/write access.".into()
+        } else {
+            "Connected and verified read/write access (probe cleanup skipped; delete permission not granted).".into()
+        };
+        SyncConnectionTestResult {
+            ok: true,
+            backend: backend_name.clone(),
+            endpoint: endpoint.clone(),
+            can_write: true,
+            can_read: true,
+            cleaned_up,
+            latency_ms: started.elapsed().as_millis() as u64,
+            message,
+        }
+    };
+
+    match tokio::time::timeout(CONNECTION_CHECK_TIMEOUT, work).await {
+        Ok(result) => Ok(result),
+        Err(_) => Ok(SyncConnectionTestResult {
+            ok: false,
+            backend: backend_name,
+            endpoint,
+            can_write: false,
+            can_read: false,
+            cleaned_up: false,
+            latency_ms: started.elapsed().as_millis() as u64,
+            message: "连接测试超时（超过 30 秒）".into(),
+        }),
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn ensure_space_for_test(state: &AppState) -> Result<(), String> {
+    ensure_space(state).map(|_| ())
 }
 
 pub async fn download_book(
@@ -420,7 +557,7 @@ async fn download_book_file(state: &AppState, book_id: &str) -> Result<(db::Book
     Ok((updated, changed > 0))
 }
 
-async fn run_and_publish(app: &AppHandle, state: &AppState, runtime: &SyncRuntime) {
+async fn run_and_publish(app: Option<&AppHandle>, state: &AppState, runtime: &SyncRuntime) {
     {
         if let Ok(mut status) = runtime.status.lock() {
             if status.running {
@@ -447,22 +584,28 @@ async fn run_and_publish(app: &AppHandle, state: &AppState, runtime: &SyncRuntim
         }
     }
 
-    let _ = app.emit("settings-sync-status", runtime.status(state));
+    if let Some(app) = app {
+        let _ = app.emit("settings-sync-status", runtime.status(state));
+    }
     let report = |progress: SyncProgress| {
         if let Ok(mut status) = runtime.status.lock() {
             status.progress = progress;
         }
-        let _ = app.emit("settings-sync-status", runtime.status(state));
+        if let Some(app) = app {
+            let _ = app.emit("settings-sync-status", runtime.status(state));
+        }
     };
     let configuration = synchronize(state).await;
     let configuration_changed = configuration.as_ref().is_ok_and(|count| *count > 0);
     let on_library = |notice: LibrarySyncNotice| {
-        let _ = app.emit("library-synced", ());
-        if notice.marks_changed {
-            let _ = app.emit("library-marks-synced", ());
-        }
-        if !notice.updated_progress.is_empty() {
-            let _ = app.emit("reading-progress-synced", &notice.updated_progress);
+        if let Some(app) = app {
+            let _ = app.emit("library-synced", ());
+            if notice.marks_changed {
+                let _ = app.emit("library-marks-synced", ());
+            }
+            if !notice.updated_progress.is_empty() {
+                let _ = app.emit("reading-progress-synced", &notice.updated_progress);
+            }
         }
     };
     let library = if configuration.is_ok() {
@@ -499,13 +642,17 @@ async fn run_and_publish(app: &AppHandle, state: &AppState, runtime: &SyncRuntim
         if let Ok(saved) = serde_json::to_string(&*status) {
             let _ = db::kv_set(state, "sync_last_outcome", &saved);
         }
-        let _ = app.emit("settings-sync-status", status.clone());
+        if let Some(app) = app {
+            let _ = app.emit("settings-sync-status", status.clone());
+        }
     }
-    if configuration_changed {
-        let _ = app.emit("settings-synced", ());
-    }
-    if library_changed {
-        let _ = app.emit("library-synced", ());
+    if let Some(app) = app {
+        if configuration_changed {
+            let _ = app.emit("settings-synced", ());
+        }
+        if library_changed {
+            let _ = app.emit("library-synced", ());
+        }
     }
 }
 
@@ -1871,6 +2018,33 @@ impl RemoteBackend {
         }
     }
 
+    async fn delete(&self, path: &str) -> Result<(), String> {
+        match self {
+            Self::WebDav {
+                client,
+                endpoint,
+                username,
+                password,
+            } => {
+                let url = join_url(endpoint, path)?;
+                let mut request = client.delete(url);
+                if let Some(username) = username {
+                    request = request.basic_auth(username, password.as_deref());
+                }
+                let response = send_webdav_request(request).await?;
+                if response.status().is_success() || response.status() == StatusCode::NOT_FOUND {
+                    Ok(())
+                } else {
+                    Err(format!("WebDAV 删除失败：{}", response.status()))
+                }
+            }
+            Self::S3 { .. } => {
+                let _ = self.s3_request(Method::DELETE, path, Vec::new()).await?;
+                Ok(())
+            }
+        }
+    }
+
     async fn s3_request(
         &self,
         method: Method,
@@ -1907,11 +2081,18 @@ impl RemoteBackend {
             .send()
             .await
             .map_err(request_error)?;
-        if method == Method::GET && response.status() == StatusCode::NOT_FOUND {
+        if (method == Method::GET || method == Method::DELETE)
+            && response.status() == StatusCode::NOT_FOUND
+        {
             return Ok(None);
         }
         if !response.status().is_success() {
-            return Err(format!("S3 请求失败：{}", response.status()));
+            let status = response.status();
+            let body_text = response.text().await.unwrap_or_default();
+            return match extract_s3_error_code(&body_text) {
+                Some(code) => Err(format!("S3 请求失败：{status} ({code})")),
+                None => Err(format!("S3 请求失败：{status}")),
+            };
         }
         if method == Method::GET {
             Ok(Some(
@@ -1921,6 +2102,23 @@ impl RemoteBackend {
             Ok(Some(Vec::new()))
         }
     }
+}
+
+fn extract_s3_error_code(xml: &str) -> Option<String> {
+    let start = xml.find("<Code>")? + "<Code>".len();
+    let end = xml[start..].find("</Code>")?;
+    let code = xml[start..start + end].trim();
+    if code.is_empty() || code.len() > 64 {
+        return None;
+    }
+    Some(code.to_string())
+}
+
+fn sanitize_endpoint_url(url: &Url) -> String {
+    let mut sanitized = url.clone();
+    let _ = sanitized.set_username("");
+    let _ = sanitized.set_password(None);
+    sanitized.to_string()
 }
 
 async fn within_transfer_deadline<T>(
@@ -1954,6 +2152,9 @@ fn configured_backend_from(settings: &Map<String, Value>) -> Result<RemoteBacken
         .filter(|value| !value.trim().is_empty())
         .ok_or_else(|| "请先在桌面端配置同步地址".to_string())?;
     let endpoint = Url::parse(&endpoint).map_err(|e| format!("同步地址无效：{e}"))?;
+    if !matches!(endpoint.scheme(), "http" | "https") || !endpoint.has_host() {
+        return Err("同步地址必须使用 http 或 https 协议".into());
+    }
     let client = http_client()?;
     match backend.as_str() {
         "webdav" => Ok(RemoteBackend::WebDav {
@@ -1966,7 +2167,9 @@ fn configured_backend_from(settings: &Map<String, Value>) -> Result<RemoteBacken
             client,
             endpoint,
             bucket: required_setting(settings, "syncBucket", "S3 Bucket")?,
-            region: string_setting(settings, "syncRegion").unwrap_or_else(|| "us-east-1".into()),
+            region: string_setting(settings, "syncRegion")
+                .filter(|value| !value.trim().is_empty())
+                .unwrap_or_else(|| "us-east-1".into()),
             access_key: required_setting(settings, "syncAccessKey", "S3 Access Key")?,
             secret_key: required_setting(settings, "syncSecretKey", "S3 Secret Key")?,
             prefix: string_setting(settings, "syncPrefix").unwrap_or_else(|| "leeef".into()),

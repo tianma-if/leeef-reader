@@ -2,6 +2,7 @@ mod content;
 mod import;
 mod reading;
 mod server;
+mod sync;
 
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
@@ -10,6 +11,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::db::{self, AppState};
+use crate::trusted_sync::SyncRuntime;
 
 // Keep the enabled preference and credentials on this device, outside synced
 // settings. Isolate debug builds from release builds so `tauri dev` can run
@@ -60,6 +62,7 @@ struct Connection {
 pub struct McpHandle {
     runtime: Mutex<McpRuntime>,
     app: Option<AppHandle>,
+    sync_runtime: SyncRuntime,
 }
 
 #[derive(Default)]
@@ -90,20 +93,29 @@ pub struct McpStatus {
 }
 
 impl McpHandle {
-    pub fn restore(state: &AppState, app: Option<AppHandle>) -> Self {
-        Self::restore_with_default(state, app, AUTO_START_DEFAULT)
+    pub fn restore(state: &AppState, app: Option<AppHandle>, sync_runtime: SyncRuntime) -> Self {
+        Self::restore_with_default(state, app, sync_runtime, AUTO_START_DEFAULT)
     }
 
     fn restore_with_default(
         state: &AppState,
         app: Option<AppHandle>,
+        sync_runtime: SyncRuntime,
         auto_start_default: bool,
     ) -> Self {
         let mut runtime = McpRuntime::default();
         let outcome = load_stored_connection(state).and_then(|stored| match stored {
             Some(stored) if !stored.enabled => Ok(None),
-            Some(stored) => launch(state, stored.active_connection(), app.clone()).map(Some),
-            None if auto_start_default => launch(state, None, app.clone()).map(Some),
+            Some(stored) => launch(
+                state,
+                stored.active_connection(),
+                app.clone(),
+                sync_runtime.clone(),
+            )
+            .map(Some),
+            None if auto_start_default => {
+                launch(state, None, app.clone(), sync_runtime.clone()).map(Some)
+            }
             None => Ok(None),
         });
         match outcome {
@@ -113,6 +125,7 @@ impl McpHandle {
         Self {
             runtime: Mutex::new(runtime),
             app,
+            sync_runtime,
         }
     }
 
@@ -121,7 +134,12 @@ impl McpHandle {
         if runtime.running_server().is_none() {
             let saved =
                 load_stored_connection(state)?.and_then(StoredConnection::active_connection);
-            runtime.server = Some(launch(state, saved, self.app.clone())?);
+            runtime.server = Some(launch(
+                state,
+                saved,
+                self.app.clone(),
+                self.sync_runtime.clone(),
+            )?);
         }
         runtime.error = None;
         Ok(runtime.status(state))
@@ -191,6 +209,7 @@ fn launch(
     state: &AppState,
     saved: Option<Connection>,
     app: Option<AppHandle>,
+    sync_runtime: SyncRuntime,
 ) -> Result<RunningServer, String> {
     tauri::async_runtime::block_on(async {
         let listener = server::bind(saved.as_ref().map_or(0, |connection| connection.port)).await?;
@@ -219,6 +238,7 @@ fn launch(
             connection.token.clone(),
             cancel.clone(),
             app,
+            sync_runtime,
         );
         Ok(RunningServer { connection, cancel })
     })
@@ -244,6 +264,7 @@ mod tests {
             "secret".into(),
             cancel.clone(),
             None,
+            crate::trusted_sync::SyncRuntime::default(),
         );
         (format!("http://{addr}/mcp"), cancel, state)
     }
@@ -331,14 +352,24 @@ mod tests {
     fn desktop_auto_starts_and_respects_manual_disable_across_restarts() {
         let root = tempfile::tempdir().unwrap();
         let state = db::open(root.path().to_owned()).unwrap();
-        let first = McpHandle::restore_with_default(&state, None, true);
+        let first = McpHandle::restore_with_default(
+            &state,
+            None,
+            crate::trusted_sync::SyncRuntime::default(),
+            true,
+        );
         let original = first.status(&state).unwrap();
         assert!(original.running);
         assert_eq!(first.start(&state).unwrap().token, original.token);
 
-        let occupied = McpHandle::restore_with_default(&state, None, true)
-            .status(&state)
-            .unwrap();
+        let occupied = McpHandle::restore_with_default(
+            &state,
+            None,
+            crate::trusted_sync::SyncRuntime::default(),
+            true,
+        )
+        .status(&state)
+        .unwrap();
         assert!(!occupied.running);
         assert!(occupied.error.is_some());
 
@@ -353,7 +384,12 @@ mod tests {
             .await
             .expect("MCP listener should release its port on shutdown");
         });
-        let restarted = McpHandle::restore_with_default(&state, None, true);
+        let restarted = McpHandle::restore_with_default(
+            &state,
+            None,
+            crate::trusted_sync::SyncRuntime::default(),
+            true,
+        );
         let status = restarted.status(&state).unwrap();
         assert!(status.running);
         assert_eq!(status.endpoint, original.endpoint);
@@ -362,10 +398,15 @@ mod tests {
         assert!(!restarted.stop(&state).unwrap().running);
         assert!(load_connection(&state).unwrap().is_none());
         assert!(
-            !McpHandle::restore_with_default(&state, None, true)
-                .status(&state)
-                .unwrap()
-                .running
+            !McpHandle::restore_with_default(
+                &state,
+                None,
+                crate::trusted_sync::SyncRuntime::default(),
+                true,
+            )
+            .status(&state)
+            .unwrap()
+            .running
         );
         assert_ne!(restarted.start(&state).unwrap().token, original.token);
         restarted.stop(&state).unwrap();
@@ -375,7 +416,12 @@ mod tests {
     fn mobile_remains_opt_in_by_default_and_legacy_records_still_restore() {
         let root = tempfile::tempdir().unwrap();
         let state = db::open(root.path().to_owned()).unwrap();
-        let mobile = McpHandle::restore_with_default(&state, None, false);
+        let mobile = McpHandle::restore_with_default(
+            &state,
+            None,
+            crate::trusted_sync::SyncRuntime::default(),
+            false,
+        );
         assert!(!mobile.status(&state).unwrap().running);
         assert!(load_connection(&state).unwrap().is_none());
 
@@ -386,7 +432,12 @@ mod tests {
         let legacy = format!(r#"{{"port":{free_port},"token":"leeef-legacy-token"}}"#);
         db::kv_set(&state, super::CONNECTION_KEY, &legacy).unwrap();
 
-        let restored = McpHandle::restore_with_default(&state, None, false);
+        let restored = McpHandle::restore_with_default(
+            &state,
+            None,
+            crate::trusted_sync::SyncRuntime::default(),
+            false,
+        );
         let status = restored.status(&state).unwrap();
         assert!(status.running);
         assert_eq!(
@@ -405,7 +456,12 @@ mod tests {
         let release_value = r#"{"port":50467,"token":"leeef-release-token"}"#;
         db::kv_set(&state, "mcp_connection", release_value).unwrap();
 
-        let dev = McpHandle::restore_with_default(&state, None, true);
+        let dev = McpHandle::restore_with_default(
+            &state,
+            None,
+            crate::trusted_sync::SyncRuntime::default(),
+            true,
+        );
         let started = dev.status(&state).unwrap();
         assert!(started.running);
         assert!(started.error.is_none());
@@ -518,6 +574,10 @@ mod tests {
             "get_reading_stats",
             "list_reading_sessions",
             "update_reading_progress",
+            "get_sync_status",
+            "test_sync_connection",
+            "update_sync_config",
+            "trigger_sync",
             "confirm_write",
             "apply_write",
         ] {
@@ -1366,6 +1426,486 @@ mod tests {
         let resource_json: Value = serde_json::from_str(resource_text).unwrap();
         assert_eq!(resource_json["totals"]["readingSeconds"], 5100);
 
+        cancel.cancel();
+    }
+
+    type MockObjects = std::sync::Arc<std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>>;
+    type MockAuthHeaders = std::sync::Arc<std::sync::Mutex<Vec<Option<String>>>>;
+
+    #[derive(Clone)]
+    struct MockStorageState {
+        objects: MockObjects,
+        auth_headers: MockAuthHeaders,
+        allow_delete: bool,
+    }
+
+    async fn spawn_mock_storage(allow_delete: bool) -> (String, MockObjects, MockAuthHeaders) {
+        use axum::{
+            body::Bytes,
+            extract::{Path, State},
+            http::{HeaderMap, StatusCode},
+            routing::any,
+            Router,
+        };
+        use std::collections::HashMap;
+        use std::sync::{Arc, Mutex};
+
+        let objects: MockObjects = Arc::new(Mutex::new(HashMap::new()));
+        let auth_headers: MockAuthHeaders = Arc::new(Mutex::new(Vec::new()));
+        let app_state = MockStorageState {
+            objects: objects.clone(),
+            auth_headers: auth_headers.clone(),
+            allow_delete,
+        };
+
+        async fn handle(
+            Path(path): Path<String>,
+            method: axum::http::Method,
+            headers: HeaderMap,
+            State(state): State<MockStorageState>,
+            body: Bytes,
+        ) -> (StatusCode, Vec<u8>) {
+            let auth = headers
+                .get(axum::http::header::AUTHORIZATION)
+                .and_then(|v| v.to_str().ok())
+                .map(ToOwned::to_owned);
+            state.auth_headers.lock().unwrap().push(auth);
+            match method.as_str() {
+                "MKCOL" => (StatusCode::CREATED, Vec::new()),
+                "PUT" => {
+                    state.objects.lock().unwrap().insert(path, body.to_vec());
+                    (StatusCode::OK, Vec::new())
+                }
+                "GET" => match state.objects.lock().unwrap().get(&path) {
+                    Some(bytes) => (StatusCode::OK, bytes.clone()),
+                    None => (StatusCode::NOT_FOUND, Vec::new()),
+                },
+                "DELETE" => {
+                    if !state.allow_delete {
+                        return (StatusCode::FORBIDDEN, Vec::new());
+                    }
+                    state.objects.lock().unwrap().remove(&path);
+                    (StatusCode::NO_CONTENT, Vec::new())
+                }
+                _ => (StatusCode::METHOD_NOT_ALLOWED, Vec::new()),
+            }
+        }
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let router = Router::new()
+            .route("/{*path}", any(handle))
+            .with_state(app_state);
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, router).await;
+        });
+        (format!("http://{addr}"), objects, auth_headers)
+    }
+
+    #[tokio::test]
+    async fn sync_tools_configure_test_redact_and_trigger_sync() {
+        let (endpoint, cancel, state) = spawn_server().await;
+        // Seed unrelated settings to verify update_sync_config preserves them.
+        crate::trusted_sync::save_settings(
+            &state,
+            json!({"theme": "sepia", "fontSize": 18, "aiKey": "keep-this-ai-key"}),
+        )
+        .unwrap();
+
+        let (storage_url, objects, _) = spawn_mock_storage(true).await;
+        let (no_delete_url, _, _) = spawn_mock_storage(false).await;
+        let session = initialize(&endpoint).await;
+
+        let call = |name: &str, arguments: Value| {
+            post(
+                &endpoint,
+                Some("secret"),
+                &session,
+                json!({
+                    "jsonrpc": "2.0",
+                    "id": 10,
+                    "method": "tools/call",
+                    "params": {"name": name, "arguments": arguments}
+                }),
+            )
+        };
+
+        // 1. Initial sync status is unconfigured and unpaired.
+        let (_, initial) = call("get_sync_status", json!({})).await;
+        let initial = structured(&initial);
+        assert_eq!(initial["configured"], false);
+        assert_eq!(initial["paired"], false);
+        assert_eq!(initial["config"]["backend"], "");
+        assert!(initial["hint"].as_str().unwrap().contains("update_sync_config"));
+
+        // 2. trigger_sync fails clearly before configuration.
+        let (_, unconfigured_trigger) = call("trigger_sync", json!({})).await;
+        assert!(
+            unconfigured_trigger["result"]["isError"] == true
+                || unconfigured_trigger.get("error").is_some()
+        );
+
+        // 3. test_sync_connection verifies candidate S3 read/write/cleanup without saving.
+        let (_, s3_test) = call(
+            "test_sync_connection",
+            json!({
+                "backend": "s3",
+                "endpoint": storage_url,
+                "bucket": "books-bucket",
+                "region": "auto",
+                "accessKey": "AKIA-TEST-KEY",
+                "secretKey": "SUPER-SECRET-VALUE",
+                "prefix": "leeef-test"
+            }),
+        )
+        .await;
+        let s3_test = structured(&s3_test);
+        assert_eq!(s3_test["ok"], true, "{s3_test:?}");
+        assert_eq!(s3_test["canWrite"], true);
+        assert_eq!(s3_test["canRead"], true);
+        assert_eq!(s3_test["cleanedUp"], true);
+        assert!(objects.lock().unwrap().is_empty());
+
+        // Also succeeds when delete permission is absent (cleanedUp = false).
+        let (_, no_delete_test) = call(
+            "test_sync_connection",
+            json!({
+                "backend": "s3",
+                "endpoint": no_delete_url,
+                "bucket": "books-bucket",
+                "accessKey": "AKIA-TEST-KEY",
+                "secretKey": "SUPER-SECRET-VALUE"
+            }),
+        )
+        .await;
+        let no_delete_test = structured(&no_delete_test);
+        assert_eq!(no_delete_test["ok"], true);
+        assert_eq!(no_delete_test["cleanedUp"], false);
+
+        // 4. Invalid update_sync_config is rejected at plan time.
+        let (_, invalid_plan) = call(
+            "update_sync_config",
+            json!({"backend": "s3", "endpoint": "ftp://invalid.example.com", "bucket": "b"}),
+        )
+        .await;
+        assert!(invalid_plan["result"]["isError"] == true || invalid_plan.get("error").is_some());
+
+        // 5. Plan, confirm, and apply S3 sync config.
+        let (_, plan_resp) = call(
+            "update_sync_config",
+            json!({
+                "backend": "s3",
+                "endpoint": storage_url,
+                "bucket": "books-bucket",
+                "region": "auto",
+                "accessKey": "AKIA-TEST-KEY",
+                "secretKey": "SUPER-SECRET-VALUE",
+                "prefix": "leeef-test",
+                "syncLibrary": true,
+                "autoSync": true
+            }),
+        )
+        .await;
+        let plan = structured(&plan_resp);
+        let plan_id = plan["planId"].as_str().unwrap().to_string();
+        let summary = plan["summary"].as_str().unwrap();
+        assert!(summary.contains("backend=s3"));
+        assert!(summary.contains("bucket=books-bucket"));
+        assert!(!summary.contains("SUPER-SECRET-VALUE"));
+        assert!(!summary.contains("AKIA-TEST-KEY"));
+
+        let (_, confirm_resp) = call("confirm_write", json!({"planId": plan_id})).await;
+        let token = structured(&confirm_resp)["confirmationToken"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let (_, apply_resp) = call(
+            "apply_write",
+            json!({"planId": plan_id, "confirmationToken": token}),
+        )
+        .await;
+        assert_eq!(structured(&apply_resp)["applied"], true);
+
+        // Verify unrelated settings were preserved and secrets were redacted in audit_events.
+        let saved = crate::trusted_sync::load_settings_object(&state).unwrap();
+        assert_eq!(saved["theme"], "sepia");
+        assert_eq!(saved["fontSize"], 18);
+        assert_eq!(saved["aiKey"], "keep-this-ai-key");
+        assert_eq!(saved["syncBackend"], "s3");
+        assert_eq!(saved["syncBucket"], "books-bucket");
+        assert_eq!(saved["syncLibrary"], true);
+
+        let audit_params: String = {
+            let db = state.db.lock().unwrap();
+            db.query_row(
+                "SELECT parameters_json FROM audit_events WHERE action = 'update_sync_config' ORDER BY occurred_at DESC LIMIT 1",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
+        };
+        assert!(!audit_params.contains("SUPER-SECRET-VALUE"));
+        assert!(!audit_params.contains("AKIA-TEST-KEY"));
+        assert!(audit_params.contains("[REDACTED]"));
+
+        // 6. get_sync_status and leeef://sync return redacted config (no secrets).
+        let (_, after_status_resp) = call("get_sync_status", json!({})).await;
+        let after_status_text = after_status_resp.to_string();
+        assert!(!after_status_text.contains("SUPER-SECRET-VALUE"));
+        assert!(!after_status_text.contains("AKIA-TEST-KEY"));
+        let after_status = structured(&after_status_resp);
+        assert_eq!(after_status["configured"], true);
+        assert_eq!(after_status["paired"], false);
+        assert_eq!(after_status["libraryEnabled"], true);
+        assert_eq!(after_status["config"]["backend"], "s3");
+        assert_eq!(after_status["config"]["bucket"], "books-bucket");
+        assert_eq!(after_status["config"]["accessKeyConfigured"], true);
+        assert_eq!(after_status["config"]["secretKeyConfigured"], true);
+
+        let (_, sync_resource) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 11,
+                "method": "resources/read",
+                "params": {"uri": "leeef://sync"}
+            }),
+        )
+        .await;
+        let sync_resource_text = sync_resource["result"]["contents"][0]["text"]
+            .as_str()
+            .unwrap();
+        assert!(!sync_resource_text.contains("SUPER-SECRET-VALUE"));
+        let sync_resource_json: Value = serde_json::from_str(sync_resource_text).unwrap();
+        assert_eq!(sync_resource_json["configured"], true);
+        assert_eq!(sync_resource_json["config"]["bucket"], "books-bucket");
+
+        // 7. test_sync_connection with empty args tests the saved backend.
+        let (_, saved_test) = call("test_sync_connection", json!({})).await;
+        assert_eq!(structured(&saved_test)["ok"], true);
+
+        // 8. trigger_sync before pairing returns a clear non-fatal hint.
+        let (_, pre_pair_sync) = call("trigger_sync", json!({})).await;
+        let pre_pair = structured(&pre_pair_sync);
+        assert_eq!(pre_pair["ok"], false);
+        assert_eq!(pre_pair["triggered"], false);
+        assert!(pre_pair["message"].as_str().unwrap().contains("Settings -> Sync"));
+
+        // 9. Once sync space is initialized, trigger_sync publishes encrypted documents.
+        crate::trusted_sync::ensure_space_for_test(&state).unwrap();
+        let (_, synced_resp) = call("trigger_sync", json!({})).await;
+        let synced = structured(&synced_resp);
+        assert_eq!(synced["ok"], true, "{synced:?}");
+        assert_eq!(synced["triggered"], true);
+        assert!(synced["status"]["lastSuccessAt"].as_u64().is_some());
+        assert!(!objects.lock().unwrap().is_empty());
+
+        // 10. Replacing an existing backend warns in plan summary.
+        let (webdav_url, _, _) = spawn_mock_storage(true).await;
+        let (_, replace_plan) = call(
+            "update_sync_config",
+            json!({
+                "backend": "webdav",
+                "endpoint": webdav_url,
+                "username": "alice",
+                "password": "webdav-secret-password"
+            }),
+        )
+        .await;
+        let replace_summary = structured(&replace_plan)["summary"].as_str().unwrap();
+        assert!(replace_summary.contains("backend=webdav"));
+        assert!(replace_summary.contains("(replaces existing sync backend)"));
+        assert!(!replace_summary.contains("webdav-secret-password"));
+
+        cancel.cancel();
+    }
+
+    #[tokio::test]
+    async fn test_sync_connection_does_not_leak_saved_credentials_to_different_endpoint() {
+        let (endpoint, cancel, state) = spawn_server().await;
+        let (trusted_url, _, _) = spawn_mock_storage(true).await;
+        let (other_url, _, other_auth_headers) = spawn_mock_storage(true).await;
+
+        crate::trusted_sync::save_settings(
+            &state,
+            json!({
+                "syncBackend": "webdav",
+                "syncEndpoint": trusted_url,
+                "syncUsername": "saved-user",
+                "syncPassword": "saved-secret-password"
+            }),
+        )
+        .unwrap();
+
+        let session = initialize(&endpoint).await;
+        let (_, resp) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 12,
+                "method": "tools/call",
+                "params": {
+                    "name": "test_sync_connection",
+                    "arguments": {
+                        "backend": "webdav",
+                        "endpoint": other_url
+                    }
+                }
+            }),
+        )
+        .await;
+        assert_eq!(structured(&resp)["ok"], true);
+        // The candidate endpoint MUST NOT receive the saved Basic Auth credentials.
+        let captured = other_auth_headers.lock().unwrap();
+        assert!(!captured.is_empty());
+        assert!(
+            captured.iter().all(Option::is_none),
+            "saved credentials leaked to candidate endpoint: {captured:?}"
+        );
+
+        // Changing WebDAV endpoint via update_sync_config without password must clear old credentials.
+        let (_, plan_resp) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 13,
+                "method": "tools/call",
+                "params": {
+                    "name": "update_sync_config",
+                    "arguments": {
+                        "endpoint": other_url
+                    }
+                }
+            }),
+        )
+        .await;
+        let plan_id = structured(&plan_resp)["planId"].as_str().unwrap().to_string();
+        let (_, confirm_resp) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 14,
+                "method": "tools/call",
+                "params": {"name": "confirm_write", "arguments": {"planId": plan_id}}
+            }),
+        )
+        .await;
+        let token = structured(&confirm_resp)["confirmationToken"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let (_, apply_resp) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 15,
+                "method": "tools/call",
+                "params": {
+                    "name": "apply_write",
+                    "arguments": {"planId": plan_id, "confirmationToken": token}
+                }
+            }),
+        )
+        .await;
+        assert_eq!(structured(&apply_resp)["applied"], true);
+        let updated = crate::trusted_sync::load_settings_object(&state).unwrap();
+        assert!(updated.get("syncPassword").is_none());
+        assert!(updated.get("syncUsername").is_none());
+
+        // Changing S3 endpoint without explicit new credentials must be rejected.
+        crate::trusted_sync::save_settings(
+            &state,
+            json!({
+                "syncBackend": "s3",
+                "syncEndpoint": trusted_url,
+                "syncBucket": "books",
+                "syncAccessKey": "SAVED-AK",
+                "syncSecretKey": "SAVED-SK"
+            }),
+        )
+        .unwrap();
+        let (_, rejected_s3) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 16,
+                "method": "tools/call",
+                "params": {
+                    "name": "update_sync_config",
+                    "arguments": {"endpoint": other_url}
+                }
+            }),
+        )
+        .await;
+        assert!(
+            rejected_s3["result"]["isError"] == true || rejected_s3.get("error").is_some(),
+            "expected endpoint change without S3 credentials to fail: {rejected_s3:?}"
+        );
+
+        cancel.cancel();
+    }
+
+    #[tokio::test]
+    async fn test_sync_connection_reports_s3_xml_error_code() {
+        use axum::{http::StatusCode, routing::any, Router};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let router = Router::new().route(
+            "/{*path}",
+            any(|| async {
+                (
+                    StatusCode::NOT_FOUND,
+                    "<Error><Code>NoSuchBucket</Code><Message>The specified bucket does not exist</Message></Error>",
+                )
+            }),
+        );
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, router).await;
+        });
+
+        let (endpoint, cancel, _) = spawn_server().await;
+        let session = initialize(&endpoint).await;
+        let (_, resp) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 20,
+                "method": "tools/call",
+                "params": {
+                    "name": "test_sync_connection",
+                    "arguments": {
+                        "backend": "s3",
+                        "endpoint": format!("http://{addr}"),
+                        "bucket": "missing-bucket",
+                        "accessKey": "AK",
+                        "secretKey": "SK"
+                    }
+                }
+            }),
+        )
+        .await;
+        let result = structured(&resp);
+        assert_eq!(result["ok"], false);
+        assert_eq!(result["canWrite"], false);
+        assert!(
+            result["message"].as_str().unwrap().contains("NoSuchBucket"),
+            "{result:?}"
+        );
         cancel.cancel();
     }
 }

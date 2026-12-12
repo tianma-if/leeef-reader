@@ -821,7 +821,11 @@ pub fn run() {
             let runtime = trusted_sync::SyncRuntime::default();
             trusted_sync::start_background(app.handle().clone(), state.clone(), runtime.clone());
             edgeever::start_background(state.clone());
-            app.manage(mcp::McpHandle::restore(&state, Some(app.handle().clone())));
+            app.manage(mcp::McpHandle::restore(
+                &state,
+                Some(app.handle().clone()),
+                runtime.clone(),
+            ));
             #[cfg(desktop)]
             let startup_state = state.clone();
             app.manage(state);
