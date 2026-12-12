@@ -2468,7 +2468,7 @@ dependencies = [
 
 [[package]]
 name = "leeef_reader"
-version = "2.36.1"
+version = "2.37.0"
 dependencies = [
  "aes-gcm",
  "argon2",
