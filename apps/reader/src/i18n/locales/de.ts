@@ -336,6 +336,8 @@ export const de = {
   'library.folderCard.subfoldersAndBooksLong': '{subCount} Unterordner · {count} Bücher',
   'library.folderCard.booksLong': '{count} Bücher',
   'library.folderCard.openAria': 'Ordner „{name}“ öffnen, {summary}',
+  'library.folderCard.ariaSelect': 'Ordner „{name}“ auswählen',
+  'library.folderCard.ariaDeselect': 'Auswahl für Ordner „{name}“ aufheben',
   'library.folderCard.dropToMove': 'Zum Verschieben loslassen',
 
   // FolderImportDialog
@@ -392,6 +394,11 @@ export const de = {
   'library.toast.excerptsExported': 'Zitate exportiert',
   'library.toast.exportFailed': 'Export fehlgeschlagen: {error}',
   'library.toast.deletedSelectedBooks': 'Ausgewählte Bücher gelöscht',
+  'library.toast.batchMovedItemsToNamedFolder': '{count} Elemente nach „{name}“ verschoben',
+  'library.toast.batchRemovedItemsFromFolder': '{count} Elemente aus dem Ordner entfernt',
+  'library.toast.createdFolderAndMovedItems': 'Ordner „{name}“ erstellt und {count} Elemente verschoben',
+  'library.toast.dissolvedSelectedFolders': '{count} Ordner aufgelöst',
+  'library.toast.deletedAndDissolvedBatch': '{books} Bücher gelöscht und {folders} Ordner aufgelöst',
   'library.toast.deleted': 'Gelöscht',
   'library.toast.bookUpdated': 'Buchinfos aktualisiert',
 
@@ -485,6 +492,8 @@ export const de = {
   'library.drag.releaseToMove': 'Loslassen, um in „{name}“ zu verschieben',
 
   'library.batch.selectedBooks': '{count} ausgewählt',
+  'library.batch.selectedFolders': '{count} Ordner ausgewählt',
+  'library.batch.selectedMixed': '{folders} Ordner, {books} Bücher ausgewählt',
 
   'library.editDialog.title': 'Buchinfos',
   'library.editDialog.desc': 'Metadaten bearbeiten oder Ordnerzuordnung ändern.',
@@ -517,6 +526,7 @@ export const de = {
 
   'library.batchMoveDialog.title': 'In Ordner verschieben',
   'library.batchMoveDialog.desc': 'Zielordner für {count} ausgewählte Bücher wählen oder neuen Ordner anlegen.',
+  'library.batchMoveDialog.descItems': 'Zielordner für {count} ausgewählte Elemente wählen oder neuen Ordner anlegen.',
   'library.batchMoveDialog.currentFolder': 'Aktueller Ordner',
   'library.batchMoveDialog.emptyFoldersHint': 'Noch keine Ordner vorhanden. Geben Sie unten einen Namen ein, um einen zu erstellen.',
   'library.batchMoveDialog.orCreateAndMove': 'Oder neuen Ordner erstellen',
@@ -529,6 +539,8 @@ export const de = {
 
   'library.deleteDialog.title': 'Löschen bestätigen?',
   'library.deleteDialog.descBatch': 'Möchten Sie die {count} ausgewählten Bücher aus der Bibliothek löschen? Dies kann nicht rückgängig gemacht werden.',
+  'library.deleteDialog.descBatchFolders': 'Möchten Sie die {count} ausgewählten Ordner auflösen? Enthaltene Bücher und Unterordner bleiben erhalten und werden eine Ebene nach oben verschoben.',
+  'library.deleteDialog.descBatchMixed': 'Möchten Sie die {books} ausgewählten Bücher löschen und {folders} Ordner auflösen? Gelöschte Bücher können nicht wiederhergestellt werden; andere Bücher in aufgelösten Ordnern bleiben erhalten.',
   'library.deleteDialog.descSingle': 'Möchten Sie „{title}“ löschen? Buchdatei und lokaler Lesefortschritt werden entfernt.',
   'library.deleteDialog.confirm': 'Löschen',
 

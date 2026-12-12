@@ -336,6 +336,8 @@ export const ja = {
   'library.folderCard.subfoldersAndBooksLong': '{subCount} 個のサブフォルダ · {count} 冊の本',
   'library.folderCard.booksLong': '{count} 冊の本',
   'library.folderCard.openAria': 'フォルダ「{name}」を開く（{summary}）',
+  'library.folderCard.ariaSelect': 'フォルダ「{name}」を選択',
+  'library.folderCard.ariaDeselect': 'フォルダ「{name}」の選択を解除',
   'library.folderCard.dropToMove': 'ドロップして移動',
 
   // FolderImportDialog
@@ -392,6 +394,11 @@ export const ja = {
   'library.toast.excerptsExported': 'ハイライトを書き出しました',
   'library.toast.exportFailed': '書き出しに失敗しました：{error}',
   'library.toast.deletedSelectedBooks': '選択した書籍を削除しました',
+  'library.toast.batchMovedItemsToNamedFolder': '{count} 件を「{name}」に移動しました',
+  'library.toast.batchRemovedItemsFromFolder': '{count} 件をフォルダから移動しました',
+  'library.toast.createdFolderAndMovedItems': 'フォルダ「{name}」を作成し、{count} 件を移動しました',
+  'library.toast.dissolvedSelectedFolders': '{count} 個のフォルダを解除しました',
+  'library.toast.deletedAndDissolvedBatch': '{books} 冊を削除し、{folders} 個のフォルダを解除しました',
   'library.toast.deleted': '削除しました',
   'library.toast.bookUpdated': '書籍情報を更新しました',
 
@@ -485,6 +492,8 @@ export const ja = {
   'library.drag.releaseToMove': 'ドロップして「{name}」に移動',
 
   'library.batch.selectedBooks': '{count} 冊を選択中',
+  'library.batch.selectedFolders': '{count} 個のフォルダを選択中',
+  'library.batch.selectedMixed': '{folders} 個のフォルダ・{books} 冊を選択中',
 
   'library.editDialog.title': '書籍の詳細',
   'library.editDialog.desc': '書籍のメタデータや所属フォルダを変更します。',
@@ -517,6 +526,7 @@ export const ja = {
 
   'library.batchMoveDialog.title': 'フォルダへ移動',
   'library.batchMoveDialog.desc': '選択した {count} 冊の移動先フォルダを選ぶか、新しいフォルダを作成します。',
+  'library.batchMoveDialog.descItems': '選択した {count} 件の移動先フォルダを選ぶか、新しいフォルダを作成します。',
   'library.batchMoveDialog.currentFolder': '現在のフォルダ',
   'library.batchMoveDialog.emptyFoldersHint': 'フォルダがまだありません。下に名前を入力して作成し、そのまま移動できます。',
   'library.batchMoveDialog.orCreateAndMove': 'または新規フォルダを作成して移動',
@@ -529,6 +539,8 @@ export const ja = {
 
   'library.deleteDialog.title': '削除しますか？',
   'library.deleteDialog.descBatch': '選択した {count} 冊を本棚から削除してもよろしいですか？この操作は取り消せません。',
+  'library.deleteDialog.descBatchFolders': '選択した {count} 個のフォルダを解除してもよろしいですか？中の本とサブフォルダは保持され、上の階層へ移動します。',
+  'library.deleteDialog.descBatchMixed': '選択した {books} 冊を削除し、{folders} 個のフォルダを解除してもよろしいですか？削除した本は元に戻せません。解除されたフォルダ内の他の本は保持されます。',
   'library.deleteDialog.descSingle': '『{title}』を削除してもよろしいですか？書籍ファイルとこのデバイスの読書進捗が削除されます。',
   'library.deleteDialog.confirm': '削除する',
 

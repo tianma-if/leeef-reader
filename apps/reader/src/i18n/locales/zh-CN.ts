@@ -334,6 +334,8 @@ export const zhCN = {
   'library.folderCard.subfoldersAndBooksLong': '{subCount} 个子目录 · {count} 本书',
   'library.folderCard.booksLong': '{count} 本书',
   'library.folderCard.openAria': '打开目录「{name}」，{summary}',
+  'library.folderCard.ariaSelect': '选择目录「{name}」',
+  'library.folderCard.ariaDeselect': '取消选择目录「{name}」',
   'library.folderCard.dropToMove': '松开移入',
 
   // FolderImportDialog
@@ -390,6 +392,11 @@ export const zhCN = {
   'library.toast.excerptsExported': '书摘已导出',
   'library.toast.exportFailed': '导出失败：{error}',
   'library.toast.deletedSelectedBooks': '已删除选中书籍',
+  'library.toast.batchMovedItemsToNamedFolder': '已将 {count} 项移入「{name}」',
+  'library.toast.batchRemovedItemsFromFolder': '已将 {count} 项移出目录',
+  'library.toast.createdFolderAndMovedItems': '已创建目录「{name}」并移入 {count} 项',
+  'library.toast.dissolvedSelectedFolders': '已解散选中的 {count} 个目录',
+  'library.toast.deletedAndDissolvedBatch': '已删除 {books} 本书并解散 {folders} 个目录',
   'library.toast.deleted': '已删除',
   'library.toast.bookUpdated': '书籍信息已更新',
 
@@ -483,6 +490,8 @@ export const zhCN = {
   'library.drag.releaseToMove': '松开移入「{name}」',
 
   'library.batch.selectedBooks': '已选 {count} 本书',
+  'library.batch.selectedFolders': '已选 {count} 个目录',
+  'library.batch.selectedMixed': '已选 {folders} 个目录、{books} 本书',
 
   'library.editDialog.title': '书籍详情',
   'library.editDialog.desc': '修改书籍元数据或调整所属分类目录。',
@@ -515,6 +524,7 @@ export const zhCN = {
 
   'library.batchMoveDialog.title': '移入目录',
   'library.batchMoveDialog.desc': '为选中的 {count} 本书选择目标目录，或直接新建一个目录。',
+  'library.batchMoveDialog.descItems': '为选中的 {count} 项选择目标目录，或直接新建一个目录。',
   'library.batchMoveDialog.currentFolder': '当前目录',
   'library.batchMoveDialog.emptyFoldersHint': '还没有目录，可以在下方输入名称直接创建并移入。',
   'library.batchMoveDialog.orCreateAndMove': '或新建目录并移入',
@@ -527,6 +537,8 @@ export const zhCN = {
 
   'library.deleteDialog.title': '确认删除？',
   'library.deleteDialog.descBatch': '确认要从书架删除选中的 {count} 本书吗？此操作无法撤销。',
+  'library.deleteDialog.descBatchFolders': '确认要解散选中的 {count} 个目录吗？其中的书籍和子目录会保留并移至上一级。',
+  'library.deleteDialog.descBatchMixed': '确认要删除选中的 {books} 本书并解散 {folders} 个目录吗？书籍删除后无法撤销，解散目录中的其余书籍会保留。',
   'library.deleteDialog.descSingle': '确认要删除《{title}》吗？书籍文件与本地进度将被移除。',
   'library.deleteDialog.confirm': '确认删除',
 

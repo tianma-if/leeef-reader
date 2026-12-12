@@ -21,6 +21,7 @@ export type DropMatch = DropCandidate & {
 
 export const MOUSE_DRAG_THRESHOLD_PX = 8
 export const TOUCH_HOLD_MS = 260
+export const TOUCH_SELECT_HOLD_MS = 500
 export const TOUCH_CANCEL_MOVE_PX = 10
 export const MERGE_OVERLAP_ENTER_RATIO = 0.35
 export const MERGE_OVERLAP_STAY_RATIO = 0.25

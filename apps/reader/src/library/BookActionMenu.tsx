@@ -350,7 +350,9 @@ export function BookContextMenu({
 }: BookMenuActions & { children: ReactNode }) {
   return (
     <ContextMenu>
-      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+      <ContextMenuTrigger disabled={!actions.desktop} asChild>
+        {children}
+      </ContextMenuTrigger>
       <ContextMenuContent
         className="w-56 p-1.5"
         onClick={(event) => event.stopPropagation()}

@@ -6,18 +6,25 @@ import {
   Cloud,
   CloudOff,
   ExternalLink,
+  Folder,
+  FolderInput,
+  FolderPlus,
   Info,
   Languages,
+  LayoutGrid,
+  List as ListIcon,
   Maximize2,
   Menu,
   Monitor,
   Moon,
+  Pencil,
   Pin,
   RefreshCw,
   Settings as SettingsIcon,
   Sparkles,
   StickyNote,
   Sun,
+  Trash2,
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
@@ -58,17 +65,37 @@ export const OPEN_LAST_BOOK_STORAGE_KEY = 'leeef_open_last_book'
 export const LAST_OPENED_BOOK_STORAGE_KEY = 'leeef_last_opened_book_id'
 
 export type LibraryNavTarget = 'notes' | 'stats' | 'ai' | 'settings'
+export type LibraryViewMode = 'grid' | 'list'
+export type LibraryFolderMenuActions = {
+  onRename: () => void
+  onMove: () => void
+  onDissolve: () => void
+}
 
 type Props = {
+  viewMode: LibraryViewMode
+  onViewModeChange: (mode: LibraryViewMode) => void
+  inFolder?: boolean
+  onCreateFolder?: () => void
+  folderActions?: LibraryFolderMenuActions | null
   onNavigate?: (tab: LibraryNavTarget, settingsSection?: SettingsSection) => void
 }
 
-export function LibraryDrawerMenu({ onNavigate }: Props) {
+export function LibraryDrawerMenu({
+  viewMode,
+  onViewModeChange,
+  inFolder = false,
+  onCreateFolder,
+  folderActions = null,
+  onNavigate,
+}: Props) {
   const desktop = !isMobile()
   const { locale, preference, setPreference, t } = useI18n()
   const { theme = 'system', systemTheme, setTheme } = useTheme()
   const [open, setOpen] = useState(false)
-  const [expandedSection, setExpandedSection] = useState<'theme' | 'language' | null>(null)
+  const [expandedSection, setExpandedSection] = useState<
+    'folder' | 'view' | 'theme' | 'language' | null
+  >(null)
   const [syncStatus, setSyncStatus] = useState<SettingsSyncStatus | null>(() =>
     readCachedSyncStatus(),
   )
@@ -168,6 +195,9 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
         : t('drawer.syncConfigured')
     : t('drawer.syncNotConfigured')
 
+  const ViewIcon = viewMode === 'list' ? ListIcon : LayoutGrid
+  const viewLabel =
+    viewMode === 'list' ? t('library.header.listView') : t('library.header.gridView')
   const ThemeIcon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor
   const themeLabel =
     theme === 'light'
@@ -179,6 +209,47 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
     preference === 'system'
       ? `${t('common.language')} (${LOCALE_ENDONYMS[locale]})`
       : LOCALE_ENDONYMS[preference]
+
+  const renderFolderActionItems = (actions: LibraryFolderMenuActions) => (
+    <>
+      <DropdownMenuItem className="gap-2 px-2 py-1.5" onSelect={actions.onRename}>
+        <Pencil className="size-4 text-muted-foreground" />
+        <span>{t('library.folderMenu.rename')}</span>
+      </DropdownMenuItem>
+      <DropdownMenuItem className="gap-2 px-2 py-1.5" onSelect={actions.onMove}>
+        <FolderInput className="size-4 text-muted-foreground" />
+        <span>{t('library.folderMenu.moveTo')}</span>
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        variant="destructive"
+        className="gap-2 px-2 py-1.5"
+        onSelect={actions.onDissolve}
+      >
+        <Trash2 className="size-4" />
+        <span>{t('library.folderMenu.dissolve')}</span>
+      </DropdownMenuItem>
+    </>
+  )
+
+  const renderViewItems = () => (
+    <DropdownMenuRadioGroup
+      aria-label={t('library.header.viewSwitchAria')}
+      value={viewMode}
+      onValueChange={(next) => {
+        if (next === 'grid' || next === 'list') onViewModeChange(next)
+      }}
+    >
+      <DropdownMenuRadioItem value="grid" className="gap-2 py-1.5">
+        <LayoutGrid className="size-3.5 text-muted-foreground" />
+        {t('library.header.gridView')}
+      </DropdownMenuRadioItem>
+      <DropdownMenuRadioItem value="list" className="gap-2 py-1.5">
+        <ListIcon className="size-3.5 text-muted-foreground" />
+        {t('library.header.listView')}
+      </DropdownMenuRadioItem>
+    </DropdownMenuRadioGroup>
+  )
 
   const renderLanguageItems = () => (
     <DropdownMenuRadioGroup
@@ -268,6 +339,60 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
 
         <DropdownMenuSeparator />
 
+        {onCreateFolder || folderActions ? (
+          <>
+            <DropdownMenuGroup>
+              {onCreateFolder ? (
+                <DropdownMenuItem className="gap-2.5 px-2.5 py-1.5" onSelect={onCreateFolder}>
+                  <FolderPlus className="size-4 text-muted-foreground" />
+                  <span>
+                    {inFolder ? t('library.header.newSubfolder') : t('library.header.newFolder')}
+                  </span>
+                </DropdownMenuItem>
+              ) : null}
+
+              {folderActions ? (
+                desktop ? (
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger className="gap-2.5 px-2.5 py-1.5">
+                      <Folder className="size-4 text-muted-foreground" />
+                      <span>{t('library.folderMenu.actionsTitle')}</span>
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent className="w-44 p-1">
+                      {renderFolderActionItems(folderActions)}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                ) : (
+                  <>
+                    <DropdownMenuItem
+                      className="gap-2.5 px-2.5 py-1.5"
+                      onSelect={(event) => {
+                        event.preventDefault()
+                        setExpandedSection((prev) => (prev === 'folder' ? null : 'folder'))
+                      }}
+                    >
+                      <Folder className="size-4 text-muted-foreground" />
+                      <span>{t('library.folderMenu.actionsTitle')}</span>
+                      <ChevronRight
+                        className={`ml-auto size-4 text-muted-foreground transition-transform duration-150 ${
+                          expandedSection === 'folder' ? 'rotate-90' : ''
+                        }`}
+                      />
+                    </DropdownMenuItem>
+                    {expandedSection === 'folder' ? (
+                      <div className="my-0.5 ml-3.5 border-l border-border/70 pl-1.5">
+                        {renderFolderActionItems(folderActions)}
+                      </div>
+                    ) : null}
+                  </>
+                )
+              ) : null}
+            </DropdownMenuGroup>
+
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
+
         <DropdownMenuGroup>
           <DropdownMenuItem
             className="gap-2.5 px-2.5 py-1.5"
@@ -331,6 +456,41 @@ export function LibraryDrawerMenu({ onNavigate }: Props) {
         <DropdownMenuSeparator />
 
         <DropdownMenuGroup>
+          {desktop ? (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="gap-2.5 px-2.5 py-1.5">
+                <ViewIcon className="size-4 text-muted-foreground" />
+                <span>{viewLabel}</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-40 p-1">
+                {renderViewItems()}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ) : (
+            <>
+              <DropdownMenuItem
+                className="gap-2.5 px-2.5 py-1.5"
+                onSelect={(event) => {
+                  event.preventDefault()
+                  setExpandedSection((prev) => (prev === 'view' ? null : 'view'))
+                }}
+              >
+                <ViewIcon className="size-4 text-muted-foreground" />
+                <span>{viewLabel}</span>
+                <ChevronRight
+                  className={`ml-auto size-4 text-muted-foreground transition-transform duration-150 ${
+                    expandedSection === 'view' ? 'rotate-90' : ''
+                  }`}
+                />
+              </DropdownMenuItem>
+              {expandedSection === 'view' ? (
+                <div className="my-0.5 ml-3.5 border-l border-border/70 pl-1.5">
+                  {renderViewItems()}
+                </div>
+              ) : null}
+            </>
+          )}
+
           {desktop ? (
             <DropdownMenuSub>
               <DropdownMenuSubTrigger className="gap-2.5 px-2.5 py-1.5">

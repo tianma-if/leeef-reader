@@ -336,6 +336,8 @@ export const zhTW = {
   'library.folderCard.subfoldersAndBooksLong': '{subCount} 個子資料夾 · {count} 本書',
   'library.folderCard.booksLong': '{count} 本書',
   'library.folderCard.openAria': '開啟資料夾「{name}」，{summary}',
+  'library.folderCard.ariaSelect': '選取資料夾「{name}」',
+  'library.folderCard.ariaDeselect': '取消選取資料夾「{name}」',
   'library.folderCard.dropToMove': '放開移入',
 
   // FolderImportDialog
@@ -392,6 +394,11 @@ export const zhTW = {
   'library.toast.excerptsExported': '書摘已匯出',
   'library.toast.exportFailed': '匯出失敗：{error}',
   'library.toast.deletedSelectedBooks': '已刪除所選書籍',
+  'library.toast.batchMovedItemsToNamedFolder': '已將 {count} 項移入「{name}」',
+  'library.toast.batchRemovedItemsFromFolder': '已將 {count} 項移出資料夾',
+  'library.toast.createdFolderAndMovedItems': '已建立資料夾「{name}」並移入 {count} 項',
+  'library.toast.dissolvedSelectedFolders': '已解散所選的 {count} 個資料夾',
+  'library.toast.deletedAndDissolvedBatch': '已刪除 {books} 本書並解散 {folders} 個資料夾',
   'library.toast.deleted': '已刪除',
   'library.toast.bookUpdated': '書籍資訊已更新',
 
@@ -485,6 +492,8 @@ export const zhTW = {
   'library.drag.releaseToMove': '放開移入「{name}」',
 
   'library.batch.selectedBooks': '已選 {count} 本書',
+  'library.batch.selectedFolders': '已選 {count} 個資料夾',
+  'library.batch.selectedMixed': '已選 {folders} 個資料夾、{books} 本書',
 
   'library.editDialog.title': '書籍詳情',
   'library.editDialog.desc': '修改書籍詮釋資料或調整所屬分類資料夾。',
@@ -517,6 +526,7 @@ export const zhTW = {
 
   'library.batchMoveDialog.title': '移入資料夾',
   'library.batchMoveDialog.desc': '為選取的 {count} 本書選擇目標資料夾，或直接新增一個資料夾。',
+  'library.batchMoveDialog.descItems': '為選取的 {count} 項選擇目標資料夾，或直接新增一個資料夾。',
   'library.batchMoveDialog.currentFolder': '目前資料夾',
   'library.batchMoveDialog.emptyFoldersHint': '還沒有資料夾，可以在下方輸入名稱直接建立並移入。',
   'library.batchMoveDialog.orCreateAndMove': '或新增資料夾並移入',
@@ -529,6 +539,8 @@ export const zhTW = {
 
   'library.deleteDialog.title': '確認刪除？',
   'library.deleteDialog.descBatch': '確認要從書架刪除選取的 {count} 本書嗎？此操作無法復原。',
+  'library.deleteDialog.descBatchFolders': '確認要解散選取的 {count} 個資料夾嗎？其中的書籍與子資料夾會保留並移至上一層。',
+  'library.deleteDialog.descBatchMixed': '確認要刪除選取的 {books} 本書並解散 {folders} 個資料夾嗎？書籍刪除後無法復原，解散資料夾中的其餘書籍會保留。',
   'library.deleteDialog.descSingle': '確認要刪除《{title}》嗎？書籍檔案與本機進度將被移除。',
   'library.deleteDialog.confirm': '確認刪除',
 

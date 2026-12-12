@@ -1,10 +1,14 @@
+import type { PointerEvent as ReactPointerEvent } from 'react'
 import {
+  Check,
   ChevronRight,
   Folder,
   FolderInput,
   FolderOpen,
   MoreVertical,
   Pencil,
+  Square,
+  SquareCheck,
   Trash2,
 } from 'lucide-react'
 import type { Shelf } from '../api'
@@ -34,10 +38,13 @@ import type { FolderSummary } from './libraryFolders'
 export type ShelfFolderActions = {
   folder: FolderSummary
   desktop: boolean
-  disabled?: boolean
+  selecting?: boolean
+  selected?: boolean
   isDragging?: boolean
   isDropTarget?: boolean
   onOpen: (shelf: Shelf) => void
+  onSelect?: (shelf: Shelf) => void
+  onPointerDown?: (shelf: Shelf, event: ReactPointerEvent<HTMLElement>) => void
   onRename: (shelf: Shelf) => void
   onMove?: (shelf: Shelf) => void
   onDelete: (shelf: Shelf, bookCount: number, childFolderCount: number) => void
@@ -67,11 +74,16 @@ const DROPDOWN_PRIMITIVES: FolderMenuPrimitives = {
 function ShelfMenuItems({
   primitives: M,
   folder,
+  selecting = false,
+  selected = false,
   onOpen,
+  onSelect,
   onRename,
   onMove,
   onDelete,
-}: Omit<ShelfFolderActions, 'desktop' | 'disabled'> & { primitives: FolderMenuPrimitives }) {
+}: Omit<ShelfFolderActions, 'desktop' | 'isDragging' | 'isDropTarget' | 'onPointerDown'> & {
+  primitives: FolderMenuPrimitives
+}) {
   const { t } = useI18n()
   return (
     <>
@@ -84,6 +96,18 @@ function ShelfMenuItems({
           <FolderOpen className="size-4 text-muted-foreground" />
           <span>{t('library.folderMenu.open')}</span>
         </M.Item>
+        {onSelect ? (
+          <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onSelect(folder.shelf)}>
+            {selecting && selected ? (
+              <Square className="size-4 text-muted-foreground" />
+            ) : (
+              <SquareCheck className="size-4 text-muted-foreground" />
+            )}
+            <span>
+              {selecting && selected ? t('library.menu.deselect') : t('library.menu.select')}
+            </span>
+          </M.Item>
+        ) : null}
         <M.Item className="gap-2 px-2 py-1.5" onSelect={() => onRename(folder.shelf)}>
           <Pencil className="size-4 text-muted-foreground" />
           <span>{t('library.folderMenu.rename')}</span>
@@ -169,10 +193,13 @@ function FolderThumbnailGrid({
 export function ShelfFolderGridCard({
   folder,
   desktop,
-  disabled = false,
+  selecting = false,
+  selected = false,
   isDragging = false,
   isDropTarget = false,
   onOpen,
+  onSelect,
+  onPointerDown,
   onRename,
   onMove,
   onDelete,
@@ -189,25 +216,36 @@ export function ShelfFolderGridCard({
   const card = (
     <li
       className={`group relative [contain:layout_style] ${isDragging ? 'transition-transform duration-150' : ''} ${
-        disabled ? 'opacity-55' : ''
-      } ${isDropTarget ? 'z-20 scale-[1.04]' : ''}`}
+        isDropTarget ? 'z-20 scale-[1.04]' : ''
+      }`}
       title={`${folder.shelf.name} (${summaryLabel})`}
     >
       <div
         data-drop-shelf-id={folder.shelf.id}
         data-drop-label={folder.shelf.name}
-        className={`relative overflow-hidden rounded-[8px] bg-muted/60 shadow-[0_4px_12px_-4px_rgba(30,24,16,0.14),0_1px_3px_rgba(30,24,16,0.06)] transition-[transform,box-shadow] duration-200 ease-out group-data-[scrolling=true]/library:transition-none dark:bg-muted/40 dark:shadow-[0_6px_16px_-6px_rgba(0,0,0,0.4)] ${
-          isDropTarget
+        onPointerDown={onPointerDown ? (event) => onPointerDown(folder.shelf, event) : undefined}
+        onContextMenu={!desktop ? (event) => event.preventDefault() : undefined}
+        className={`relative select-none overflow-hidden rounded-[8px] bg-muted/60 shadow-[0_4px_12px_-4px_rgba(30,24,16,0.14),0_1px_3px_rgba(30,24,16,0.06)] transition-[transform,box-shadow] duration-200 ease-out group-data-[scrolling=true]/library:transition-none dark:bg-muted/40 dark:shadow-[0_6px_16px_-6px_rgba(0,0,0,0.4)] ${
+          isDropTarget || (selecting && selected)
             ? 'ring-[2.5px] ring-primary ring-offset-2 ring-offset-background'
             : 'ring-1 ring-border/75 group-data-[scrolling=false]/library:group-hover:-translate-y-0.5 group-data-[scrolling=false]/library:group-hover:shadow-[0_10px_22px_-8px_rgba(30,24,16,0.22),0_2px_6px_-2px_rgba(30,24,16,0.1)] group-data-[scrolling=false]/library:group-hover:ring-2 group-data-[scrolling=false]/library:group-hover:ring-primary/35 dark:group-data-[scrolling=false]/library:group-hover:ring-primary/45'
         }`}
       >
         <button
           type="button"
-          disabled={disabled}
-          className="block w-full cursor-pointer text-left disabled:cursor-default group-data-[scrolling=true]/library:cursor-default"
-          aria-label={t('library.folderCard.openAria', { name: folder.shelf.name, summary: summaryLabel })}
-          onClick={() => onOpen(folder.shelf)}
+          className="block w-full cursor-pointer text-left group-data-[scrolling=true]/library:cursor-default"
+          aria-label={
+            selecting
+              ? selected
+                ? t('library.folderCard.ariaDeselect', { name: folder.shelf.name })
+                : t('library.folderCard.ariaSelect', { name: folder.shelf.name })
+              : t('library.folderCard.openAria', { name: folder.shelf.name, summary: summaryLabel })
+          }
+          aria-pressed={selecting ? selected : undefined}
+          onClick={() => {
+            if (selecting && onSelect) onSelect(folder.shelf)
+            else onOpen(folder.shelf)
+          }}
         >
           <div className="aspect-[2/3]">
             <FolderThumbnailGrid folder={folder} desktop={desktop} />
@@ -225,13 +263,32 @@ export function ShelfFolderGridCard({
               </span>
             </div>
           ) : null}
+          {selecting && selected ? (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-10 bg-primary/15 transition-colors"
+            />
+          ) : null}
+          {selecting ? (
+            <span
+              aria-hidden="true"
+              className={`absolute top-2 right-2 z-20 grid size-6 place-items-center rounded-full border-2 transition-all duration-150 ${
+                selected
+                  ? 'scale-105 border-white bg-primary text-primary-foreground shadow-[0_2px_8px_rgba(0,0,0,0.35)] dark:border-background'
+                  : 'border-foreground/45 bg-white/90 shadow-[0_1px_4px_rgba(0,0,0,0.28)] dark:border-white/75 dark:bg-neutral-900/75'
+              }`}
+            >
+              {selected ? <Check className="size-3.5 stroke-[3]" /> : null}
+            </span>
+          ) : null}
         </button>
 
-        {!disabled ? (
+        {!selecting ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
+                data-no-drag="true"
                 className={`absolute top-1.5 right-1.5 z-20 cursor-pointer rounded-md bg-black/55 p-1 text-white transition-opacity duration-150 group-data-[scrolling=true]/library:cursor-default group-data-[scrolling=true]/library:transition-none hover:bg-black/75 data-[state=open]:opacity-100 ${
                   desktop
                     ? 'opacity-0 group-data-[scrolling=false]/library:group-hover:opacity-100 focus-visible:opacity-100'
@@ -253,7 +310,10 @@ export function ShelfFolderGridCard({
               <ShelfMenuItems
                 primitives={DROPDOWN_PRIMITIVES}
                 folder={folder}
+                selecting={selecting}
+                selected={selected}
                 onOpen={onOpen}
+                onSelect={onSelect}
                 onRename={onRename}
                 onMove={onMove}
                 onDelete={onDelete}
@@ -279,16 +339,19 @@ export function ShelfFolderGridCard({
     </li>
   )
 
-  if (disabled) return card
-
   return (
     <ContextMenu>
-      <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
+      <ContextMenuTrigger disabled={!desktop} asChild>
+        {card}
+      </ContextMenuTrigger>
       <ContextMenuContent className="w-48 p-1.5" onClick={(event) => event.stopPropagation()}>
         <ShelfMenuItems
           primitives={CONTEXT_PRIMITIVES}
           folder={folder}
+          selecting={selecting}
+          selected={selected}
           onOpen={onOpen}
+          onSelect={onSelect}
           onRename={onRename}
           onMove={onMove}
           onDelete={onDelete}
@@ -300,9 +363,13 @@ export function ShelfFolderGridCard({
 
 export function ShelfFolderListRow({
   folder,
-  disabled = false,
+  desktop,
+  selecting = false,
+  selected = false,
   isDropTarget = false,
   onOpen,
+  onSelect,
+  onPointerDown,
   onRename,
   onMove,
   onDelete,
@@ -321,29 +388,44 @@ export function ShelfFolderListRow({
   const row = (
     <div
       role="button"
-      tabIndex={disabled ? -1 : 0}
-      aria-disabled={disabled || undefined}
+      tabIndex={0}
+      aria-pressed={selecting ? selected : undefined}
       data-drop-shelf-id={folder.shelf.id}
       data-drop-label={folder.shelf.name}
-      className={`flex items-center justify-between gap-3 px-4 py-3.5 transition-colors group-data-[scrolling=true]/library:transition-none ${
+      onPointerDown={onPointerDown ? (event) => onPointerDown(folder.shelf, event) : undefined}
+      onContextMenu={!desktop ? (event) => event.preventDefault() : undefined}
+      className={`flex select-none cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors group-data-[scrolling=true]/library:cursor-default group-data-[scrolling=true]/library:transition-none ${
         isDropTarget
           ? 'bg-primary/12 ring-2 ring-inset ring-primary/70'
-          : disabled
-            ? 'opacity-55'
-            : 'cursor-pointer group-data-[scrolling=true]/library:cursor-default group-data-[scrolling=false]/library:hover:bg-muted/40'
+          : selecting && selected
+            ? 'bg-primary/10 group-data-[scrolling=false]/library:hover:bg-primary/15'
+            : 'group-data-[scrolling=false]/library:hover:bg-muted/40'
       }`}
       onClick={() => {
-        if (!disabled) onOpen(folder.shelf)
+        if (selecting && onSelect) onSelect(folder.shelf)
+        else onOpen(folder.shelf)
       }}
       onKeyDown={(event) => {
-        if (disabled) return
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault()
-          onOpen(folder.shelf)
+          if (selecting && onSelect) onSelect(folder.shelf)
+          else onOpen(folder.shelf)
         }
       }}
     >
       <div className="flex min-w-0 flex-1 items-center gap-3.5">
+        {selecting ? (
+          <span
+            aria-hidden="true"
+            className={`grid size-5.5 shrink-0 place-items-center rounded-full border-2 transition-all duration-150 ${
+              selected
+                ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                : 'border-muted-foreground/45 bg-background'
+            }`}
+          >
+            {selected ? <Check className="size-3.5 stroke-[3]" /> : null}
+          </span>
+        ) : null}
         <div className="h-14 w-10 shrink-0 overflow-hidden rounded-[5px] bg-muted/65 ring-1 ring-border/75">
           <FolderThumbnailGrid folder={folder} compact />
         </div>
@@ -358,13 +440,14 @@ export function ShelfFolderListRow({
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1">
-        <ChevronRight className="size-4 text-muted-foreground/70" />
-        {!disabled ? (
+      {!selecting ? (
+        <div className="flex shrink-0 items-center gap-1">
+          <ChevronRight className="size-4 text-muted-foreground/70" />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 type="button"
+                data-no-drag="true"
                 variant="ghost"
                 size="icon-xs"
                 className="group-data-[scrolling=true]/library:cursor-default group-data-[scrolling=true]/library:transition-none group-data-[scrolling=true]/library:hover:bg-transparent dark:group-data-[scrolling=true]/library:hover:bg-transparent"
@@ -384,28 +467,34 @@ export function ShelfFolderListRow({
               <ShelfMenuItems
                 primitives={DROPDOWN_PRIMITIVES}
                 folder={folder}
+                selecting={selecting}
+                selected={selected}
                 onOpen={onOpen}
+                onSelect={onSelect}
                 onRename={onRename}
                 onMove={onMove}
                 onDelete={onDelete}
               />
             </DropdownMenuContent>
           </DropdownMenu>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </div>
   )
 
-  if (disabled) return row
-
   return (
     <ContextMenu>
-      <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
+      <ContextMenuTrigger disabled={!desktop} asChild>
+        {row}
+      </ContextMenuTrigger>
       <ContextMenuContent className="w-48 p-1.5" onClick={(event) => event.stopPropagation()}>
         <ShelfMenuItems
           primitives={CONTEXT_PRIMITIVES}
           folder={folder}
+          selecting={selecting}
+          selected={selected}
           onOpen={onOpen}
+          onSelect={onSelect}
           onRename={onRename}
           onMove={onMove}
           onDelete={onDelete}

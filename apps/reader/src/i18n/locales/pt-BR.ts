@@ -336,6 +336,8 @@ export const ptBR = {
   'library.folderCard.subfoldersAndBooksLong': '{subCount} subpastas · {count} livros',
   'library.folderCard.booksLong': '{count} livros',
   'library.folderCard.openAria': 'Abrir pasta "{name}", {summary}',
+  'library.folderCard.ariaSelect': 'Selecionar pasta "{name}"',
+  'library.folderCard.ariaDeselect': 'Desmarcar pasta "{name}"',
   'library.folderCard.dropToMove': 'Solte para mover',
 
   // FolderImportDialog
@@ -392,6 +394,11 @@ export const ptBR = {
   'library.toast.excerptsExported': 'Trechos exportados',
   'library.toast.exportFailed': 'Falha ao exportar: {error}',
   'library.toast.deletedSelectedBooks': 'Livros selecionados excluídos',
+  'library.toast.batchMovedItemsToNamedFolder': '{count} itens movidos para "{name}"',
+  'library.toast.batchRemovedItemsFromFolder': '{count} itens removidos da pasta',
+  'library.toast.createdFolderAndMovedItems': 'Pasta "{name}" criada e {count} itens movidos',
+  'library.toast.dissolvedSelectedFolders': '{count} pastas desagrupadas',
+  'library.toast.deletedAndDissolvedBatch': '{books} livros excluídos e {folders} pastas desagrupadas',
   'library.toast.deleted': 'Excluído',
   'library.toast.bookUpdated': 'Informações do livro atualizadas',
 
@@ -485,6 +492,8 @@ export const ptBR = {
   'library.drag.releaseToMove': 'Solte para mover para "{name}"',
 
   'library.batch.selectedBooks': '{count} livros selecionados',
+  'library.batch.selectedFolders': '{count} pastas selecionadas',
+  'library.batch.selectedMixed': '{folders} pastas e {books} livros selecionados',
 
   'library.editDialog.title': 'Detalhes do livro',
   'library.editDialog.desc': 'Edite os metadados do livro ou altere a pasta em que ele está classificado.',
@@ -517,6 +526,7 @@ export const ptBR = {
 
   'library.batchMoveDialog.title': 'Mover para pasta',
   'library.batchMoveDialog.desc': 'Escolha uma pasta de destino para os {count} livros selecionados ou crie uma nova.',
+  'library.batchMoveDialog.descItems': 'Escolha uma pasta de destino para os {count} itens selecionados ou crie uma nova.',
   'library.batchMoveDialog.currentFolder': 'Pasta atual',
   'library.batchMoveDialog.emptyFoldersHint': 'Ainda não há pastas; digite um nome abaixo para criar e mover.',
   'library.batchMoveDialog.orCreateAndMove': 'Ou criar nova pasta e mover',
@@ -529,6 +539,8 @@ export const ptBR = {
 
   'library.deleteDialog.title': 'Confirmar exclusão?',
   'library.deleteDialog.descBatch': 'Tem certeza de que deseja excluir da estante os {count} livros selecionados? Esta ação não pode ser desfeita.',
+  'library.deleteDialog.descBatchFolders': 'Tem certeza de que deseja desagrupar as {count} pastas selecionadas? Os livros e subpastas serão mantidos e movidos um nível acima.',
+  'library.deleteDialog.descBatchMixed': 'Tem certeza de que deseja excluir os {books} livros selecionados e desagrupar {folders} pastas? Os livros excluídos não podem ser recuperados; os outros livros nas pastas desagrupadas serão mantidos.',
   'library.deleteDialog.descSingle': 'Tem certeza de que deseja excluir "{title}"? O arquivo do livro e o progresso local serão removidos.',
   'library.deleteDialog.confirm': 'Excluir',
 

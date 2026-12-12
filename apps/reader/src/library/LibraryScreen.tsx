@@ -20,17 +20,12 @@ import {
   FolderOutput,
   FolderPlus,
   FolderUp,
-  LayoutGrid,
-  List as ListIcon,
   Loader2,
-  MoreVertical,
-  Pencil,
   Plus,
   RefreshCw,
   Search,
   SlidersHorizontal,
   Sparkles,
-  SquareCheck,
   StickyNote,
   Trash2,
   Upload,
@@ -64,7 +59,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
@@ -79,10 +73,13 @@ import {
 } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { CoverImage } from './CoverImage'
 import { BookContextMenu, BookDropdownMenu, type BookMenuActions } from './BookActionMenu'
-import { LibraryDrawerMenu, type LibraryNavTarget } from './LibraryDrawerMenu'
+import {
+  LibraryDrawerMenu,
+  type LibraryNavTarget,
+  type LibraryViewMode,
+} from './LibraryDrawerMenu'
 import { fetchLibrarySnapshot, readLibrarySnapshot } from './libraryCache'
 import {
   buildShelfTreeOptions,
@@ -103,6 +100,7 @@ import {
   nextDefaultShelfName,
   TOUCH_CANCEL_MOVE_PX,
   TOUCH_HOLD_MS,
+  TOUCH_SELECT_HOLD_MS,
   type DropCandidate,
   type Rect,
 } from './bookDragMerge'
@@ -149,8 +147,6 @@ const DESKTOP_SHELF_GRID_CLASS =
 const MOBILE_SHELF_GRID_CLASS =
   'grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-x-4 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(116px,1fr))] sm:gap-x-5 sm:gap-y-6'
 
-type ViewMode = 'grid' | 'list'
-
 type ImportSourceItem = {
   name: string
   targetShelfId: string | null
@@ -161,6 +157,7 @@ type ImportSourceItem = {
 type ActiveBookDrag = {
   book: Book
   pointerId: number
+  pointerType: string
   width: number
   height: number
   offsetX: number
@@ -170,6 +167,7 @@ type ActiveBookDrag = {
   left: number
   top: number
   moved: boolean
+  selectTimer: number | null
   target: { kind: 'book' | 'shelf'; id: string; label: string } | null
 }
 
@@ -183,6 +181,14 @@ type PendingBookDrag = {
   offsetY: number
   width: number
   height: number
+  holdTimer: number | null
+}
+
+type PendingShelfLongPress = {
+  shelf: Shelf
+  pointerId: number
+  startX: number
+  startY: number
   holdTimer: number | null
 }
 
@@ -226,12 +232,13 @@ export function LibraryScreen({
   }>({ completed: 0, total: 0 })
   const [importFailures, setImportFailures] = useState<ImportFailure<ImportSourceItem>[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const [viewMode, setViewMode] = useState<ViewMode>(() => {
-    return (localStorage.getItem('leeef_library_view') as ViewMode) || 'grid'
+  const [viewMode, setViewMode] = useState<LibraryViewMode>(() => {
+    return localStorage.getItem('leeef_library_view') === 'list' ? 'list' : 'grid'
   })
   const [editing, setEditing] = useState<Book | null>(null)
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [selectedShelves, setSelectedShelves] = useState<Set<string>>(new Set())
   const [syncStatus, setSyncStatus] = useState<SettingsSyncStatus | null>(() =>
     readCachedSyncStatus(),
   )
@@ -263,7 +270,11 @@ export function LibraryScreen({
   const [bookDrag, setBookDrag] = useState<ActiveBookDrag | null>(null)
   const activeBookDragRef = useRef<ActiveBookDrag | null>(null)
   const pendingBookDragRef = useRef<PendingBookDrag | null>(null)
-  const suppressNextClickRef = useRef(false)
+  const pendingShelfLongPressRef = useRef<PendingShelfLongPress | null>(null)
+  const suppressClickBookIdRef = useRef<string | null>(null)
+  const suppressClickShelfIdRef = useRef<string | null>(null)
+  const suppressClickTimerRef = useRef<number | null>(null)
+  const longPressPointerIdRef = useRef<number | null>(null)
   const mainRef = useRef<HTMLElement>(null)
   const scrollerRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -294,6 +305,16 @@ export function LibraryScreen({
     if (!movingShelf) return []
     return buildShelfTreeOptions(shelves, getDescendantShelfIds(shelves, movingShelf.id))
   }, [shelves, movingShelf])
+  const batchMoveShelfOptions = useMemo(() => {
+    if (selectedShelves.size === 0) return shelfTreeOptions
+    const excluded = new Set<string>()
+    for (const shelfId of selectedShelves) {
+      for (const id of getDescendantShelfIds(shelves, shelfId)) {
+        excluded.add(id)
+      }
+    }
+    return buildShelfTreeOptions(shelves, excluded)
+  }, [shelves, shelfTreeOptions, selectedShelves])
 
   useEffect(() => {
     setActiveShelfIdState(initialShelfId)
@@ -317,6 +338,22 @@ export function LibraryScreen({
     return attachScrollHoverGuard(scroller, main)
   }, [desktop])
 
+  const clearClickSuppressionTimer = () => {
+    if (suppressClickTimerRef.current !== null) {
+      window.clearTimeout(suppressClickTimerRef.current)
+      suppressClickTimerRef.current = null
+    }
+  }
+
+  const scheduleClickSuppressionClear = (delayMs = 350) => {
+    clearClickSuppressionTimer()
+    suppressClickTimerRef.current = window.setTimeout(() => {
+      suppressClickBookIdRef.current = null
+      suppressClickShelfIdRef.current = null
+      suppressClickTimerRef.current = null
+    }, delayMs)
+  }
+
   const clearPendingDrag = () => {
     const pending = pendingBookDragRef.current
     if (pending?.holdTimer !== null && pending?.holdTimer !== undefined) {
@@ -325,15 +362,47 @@ export function LibraryScreen({
     pendingBookDragRef.current = null
   }
 
+  const clearPendingShelfLongPress = () => {
+    const pending = pendingShelfLongPressRef.current
+    if (pending?.holdTimer !== null && pending?.holdTimer !== undefined) {
+      window.clearTimeout(pending.holdTimer)
+    }
+    pendingShelfLongPressRef.current = null
+  }
+
+  const clearActiveSelectTimer = (active: ActiveBookDrag | null) => {
+    if (active?.selectTimer !== null && active?.selectTimer !== undefined) {
+      window.clearTimeout(active.selectTimer)
+      active.selectTimer = null
+    }
+  }
+
   const cancelBookDrag = () => {
     clearPendingDrag()
+    clearPendingShelfLongPress()
     if (activeBookDragRef.current) {
+      clearActiveSelectTimer(activeBookDragRef.current)
       activeBookDragRef.current = null
       setBookDrag(null)
     }
   }
 
-  const setViewModeAndSave = (mode: ViewMode) => {
+  useEffect(() => {
+    const releaseLongPressPointer = (event: PointerEvent) => {
+      if (longPressPointerIdRef.current !== event.pointerId) return
+      longPressPointerIdRef.current = null
+      scheduleClickSuppressionClear(350)
+    }
+    window.addEventListener('pointerup', releaseLongPressPointer)
+    window.addEventListener('pointercancel', releaseLongPressPointer)
+    return () => {
+      window.removeEventListener('pointerup', releaseLongPressPointer)
+      window.removeEventListener('pointercancel', releaseLongPressPointer)
+      clearClickSuppressionTimer()
+    }
+  }, [])
+
+  const setViewModeAndSave = (mode: LibraryViewMode) => {
     setViewMode(mode)
     localStorage.setItem('leeef_library_view', mode)
   }
@@ -341,11 +410,17 @@ export function LibraryScreen({
   const openShelfById = (shelfId: string | null) => {
     setSelecting(false)
     setSelected(new Set())
+    setSelectedShelves(new Set())
     setQuery('')
     setActiveShelfId(shelfId)
   }
 
   const openFolder = (shelf: Shelf) => {
+    if (suppressClickShelfIdRef.current === shelf.id) {
+      suppressClickShelfIdRef.current = null
+      clearClickSuppressionTimer()
+      return
+    }
     openShelfById(shelf.id)
   }
 
@@ -374,6 +449,7 @@ export function LibraryScreen({
       case 'exit-selection':
         setSelecting(false)
         setSelected(new Set())
+        setSelectedShelves(new Set())
         return true
       case 'reset-filters':
         setQuery('')
@@ -831,6 +907,8 @@ export function LibraryScreen({
   const isGlobalSearch = libraryContent.isGlobalSearch
   const folderStats = libraryContent.folderStats
   const canDragMerge = !selecting && !isFilteredView && !busy
+  const canTouchLongPressSelect = !desktop && !selecting && !busy
+  const canHandleBookPointer = canDragMerge || canTouchLongPressSelect
   const shelfSummary = useMemo(() => {
     if (isFilteredView) {
       const parts: string[] = []
@@ -866,17 +944,32 @@ export function LibraryScreen({
     t,
   ])
 
+  const selectedCount = selected.size + selectedShelves.size
+  const displayedTotalCount = displayedBooks.length + displayedFolders.length
+
   const selectedInAnyShelf = useMemo(() => {
-    if (activeShelf && !isGlobalSearch) return selected.size > 0
+    if (activeShelf && !isGlobalSearch) return selectedCount > 0
     for (const id of selected) {
       const book = books.find((item) => item.id === id)
       if (book && primaryShelfId(book, validShelfIds) !== null) return true
     }
+    for (const id of selectedShelves) {
+      if (normalizedShelfParentId(shelves, id) !== null) return true
+    }
     return false
-  }, [activeShelf, isGlobalSearch, selected, books, validShelfIds])
+  }, [activeShelf, isGlobalSearch, selectedCount, selected, selectedShelves, books, shelves, validShelfIds])
 
   const toggleSelected = (id: string) => {
     setSelected((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const toggleSelectedShelf = (id: string) => {
+    setSelectedShelves((current) => {
       const next = new Set(current)
       if (next.has(id)) next.delete(id)
       else next.add(id)
@@ -1067,6 +1160,71 @@ export function LibraryScreen({
     return candidates
   }
 
+  const triggerLongPressSelect = (book: Book, pointerId: number | null) => {
+    cancelBookDrag()
+    suppressClickBookIdRef.current = book.id
+    suppressClickShelfIdRef.current = null
+    clearClickSuppressionTimer()
+    if (pointerId !== null) {
+      longPressPointerIdRef.current = pointerId
+    } else {
+      scheduleClickSuppressionClear(350)
+    }
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(15)
+      } catch {
+        // Ignore unsupported vibration.
+      }
+    }
+    setSelecting(true)
+    setSelected(new Set([book.id]))
+    setSelectedShelves(new Set())
+  }
+
+  const triggerLongPressSelectShelf = (shelf: Shelf, pointerId: number | null) => {
+    cancelBookDrag()
+    suppressClickShelfIdRef.current = shelf.id
+    suppressClickBookIdRef.current = null
+    clearClickSuppressionTimer()
+    if (pointerId !== null) {
+      longPressPointerIdRef.current = pointerId
+    } else {
+      scheduleClickSuppressionClear(350)
+    }
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(15)
+      } catch {
+        // Ignore unsupported vibration.
+      }
+    }
+    setSelecting(true)
+    setSelected(new Set())
+    setSelectedShelves(new Set([shelf.id]))
+  }
+
+  const handleShelfPointerDown = (shelf: Shelf, event: ReactPointerEvent<HTMLElement>) => {
+    if (!canTouchLongPressSelect) return
+    if (event.pointerType !== 'touch' || event.button !== 0) return
+    const targetElement = event.target as HTMLElement | null
+    if (targetElement?.closest('[data-no-drag="true"], [role="menu"]')) return
+
+    clearPendingShelfLongPress()
+    const pending: PendingShelfLongPress = {
+      shelf,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      holdTimer: null,
+    }
+    pending.holdTimer = window.setTimeout(() => {
+      if (pendingShelfLongPressRef.current !== pending) return
+      triggerLongPressSelectShelf(pending.shelf, pending.pointerId)
+    }, TOUCH_SELECT_HOLD_MS)
+    pendingShelfLongPressRef.current = pending
+  }
+
   const activatePendingDrag = (clientX: number, clientY: number, moved = false) => {
     const pending = pendingBookDragRef.current
     if (!pending) return
@@ -1083,6 +1241,7 @@ export function LibraryScreen({
     const next: ActiveBookDrag = {
       book: pending.book,
       pointerId: pending.pointerId,
+      pointerType: pending.pointerType,
       width: pending.width,
       height: pending.height,
       offsetX: pending.offsetX,
@@ -1092,15 +1251,24 @@ export function LibraryScreen({
       left,
       top,
       moved,
+      selectTimer: null,
       target: match ? { kind: match.kind, id: match.id, label: match.label } : null,
+    }
+    if (!desktop && pending.pointerType === 'touch' && !moved) {
+      next.selectTimer = window.setTimeout(() => {
+        const current = activeBookDragRef.current
+        if (!current || current.pointerId !== next.pointerId || current.moved) return
+        triggerLongPressSelect(current.book, current.pointerId)
+      }, Math.max(0, TOUCH_SELECT_HOLD_MS - TOUCH_HOLD_MS))
     }
     activeBookDragRef.current = next
     setBookDrag(next)
   }
 
   const handleBookPointerDown = (book: Book, event: ReactPointerEvent<HTMLElement>) => {
-    if (!canDragMerge) return
+    if (!canHandleBookPointer) return
     if (event.button !== 0) return
+    if (event.pointerType !== 'touch' && !canDragMerge) return
     const targetElement = event.target as HTMLElement | null
     if (targetElement?.closest('[data-no-drag="true"], [role="menu"]')) return
 
@@ -1121,28 +1289,47 @@ export function LibraryScreen({
       holdTimer: null,
     }
     if (event.pointerType === 'touch') {
-      pending.holdTimer = window.setTimeout(() => {
-        if (pendingBookDragRef.current !== pending) return
-        if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-          try {
-            navigator.vibrate(12)
-          } catch {
-            // Ignore unsupported vibration.
+      if (canDragMerge) {
+        pending.holdTimer = window.setTimeout(() => {
+          if (pendingBookDragRef.current !== pending) return
+          if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+            try {
+              navigator.vibrate(12)
+            } catch {
+              // Ignore unsupported vibration.
+            }
           }
-        }
-        activatePendingDrag(pending.startX, pending.startY)
-      }, TOUCH_HOLD_MS)
+          activatePendingDrag(pending.startX, pending.startY)
+        }, TOUCH_HOLD_MS)
+      } else if (canTouchLongPressSelect) {
+        pending.holdTimer = window.setTimeout(() => {
+          if (pendingBookDragRef.current !== pending) return
+          triggerLongPressSelect(pending.book, pending.pointerId)
+        }, TOUCH_SELECT_HOLD_MS)
+      }
     }
     pendingBookDragRef.current = pending
   }
 
   useEffect(() => {
-    if (!canDragMerge) {
+    if (!canHandleBookPointer) {
       cancelBookDrag()
       return
     }
 
     const onPointerMove = (event: PointerEvent) => {
+      const pendingShelf = pendingShelfLongPressRef.current
+      if (pendingShelf && event.pointerId === pendingShelf.pointerId) {
+        const dist = Math.hypot(
+          event.clientX - pendingShelf.startX,
+          event.clientY - pendingShelf.startY,
+        )
+        if (dist > TOUCH_CANCEL_MOVE_PX) {
+          clearPendingShelfLongPress()
+        }
+        return
+      }
+
       const pending = pendingBookDragRef.current
       if (pending && event.pointerId === pending.pointerId) {
         const dist = Math.hypot(event.clientX - pending.startX, event.clientY - pending.startY)
@@ -1150,7 +1337,7 @@ export function LibraryScreen({
           if (dist > TOUCH_CANCEL_MOVE_PX) {
             clearPendingDrag()
           }
-        } else if (dist >= MOUSE_DRAG_THRESHOLD_PX) {
+        } else if (canDragMerge && dist >= MOUSE_DRAG_THRESHOLD_PX) {
           activatePendingDrag(event.clientX, event.clientY, true)
         }
         return
@@ -1163,6 +1350,9 @@ export function LibraryScreen({
       const moved =
         active.moved ||
         Math.hypot(left - active.initialLeft, top - active.initialTop) > TOUCH_CANCEL_MOVE_PX
+      if (moved) {
+        clearActiveSelectTimer(active)
+      }
       const dragRect: Rect = {
         left,
         top,
@@ -1179,6 +1369,7 @@ export function LibraryScreen({
         left,
         top,
         moved,
+        selectTimer: moved ? null : active.selectTimer,
         target: match ? { kind: match.kind, id: match.id, label: match.label } : null,
       }
       activeBookDragRef.current = next
@@ -1186,6 +1377,10 @@ export function LibraryScreen({
     }
 
     const onPointerUp = (event: PointerEvent) => {
+      const pendingShelf = pendingShelfLongPressRef.current
+      if (pendingShelf && event.pointerId === pendingShelf.pointerId) {
+        clearPendingShelfLongPress()
+      }
       const pending = pendingBookDragRef.current
       if (pending && event.pointerId === pending.pointerId) {
         clearPendingDrag()
@@ -1195,12 +1390,18 @@ export function LibraryScreen({
 
       const draggedBook = active.book
       const dropTarget = active.target
+      const wasTouchHoldWithoutMove = !desktop && active.pointerType === 'touch' && !active.moved
+      clearActiveSelectTimer(active)
       activeBookDragRef.current = null
       setBookDrag(null)
-      suppressNextClickRef.current = true
-      window.setTimeout(() => {
-        suppressNextClickRef.current = false
-      }, 0)
+
+      if (wasTouchHoldWithoutMove) {
+        triggerLongPressSelect(draggedBook, null)
+        return
+      }
+
+      suppressClickBookIdRef.current = draggedBook.id
+      scheduleClickSuppressionClear(350)
 
       if (dropTarget?.kind === 'shelf') {
         void dragDropCallbacksRef.current.moveToShelf(draggedBook, dropTarget.id)
@@ -1217,12 +1418,23 @@ export function LibraryScreen({
 
     const onContextMenuCapture = (event: MouseEvent) => {
       const active = activeBookDragRef.current
+      if (
+        !desktop &&
+        (active ||
+          pendingBookDragRef.current ||
+          pendingShelfLongPressRef.current ||
+          longPressPointerIdRef.current !== null)
+      ) {
+        event.preventDefault()
+        event.stopPropagation()
+        return
+      }
       if (active?.moved) {
         event.preventDefault()
         event.stopPropagation()
         return
       }
-      if (active || pendingBookDragRef.current) {
+      if (active || pendingBookDragRef.current || pendingShelfLongPressRef.current) {
         cancelBookDrag()
       }
     }
@@ -1243,27 +1455,44 @@ export function LibraryScreen({
       window.removeEventListener('contextmenu', onContextMenuCapture, true)
       cancelBookDrag()
     }
-  }, [canDragMerge])
+  }, [canHandleBookPointer, canDragMerge, canTouchLongPressSelect, desktop])
 
   const handleBatchMoveToShelf = async (shelfId: string | null) => {
-    const ids = [...selected]
-    if (!ids.length) return
+    const bookIds = [...selected]
+    const shelfIds = [...selectedShelves].filter((id) => {
+      if (!shelfId) return true
+      return !getDescendantShelfIds(shelves, id).has(shelfId)
+    })
+    const movedCount = bookIds.length + shelfIds.length
+    if (!movedCount) return
     try {
-      await Promise.all(ids.map((id) => api.moveBookToShelf(id, shelfId)))
+      await Promise.all(bookIds.map((id) => api.moveBookToShelf(id, shelfId)))
+      for (const id of shelfIds) {
+        await api.moveShelf(id, shelfId)
+      }
       setBatchMoveOpen(false)
       setBatchNewShelfName('')
       setSelected(new Set())
+      setSelectedShelves(new Set())
       setSelecting(false)
       await reload()
       if (shelfId) {
         const name = shelfNameById.get(shelfId)
-        toast.success(
-          name
-            ? t('library.toast.batchMovedToNamedFolder', { count: ids.length, name })
-            : t('library.toast.movedToFolder'),
-        )
+        if (name) {
+          toast.success(
+            shelfIds.length > 0
+              ? t('library.toast.batchMovedItemsToNamedFolder', { count: movedCount, name })
+              : t('library.toast.batchMovedToNamedFolder', { count: bookIds.length, name }),
+          )
+        } else {
+          toast.success(t('library.toast.movedToFolder'))
+        }
       } else {
-        toast.success(t('library.toast.batchRemovedFromFolder', { count: ids.length }))
+        toast.success(
+          shelfIds.length > 0
+            ? t('library.toast.batchRemovedItemsFromFolder', { count: movedCount })
+            : t('library.toast.batchRemovedFromFolder', { count: bookIds.length }),
+        )
       }
     } catch (e) {
       toast.error(String(e))
@@ -1272,18 +1501,26 @@ export function LibraryScreen({
 
   const handleBatchCreateAndMove = async () => {
     const trimmed = batchNewShelfName.trim()
-    const ids = [...selected]
-    if (!trimmed || !ids.length) return
+    const bookIds = [...selected]
+    const shelfIds = [...selectedShelves]
+    const total = bookIds.length + shelfIds.length
+    if (!trimmed || !total) return
     try {
       const createdId = await api.createShelf(trimmed, activeShelf?.id)
-      await Promise.all(ids.map((id) => api.moveBookToShelf(id, createdId)))
+      await Promise.all(bookIds.map((id) => api.moveBookToShelf(id, createdId)))
+      for (const id of shelfIds) {
+        await api.moveShelf(id, createdId)
+      }
       setBatchMoveOpen(false)
       setBatchNewShelfName('')
       setSelected(new Set())
+      setSelectedShelves(new Set())
       setSelecting(false)
       await reload()
       toast.success(
-        t('library.toast.createdFolderAndMovedMany', { name: trimmed, count: ids.length }),
+        shelfIds.length > 0
+          ? t('library.toast.createdFolderAndMovedItems', { name: trimmed, count: total })
+          : t('library.toast.createdFolderAndMovedMany', { name: trimmed, count: bookIds.length }),
       )
     } catch (e) {
       toast.error(String(e))
@@ -1294,9 +1531,25 @@ export function LibraryScreen({
     if (!selecting) {
       setSelecting(true)
       setSelected(new Set([book.id]))
+      setSelectedShelves(new Set())
       return
     }
     toggleSelected(book.id)
+  }
+
+  const handleSelectShelf = (shelf: Shelf) => {
+    if (suppressClickShelfIdRef.current === shelf.id) {
+      suppressClickShelfIdRef.current = null
+      clearClickSuppressionTimer()
+      return
+    }
+    if (!selecting) {
+      setSelecting(true)
+      setSelected(new Set())
+      setSelectedShelves(new Set([shelf.id]))
+      return
+    }
+    toggleSelectedShelf(shelf.id)
   }
 
   const handleMarkStatus = async (book: Book, status: 'done' | 'unread') => {
@@ -1367,12 +1620,32 @@ export function LibraryScreen({
 
   const handleDeleteConfirmed = async () => {
     if (deleteConfirmTarget === 'batch') {
+      const bookIds = [...selected]
+      const shelfIds = [...selectedShelves]
       try {
-        await Promise.all([...selected].map((id) => api.deleteBook(id)))
+        await Promise.all(bookIds.map((id) => api.deleteBook(id)))
+        for (const id of shelfIds) {
+          await api.deleteShelf(id)
+        }
         setSelected(new Set())
+        setSelectedShelves(new Set())
+        setSelecting(false)
         setDeleteConfirmTarget(null)
         await reload()
-        toast.success(t('library.toast.deletedSelectedBooks'))
+        if (bookIds.length > 0 && shelfIds.length > 0) {
+          toast.success(
+            t('library.toast.deletedAndDissolvedBatch', {
+              books: bookIds.length,
+              folders: shelfIds.length,
+            }),
+          )
+        } else if (shelfIds.length > 0) {
+          toast.success(
+            t('library.toast.dissolvedSelectedFolders', { count: shelfIds.length }),
+          )
+        } else {
+          toast.success(t('library.toast.deletedSelectedBooks'))
+        }
       } catch (e) {
         toast.error(String(e))
       }
@@ -1586,55 +1859,58 @@ export function LibraryScreen({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="-ml-2 h-8 shrink-0 gap-1 px-2 text-muted-foreground hover:text-foreground"
+                  className="-ml-1.5 h-8 w-8 shrink-0 gap-1 px-0 text-muted-foreground hover:text-foreground sm:-ml-2 sm:w-auto sm:px-2"
                   onClick={goUpOneLevel}
                   aria-label={t('library.header.backUpAria')}
                 >
                   <ArrowLeft className="size-4" />
-                  <span>
+                  <span className="hidden sm:inline">
                     {activeParentShelfId ? t('library.header.upOneLevel') : t('library.header.title')}
                   </span>
                 </Button>
-                <nav
-                  aria-label={t('library.header.breadcrumbAria')}
+                <div
                   data-tauri-drag-region={macDesktop ? '' : undefined}
-                  className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]"
+                  className="flex min-w-0 flex-1 flex-col sm:flex-initial sm:flex-row sm:items-center sm:gap-1"
                 >
                   {activeParentShelfId ? (
-                    <>
+                    <nav
+                      aria-label={t('library.header.breadcrumbAria')}
+                      data-tauri-drag-region={macDesktop ? '' : undefined}
+                      className="order-2 flex min-w-0 items-center gap-0.5 overflow-x-auto text-[11px] leading-tight text-muted-foreground [scrollbar-width:none] sm:order-1 sm:gap-1 sm:text-xs"
+                    >
                       <button
                         type="button"
                         onClick={returnToRoot}
-                        className="shrink-0 cursor-pointer rounded px-1 py-0.5 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                        className="shrink-0 cursor-pointer rounded py-0.5 hover:text-foreground sm:px-1 sm:hover:bg-muted/60"
                       >
                         {t('library.header.title')}
                       </button>
-                      <span className="shrink-0 text-muted-foreground/50">/</span>
-                    </>
+                      {activeShelfAncestors.slice(0, -1).map((ancestor) => (
+                        <Fragment key={ancestor.id}>
+                          <span className="shrink-0 text-muted-foreground/50">/</span>
+                          <button
+                            type="button"
+                            onClick={() => openShelfById(ancestor.id)}
+                            className="max-w-24 shrink-0 cursor-pointer truncate rounded py-0.5 hover:text-foreground sm:px-1 sm:hover:bg-muted/60"
+                            title={ancestor.name}
+                          >
+                            {ancestor.name}
+                          </button>
+                        </Fragment>
+                      ))}
+                      <span className="hidden shrink-0 text-muted-foreground/50 sm:inline">/</span>
+                    </nav>
                   ) : (
-                    <span className="shrink-0 text-muted-foreground/50">/</span>
+                    <span className="hidden shrink-0 text-muted-foreground/50 sm:inline">/</span>
                   )}
-                  {activeShelfAncestors.slice(0, -1).map((ancestor) => (
-                    <Fragment key={ancestor.id}>
-                      <button
-                        type="button"
-                        onClick={() => openShelfById(ancestor.id)}
-                        className="max-w-24 shrink-0 cursor-pointer truncate rounded px-1 py-0.5 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-                        title={ancestor.name}
-                      >
-                        {ancestor.name}
-                      </button>
-                      <span className="shrink-0 text-muted-foreground/50">/</span>
-                    </Fragment>
-                  ))}
                   <h1
                     data-tauri-drag-region={macDesktop ? '' : undefined}
-                    className="font-heading truncate text-lg font-semibold tracking-tight md:text-xl"
+                    className="font-heading order-1 min-w-0 truncate text-[15px] font-semibold leading-tight tracking-tight sm:order-2 sm:max-w-56 sm:shrink-0 sm:text-base md:max-w-72"
                     title={activeShelf.name}
                   >
                     {activeShelf.name}
                   </h1>
-                </nav>
+                </div>
               </div>
             ) : null}
 
@@ -1649,7 +1925,7 @@ export function LibraryScreen({
               className={cn(
                 'relative flex min-w-0 items-center transition-[max-width,width] duration-200',
                 activeShelf
-                  ? 'order-last w-full max-w-64 sm:order-0 sm:w-40 sm:max-w-none md:w-48'
+                  ? 'order-last w-full sm:order-0 sm:w-40 md:w-48'
                   : cn(
                       'min-w-24 flex-1 max-w-44 sm:max-w-48 md:max-w-52',
                       query
@@ -1726,144 +2002,54 @@ export function LibraryScreen({
                   !activeShelf && 'max-[479px]:group-data-[search-focused]/header:hidden',
                 )}
               >
-                <ToggleGroup
-                  type="single"
-                  variant="outline"
-                  size="sm"
-                  spacing={0}
-                  value={viewMode}
-                  onValueChange={(value) => {
-                    if (value === 'grid' || value === 'list') setViewModeAndSave(value)
-                  }}
-                  aria-label={t('library.header.viewSwitchAria')}
-                  className="mr-0.5"
-                >
-                  <ToggleGroupItem
-                    value="grid"
-                    aria-label={t('library.header.gridView')}
-                    title={t('library.header.gridView')}
+                {selecting ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    aria-label={t('library.header.finishSelection')}
+                    title={t('library.header.finishSelection')}
+                    aria-pressed
+                    onClick={() => {
+                      setSelecting(false)
+                      setSelected(new Set())
+                      setSelectedShelves(new Set())
+                    }}
                   >
-                    <LayoutGrid className="size-3.5" />
-                  </ToggleGroupItem>
-                  <ToggleGroupItem
-                    value="list"
-                    aria-label={t('library.header.listView')}
-                    title={t('library.header.listView')}
-                  >
-                    <ListIcon className="size-3.5" />
-                  </ToggleGroupItem>
-                </ToggleGroup>
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={
-                    activeShelf ? t('library.header.newSubfolder') : t('library.header.newFolder')
-                  }
-                  title={
-                    activeShelf ? t('library.header.newSubfolder') : t('library.header.newFolder')
-                  }
-                  onClick={() => openCreateShelfDialog()}
-                >
-                  <FolderPlus className="size-4" />
-                </Button>
-
-                {importIconButton}
-
-                <Button
-                  type="button"
-                  variant={selecting ? 'secondary' : 'ghost'}
-                  size={selecting ? 'sm' : 'icon-sm'}
-                  aria-label={
-                    selecting ? t('library.header.finishSelection') : t('library.header.batchSelect')
-                  }
-                  title={
-                    selecting ? t('library.header.finishSelection') : t('library.header.batchSelect')
-                  }
-                  aria-pressed={selecting}
-                  disabled={displayedBooks.length === 0 && !selecting}
-                  onClick={() => {
-                    setSelecting((current) => !current)
-                    setSelected(new Set())
-                  }}
-                >
-                  {selecting ? t('library.header.done') : <SquareCheck className="size-4" />}
-                </Button>
-
-                {activeShelf ? (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t('library.header.currentFolderActionsAria')}
-                        title={t('library.folderMenu.actionsTitle')}
-                      >
-                        <MoreVertical className="size-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" sideOffset={6} className="w-44 p-1.5">
-                      <DropdownMenuItem
-                        className="gap-2 px-2 py-1.5"
-                        onSelect={() => openRenameShelfDialog(activeShelf)}
-                      >
-                        <Pencil className="size-4 text-muted-foreground" />
-                        <span>{t('library.folderMenu.rename')}</span>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="gap-2 px-2 py-1.5"
-                        onSelect={() => setMovingShelf(activeShelf)}
-                      >
-                        <FolderInput className="size-4 text-muted-foreground" />
-                        <span>{t('library.folderMenu.moveTo')}</span>
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        variant="destructive"
-                        className="gap-2 px-2 py-1.5"
-                        onSelect={() =>
-                          setDeletingShelf({
-                            shelf: activeShelf,
-                            bookCount: folderStats?.directBookCount ?? 0,
-                            childFolderCount: folderStats?.childFolderCount ?? 0,
-                          })
-                        }
-                      >
-                        <Trash2 className="size-4" />
-                        <span>{t('library.folderMenu.dissolve')}</span>
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                ) : null}
-
-                {!activeShelf && onNavigate ? (
+                    {t('library.header.done')}
+                  </Button>
+                ) : (
                   <>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t('drawer.notes')}
-                      title={t('drawer.notes')}
-                      onClick={() => onNavigate('notes')}
-                    >
-                      <StickyNote className="size-4" />
-                    </Button>
-                    {showAiShortcut ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t('drawer.aiAssistant')}
-                        title={t('drawer.aiAssistant')}
-                        onClick={() => onNavigate('ai')}
-                      >
-                        <Sparkles className="size-4" />
-                      </Button>
+                    {importIconButton}
+
+                    {!activeShelf && onNavigate ? (
+                      <>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={t('drawer.notes')}
+                          title={t('drawer.notes')}
+                          onClick={() => onNavigate('notes')}
+                        >
+                          <StickyNote className="size-4" />
+                        </Button>
+                        {showAiShortcut ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t('drawer.aiAssistant')}
+                            title={t('drawer.aiAssistant')}
+                            onClick={() => onNavigate('ai')}
+                          >
+                            <Sparkles className="size-4" />
+                          </Button>
+                        ) : null}
+                      </>
                     ) : null}
                   </>
-                ) : null}
+                )}
 
                 <Separator
                   orientation="vertical"
@@ -1871,7 +2057,27 @@ export function LibraryScreen({
                 />
               </div>
 
-              <LibraryDrawerMenu onNavigate={onNavigate} />
+              <LibraryDrawerMenu
+                viewMode={viewMode}
+                onViewModeChange={setViewModeAndSave}
+                inFolder={Boolean(activeShelf)}
+                onCreateFolder={() => openCreateShelfDialog()}
+                folderActions={
+                  activeShelf
+                    ? {
+                        onRename: () => openRenameShelfDialog(activeShelf),
+                        onMove: () => setMovingShelf(activeShelf),
+                        onDissolve: () =>
+                          setDeletingShelf({
+                            shelf: activeShelf,
+                            bookCount: folderStats?.directBookCount ?? 0,
+                            childFolderCount: folderStats?.childFolderCount ?? 0,
+                          }),
+                      }
+                    : null
+                }
+                onNavigate={onNavigate}
+              />
             </div>
           </header>
 
@@ -2190,12 +2396,15 @@ export function LibraryScreen({
               key={folder.shelf.id}
               folder={folder}
               desktop={desktop}
-              disabled={selecting}
+              selecting={selecting}
+              selected={selectedShelves.has(folder.shelf.id)}
               isDragging={Boolean(bookDrag)}
               isDropTarget={
                 bookDrag?.target?.kind === 'shelf' && bookDrag.target.id === folder.shelf.id
               }
               onOpen={openFolder}
+              onSelect={handleSelectShelf}
+              onPointerDown={canTouchLongPressSelect ? handleShelfPointerDown : undefined}
               onRename={openRenameShelfDialog}
               onMove={(shelf) => setMovingShelf(shelf)}
               onDelete={(shelf, bookCount, childFolderCount) =>
@@ -2238,10 +2447,11 @@ export function LibraryScreen({
                     data-drop-book-id={canDragMerge ? book.id : undefined}
                     data-drop-label={canDragMerge ? book.title : undefined}
                     onPointerDown={
-                      canDragMerge ? (event) => handleBookPointerDown(book, event) : undefined
+                      canHandleBookPointer ? (event) => handleBookPointerDown(book, event) : undefined
                     }
+                    onContextMenu={!desktop ? (event) => event.preventDefault() : undefined}
                     onDragStart={canDragMerge ? (event) => event.preventDefault() : undefined}
-                    className={`relative overflow-hidden rounded-[6px] shadow-[0_4px_12px_-4px_rgba(30,24,16,0.18),0_1px_3px_rgba(30,24,16,0.08)] transition-[transform,box-shadow] duration-200 ease-out group-data-[scrolling=true]/library:transition-none dark:shadow-[0_6px_16px_-6px_rgba(0,0,0,0.45)] ${
+                    className={`relative select-none overflow-hidden rounded-[6px] shadow-[0_4px_12px_-4px_rgba(30,24,16,0.18),0_1px_3px_rgba(30,24,16,0.08)] transition-[transform,box-shadow] duration-200 ease-out group-data-[scrolling=true]/library:transition-none dark:shadow-[0_6px_16px_-6px_rgba(0,0,0,0.45)] ${
                       isMergeTarget || (selecting && isSelected)
                         ? 'ring-[2.5px] ring-primary ring-offset-2 ring-offset-background'
                         : 'ring-1 ring-black/8 group-data-[scrolling=false]/library:group-hover:-translate-y-0.5 group-data-[scrolling=false]/library:group-hover:shadow-[0_10px_22px_-8px_rgba(30,24,16,0.26),0_2px_6px_-2px_rgba(30,24,16,0.12)] group-data-[scrolling=false]/library:group-hover:ring-2 group-data-[scrolling=false]/library:group-hover:ring-primary/35 dark:ring-white/10 dark:group-data-[scrolling=false]/library:group-hover:ring-primary/45'
@@ -2279,8 +2489,9 @@ export function LibraryScreen({
                       }
                       aria-pressed={selecting ? isSelected : undefined}
                       onClick={() => {
-                        if (suppressNextClickRef.current) {
-                          suppressNextClickRef.current = false
+                        if (suppressClickBookIdRef.current === book.id) {
+                          suppressClickBookIdRef.current = null
+                          clearClickSuppressionTimer()
                           return
                         }
                         if (selecting) toggleSelected(book.id)
@@ -2389,11 +2600,14 @@ export function LibraryScreen({
               key={folder.shelf.id}
               folder={folder}
               desktop={desktop}
-              disabled={selecting}
+              selecting={selecting}
+              selected={selectedShelves.has(folder.shelf.id)}
               isDropTarget={
                 bookDrag?.target?.kind === 'shelf' && bookDrag.target.id === folder.shelf.id
               }
               onOpen={openFolder}
+              onSelect={handleSelectShelf}
+              onPointerDown={canTouchLongPressSelect ? handleShelfPointerDown : undefined}
               onRename={openRenameShelfDialog}
               onMove={(shelf) => setMovingShelf(shelf)}
               onDelete={(shelf, bookCount, childFolderCount) =>
@@ -2421,10 +2635,11 @@ export function LibraryScreen({
                   data-drop-book-id={canDragMerge ? book.id : undefined}
                   data-drop-label={canDragMerge ? book.title : undefined}
                   onPointerDown={
-                    canDragMerge ? (event) => handleBookPointerDown(book, event) : undefined
+                    canHandleBookPointer ? (event) => handleBookPointerDown(book, event) : undefined
                   }
+                  onContextMenu={!desktop ? (event) => event.preventDefault() : undefined}
                   onDragStart={canDragMerge ? (event) => event.preventDefault() : undefined}
-                  className={`flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors group-data-[scrolling=true]/library:cursor-default group-data-[scrolling=true]/library:transition-none ${
+                  className={`flex select-none cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors group-data-[scrolling=true]/library:cursor-default group-data-[scrolling=true]/library:transition-none ${
                     isDraggedSource
                       ? 'opacity-35'
                       : isMergeTarget
@@ -2434,8 +2649,9 @@ export function LibraryScreen({
                           : 'group-data-[scrolling=false]/library:hover:bg-muted/40'
                   }`}
                   onClick={() => {
-                    if (suppressNextClickRef.current) {
-                      suppressNextClickRef.current = false
+                    if (suppressClickBookIdRef.current === book.id) {
+                      suppressClickBookIdRef.current = null
+                      clearClickSuppressionTimer()
                       return
                     }
                     if (selecting) toggleSelected(book.id)
@@ -2567,22 +2783,35 @@ export function LibraryScreen({
       {selecting ? (
         <div className="sticky bottom-4 z-[32] mt-6 flex flex-wrap items-center gap-2.5 rounded-2xl border border-white/75 bg-card/80 px-4 py-2.5 shadow-[0_14px_34px_-10px_rgba(20,24,36,0.22),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/12 dark:bg-card/75 dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.1)]">
           <span className="text-sm font-medium">
-            {t('library.batch.selectedBooks', { count: selected.size })}
+            {selected.size > 0 && selectedShelves.size > 0
+              ? t('library.batch.selectedMixed', {
+                  folders: selectedShelves.size,
+                  books: selected.size,
+                })
+              : selectedShelves.size > 0 ||
+                  (selected.size === 0 && displayedBooks.length === 0 && displayedFolders.length > 0)
+                ? t('library.batch.selectedFolders', { count: selectedShelves.size })
+                : t('library.batch.selectedBooks', { count: selected.size })}
           </span>
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => {
-              if (selected.size === displayedBooks.length) setSelected(new Set())
-              else setSelected(new Set(displayedBooks.map((book) => book.id)))
+              if (selectedCount === displayedTotalCount && displayedTotalCount > 0) {
+                setSelected(new Set())
+                setSelectedShelves(new Set())
+              } else {
+                setSelected(new Set(displayedBooks.map((book) => book.id)))
+                setSelectedShelves(new Set(displayedFolders.map((folder) => folder.shelf.id)))
+              }
             }}
           >
-            {selected.size === displayedBooks.length && displayedBooks.length > 0
+            {selectedCount === displayedTotalCount && displayedTotalCount > 0
               ? t('library.folderImport.deselectAll')
               : t('library.folderImport.selectAll')}
           </Button>
-          {selected.size > 0 ? (
+          {selectedCount > 0 ? (
             <>
               <Button
                 type="button"
@@ -2615,7 +2844,9 @@ export function LibraryScreen({
                 onClick={() => setDeleteConfirmTarget('batch')}
               >
                 <Trash2 className="size-3.5" />
-                {t('common.delete')}
+                {selected.size === 0 && selectedShelves.size > 0
+                  ? t('library.folderMenu.dissolve')
+                  : t('common.delete')}
               </Button>
             </>
           ) : null}
@@ -2897,13 +3128,15 @@ export function LibraryScreen({
           <DialogHeader>
             <DialogTitle>{t('library.batchMoveDialog.title')}</DialogTitle>
             <DialogDescription>
-              {t('library.batchMoveDialog.desc', { count: selected.size })}
+              {selectedShelves.size > 0
+                ? t('library.batchMoveDialog.descItems', { count: selectedCount })
+                : t('library.batchMoveDialog.desc', { count: selected.size })}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-2">
-            {shelfTreeOptions.length > 0 ? (
+            {batchMoveShelfOptions.length > 0 ? (
               <div className="grid max-h-56 gap-1.5 overflow-y-auto pr-0.5">
-                {shelfTreeOptions.map(({ shelf, depth, pathLabel }) => {
+                {batchMoveShelfOptions.map(({ shelf, depth, pathLabel }) => {
                   const isCurrent = activeShelf?.id === shelf.id
                   return (
                     <Button
@@ -3055,10 +3288,21 @@ export function LibraryScreen({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t('library.deleteDialog.title')}</DialogTitle>
+            <DialogTitle>
+              {deleteConfirmTarget === 'batch' && selected.size === 0 && selectedShelves.size > 0
+                ? t('library.dissolveDialog.title')
+                : t('library.deleteDialog.title')}
+            </DialogTitle>
             <DialogDescription>
               {deleteConfirmTarget === 'batch'
-                ? t('library.deleteDialog.descBatch', { count: selected.size })
+                ? selected.size > 0 && selectedShelves.size > 0
+                  ? t('library.deleteDialog.descBatchMixed', {
+                      books: selected.size,
+                      folders: selectedShelves.size,
+                    })
+                  : selectedShelves.size > 0
+                    ? t('library.deleteDialog.descBatchFolders', { count: selectedShelves.size })
+                    : t('library.deleteDialog.descBatch', { count: selected.size })
                 : t('library.deleteDialog.descSingle', {
                     title: (deleteConfirmTarget as Book)?.title ?? '',
                   })}
@@ -3073,7 +3317,9 @@ export function LibraryScreen({
               variant="destructive"
               onClick={() => void handleDeleteConfirmed()}
             >
-              {t('library.deleteDialog.confirm')}
+              {deleteConfirmTarget === 'batch' && selected.size === 0 && selectedShelves.size > 0
+                ? t('library.dissolveDialog.confirm')
+                : t('library.deleteDialog.confirm')}
             </Button>
           </DialogFooter>
         </DialogContent>

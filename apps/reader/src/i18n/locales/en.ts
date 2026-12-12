@@ -336,6 +336,8 @@ export const en = {
   'library.folderCard.subfoldersAndBooksLong': '{subCount} subfolders · {count} books',
   'library.folderCard.booksLong': '{count} books',
   'library.folderCard.openAria': 'Open folder “{name}”, {summary}',
+  'library.folderCard.ariaSelect': 'Select folder “{name}”',
+  'library.folderCard.ariaDeselect': 'Deselect folder “{name}”',
   'library.folderCard.dropToMove': 'Drop to Move Here',
 
   // FolderImportDialog
@@ -392,6 +394,11 @@ export const en = {
   'library.toast.excerptsExported': 'Highlights exported',
   'library.toast.exportFailed': 'Export failed: {error}',
   'library.toast.deletedSelectedBooks': 'Deleted selected books',
+  'library.toast.batchMovedItemsToNamedFolder': 'Moved {count} items to “{name}”',
+  'library.toast.batchRemovedItemsFromFolder': 'Removed {count} items from folder',
+  'library.toast.createdFolderAndMovedItems': 'Created folder “{name}” and moved {count} items',
+  'library.toast.dissolvedSelectedFolders': 'Ungrouped {count} folders',
+  'library.toast.deletedAndDissolvedBatch': 'Deleted {books} books and ungrouped {folders} folders',
   'library.toast.deleted': 'Deleted',
   'library.toast.bookUpdated': 'Book info updated',
 
@@ -485,6 +492,8 @@ export const en = {
   'library.drag.releaseToMove': 'Release to move into “{name}”',
 
   'library.batch.selectedBooks': '{count} selected',
+  'library.batch.selectedFolders': '{count} folders selected',
+  'library.batch.selectedMixed': '{folders} folders, {books} books selected',
 
   'library.editDialog.title': 'Book Info',
   'library.editDialog.desc': 'Edit book metadata or change its folder.',
@@ -517,6 +526,7 @@ export const en = {
 
   'library.batchMoveDialog.title': 'Move to Folder',
   'library.batchMoveDialog.desc': 'Choose a destination folder for the {count} selected books, or create a new one.',
+  'library.batchMoveDialog.descItems': 'Choose a destination folder for the {count} selected items, or create a new one.',
   'library.batchMoveDialog.currentFolder': 'Current folder',
   'library.batchMoveDialog.emptyFoldersHint': 'No folders yet. Enter a name below to create one and move the books.',
   'library.batchMoveDialog.orCreateAndMove': 'Or create a new folder',
@@ -529,6 +539,8 @@ export const en = {
 
   'library.deleteDialog.title': 'Delete Book?',
   'library.deleteDialog.descBatch': 'Delete the {count} selected books from your library? This action cannot be undone.',
+  'library.deleteDialog.descBatchFolders': 'Ungroup the {count} selected folders? Books and subfolders inside will be kept and moved up one level.',
+  'library.deleteDialog.descBatchMixed': 'Delete the {books} selected books and ungroup {folders} folders? Deleted books cannot be recovered; other books inside ungrouped folders will be kept.',
   'library.deleteDialog.descSingle': 'Delete “{title}”? The book file and local reading progress will be removed.',
   'library.deleteDialog.confirm': 'Delete',
 

@@ -336,6 +336,8 @@ export const fr = {
   'library.folderCard.subfoldersAndBooksLong': '{subCount} sous-dossiers · {count} livres',
   'library.folderCard.booksLong': '{count} livres',
   'library.folderCard.openAria': 'Ouvrir le dossier « {name} », {summary}',
+  'library.folderCard.ariaSelect': 'Sélectionner le dossier « {name} »',
+  'library.folderCard.ariaDeselect': 'Désélectionner le dossier « {name} »',
   'library.folderCard.dropToMove': 'Relâcher pour déplacer ici',
 
   // FolderImportDialog
@@ -392,6 +394,11 @@ export const fr = {
   'library.toast.excerptsExported': 'Extraits exportés',
   'library.toast.exportFailed': 'Échec de l’exportation : {error}',
   'library.toast.deletedSelectedBooks': 'Livres sélectionnés supprimés',
+  'library.toast.batchMovedItemsToNamedFolder': '{count} éléments déplacés dans « {name} »',
+  'library.toast.batchRemovedItemsFromFolder': '{count} éléments retirés du dossier',
+  'library.toast.createdFolderAndMovedItems': 'Dossier « {name} » créé et {count} éléments déplacés',
+  'library.toast.dissolvedSelectedFolders': '{count} dossiers dissociés',
+  'library.toast.deletedAndDissolvedBatch': '{books} livres supprimés et {folders} dossiers dissociés',
   'library.toast.deleted': 'Supprimé',
   'library.toast.bookUpdated': 'Informations du livre mises à jour',
 
@@ -485,6 +492,8 @@ export const fr = {
   'library.drag.releaseToMove': 'Relâcher pour déplacer dans « {name} »',
 
   'library.batch.selectedBooks': '{count} livres sélectionnés',
+  'library.batch.selectedFolders': '{count} dossiers sélectionnés',
+  'library.batch.selectedMixed': '{folders} dossiers et {books} livres sélectionnés',
 
   'library.editDialog.title': 'Détails du livre',
   'library.editDialog.desc': 'Modifiez les métadonnées du livre ou son dossier de classement.',
@@ -517,6 +526,7 @@ export const fr = {
 
   'library.batchMoveDialog.title': 'Déplacer dans un dossier',
   'library.batchMoveDialog.desc': 'Choisissez un dossier cible pour les {count} livres sélectionnés ou créez-en un nouveau.',
+  'library.batchMoveDialog.descItems': 'Choisissez un dossier cible pour les {count} éléments sélectionnés ou créez-en un nouveau.',
   'library.batchMoveDialog.currentFolder': 'Dossier actuel',
   'library.batchMoveDialog.emptyFoldersHint': 'Aucun dossier pour l’instant ; saisissez un nom ci-dessous pour le créer et y déplacer les livres.',
   'library.batchMoveDialog.orCreateAndMove': 'Ou créer un dossier et déplacer',
@@ -529,6 +539,8 @@ export const fr = {
 
   'library.deleteDialog.title': 'Confirmer la suppression ?',
   'library.deleteDialog.descBatch': 'Voulez-vous vraiment supprimer les {count} livres sélectionnés de la bibliothèque ? Cette action est irréversible.',
+  'library.deleteDialog.descBatchFolders': 'Voulez-vous vraiment dissocier les {count} dossiers sélectionnés ? Les livres et sous-dossiers seront conservés et déplacés au niveau supérieur.',
+  'library.deleteDialog.descBatchMixed': 'Voulez-vous vraiment supprimer les {books} livres sélectionnés et dissocier {folders} dossiers ? Les livres supprimés ne pourront pas être récupérés ; les autres livres des dossiers dissociés seront conservés.',
   'library.deleteDialog.descSingle': 'Voulez-vous vraiment supprimer « {title} » ? Le fichier du livre et votre progression locale seront effacés.',
   'library.deleteDialog.confirm': 'Supprimer',
 

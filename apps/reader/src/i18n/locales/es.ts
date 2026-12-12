@@ -336,6 +336,8 @@ export const es = {
   'library.folderCard.subfoldersAndBooksLong': '{subCount} subcarpetas · {count} libros',
   'library.folderCard.booksLong': '{count} libros',
   'library.folderCard.openAria': 'Abrir carpeta «{name}», {summary}',
+  'library.folderCard.ariaSelect': 'Seleccionar carpeta «{name}»',
+  'library.folderCard.ariaDeselect': 'Deseleccionar carpeta «{name}»',
   'library.folderCard.dropToMove': 'Suelta para mover aquí',
 
   // FolderImportDialog
@@ -392,6 +394,11 @@ export const es = {
   'library.toast.excerptsExported': 'Citas exportadas',
   'library.toast.exportFailed': 'Error al exportar: {error}',
   'library.toast.deletedSelectedBooks': 'Se eliminaron los libros seleccionados',
+  'library.toast.batchMovedItemsToNamedFolder': 'Se movieron {count} elementos a «{name}»',
+  'library.toast.batchRemovedItemsFromFolder': 'Se sacaron {count} elementos de la carpeta',
+  'library.toast.createdFolderAndMovedItems': 'Se creó la carpeta «{name}» y se movieron {count} elementos',
+  'library.toast.dissolvedSelectedFolders': 'Se desagruparon {count} carpetas',
+  'library.toast.deletedAndDissolvedBatch': 'Se eliminaron {books} libros y se desagruparon {folders} carpetas',
   'library.toast.deleted': 'Eliminado',
   'library.toast.bookUpdated': 'Información del libro actualizada',
 
@@ -485,6 +492,8 @@ export const es = {
   'library.drag.releaseToMove': 'Suelta para mover a «{name}»',
 
   'library.batch.selectedBooks': '{count} libros seleccionados',
+  'library.batch.selectedFolders': '{count} carpetas seleccionadas',
+  'library.batch.selectedMixed': '{folders} carpetas y {books} libros seleccionados',
 
   'library.editDialog.title': 'Detalles del libro',
   'library.editDialog.desc': 'Edita los metadatos del libro o cambia la carpeta a la que pertenece.',
@@ -517,6 +526,7 @@ export const es = {
 
   'library.batchMoveDialog.title': 'Mover a carpeta',
   'library.batchMoveDialog.desc': 'Elige una carpeta de destino para los {count} libros seleccionados o crea una nueva.',
+  'library.batchMoveDialog.descItems': 'Elige una carpeta de destino para los {count} elementos seleccionados o crea una nueva.',
   'library.batchMoveDialog.currentFolder': 'Carpeta actual',
   'library.batchMoveDialog.emptyFoldersHint': 'Aún no hay carpetas; escribe un nombre abajo para crear una y mover los libros.',
   'library.batchMoveDialog.orCreateAndMove': 'O crear carpeta nueva y mover',
@@ -529,6 +539,8 @@ export const es = {
 
   'library.deleteDialog.title': '¿Confirmar eliminación?',
   'library.deleteDialog.descBatch': '¿Seguro que quieres eliminar los {count} libros seleccionados de la biblioteca? Esta acción no se puede deshacer.',
+  'library.deleteDialog.descBatchFolders': '¿Seguro que quieres desagrupar las {count} carpetas seleccionadas? Los libros y subcarpetas se conservarán y subirán un nivel.',
+  'library.deleteDialog.descBatchMixed': '¿Seguro que quieres eliminar los {books} libros seleccionados y desagrupar {folders} carpetas? Los libros eliminados no se pueden recuperar; los demás libros en las carpetas desagrupadas se conservarán.',
   'library.deleteDialog.descSingle': '¿Seguro que quieres eliminar «{title}»? Se borrarán el archivo del libro y tu progreso local.',
   'library.deleteDialog.confirm': 'Eliminar',
 
