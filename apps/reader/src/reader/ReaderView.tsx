@@ -672,11 +672,17 @@ export function ReaderView({
       if (!isPaginated() || event.ctrlKey || event.metaKey) return
       if (viewRef.current.isFixedLayout) {
         const renderer = viewRef.current.renderer
-        if (renderer && renderer.scrollHeight > renderer.clientHeight + 2) return
+        if (
+          renderer
+          && (renderer.scrollHeight > renderer.clientHeight + 2
+            || renderer.scrollWidth > renderer.clientWidth + 2)
+        ) {
+          return
+        }
       }
-      if (event.deltaY === 0 || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
+      if (event.deltaX === 0 && event.deltaY === 0) return
       event.preventDefault()
-      const direction = wheelTurnDirection(wheelState, event, host.clientHeight)
+      const direction = wheelTurnDirection(wheelState, event, host.clientHeight, performance.now())
       if (direction !== null) turnRef.current(direction)
     }
     if (!mobile) host.addEventListener('wheel', onWheel, { signal, passive: false })
