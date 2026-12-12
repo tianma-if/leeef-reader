@@ -1141,6 +1141,7 @@ export const fr = {
   'settings.pairing.dialogTitle': 'Jumelage d’appareils',
   'settings.pairing.dialogDescMobile': 'Dans les réglages sur ordinateur, cliquez sur « Jumeler un nouvel appareil », puis sélectionnez cet ordinateur ou scannez le code QR.',
   'settings.pairing.dialogDescDesktop': 'Dans les réglages sur mobile, touchez « Jumeler un nouvel appareil », puis sélectionnez cet ordinateur ou scannez le code QR.',
+  'settings.pairing.sameLanPrerequisite': 'Les deux appareils doivent être sur le même réseau local. Pour jumeler entre réseaux différents, utilisez le paquet de récupération chiffré ci-dessous.',
   'settings.pairing.restartPairing': 'Relancer le jumelage',
   'settings.pairing.startingPairing': 'Démarrage du jumelage…',
   'settings.pairing.waitingOtherDevice': 'En attente d’un autre appareil',

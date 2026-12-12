@@ -1141,6 +1141,7 @@ export const en = {
   'settings.pairing.dialogTitle': 'Pair Device',
   'settings.pairing.dialogDescMobile': 'Open Settings on your computer, click “Pair New Device”, then select it below or scan its QR code.',
   'settings.pairing.dialogDescDesktop': 'Open Settings on your phone or tablet, tap “Pair New Device”, then choose this computer or scan the QR code.',
+  'settings.pairing.sameLanPrerequisite': 'Both devices must be on the same local network. To pair across different networks, use an encrypted recovery package below.',
   'settings.pairing.restartPairing': 'Restart Pairing',
   'settings.pairing.startingPairing': 'Starting pairing…',
   'settings.pairing.waitingOtherDevice': 'Waiting for another device to connect',

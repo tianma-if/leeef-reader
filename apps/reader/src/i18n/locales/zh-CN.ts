@@ -1139,6 +1139,7 @@ export const zhCN = {
   'settings.pairing.dialogTitle': '设备配对',
   'settings.pairing.dialogDescMobile': '在电脑的设置页点击「配对新设备」，然后选择该电脑或扫描二维码。',
   'settings.pairing.dialogDescDesktop': '在手机的设置页点击「配对新设备」，然后选择这台电脑或扫描二维码。',
+  'settings.pairing.sameLanPrerequisite': '两台设备需在同一局域网内；跨网络配对请使用下方的加密恢复包。',
   'settings.pairing.restartPairing': '重新开始配对',
   'settings.pairing.startingPairing': '正在开启配对…',
   'settings.pairing.waitingOtherDevice': '等待另一台设备配对',

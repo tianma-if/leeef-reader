@@ -1141,6 +1141,7 @@ export const zhTW = {
   'settings.pairing.dialogTitle': '裝置配對',
   'settings.pairing.dialogDescMobile': '在電腦的設定頁點擊「配對新裝置」，然後選擇該電腦或掃描 QR Code。',
   'settings.pairing.dialogDescDesktop': '在手機的設定頁點擊「配對新裝置」，然後選擇這台電腦或掃描 QR Code。',
+  'settings.pairing.sameLanPrerequisite': '兩台裝置需在同一個區域網路內；跨網路配對請使用下方的加密恢復包。',
   'settings.pairing.restartPairing': '重新開始配對',
   'settings.pairing.startingPairing': '正在開啟配對…',
   'settings.pairing.waitingOtherDevice': '等待另一台裝置配對',

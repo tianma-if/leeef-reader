@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, Copy, FileUp, KeyRound, Link2, Monitor, ScanLine } from 'lucide-react'
+import { ChevronDown, Copy, FileUp, KeyRound, Link2, Monitor, ScanLine, Wifi } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   api,
@@ -318,6 +318,11 @@ export function DevicePairing({
               : t('settings.pairing.dialogDescDesktop')}
           </DialogDescription>
         </DialogHeader>
+
+        <div className="flex items-start gap-2.5 rounded-lg border border-border/70 bg-muted/40 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+          <Wifi className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+          <p>{t('settings.pairing.sameLanPrerequisite')}</p>
+        </div>
 
         {!mobile && !offer && busy !== 'host' && (
           <Button onClick={() => void beginHosting()} disabled={!!busy}>

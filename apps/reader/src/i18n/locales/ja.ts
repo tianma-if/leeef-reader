@@ -1141,6 +1141,7 @@ export const ja = {
   'settings.pairing.dialogTitle': 'デバイスペアリング',
   'settings.pairing.dialogDescMobile': 'パソコンの設定画面で「新しいデバイスをペアリング」をクリックし、そのパソコンを選択するか QR コードを読み取ってください。',
   'settings.pairing.dialogDescDesktop': 'スマートフォンの設定画面で「新しいデバイスをペアリング」をタップし、このパソコンを選択するか QR コードを読み取ってください。',
+  'settings.pairing.sameLanPrerequisite': '両方のデバイスが同じローカルネットワーク内にある必要があります。異なるネットワーク間では下の暗号化リカバリーパッケージをご利用ください。',
   'settings.pairing.restartPairing': 'ペアリングをやり直す',
   'settings.pairing.startingPairing': 'ペアリングを開始中…',
   'settings.pairing.waitingOtherDevice': 'もう一方のデバイスを待っています',

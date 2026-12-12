@@ -1141,6 +1141,7 @@ export const de = {
   'settings.pairing.dialogTitle': 'Gerät koppeln',
   'settings.pairing.dialogDescMobile': 'Klicken Sie in den Einstellungen Ihres Computers auf „Neues Gerät koppeln“ und wählen Sie ihn unten aus oder scannen Sie den QR-Code.',
   'settings.pairing.dialogDescDesktop': 'Tippen Sie in den Einstellungen auf Smartphone oder Tablet auf „Neues Gerät koppeln“ und wählen Sie diesen Computer oder scannen Sie den QR-Code.',
+  'settings.pairing.sameLanPrerequisite': 'Beide Geräte müssen im selben lokalen Netzwerk verbunden sein. Für getrennte Netzwerke nutzen Sie unten das verschlüsselte Wiederherstellungspaket.',
   'settings.pairing.restartPairing': 'Kopplung neu starten',
   'settings.pairing.startingPairing': 'Kopplung wird gestartet…',
   'settings.pairing.waitingOtherDevice': 'Warte auf Verbindung eines anderen Geräts',

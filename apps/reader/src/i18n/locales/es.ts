@@ -1141,6 +1141,7 @@ export const es = {
   'settings.pairing.dialogTitle': 'Vinculación de dispositivos',
   'settings.pairing.dialogDescMobile': 'En los ajustes del ordenador, pulsa «Vincular nuevo dispositivo» y luego selecciona ese ordenador o escanea su código QR.',
   'settings.pairing.dialogDescDesktop': 'En los ajustes del teléfono o la tableta, pulsa «Vincular nuevo dispositivo» y selecciona este ordenador o escanea el código QR.',
+  'settings.pairing.sameLanPrerequisite': 'Ambos dispositivos deben estar en la misma red local. Para vincular entre redes distintas, usa el paquete de recuperación cifrado de abajo.',
   'settings.pairing.restartPairing': 'Reiniciar vinculación',
   'settings.pairing.startingPairing': 'Iniciando vinculación…',
   'settings.pairing.waitingOtherDevice': 'Esperando al otro dispositivo',

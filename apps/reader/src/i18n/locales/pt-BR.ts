@@ -1141,6 +1141,7 @@ export const ptBR = {
   'settings.pairing.dialogTitle': 'Pareamento de dispositivos',
   'settings.pairing.dialogDescMobile': 'Nas configurações do computador, clique em "Parear novo dispositivo" e escolha o computador abaixo ou escaneie o código QR.',
   'settings.pairing.dialogDescDesktop': 'Nas configurações do celular, toque em "Parear novo dispositivo" e escolha este computador ou escaneie o código QR.',
+  'settings.pairing.sameLanPrerequisite': 'Os dois dispositivos devem estar na mesma rede local. Para parear em redes diferentes, use o pacote de recuperação criptografado abaixo.',
   'settings.pairing.restartPairing': 'Reiniciar pareamento',
   'settings.pairing.startingPairing': 'Iniciando pareamento…',
   'settings.pairing.waitingOtherDevice': 'Aguardando outro dispositivo parear',
