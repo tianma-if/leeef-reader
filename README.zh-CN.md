@@ -78,6 +78,30 @@
   - *「检索我所有书摘里关于『清醒地生活』的段落，并附上跳回桌面端原文位置的链接。」*
   - *「复盘我本月的阅读时长、连续阅读天数，以及各本书沉淀的书摘与批注。」*
 
+<p align="center">
+  <img src="assets/example/ai/ai-manage-library-structure-mcp-connect.png" alt="粘贴本机 MCP 连接配置，一键将 Leeef Reader 接入外部 AI Agent" width="760" />
+  <br />
+  <sub>示例 1：粘贴本机 MCP 配置，一键接入外部 AI Agent</sub>
+</p>
+
+<p align="center">
+  <img src="assets/example/ai/ai-manage-library-structure.png" alt="AI Agent 读取书库后按阅读偏好生成 4 大类 2 层书架目录方案" width="760" />
+  <br />
+  <sub>示例 2：读取全库后，按阅读偏好规划多级书架目录方案</sub>
+</p>
+
+<p align="center">
+  <img src="assets/example/ai/ai-manager-library-data-cleaning.png" alt="用户确认后，AI Agent 对书库的书籍进行清洗：归类、规范化 106 本书名与作者、安全去重 22 本冗余副本并完整保留书摘与书签" width="760" />
+  <br />
+  <sub>示例 3：确认后对书库的书籍进行清洗——归类、规范书名与作者并安全去重（完整保留书摘与书签）</sub>
+</p>
+
+<p align="center">
+  <img src="assets/example/ai/ai-manage-library-book-added.png" alt="后续新增书籍时，一句话让 AI Agent 自动增量归架、清理书名水印、补全作者并移除损坏或重复旧版" width="760" />
+  <br />
+  <sub>示例 4：后续新增书籍时，一句话增量归架、补全作者并清理重复或损坏旧版</sub>
+</p>
+
 ---
 
 <a id="setup"></a>

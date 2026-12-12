@@ -78,6 +78,30 @@
   - *"Search all my excerpts for passages about 'living deliberately' and include deep links back to the original pages."*
   - *"Review my reading time, active streak, and saved excerpts across books for this month."*
 
+<p align="center">
+  <img src="assets/example/ai/ai-manage-library-structure-mcp-connect.png" alt="Connecting Leeef Reader to an external AI agent by pasting the one-click local MCP connection config" width="760" />
+  <br />
+  <sub>Example 1: Paste the local MCP config to connect your AI agent in one step</sub>
+</p>
+
+<p align="center">
+  <img src="assets/example/ai/ai-manage-library-structure.png" alt="AI agent inspecting the library and proposing a 2-level topical bookshelf hierarchy tailored to reading preferences" width="760" />
+  <br />
+  <sub>Example 2: Inspect the library and design a multi-level bookshelf tree tailored to reading preferences</sub>
+</p>
+
+<p align="center">
+  <img src="assets/example/ai/ai-manager-library-data-cleaning.png" alt="After user confirmation, AI agent cleans up the library: categorizing books, normalizing 106 titles and authors, safely deduplicating 22 redundant copies, and preserving all excerpts and bookmarks" width="760" />
+  <br />
+  <sub>Example 3: Clean up the library after confirmation—categorize books, normalize titles &amp; authors, and safely deduplicate while preserving all excerpts</sub>
+</p>
+
+<p align="center">
+  <img src="assets/example/ai/ai-manage-library-book-added.png" alt="Ongoing incremental library maintenance via AI agent: classifying newly added books, cleaning title watermarks, filling missing authors, and removing broken editions" width="760" />
+  <br />
+  <sub>Example 4: Ongoing maintenance—auto-file new imports, fill missing metadata &amp; remove duplicate or broken editions</sub>
+</p>
+
 ---
 
 <a id="setup"></a>
