@@ -112,6 +112,7 @@ class NativeBridgePlugin: Plugin {
 
   @objc public override func load(webview: WKWebView) {
     self.webView = webview
+    webview.scrollView.pinchGestureRecognizer?.isEnabled = false
     registerBrightnessLifecycleObservers()
   }
 

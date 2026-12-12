@@ -4,7 +4,10 @@ import { ThemeProvider } from "next-themes";
 import App from "./App";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { installViewportZoomLock } from "@/lib/viewportZoomLock";
 import "./index.css";
+
+installViewportZoomLock(document);
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

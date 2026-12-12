@@ -40,6 +40,7 @@ import { loadFoliate, openBookSource, openPdfFile } from './bookSource'
 import { cacheExcerptChapters, excerptChapter } from './excerptChapters'
 import { createExcerptNav, reconcileExcerptNav, stepExcerptNav, type ExcerptNavState } from './excerptNav'
 import { sortExcerptsByBookOrder } from '../lib/excerptOrder'
+import { installViewportZoomLock } from '../lib/viewportZoomLock'
 import { resolveReaderBackAction } from './readerBack'
 import { normalizeSelectionRange } from './selectionRange'
 import { normalizeSelectedText } from './selectionText'
@@ -1016,6 +1017,7 @@ export function ReaderView({
         }, { signal, passive: true })
         doc.addEventListener('keydown', (event) => keyRef.current(event), { signal })
         if (!mobile) doc.addEventListener('wheel', onWheel, { signal, passive: false })
+        installViewportZoomLock(doc, { signal })
         bindTouch(doc, () => hasNativeSelection() || !!selectionRef.current, frame)
         doc.addEventListener('click', (event) => {
           const hasSelection = hasNativeSelection()

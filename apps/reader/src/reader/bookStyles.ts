@@ -167,6 +167,7 @@ export const bookCss = (settings: Settings, mobile = false) => {
   return `
 html {
   color-scheme: ${night ? 'dark' : 'light'};
+  touch-action: pan-x pan-y;
 ${mobile ? '' : '  text-rendering: optimizeLegibility;\n'}  hanging-punctuation: allow-end;
 }
 body {

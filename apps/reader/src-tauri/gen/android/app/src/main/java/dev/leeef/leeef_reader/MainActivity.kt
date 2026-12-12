@@ -145,6 +145,9 @@ class MainActivity : TauriActivity() {
 
   override fun onWebViewCreate(webView: WebView) {
     insetWebView = webView
+    webView.settings.setSupportZoom(false)
+    webView.settings.builtInZoomControls = false
+    webView.settings.displayZoomControls = false
     webView.addJavascriptInterface(SafeAreaBridge(this), "LeeefSafeArea")
     installDocumentStart(webView)
     // targetSdk 36 draws edge-to-edge. Insets dispatched to the WebView are
