@@ -37,6 +37,15 @@ export function canPullFixedLayoutBookmark(
   return !renderer || renderer.scrollTop <= SCROLL_EDGE_EPSILON_PX
 }
 
+export function canSwipeUpFixedLayoutChrome(
+  renderer: Pick<HTMLElement, 'scrollHeight' | 'clientHeight'> | null | undefined,
+  visualScale = 1,
+): boolean {
+  if (visualScale > 1.01) return false
+  if (!renderer) return true
+  return renderer.scrollHeight - renderer.clientHeight <= SCROLL_EDGE_EPSILON_PX
+}
+
 export function hasFixedLayoutTarget(
   currentIndex: number | undefined,
   totalSections: number | undefined,

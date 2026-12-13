@@ -40,6 +40,8 @@ type TouchOptions = {
   previewBookmark: (pull: BookmarkPull | null) => void
   moveBookmarkPull?: (offset: number) => void
   addBookmark: () => void
+  /** Optional guard evaluated on touchstart before allowing an upward swipe to open chrome. */
+  canShowChrome?: () => boolean
   showChrome: () => void
 }
 
@@ -72,6 +74,7 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
     forward: boolean
     canTurnForward: boolean
     canTurnBackward: boolean
+    canShowChrome: boolean
     turnBlocked: boolean
     visualOrigin: number
     intent: ReturnType<typeof createTurnGestureIntent>
@@ -137,6 +140,7 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
       forward: true,
       canTurnForward: !zoomed && canTurn(true),
       canTurnBackward: !zoomed && canTurn(false),
+      canShowChrome: !zoomed && (options.canShowChrome ? options.canShowChrome() : true),
       turnBlocked: false,
       visualOrigin: 0,
       intent: createTurnGestureIntent(edgeDirectionOf(x, bounds.width), now),
@@ -278,7 +282,15 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
       }
     }
     ignoreClick = Math.hypot(dx, dy) > TAP_SLOP_PX
-    if (!drag.selecting && dy < -10 && Math.abs(dy) > 2 * Math.abs(dx) && Math.abs(dx) < drag.width * 0.3) {
+    if (
+      drag.paginated
+      && options.paginated()
+      && drag.canShowChrome
+      && !drag.selecting
+      && dy < -10
+      && Math.abs(dy) > 2 * Math.abs(dx)
+      && Math.abs(dx) < drag.width * 0.3
+    ) {
       ignoreClick = true
       options.showChrome()
     }

@@ -7,6 +7,7 @@ const setup = (
   paginated = () => true,
   captureTurns = () => true,
   canTurn?: (forward: boolean) => boolean,
+  canShowChrome?: () => boolean,
 ) => {
   const target = new EventTarget()
   const controller = new AbortController()
@@ -34,6 +35,7 @@ const setup = (
     previewBookmark,
     moveBookmarkPull,
     addBookmark,
+    canShowChrome,
     showChrome,
   })
   const touch = (type: string, x: number, time: number, y = 100, fingers = 1, cancelable = true) => {
@@ -186,6 +188,34 @@ describe('reader touch gestures', () => {
     touch('touchend', 150, 50, 45)
     expect(showChrome).toHaveBeenCalledTimes(1)
     expect(addBookmark).not.toHaveBeenCalled()
+  })
+
+  it('does not open reader controls on an upward scroll in scrolled mode', () => {
+    const { touch, click, showChrome } = setup(() => false, () => false)
+    touch('touchstart', 150, 0, 400)
+    expect(touch('touchmove', 150, 30, 320)).toBe(true)
+    touch('touchend', 150, 60, 260)
+    expect(showChrome).not.toHaveBeenCalled()
+    expect(click()).toBe(false)
+
+    // Clean taps in scrolled mode still reach click handlers to toggle chrome.
+    touch('touchstart', 150, 120, 300)
+    touch('touchend', 151, 160, 301)
+    expect(click()).toBe(true)
+  })
+
+  it('does not open reader controls on an upward swipe when canShowChrome blocks it', () => {
+    const { touch, showChrome } = setup(
+      () => false,
+      () => true,
+      () => true,
+      undefined,
+      () => false,
+    )
+    touch('touchstart', 150, 0, 400)
+    touch('touchmove', 150, 30, 320)
+    touch('touchend', 150, 60, 260)
+    expect(showChrome).not.toHaveBeenCalled()
   })
 
   it('commits a light short flick even when the first move jumped past claim distance', () => {

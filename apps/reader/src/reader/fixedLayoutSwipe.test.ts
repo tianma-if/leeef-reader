@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   canPullFixedLayoutBookmark,
   canSwipeFixedLayout,
+  canSwipeUpFixedLayoutChrome,
   FixedLayoutSwipeFeedback,
   hasFixedLayoutTarget,
 } from './fixedLayoutSwipe'
@@ -61,6 +62,15 @@ describe('canPullFixedLayoutBookmark', () => {
     expect(canPullFixedLayoutBookmark({ scrollTop: 0 })).toBe(true)
     expect(canPullFixedLayoutBookmark({ scrollTop: 2 })).toBe(true)
     expect(canPullFixedLayoutBookmark({ scrollTop: 40 })).toBe(false)
+  })
+})
+
+describe('canSwipeUpFixedLayoutChrome', () => {
+  it('only allows upward chrome swipe when the page fits vertically and is not zoomed', () => {
+    expect(canSwipeUpFixedLayoutChrome({ scrollHeight: 700, clientHeight: 700 })).toBe(true)
+    expect(canSwipeUpFixedLayoutChrome({ scrollHeight: 701.5, clientHeight: 700 })).toBe(true)
+    expect(canSwipeUpFixedLayoutChrome({ scrollHeight: 960, clientHeight: 700 })).toBe(false)
+    expect(canSwipeUpFixedLayoutChrome({ scrollHeight: 700, clientHeight: 700 }, 1.4)).toBe(false)
   })
 })
 

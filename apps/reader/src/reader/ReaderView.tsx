@@ -63,6 +63,7 @@ import { bindReaderTouch, type BookmarkPull } from './readerTouch'
 import {
   canPullFixedLayoutBookmark,
   canSwipeFixedLayout,
+  canSwipeUpFixedLayoutChrome,
   FixedLayoutSwipeFeedback,
   hasFixedLayoutTarget,
 } from './fixedLayoutSwipe'
@@ -790,7 +791,9 @@ export function ReaderView({
         },
         moveBookmarkPull: applyBookmarkPullOffset,
         addBookmark: () => addPageBookmarkRef.current(),
-        showChrome: () => chromeRef.current.toggle(),
+        canShowChrome: () =>
+          !view?.isFixedLayout || canSwipeUpFixedLayoutChrome(view.renderer, window.visualViewport?.scale ?? 1),
+        showChrome: () => chromeRef.current.show(),
       })
     }
 
