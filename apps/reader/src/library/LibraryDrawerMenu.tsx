@@ -5,7 +5,6 @@ import {
   ChevronRight,
   Cloud,
   CloudOff,
-  ExternalLink,
   Folder,
   FolderInput,
   FolderPlus,
@@ -37,7 +36,6 @@ import {
 } from '../i18n'
 import { translateBackendMessage } from '../i18n/backendMessages'
 import { syncReadingThemeWithAppMode } from '../lib/appTheme'
-import { openGitHubFeedback } from '../lib/githubFeedback'
 import {
   fetchSyncStatus,
   readCachedSyncStatus,
@@ -59,7 +57,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import type { SettingsSection } from '../settings/SettingsScreen'
-import { GitHubMark } from '../settings/FeedbackLink'
 
 export const OPEN_LAST_BOOK_STORAGE_KEY = 'leeef_open_last_book'
 export const LAST_OPENED_BOOK_STORAGE_KEY = 'leeef_last_opened_book_id'
@@ -615,25 +612,13 @@ export function LibraryDrawerMenu({
 
         <DropdownMenuSeparator />
 
-        <DropdownMenuGroup>
-          <DropdownMenuItem
-            className="gap-2.5 px-2.5 py-1.5"
-            onSelect={() => {
-              void openGitHubFeedback()
-            }}
-          >
-            <GitHubMark className="size-4 text-muted-foreground" />
-            <span className="flex-1">{t('feedback.title')}</span>
-            <ExternalLink className="size-3.5 text-muted-foreground" />
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            className="gap-2.5 px-2.5 py-1.5"
-            onSelect={() => onNavigate?.('settings', 'about')}
-          >
-            <Info className="size-4 text-muted-foreground" />
-            <span>{t('drawer.aboutApp')}</span>
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
+        <DropdownMenuItem
+          className="gap-2.5 px-2.5 py-1.5"
+          onSelect={() => onNavigate?.('settings', 'about')}
+        >
+          <Info className="size-4 text-muted-foreground" />
+          <span>{t('drawer.aboutApp')}</span>
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )
