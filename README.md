@@ -58,7 +58,7 @@
 ## 2. Private-Cloud Multi-Device Sync
 
 - **Zero-account, own-cloud E2EE sync**: Connect your own S3-compatible bucket (Cloudflare R2, AWS S3, MinIO, etc.) or WebDAV server. Books, covers, progress, excerpts, notes, bookmarks, and shelves are end-to-end encrypted on-device before upload—zero subscription fees or vendor lock-in, backed by local version history and encrypted offline recovery packages.
-- **Configure once on desktop, auto-sync to mobile**: Pair desktop and mobile over local Wi-Fi via device discovery or QR code to transfer cloud, AI, and integration configs without typing keys on a phone screen. Any later model switches, key rotations, or sync updates on desktop are automatically synced encrypted through your cloud storage—no re-pairing ever needed ([design docs (zh-CN)](docs/trusted-device-sync.md)).
+- **Configure once on desktop, sync directly via your cloud**: Same-Wi-Fi discovery or QR pairing is only needed once to transfer cloud, AI, and integration configs to your phone—no manual key entry on mobile. Once paired, desktop and mobile each sync directly with your private cloud (S3 / WebDAV), so your phone stays in sync even when your computer is off; any later model switches, key rotations, or sync updates on desktop are automatically synced encrypted through your cloud storage with no re-pairing ever needed ([design docs (zh-CN)](docs/trusted-device-sync.md)).
 - **EdgeEver excerpt & stats sync**: Auto-sync excerpts and notes by book and chapter to [EdgeEver](https://github.com/tianma-if/edgeever) with generated outlines without overwriting your own handwritten prose, plus an optional (off by default) low-frequency daily reading statistics poster note ([sync docs (zh-CN)](docs/edgeever-excerpt-sync.md)).
 
 <p align="center">
@@ -112,10 +112,10 @@
    - **Connect your AI Agent (MCP)**: Open `Settings → AI & Integrations → Local MCP Server` and click **Copy Connection Config** to paste into Claude Code, Codex, or Antigravity (your agent can also help provision Cloudflare R2 / S3 or WebDAV and write/test the sync config directly via MCP).
    - **Enable private-cloud sync**: Open `Settings → Multi-Device Sync` (or delegate it to your connected AI agent via MCP), enter your S3-compatible or WebDAV credentials, and set `Sync Scope` to **Settings & Library**.
    - **Optional AI & EdgeEver**: Under `Settings → AI & Integrations`, add any OpenAI-compatible API key and optionally enable `EdgeEver Note Sync`.
-2. **Pair your phone with desktop**:
-   - On the same Wi-Fi, open `Settings → Multi-Device Sync` on both devices and tap **Pair New Device**. Select your computer or scan its QR code and confirm the verification code (or transfer via an encrypted offline recovery package if LAN discovery is restricted).
-3. **Read seamlessly across devices**:
-   - Your encrypted library, reading progress, and AI assistant work immediately on mobile with zero manual key entry—and any future credential or preference updates on desktop are automatically pulled by your phone via your private cloud.
+2. **Pair your phone with desktop (one-time)**:
+   - Same Wi-Fi is only needed for initial pairing: open `Settings → Multi-Device Sync` on both devices and tap **Pair New Device**, select your computer or scan its QR code, and confirm the verification code to receive all encrypted configs—no extra setup on mobile (or use an encrypted offline recovery package across networks).
+3. **Sync independently via your private cloud**:
+   - Once paired, your phone and computer **each sync directly with your private cloud (S3 / WebDAV)**—so mobile sync works anytime even when your computer is turned off or on a different network. Any future model, key, or preference updates on desktop are automatically pulled by your phone via your private cloud.
 
 <table>
   <tr>

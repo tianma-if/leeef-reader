@@ -445,6 +445,13 @@ export function SettingsScreen({
     Math.abs(resolveParagraphSpacing(value.paragraphSpacing) - DEFAULT_PARAGRAPH_SPACING) > 1e-6 ||
     resolvePageMargin(value.pageMargin) !== DEFAULT_PAGE_MARGIN
   const aiConfigured = hasAiCredentials(value)
+  const syncStorageConfigured = Boolean(syncStatus?.configured || value.syncBackend)
+  const syncProtocolLabel =
+    value.syncBackend === 's3'
+      ? t('settings.sync.protocolS3')
+      : value.syncBackend === 'webdav'
+        ? 'WebDAV'
+        : null
   const edgeEverAnyEnabled = Boolean(value.edgeEverEnabled || value.edgeEverSyncStats)
   const edgeEverConfigured = Boolean(
     edgeEverAnyEnabled && value.edgeEverEndpoint?.trim() && value.edgeEverToken?.trim(),
@@ -977,10 +984,28 @@ export function SettingsScreen({
                 )}
               </SettingGroup>
             ) : (
-              <div className="flex items-start gap-3 rounded-xl border border-border/80 bg-card px-4 py-3.5 text-xs leading-relaxed text-muted-foreground">
-                <MonitorSmartphone className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                <p>{t('settings.sync.mobileManagedHint')}</p>
-              </div>
+              <SettingGroup
+                title={t('settings.sync.cloudStorageGroup')}
+                action={
+                  <Badge
+                    variant={syncStorageConfigured ? 'default' : 'secondary'}
+                    className="text-[11px] font-normal"
+                  >
+                    {syncStorageConfigured
+                      ? syncProtocolLabel ?? t('settings.integrations.synced')
+                      : t('settings.sync.protocolUnconfigured')}
+                  </Badge>
+                }
+              >
+                <div className="flex items-start gap-3 px-4 py-3.5 text-xs leading-relaxed text-muted-foreground">
+                  <MonitorSmartphone className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                  <p>
+                    {syncStorageConfigured
+                      ? t('settings.sync.mobileConfiguredHint')
+                      : t('settings.sync.mobileManagedHint')}
+                  </p>
+                </div>
+              </SettingGroup>
             )}
 
             <SettingGroup
