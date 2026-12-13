@@ -14,6 +14,14 @@ const COMMANDS: &[&str] = &[
     "set_system_bars",
     "get_screen_brightness",
     "set_screen_brightness",
+    "register_listener",
+    "remove_listener",
+    "tts_list_voices",
+    "tts_speak",
+    "tts_pause",
+    "tts_resume",
+    "tts_stop",
+    "tts_update_metadata",
 ];
 
 fn main() {

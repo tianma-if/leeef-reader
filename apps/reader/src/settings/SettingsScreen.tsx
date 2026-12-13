@@ -4,6 +4,7 @@ import {
   ALargeSmall,
   AlignVerticalSpaceAround,
   ArrowLeft,
+  AudioLines,
   BarChart3,
   BookMarked,
   BookOpen,
@@ -88,6 +89,16 @@ import {
 } from '../reader/bookStyles'
 import { mountReadingFont } from '../reader/fontLoader'
 import { READING_FONTS, resolveFont } from '../reader/fonts'
+import { listSystemTtsVoices } from '../reader/ttsEngine'
+import {
+  readPreferredTtsVoice,
+  TTS_RATE_DEFAULT,
+  TTS_RATE_MAX,
+  TTS_RATE_MIN,
+  TTS_RATE_STEP,
+  writePreferredTtsVoice,
+  type TtsVoice,
+} from '../reader/ttsPreferences'
 import {
   appThemeForReadingTheme,
   readingThemeForAppMode,
@@ -248,6 +259,8 @@ export function SettingsScreen({
   const [edgeEverNotebooks, setEdgeEverNotebooks] = useState<EdgeEverNotebook[]>(
     () => readCachedEdgeEverNotebooks() ?? [],
   )
+  const [ttsVoices, setTtsVoices] = useState<TtsVoice[]>([])
+  const [ttsVoiceId, setTtsVoiceId] = useState<string>(() => readPreferredTtsVoice() ?? '__auto__')
   const autoSaveTimer = useRef<number | undefined>(undefined)
   const persistedRef = useRef<Settings>(initialFullSettings ?? {})
   const settingsLoadedRef = useRef(initialFullSettings !== null)
@@ -285,6 +298,19 @@ export function SettingsScreen({
       cancelled = true
     }
   }, [activeSection, resolvedFont.id, resolvedWeight])
+
+  useEffect(() => {
+    if (activeSection !== 'reading') return
+    let cancelled = false
+    void listSystemTtsVoices()
+      .then((list) => {
+        if (!cancelled) setTtsVoices(list)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [activeSection])
 
   useEffect(() => {
     let disposed = false
@@ -754,14 +780,45 @@ export function SettingsScreen({
               <SettingSliderRow
                 title={t('settings.reading.ttsRate')}
                 icon={<Volume2 />}
-                value={value.ttsRate ?? 1}
-                valueLabel={`${(value.ttsRate ?? 1).toFixed(1)}x`}
-                min={0.6}
-                max={1.6}
-                step={0.1}
-                defaultValue={1}
+                value={value.ttsRate ?? TTS_RATE_DEFAULT}
+                valueLabel={`${(value.ttsRate ?? TTS_RATE_DEFAULT).toFixed(1)}x`}
+                min={TTS_RATE_MIN}
+                max={TTS_RATE_MAX}
+                step={TTS_RATE_STEP}
+                defaultValue={TTS_RATE_DEFAULT}
                 onChange={(ttsRate) => patchInstant({ ttsRate })}
               />
+              {ttsVoices.length > 0 ? (
+                <SettingRow
+                  title={t('settings.reading.ttsVoice')}
+                  description={t('settings.reading.ttsVoiceDesc')}
+                  icon={<AudioLines />}
+                >
+                  <Select
+                    value={
+                      ttsVoiceId !== '__auto__' && ttsVoices.some((v) => v.id === ttsVoiceId)
+                        ? ttsVoiceId
+                        : '__auto__'
+                    }
+                    onValueChange={(next) => {
+                      setTtsVoiceId(next)
+                      writePreferredTtsVoice(next === '__auto__' ? null : next)
+                    }}
+                  >
+                    <SelectTrigger className="w-full sm:w-64" aria-label={t('settings.reading.ttsVoice')}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__auto__">{t('settings.reading.ttsVoiceAuto')}</SelectItem>
+                      {ttsVoices.map((voice) => (
+                        <SelectItem key={voice.id} value={voice.id}>
+                          {voice.name} ({voice.lang})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </SettingRow>
+              ) : null}
             </SettingGroup>
           </div>
         )

@@ -52,7 +52,9 @@ import { clampFraction } from './progressScrub'
 import { ReaderBookmarkPullTray, ReaderChrome, ReaderPageBands } from './ReaderChrome'
 import { ReaderFloatingNav } from './ReaderFloatingNav'
 import { ReaderFooter } from './ReaderFooter'
+import { ReaderTtsBar } from './ReaderTtsBar'
 import { ReadingOverlays } from './ReadingOverlays'
+import { useReaderTts } from './useReaderTts'
 import { ReaderSidebar, type SearchHit } from './ReaderSidebar'
 import { classifyReadingTarget, resolveFootnoteText } from './readingTarget'
 import { DEFAULT_HIGHLIGHT_COLOR, selectionAtRange, SelectionPopup, type SelectionState } from './SelectionPopup'
@@ -501,7 +503,8 @@ export function ReaderView({
         void saveSettingsCached(next)
       }, 280)
       const view = viewRef.current
-      if (view) {
+      const visualChanged = Object.keys(partial).some((key) => key !== 'ttsRate')
+      if (view && visualChanged) {
         applyViewLayout(view, next, mobile, viewportRef.current)
         void applyReadingFont(view, next, { mobile })
         turner.current?.invalidate()
@@ -511,6 +514,24 @@ export function ReaderView({
   }
   const patchSettingsRef = useRef(patchSettings)
   patchSettingsRef.current = patchSettings
+
+  const handleTtsRateChange = useCallback((ttsRate: number) => {
+    patchSettingsRef.current({ ttsRate })
+  }, [])
+
+  const tts = useReaderTts({
+    bookId: book.id,
+    title,
+    author: book.author,
+    chapter,
+    theme: settings.theme,
+    rate: settings.ttsRate ?? 1,
+    viewRef,
+    hostRef,
+    onRateChange: handleTtsRateChange,
+  })
+  const ttsRef = useRef(tts)
+  ttsRef.current = tts
 
   useEffect(() => {
     const previous = prevResolvedThemeRef.current
@@ -919,6 +940,7 @@ export function ReaderView({
       view.addEventListener('create-overlay', ((event: Event) => {
         const sectionIndex = (event as CustomEvent<{ index?: number }>).detail?.index
         if (view) paintHighlights(view, sectionIndex)
+        ttsRef.current.redrawHighlight()
       }) as EventListener)
       view.addEventListener('load', ((event: Event) => {
         const detail = (event as CustomEvent).detail as { doc?: Document; index?: number }
@@ -970,6 +992,7 @@ export function ReaderView({
             const { tocItem } = currentView.getProgressOf(index, range)
             updateSelection({
               ...anchor,
+              range: range.cloneRange(),
               chapter: excerptChapter(tocItem, currentView.book?.toc, book.title),
             })
           }
@@ -1099,6 +1122,7 @@ export function ReaderView({
                 const resolvedChapter = excerptChapter(tocItem, currentView.book?.toc, book.title)
                 updateSelection({
                   ...anchor,
+                  range: hit[1].cloneRange(),
                   chapter: resolvedChapter.title ? resolvedChapter : excerpt.chapter ?? resolvedChapter,
                 })
                 event.preventDefault()
@@ -1270,6 +1294,7 @@ export function ReaderView({
   const closeReader = () => {
     if (closingRef.current) return
     closingRef.current = true
+    void ttsRef.current.stop()
     const pending = progressSaverRef.current?.flush()
     if (pending) {
       void pending.finally(onClose)
@@ -1404,7 +1429,17 @@ export function ReaderView({
       turn(true)
       return
     }
-    if (event.key === 'PageDown' || event.key === ' ') {
+    if (event.key === ' ') {
+      if (ttsRef.current.active) {
+        event.preventDefault()
+        void ttsRef.current.toggle()
+        return
+      }
+      event.preventDefault()
+      if (!scrollFixedPage(true)) turn(true)
+      return
+    }
+    if (event.key === 'PageDown') {
       event.preventDefault()
       if (!scrollFixedPage(true)) turn(true)
     }
@@ -1641,6 +1676,8 @@ export function ReaderView({
         backLabel={resolvedBackLabel}
         bookmarked={bookmarked}
         canBookmark={canBookmark}
+        ttsActive={tts.active}
+        ttsSupported={tts.supported && !status}
         mobile={mobile}
         compactHeight={compactDesktopHeight}
         microHeight={microDesktopHeight}
@@ -1648,6 +1685,14 @@ export function ReaderView({
         onBack={closeReader}
         onToggleBookmark={toggleBookmark}
         onOpenExcerpts={() => chrome.openSidebar('excerpts')}
+        onToggleTts={() => {
+          if (tts.active) {
+            void tts.stop()
+          } else {
+            chrome.hide()
+            void tts.start()
+          }
+        }}
         onKeepVisible={chrome.show}
         onRequestHide={() => {
           if (chromeRef.current.footerTab === 'none') chrome.hide()
@@ -1778,6 +1823,16 @@ export function ReaderView({
             chrome.openSidebar()
             clearSelection()
           }}
+          onReadAloud={
+            tts.supported && !status
+              ? () => {
+                  const targetRange = selection.range?.cloneRange() ?? null
+                  clearSelection()
+                  chrome.hide()
+                  void tts.start(targetRange)
+                }
+              : undefined
+          }
         />
       ) : null}
       {aiSource ? (
@@ -1849,6 +1904,25 @@ export function ReaderView({
             <span>{excerptNav.index + 1} / {excerptNav.items.length}</span>
           </Button>
         </ReaderFloatingNav>
+      ) : null}
+      {tts.active && !chrome.visible && !chrome.sidebar && !searchNav && !excerptNav ? (
+        <ReaderTtsBar
+          mobile={mobile}
+          status={tts.status}
+          rate={tts.rate}
+          voices={tts.voices}
+          voiceId={tts.voiceId}
+          detectedLang={tts.detectedLang}
+          sleepTimer={tts.sleepTimer}
+          sleepRemainingSeconds={tts.sleepRemainingSeconds}
+          onToggle={() => void tts.toggle()}
+          onPrev={() => void tts.prev()}
+          onNext={() => void tts.next()}
+          onStop={() => void tts.stop()}
+          onRateChange={tts.setRate}
+          onSelectVoice={tts.selectVoice}
+          onSleepTimerChange={tts.setSleepTimer}
+        />
       ) : null}
       <ReadingOverlays
         footnote={footnote}

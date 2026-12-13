@@ -1,5 +1,5 @@
 import { memo, useRef, type Ref } from 'react'
-import { Bookmark, ChevronLeft, NotebookPen } from 'lucide-react'
+import { Bookmark, ChevronLeft, Headphones, NotebookPen } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { isMacOS } from '../api'
@@ -14,6 +14,8 @@ type Props = {
   backLabel?: string
   bookmarked: boolean
   canBookmark: boolean
+  ttsActive?: boolean
+  ttsSupported?: boolean
   mobile: boolean
   compactHeight?: boolean
   microHeight?: boolean
@@ -21,6 +23,7 @@ type Props = {
   onBack: () => void
   onToggleBookmark: () => void
   onOpenExcerpts: () => void
+  onToggleTts?: () => void
   onKeepVisible: () => void
   onRequestHide: () => void
 }
@@ -187,12 +190,15 @@ const ReaderHeaderBar = memo(function ReaderHeaderBar({
   backLabel,
   bookmarked,
   canBookmark,
+  ttsActive,
+  ttsSupported,
   mobile,
   narrowWidth,
   macDesktop,
   onBack,
   onToggleBookmark,
   onOpenExcerpts,
+  onToggleTts,
   onKeepVisible,
   onRequestHide,
 }: {
@@ -202,12 +208,15 @@ const ReaderHeaderBar = memo(function ReaderHeaderBar({
   backLabel: string
   bookmarked: boolean
   canBookmark: boolean
+  ttsActive: boolean
+  ttsSupported: boolean
   mobile: boolean
   narrowWidth: boolean
   macDesktop: boolean
   onBack: () => void
   onToggleBookmark: () => void
   onOpenExcerpts: () => void
+  onToggleTts?: () => void
   onKeepVisible: () => void
   onRequestHide: () => void
 }) {
@@ -243,6 +252,23 @@ const ReaderHeaderBar = memo(function ReaderHeaderBar({
         {title}
       </strong>
       <div className="flex shrink-0 items-center gap-0.5">
+        {ttsSupported && onToggleTts ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className={cn(
+              'rounded-full text-current hover:bg-current/10 hover:text-current',
+              ttsActive && 'bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary',
+            )}
+            aria-label={ttsActive ? translate('reader.tts.stop') : translate('reader.tts.start')}
+            title={ttsActive ? translate('reader.tts.stop') : translate('reader.tts.start')}
+            aria-pressed={ttsActive}
+            onClick={onToggleTts}
+          >
+            <Headphones />
+          </Button>
+        ) : null}
         <Button
           type="button"
           variant="ghost"
@@ -282,6 +308,8 @@ const ReaderHeaderBar = memo(function ReaderHeaderBar({
     && prev.backLabel === next.backLabel
     && prev.bookmarked === next.bookmarked
     && prev.canBookmark === next.canBookmark
+    && prev.ttsActive === next.ttsActive
+    && prev.ttsSupported === next.ttsSupported
     && prev.mobile === next.mobile
     && prev.narrowWidth === next.narrowWidth
     && prev.macDesktop === next.macDesktop
@@ -294,6 +322,8 @@ export const ReaderChrome = memo(function ReaderChrome({
   backLabel,
   bookmarked,
   canBookmark,
+  ttsActive = false,
+  ttsSupported = false,
   mobile,
   compactHeight = false,
   microHeight = false,
@@ -301,6 +331,7 @@ export const ReaderChrome = memo(function ReaderChrome({
   onBack,
   onToggleBookmark,
   onOpenExcerpts,
+  onToggleTts,
   onKeepVisible,
   onRequestHide,
 }: Props) {
@@ -337,12 +368,15 @@ export const ReaderChrome = memo(function ReaderChrome({
         backLabel={resolvedBackLabel}
         bookmarked={bookmarked}
         canBookmark={canBookmark}
+        ttsActive={ttsActive}
+        ttsSupported={ttsSupported}
         mobile={mobile}
         narrowWidth={narrowWidth}
         macDesktop={macDesktop}
         onBack={onBack}
         onToggleBookmark={onToggleBookmark}
         onOpenExcerpts={onOpenExcerpts}
+        onToggleTts={onToggleTts}
         onKeepVisible={onKeepVisible}
         onRequestHide={onRequestHide}
       />

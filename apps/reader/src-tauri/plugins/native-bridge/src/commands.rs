@@ -3,6 +3,7 @@ use tauri::{command, AppHandle, Runtime};
 use crate::models::{
     CaptureWebviewRegionRequest, CoverProgressRequest, ProbeReadyResponse, SaveTextFileRequest,
     SaveTextFileResponse, ScreenBrightnessState, SetScreenBrightnessRequest, SetSystemBarsRequest,
+    TtsMetadataRequest, TtsSpeakRequest, TtsVoicesResponse,
 };
 use crate::{NativeBridgeExt, Result};
 
@@ -117,4 +118,58 @@ pub(crate) async fn set_screen_brightness<R: Runtime>(
     payload: SetScreenBrightnessRequest,
 ) -> Result<()> {
     app.native_bridge().set_screen_brightness(payload).await
+}
+
+#[command]
+pub(crate) async fn register_listener<R: Runtime>(
+    app: AppHandle<R>,
+    event: String,
+    handler: tauri::ipc::Channel<serde_json::Value>,
+) -> Result<()> {
+    app.native_bridge().register_listener(event, handler).await
+}
+
+#[command]
+pub(crate) async fn remove_listener<R: Runtime>(
+    app: AppHandle<R>,
+    event: String,
+    channel_id: u64,
+) -> Result<()> {
+    app.native_bridge().remove_listener(event, channel_id).await
+}
+
+#[command]
+pub(crate) async fn tts_list_voices<R: Runtime>(app: AppHandle<R>) -> Result<TtsVoicesResponse> {
+    app.native_bridge().tts_list_voices().await
+}
+
+#[command]
+pub(crate) async fn tts_speak<R: Runtime>(
+    app: AppHandle<R>,
+    payload: TtsSpeakRequest,
+) -> Result<()> {
+    app.native_bridge().tts_speak(payload).await
+}
+
+#[command]
+pub(crate) async fn tts_pause<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    app.native_bridge().tts_pause().await
+}
+
+#[command]
+pub(crate) async fn tts_resume<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    app.native_bridge().tts_resume().await
+}
+
+#[command]
+pub(crate) async fn tts_stop<R: Runtime>(app: AppHandle<R>) -> Result<()> {
+    app.native_bridge().tts_stop().await
+}
+
+#[command]
+pub(crate) async fn tts_update_metadata<R: Runtime>(
+    app: AppHandle<R>,
+    payload: TtsMetadataRequest,
+) -> Result<()> {
+    app.native_bridge().tts_update_metadata(payload).await
 }

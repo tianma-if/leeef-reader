@@ -58,12 +58,14 @@ class NativeBridgePlugin: Plugin {
   private var savedSystemBrightness: CGFloat?
   private var activeCustomBrightness: CGFloat?
   private var brightnessObservers: [NSObjectProtocol] = []
+  private lazy var ttsManager = NativeTtsManager { [weak self] payload in
+    self?.trigger("ttsEvent", data: payload)
+  }
 
   deinit {
     releaseStagedImports()
-    let center = NotificationCenter.default
     for observer in brightnessObservers {
-      center.removeObserver(observer)
+      NotificationCenter.default.removeObserver(observer)
     }
   }
 
@@ -743,6 +745,41 @@ class NativeBridgePlugin: Plugin {
       }
       invoke.resolve()
     }
+  }
+
+  @objc public func tts_list_voices(_ invoke: Invoke) {
+    let voices = ttsManager.listVoices()
+    invoke.resolve([
+      "voices": voices,
+      "supported": true,
+    ])
+  }
+
+  @objc public func tts_speak(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(TtsSpeakArgs.self)
+    ttsManager.speak(args)
+    invoke.resolve()
+  }
+
+  @objc public func tts_pause(_ invoke: Invoke) {
+    ttsManager.pause()
+    invoke.resolve()
+  }
+
+  @objc public func tts_resume(_ invoke: Invoke) {
+    ttsManager.resume()
+    invoke.resolve()
+  }
+
+  @objc public func tts_stop(_ invoke: Invoke) {
+    ttsManager.stop()
+    invoke.resolve()
+  }
+
+  @objc public func tts_update_metadata(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(TtsMetadataArgs.self)
+    ttsManager.updateMetadata(args)
+    invoke.resolve()
   }
 
   private static func parseHexColor(_ raw: String) -> UIColor? {

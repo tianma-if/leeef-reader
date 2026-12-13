@@ -13,8 +13,18 @@ declare global {
     getContents?: () => {
       doc?: Document
       index?: number
-      overlayer?: { hitTest: (event: MouseEvent) => [] | [string, Range] }
+      overlayer?: {
+        hitTest: (event: MouseEvent) => [] | [string, Range]
+        add?: (
+          key: string,
+          range: Range,
+          draw: (rects: DOMRectList | DOMRect[], options?: Record<string, unknown>) => SVGElement,
+          options?: Record<string, unknown>,
+        ) => void
+        remove?: (key: string) => void
+      }
     }[]
+    scrollToAnchor?: (anchor: Range | Element, select?: boolean) => void | Promise<void>
     next?: (distance?: number) => void | Promise<void>
     prev?: (distance?: number) => void | Promise<void>
     nextSection?: () => void | Promise<void>
@@ -26,7 +36,7 @@ declare global {
   }
 
   interface FoliateBook {
-    metadata?: { title?: unknown; author?: unknown }
+    metadata?: { title?: unknown; author?: unknown; language?: unknown }
     toc?: TocItem[]
     sections?: readonly unknown[]
     pdfMode?: 'reflow' | 'original'

@@ -10,6 +10,7 @@ links = "tauri-plugin-native-bridge"
 [dependencies]
 tauri = { version = "2" }
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 thiserror = "2"
 base64 = "0.22"
 

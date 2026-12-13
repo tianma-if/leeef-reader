@@ -96,6 +96,28 @@ class ReadStagedFileArgs {
     var token: String = ""
 }
 
+@InvokeArg
+class TtsSpeakArgs {
+    var utteranceId: String = ""
+    var text: String = ""
+    var lang: String? = null
+    var voiceId: String? = null
+    var rate: Double = 1.0
+    var queue: Boolean = false
+    var title: String? = null
+    var subtitle: String? = null
+    var author: String? = null
+}
+
+@InvokeArg
+class TtsMetadataArgs {
+    var title: String? = null
+    var subtitle: String? = null
+    var author: String? = null
+    var playing: Boolean? = null
+    var rate: Double? = null
+}
+
 /**
  * Window PixelCopy for the captured slide pipeline.
  *
@@ -119,6 +141,11 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
     private val stagedImportSeq = AtomicLong(1L)
     private val appUpdateManager: AppUpdateManager by lazy {
         AppUpdateManagerFactory.create(activity)
+    }
+    private val ttsController: NativeTtsController by lazy {
+        NativeTtsController(activity) { payload ->
+            trigger("ttsEvent", payload)
+        }
     }
     @Volatile private var updateInstallStatus = InstallStatus.UNKNOWN
     @Volatile private var updateBytesDownloaded = 0L
@@ -1108,6 +1135,72 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
         if (model != null) result.put("model", model)
         if (osVersion != null) result.put("osVersion", osVersion)
         invoke.resolve(result)
+    }
+
+    @Command
+    fun tts_list_voices(invoke: Invoke) {
+        ttsController.listVoices { supported, voices ->
+            val result = JSObject().apply {
+                put("supported", supported)
+                put("voices", voices)
+            }
+            invoke.resolve(result)
+        }
+    }
+
+    @Command
+    fun tts_speak(invoke: Invoke) {
+        val args = invoke.parseArgs(TtsSpeakArgs::class.java)
+        val params = TtsSpeakParams(
+            utteranceId = args.utteranceId,
+            text = args.text,
+            lang = args.lang,
+            voiceId = args.voiceId,
+            rate = args.rate,
+            queue = args.queue,
+            title = args.title,
+            subtitle = args.subtitle,
+            author = args.author,
+        )
+        ttsController.speak(params) { result ->
+            result.fold(
+                onSuccess = { invoke.resolve() },
+                onFailure = { err -> invoke.reject(err.message ?: "TTS speak failed") },
+            )
+        }
+    }
+
+    @Command
+    fun tts_pause(invoke: Invoke) {
+        ttsController.pause()
+        invoke.resolve()
+    }
+
+    @Command
+    fun tts_resume(invoke: Invoke) {
+        ttsController.resume()
+        invoke.resolve()
+    }
+
+    @Command
+    fun tts_stop(invoke: Invoke) {
+        ttsController.stop()
+        invoke.resolve()
+    }
+
+    @Command
+    fun tts_update_metadata(invoke: Invoke) {
+        val args = invoke.parseArgs(TtsMetadataArgs::class.java)
+        ttsController.updateMetadata(
+            TtsMetadataParams(
+                title = args.title,
+                subtitle = args.subtitle,
+                author = args.author,
+                playing = args.playing,
+                rate = args.rate,
+            )
+        )
+        invoke.resolve()
     }
 
     private fun readAndroidDeviceName(): String? {

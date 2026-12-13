@@ -51,7 +51,15 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::open_mobile_store,
             commands::set_system_bars,
             commands::get_screen_brightness,
-            commands::set_screen_brightness
+            commands::set_screen_brightness,
+            commands::register_listener,
+            commands::remove_listener,
+            commands::tts_list_voices,
+            commands::tts_speak,
+            commands::tts_pause,
+            commands::tts_resume,
+            commands::tts_stop,
+            commands::tts_update_metadata
         ])
         .setup(|app, api| {
             #[cfg(mobile)]

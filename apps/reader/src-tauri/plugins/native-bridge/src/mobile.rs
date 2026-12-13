@@ -214,4 +214,66 @@ impl<R: Runtime> NativeBridge<R> {
             .await?;
         Ok(())
     }
+
+    pub async fn register_listener(
+        &self,
+        event: String,
+        handler: tauri::ipc::Channel<serde_json::Value>,
+    ) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin_async::<()>(
+                "registerListener",
+                crate::models::RegisterListenerPayload { event, handler },
+            )
+            .await?;
+        Ok(())
+    }
+
+    pub async fn remove_listener(&self, event: String, channel_id: u64) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin_async::<()>(
+                "removeListener",
+                crate::models::RemoveListenerPayload { event, channel_id },
+            )
+            .await?;
+        Ok(())
+    }
+
+    pub async fn tts_list_voices(&self) -> crate::Result<crate::models::TtsVoicesResponse> {
+        Ok(self.0.run_mobile_plugin_async("tts_list_voices", ()).await?)
+    }
+
+    pub async fn tts_speak(&self, payload: crate::models::TtsSpeakRequest) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin_async::<()>("tts_speak", payload)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn tts_pause(&self) -> crate::Result<()> {
+        self.0.run_mobile_plugin_async::<()>("tts_pause", ()).await?;
+        Ok(())
+    }
+
+    pub async fn tts_resume(&self) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin_async::<()>("tts_resume", ())
+            .await?;
+        Ok(())
+    }
+
+    pub async fn tts_stop(&self) -> crate::Result<()> {
+        self.0.run_mobile_plugin_async::<()>("tts_stop", ()).await?;
+        Ok(())
+    }
+
+    pub async fn tts_update_metadata(
+        &self,
+        payload: crate::models::TtsMetadataRequest,
+    ) -> crate::Result<()> {
+        self.0
+            .run_mobile_plugin_async::<()>("tts_update_metadata", payload)
+            .await?;
+        Ok(())
+    }
 }

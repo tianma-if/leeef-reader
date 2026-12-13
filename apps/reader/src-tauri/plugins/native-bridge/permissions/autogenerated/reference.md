@@ -19,6 +19,14 @@ Native capture used by mobile slide turns
 - `allow-set-system-bars`
 - `allow-get-screen-brightness`
 - `allow-set-screen-brightness`
+- `allow-register-listener`
+- `allow-remove-listener`
+- `allow-tts-list-voices`
+- `allow-tts-speak`
+- `allow-tts-pause`
+- `allow-tts-resume`
+- `allow-tts-stop`
+- `allow-tts-update-metadata`
 
 ## Permission Table
 
@@ -266,6 +274,58 @@ Denies the read_staged_import_file command without any pre-configured scope.
 <tr>
 <td>
 
+`native-bridge:allow-register-listener`
+
+</td>
+<td>
+
+Enables the register_listener command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:deny-register-listener`
+
+</td>
+<td>
+
+Denies the register_listener command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:allow-remove-listener`
+
+</td>
+<td>
+
+Enables the remove_listener command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:deny-remove-listener`
+
+</td>
+<td>
+
+Denies the remove_listener command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `native-bridge:allow-save-text-file`
 
 </td>
@@ -389,6 +449,162 @@ Enables the start_mobile_update command without any pre-configured scope.
 <td>
 
 Denies the start_mobile_update command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:allow-tts-list-voices`
+
+</td>
+<td>
+
+Enables the tts_list_voices command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:deny-tts-list-voices`
+
+</td>
+<td>
+
+Denies the tts_list_voices command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:allow-tts-pause`
+
+</td>
+<td>
+
+Enables the tts_pause command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:deny-tts-pause`
+
+</td>
+<td>
+
+Denies the tts_pause command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:allow-tts-resume`
+
+</td>
+<td>
+
+Enables the tts_resume command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:deny-tts-resume`
+
+</td>
+<td>
+
+Denies the tts_resume command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:allow-tts-speak`
+
+</td>
+<td>
+
+Enables the tts_speak command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:deny-tts-speak`
+
+</td>
+<td>
+
+Denies the tts_speak command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:allow-tts-stop`
+
+</td>
+<td>
+
+Enables the tts_stop command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:deny-tts-stop`
+
+</td>
+<td>
+
+Denies the tts_stop command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:allow-tts-update-metadata`
+
+</td>
+<td>
+
+Enables the tts_update_metadata command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:deny-tts-update-metadata`
+
+</td>
+<td>
+
+Denies the tts_update_metadata command without any pre-configured scope.
 
 </td>
 </tr>

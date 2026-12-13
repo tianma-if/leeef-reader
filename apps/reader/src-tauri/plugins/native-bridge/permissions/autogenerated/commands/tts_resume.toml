@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-tts-resume"
+description = "Enables the tts_resume command without any pre-configured scope."
+commands.allow = ["tts_resume"]
+
+[[permission]]
+identifier = "deny-tts-resume"
+description = "Denies the tts_resume command without any pre-configured scope."
+commands.deny = ["tts_resume"]

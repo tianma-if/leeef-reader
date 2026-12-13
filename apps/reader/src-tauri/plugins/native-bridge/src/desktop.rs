@@ -380,6 +380,48 @@ impl<R: Runtime> NativeBridge<R> {
     ) -> crate::Result<()> {
         Ok(())
     }
+
+    pub async fn register_listener(
+        &self,
+        _event: String,
+        _handler: tauri::ipc::Channel<serde_json::Value>,
+    ) -> crate::Result<()> {
+        Ok(())
+    }
+
+    pub async fn remove_listener(&self, _event: String, _channel_id: u64) -> crate::Result<()> {
+        Ok(())
+    }
+
+    pub async fn tts_list_voices(&self) -> crate::Result<crate::models::TtsVoicesResponse> {
+        Ok(crate::models::TtsVoicesResponse {
+            voices: Vec::new(),
+            supported: false,
+        })
+    }
+
+    pub async fn tts_speak(&self, _payload: crate::models::TtsSpeakRequest) -> crate::Result<()> {
+        Err(crate::Error::UnsupportedPlatformError)
+    }
+
+    pub async fn tts_pause(&self) -> crate::Result<()> {
+        Err(crate::Error::UnsupportedPlatformError)
+    }
+
+    pub async fn tts_resume(&self) -> crate::Result<()> {
+        Err(crate::Error::UnsupportedPlatformError)
+    }
+
+    pub async fn tts_stop(&self) -> crate::Result<()> {
+        Ok(())
+    }
+
+    pub async fn tts_update_metadata(
+        &self,
+        _payload: crate::models::TtsMetadataRequest,
+    ) -> crate::Result<()> {
+        Ok(())
+    }
 }
 
 #[cfg(test)]
