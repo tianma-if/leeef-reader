@@ -1,2 +1,5 @@
 # Preserve vendored foliate-js byte-for-byte, including upstream EOF style.
 assets/foliate-js/** whitespace=-blank-at-eof
+
+# Exclude the standalone official website from git archive / GitHub Release source archives.
+/apps/website export-ignore
