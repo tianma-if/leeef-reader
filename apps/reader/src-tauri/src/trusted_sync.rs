@@ -44,6 +44,10 @@ const DEVICE_PROFILES_KEY: &str = "trusted_sync_device_profiles";
 const LOCAL_DEVICE_NAME_KEY: &str = "trusted_sync_local_device_name";
 const VERSIONS_KEY: &str = "trusted_sync_settings_versions";
 const PREVIOUS_BACKEND_KEY: &str = "trusted_sync_previous_backend";
+const CONFIG_PUBLISH_STATE_KEY: &str = "trusted_sync_config_published";
+const PREVIOUS_CONFIG_PUBLISH_STATE_KEY: &str = "trusted_sync_previous_config_published";
+const LIBRARY_PUBLISH_STATE_KEY: &str = "trusted_sync_library_published";
+const PEER_ETAGS_KEY: &str = "trusted_sync_peer_etags";
 const DISCOVERY_PORT: u16 = 43781;
 const PAIRING_TTL: Duration = Duration::from_secs(300);
 const PAIRING_ALPHABET: &[u8] = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -63,6 +67,10 @@ const OBJECT_TRANSFER_DEADLINE: Duration = Duration::from_secs(3 * 60 * 60);
 const LARGE_BOOK_BYTES: u64 = 100 * 1024 * 1024;
 /// Minimum interval between incremental snapshot publishes during an upload batch.
 const INCREMENTAL_SNAPSHOT_INTERVAL: Duration = Duration::from_secs(3);
+/// Refresh unchanged configuration documents at most once per hour so peers still
+/// observe a reasonably fresh `last_seen_at` without burning R2/S3 Class A writes
+/// on every 30-second background tick.
+const CONFIG_HEARTBEAT_INTERVAL: Duration = Duration::from_secs(60 * 60);
 
 fn request_error(error: reqwest::Error) -> String {
     let mut message = error.to_string();
@@ -89,6 +97,103 @@ async fn send_webdav_request(
             })
         }
     }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PublishedState {
+    scope: String,
+    digest: String,
+    published_at: u64,
+}
+
+#[derive(Debug)]
+enum ConditionalGet {
+    NotModified,
+    NotFound,
+    Data {
+        bytes: Vec<u8>,
+        etag: Option<String>,
+    },
+}
+
+fn publish_scope(space_id: &str, fingerprint: &str) -> String {
+    format!("{space_id}:{fingerprint}")
+}
+
+fn peer_etag_key(kind: &str, space_id: &str, fingerprint: &str, device_id: &str) -> String {
+    format!("{kind}:{space_id}:{fingerprint}:{device_id}")
+}
+
+fn load_published_state(state: &AppState, key: &str) -> Result<Option<PublishedState>, String> {
+    Ok(db::kv_get(state, key)?.and_then(|raw| serde_json::from_str(&raw).ok()))
+}
+
+fn record_published_state(
+    state: &AppState,
+    key: &str,
+    scope: &str,
+    digest: &str,
+) -> Result<(), String> {
+    let entry = PublishedState {
+        scope: scope.to_owned(),
+        digest: digest.to_owned(),
+        published_at: now_millis(),
+    };
+    let json = serde_json::to_string(&entry).map_err(|e| e.to_string())?;
+    db::kv_set(state, key, &json)
+}
+
+fn should_publish_digest(
+    state: &AppState,
+    key: &str,
+    scope: &str,
+    digest: &str,
+    heartbeat: Option<Duration>,
+) -> Result<bool, String> {
+    let Some(previous) = load_published_state(state, key)? else {
+        return Ok(true);
+    };
+    if previous.scope != scope || previous.digest != digest {
+        return Ok(true);
+    }
+    if let Some(interval) = heartbeat {
+        let elapsed_ms = now_millis().saturating_sub(previous.published_at);
+        if elapsed_ms >= interval.as_millis() as u64 {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn configuration_publish_digest(doc: &ConfigurationDocument) -> Result<String, String> {
+    let mut normalized = doc.clone();
+    for profile in normalized.device_profiles.values_mut() {
+        profile.last_seen_at = None;
+    }
+    let json = serde_json::to_value(&normalized).map_err(|e| e.to_string())?;
+    Ok(value_digest(&json))
+}
+
+fn load_peer_etags(state: &AppState) -> Result<BTreeMap<String, String>, String> {
+    Ok(db::kv_get(state, PEER_ETAGS_KEY)?
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default())
+}
+
+fn save_peer_etags(state: &AppState, etags: &BTreeMap<String, String>) -> Result<(), String> {
+    let json = serde_json::to_string(etags).map_err(|e| e.to_string())?;
+    db::kv_set(state, PEER_ETAGS_KEY, &json)
+}
+
+fn response_etag(response: &reqwest::Response) -> Option<String> {
+    response
+        .headers()
+        .get(reqwest::header::ETAG)
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned)
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -902,6 +1007,7 @@ fn apply_trusted_snapshot(
         VERSIONS_KEY,
         &serde_json::to_string(&versions).map_err(|error| error.to_string())?,
     )?;
+    db::kv_delete_on(&tx, PEER_ETAGS_KEY)?;
     tx.commit().map_err(|error| error.to_string())?;
     Ok(changed)
 }
@@ -910,45 +1016,108 @@ async fn synchronize(state: &AppState) -> Result<usize, String> {
     let Some(space) = load_space(state)? else {
         return Ok(0);
     };
-    let backend = configured_backend(state)?;
+    let settings = settings_object(state)?;
+    let fingerprint = backend_fingerprint(&settings);
+    let backend = configured_backend_from(&settings)?;
+    let key = space.key_bytes()?;
     let own = configuration_document(state, &space)?;
+    let own_digest = configuration_publish_digest(&own)?;
     let own_path = configuration_path(&space.id, &state.device_id);
-    backend
-        .put(&own_path, encrypt_document(&own, &space.key_bytes()?)?)
-        .await?;
-    if let Some(previous_backend) = previous_backend(state) {
+    if let Some((previous_backend, prev_fingerprint)) = previous_backend_with_fingerprint(state) {
         // Devices still polling the old backend must see the new endpoint and
         // credentials before they can follow this device to the new backend.
-        let _ = previous_backend
-            .put(&own_path, encrypt_document(&own, &space.key_bytes()?)?)
-            .await;
+        let prev_scope = publish_scope(&space.id, &prev_fingerprint);
+        if should_publish_digest(
+            state,
+            PREVIOUS_CONFIG_PUBLISH_STATE_KEY,
+            &prev_scope,
+            &own_digest,
+            None,
+        )? && previous_backend
+            .put(&own_path, encrypt_document(&own, &key)?)
+            .await
+            .is_ok()
+        {
+            let _ = record_published_state(
+                state,
+                PREVIOUS_CONFIG_PUBLISH_STATE_KEY,
+                &prev_scope,
+                &own_digest,
+            );
+        }
     }
 
     let devices = load_devices(state)?;
+    let mut peer_etags = load_peer_etags(state)?;
+    let mut etags_dirty = false;
+    let mut pending_etags = Vec::new();
     let mut documents = Vec::new();
     for device_id in devices {
         if device_id == state.device_id {
             continue;
         }
         let path = configuration_path(&space.id, &device_id);
-        if let Some(bytes) = backend.get(&path).await? {
-            let document: ConfigurationDocument = decrypt_document(&bytes, &space.key_bytes()?)?;
-            if document.version == 1
-                && document.space_id == space.id
-                && document.device_id == device_id
-            {
-                documents.push(document);
+        let etag_key = peer_etag_key("config", &space.id, &fingerprint, &device_id);
+        let cached_etag = peer_etags.get(&etag_key).map(String::as_str);
+        match backend.get_conditional(&path, cached_etag).await? {
+            ConditionalGet::NotModified => continue,
+            ConditionalGet::NotFound => {
+                if peer_etags.remove(&etag_key).is_some() {
+                    etags_dirty = true;
+                }
+            }
+            ConditionalGet::Data { bytes, etag } => {
+                let document: ConfigurationDocument = decrypt_document(&bytes, &key)?;
+                if document.version == 1
+                    && document.space_id == space.id
+                    && document.device_id == device_id
+                {
+                    documents.push(document);
+                    if let Some(etag) = etag {
+                        pending_etags.push((etag_key, etag));
+                    }
+                }
             }
         }
     }
-    remember_configuration_devices(state, &space, &documents)?;
-    let changed = merge_configuration(state, documents)?;
+    let had_documents = !documents.is_empty();
+    let changed = if had_documents {
+        remember_configuration_devices(state, &space, &documents)?;
+        merge_configuration(state, documents)?
+    } else {
+        0
+    };
+    for (etag_key, etag) in pending_etags {
+        if peer_etags.get(&etag_key) != Some(&etag) {
+            peer_etags.insert(etag_key, etag);
+            etags_dirty = true;
+        }
+    }
+    if etags_dirty {
+        save_peer_etags(state, &peer_etags)?;
+    }
 
-    // Publish the merged view so another device can converge in one later pull.
-    let merged = configuration_document(state, &space)?;
-    backend
-        .put(&own_path, encrypt_document(&merged, &space.key_bytes()?)?)
-        .await?;
+    // Publish the merged view only when content changed or the presence heartbeat is due.
+    let (publish_doc, publish_digest) = if had_documents {
+        let merged = configuration_document(state, &space)?;
+        let digest = configuration_publish_digest(&merged)?;
+        (merged, digest)
+    } else {
+        (own, own_digest)
+    };
+    let scope = publish_scope(&space.id, &fingerprint);
+    if should_publish_digest(
+        state,
+        CONFIG_PUBLISH_STATE_KEY,
+        &scope,
+        &publish_digest,
+        Some(CONFIG_HEARTBEAT_INTERVAL),
+    )? {
+        backend
+            .put(&own_path, encrypt_document(&publish_doc, &key)?)
+            .await?;
+        record_published_state(state, CONFIG_PUBLISH_STATE_KEY, &scope, &publish_digest)?;
+    }
     Ok(changed)
 }
 
@@ -963,6 +1132,7 @@ struct ObjectUpload {
 }
 
 struct LibraryQueue {
+    fingerprint: String,
     records: Vec<library_sync::Record>,
     assets: Vec<library_sync::Asset>,
     uploaded: BTreeSet<String>,
@@ -1028,6 +1198,7 @@ async fn publish_library(
     let present_local_hashes: BTreeSet<_> =
         assets.iter().map(|asset| asset.book_hash.clone()).collect();
     let mut queue = LibraryQueue {
+        fingerprint,
         records,
         assets,
         uploaded,
@@ -1265,6 +1436,8 @@ async fn put_library_snapshot_inner(
         }
         published_assets.push(asset);
     }
+    published_assets.sort_by(|left, right| left.book_hash.cmp(&right.book_hash));
+    published_covers.sort_by(|left, right| left.book_hash.cmp(&right.book_hash));
     let snapshot = Snapshot {
         version: 1,
         space_id: space.id.clone(),
@@ -1274,16 +1447,28 @@ async fn put_library_snapshot_inner(
         assets: published_assets.clone(),
         cover_assets: published_covers,
     };
-    progress(report, "publishing", queue.done, queue.total, None, None);
-    backend
-        .put(
-            &format!(
-                "trusted/{}/library/devices/{}.json",
-                space.id, state.device_id
-            ),
-            encrypt_document(&snapshot, key)?,
-        )
-        .await?;
+    let plaintext = serde_json::to_vec(&snapshot).map_err(|e| e.to_string())?;
+    let snapshot_digest = db::sha256_hex(&plaintext);
+    let scope = publish_scope(&space.id, &queue.fingerprint);
+    if should_publish_digest(
+        state,
+        LIBRARY_PUBLISH_STATE_KEY,
+        &scope,
+        &snapshot_digest,
+        None,
+    )? {
+        progress(report, "publishing", queue.done, queue.total, None, None);
+        backend
+            .put(
+                &format!(
+                    "trusted/{}/library/devices/{}.json",
+                    space.id, state.device_id
+                ),
+                encrypt_document_bytes(&plaintext, key)?,
+            )
+            .await?;
+        record_published_state(state, LIBRARY_PUBLISH_STATE_KEY, &scope, &snapshot_digest)?;
+    }
     if may_advance_revision {
         let mut ready: BTreeSet<String> = published_assets
             .iter()
@@ -1372,6 +1557,9 @@ async fn synchronize_library_with_progress(
     devices.insert(state.device_id.clone());
     let mut visited = BTreeSet::new();
     let mut snapshots = Vec::new();
+    let mut peer_etags = load_peer_etags(state)?;
+    let mut etags_dirty = false;
+    let mut pending_etags = Vec::new();
     while let Some(device) = devices
         .iter()
         .find(|device| !visited.contains(*device))
@@ -1385,18 +1573,34 @@ async fn synchronize_library_with_progress(
             continue;
         }
         let path = format!("trusted/{}/library/devices/{device}.json", space.id);
-        let Some(bytes) = backend.get(&path).await? else {
-            continue;
-        };
-        let snapshot: Snapshot = decrypt_document(&bytes, &key)?;
-        if snapshot.version != 1 || snapshot.space_id != space.id || snapshot.device_id != device {
-            return Err("书库同步文档版本或身份不匹配".into());
+        let etag_key = peer_etag_key("library", &space.id, &fingerprint, &device);
+        let cached_etag = peer_etags.get(&etag_key).map(String::as_str);
+        match backend.get_conditional(&path, cached_etag).await? {
+            ConditionalGet::NotModified => continue,
+            ConditionalGet::NotFound => {
+                if peer_etags.remove(&etag_key).is_some() {
+                    etags_dirty = true;
+                }
+                continue;
+            }
+            ConditionalGet::Data { bytes, etag } => {
+                let snapshot: Snapshot = decrypt_document(&bytes, &key)?;
+                if snapshot.version != 1
+                    || snapshot.space_id != space.id
+                    || snapshot.device_id != device
+                {
+                    return Err("书库同步文档版本或身份不匹配".into());
+                }
+                devices.extend(snapshot.devices.iter().cloned());
+                if devices.len() > 256 {
+                    return Err("同步设备数量超出支持范围".into());
+                }
+                if let Some(etag) = etag {
+                    pending_etags.push((etag_key, etag));
+                }
+                snapshots.push(snapshot);
+            }
         }
-        devices.extend(snapshot.devices.iter().cloned());
-        if devices.len() > 256 {
-            return Err("同步设备数量超出支持范围".into());
-        }
-        snapshots.push(snapshot);
     }
     update_roster(state, &space, |known, _, _| {
         known.extend(devices);
@@ -1571,6 +1775,17 @@ async fn synchronize_library_with_progress(
 
     // Books of 100 MiB or more start only after the rest of this round is public.
     let deferred = upload_deferred_books(state, &space, &backend, &key, report, &mut queue).await;
+    if remote_failures.is_empty() {
+        for (etag_key, etag) in pending_etags {
+            if peer_etags.get(&etag_key) != Some(&etag) {
+                peer_etags.insert(etag_key, etag);
+                etags_dirty = true;
+            }
+        }
+    }
+    if etags_dirty {
+        save_peer_etags(state, &peer_etags)?;
+    }
     queue.failures.append(&mut remote_failures);
     deferred?;
     if !queue.failures.is_empty() {
@@ -1771,12 +1986,16 @@ fn decrypt_library_object(bytes: &[u8], key: &[u8; 32]) -> Result<Vec<u8>, Strin
 }
 
 fn encrypt_document<T: Serialize>(value: &T, key: &[u8; 32]) -> Result<Vec<u8>, String> {
+    let plaintext = serde_json::to_vec(value).map_err(|e| e.to_string())?;
+    encrypt_document_bytes(&plaintext, key)
+}
+
+fn encrypt_document_bytes(plaintext: &[u8], key: &[u8; 32]) -> Result<Vec<u8>, String> {
     let mut nonce = [0_u8; 12];
     rand::thread_rng().fill_bytes(&mut nonce);
     let cipher = Aes256Gcm::new_from_slice(key).map_err(|e| e.to_string())?;
-    let plaintext = serde_json::to_vec(value).map_err(|e| e.to_string())?;
     let ciphertext = cipher
-        .encrypt(Nonce::from_slice(&nonce), plaintext.as_ref())
+        .encrypt(Nonce::from_slice(&nonce), plaintext)
         .map_err(|_| "无法加密同步配置".to_string())?;
     serde_json::to_vec(&EncryptedDocument {
         version: 1,
@@ -1952,7 +2171,26 @@ impl RemoteBackend {
         within_transfer_deadline(self.read(path)).await
     }
 
+    async fn get_conditional(
+        &self,
+        path: &str,
+        if_none_match: Option<&str>,
+    ) -> Result<ConditionalGet, String> {
+        within_transfer_deadline(self.read_conditional(path, if_none_match)).await
+    }
+
     async fn read(&self, path: &str) -> Result<Option<Vec<u8>>, String> {
+        match self.read_conditional(path, None).await? {
+            ConditionalGet::Data { bytes, .. } => Ok(Some(bytes)),
+            ConditionalGet::NotFound | ConditionalGet::NotModified => Ok(None),
+        }
+    }
+
+    async fn read_conditional(
+        &self,
+        path: &str,
+        if_none_match: Option<&str>,
+    ) -> Result<ConditionalGet, String> {
         match self {
             Self::WebDav {
                 client,
@@ -1965,18 +2203,24 @@ impl RemoteBackend {
                 if let Some(username) = username {
                     request = request.basic_auth(username, password.as_deref());
                 }
+                if let Some(etag) = if_none_match {
+                    request = request.header(reqwest::header::IF_NONE_MATCH, etag);
+                }
                 let response = send_webdav_request(request).await?;
+                if if_none_match.is_some() && response.status() == StatusCode::NOT_MODIFIED {
+                    return Ok(ConditionalGet::NotModified);
+                }
                 if response.status() == StatusCode::NOT_FOUND {
-                    return Ok(None);
+                    return Ok(ConditionalGet::NotFound);
                 }
                 if !response.status().is_success() {
                     return Err(format!("WebDAV 读取失败：{}", response.status()));
                 }
-                Ok(Some(
-                    response.bytes().await.map_err(request_error)?.to_vec(),
-                ))
+                let etag = response_etag(&response);
+                let bytes = response.bytes().await.map_err(request_error)?.to_vec();
+                Ok(ConditionalGet::Data { bytes, etag })
             }
-            Self::S3 { .. } => self.s3_request(Method::GET, path, Vec::new()).await,
+            Self::S3 { .. } => self.s3_get(path, if_none_match).await,
         }
     }
 
@@ -2043,6 +2287,60 @@ impl RemoteBackend {
                 Ok(())
             }
         }
+    }
+
+    async fn s3_get(
+        &self,
+        path: &str,
+        if_none_match: Option<&str>,
+    ) -> Result<ConditionalGet, String> {
+        let Self::S3 {
+            client,
+            endpoint,
+            bucket,
+            region,
+            access_key,
+            secret_key,
+            prefix,
+        } = self
+        else {
+            return Err("内部同步后端错误".into());
+        };
+        let object_key = [prefix.trim_matches('/'), path]
+            .into_iter()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join("/");
+        let relative = format!("{}/{}", bucket.trim_matches('/'), object_key);
+        let url = join_url(endpoint, &relative)?;
+        let (authorization, amz_date, payload_hash) =
+            sign_s3(&Method::GET, &url, &[], region, access_key, secret_key)?;
+        let mut request = client
+            .request(Method::GET, url)
+            .header("x-amz-date", amz_date)
+            .header("x-amz-content-sha256", payload_hash)
+            .header("authorization", authorization);
+        if let Some(etag) = if_none_match {
+            request = request.header(reqwest::header::IF_NONE_MATCH, etag);
+        }
+        let response = request.send().await.map_err(request_error)?;
+        if if_none_match.is_some() && response.status() == StatusCode::NOT_MODIFIED {
+            return Ok(ConditionalGet::NotModified);
+        }
+        if response.status() == StatusCode::NOT_FOUND {
+            return Ok(ConditionalGet::NotFound);
+        }
+        if !response.status().is_success() {
+            let status = response.status();
+            let body_text = response.text().await.unwrap_or_default();
+            return match extract_s3_error_code(&body_text) {
+                Some(code) => Err(format!("S3 请求失败：{status} ({code})")),
+                None => Err(format!("S3 请求失败：{status}")),
+            };
+        }
+        let etag = response_etag(&response);
+        let bytes = response.bytes().await.map_err(request_error)?.to_vec();
+        Ok(ConditionalGet::Data { bytes, etag })
     }
 
     async fn s3_request(
@@ -2178,12 +2476,14 @@ fn configured_backend_from(settings: &Map<String, Value>) -> Result<RemoteBacken
     }
 }
 
-fn previous_backend(state: &AppState) -> Option<RemoteBackend> {
+fn previous_backend_with_fingerprint(state: &AppState) -> Option<(RemoteBackend, String)> {
     let settings = db::kv_get(state, PREVIOUS_BACKEND_KEY)
         .ok()
         .flatten()
         .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())?;
-    configured_backend_from(settings.as_object()?).ok()
+    let object = settings.as_object()?;
+    let backend = configured_backend_from(object).ok()?;
+    Some((backend, backend_fingerprint(object)))
 }
 
 fn backend_fingerprint(settings: &Map<String, Value>) -> String {
@@ -4181,5 +4481,295 @@ mod tests {
         assert_eq!(paired.get("locale"), Some(&Value::String("ja".into())));
         assert!(!versions.contains_key("uiLocale"));
         assert!(!versions.contains_key("locale"));
+    }
+
+    #[derive(Default)]
+    struct CountingStore {
+        objects: HashMap<String, (Vec<u8>, String)>,
+        puts: Vec<String>,
+        gets_ok: Vec<String>,
+        gets_not_modified: Vec<String>,
+    }
+
+    async fn spawn_etag_server() -> (String, Arc<Mutex<CountingStore>>) {
+        use axum::{
+            http::{header, HeaderMap},
+            response::{IntoResponse, Response},
+        };
+
+        async fn read(
+            AxumState(store): AxumState<Arc<Mutex<CountingStore>>>,
+            Path(path): Path<String>,
+            headers: HeaderMap,
+        ) -> Response {
+            let mut guard = store.lock().unwrap();
+            let Some((bytes, etag)) = guard.objects.get(&path).cloned() else {
+                return StatusCode::NOT_FOUND.into_response();
+            };
+            let matched = headers
+                .get(header::IF_NONE_MATCH)
+                .and_then(|value| value.to_str().ok())
+                .is_some_and(|value| value.trim() == etag);
+            if matched {
+                guard.gets_not_modified.push(path);
+                return (StatusCode::NOT_MODIFIED, [(header::ETAG, etag)]).into_response();
+            }
+            guard.gets_ok.push(path);
+            ([(header::ETAG, etag)], bytes).into_response()
+        }
+
+        async fn write(
+            AxumState(store): AxumState<Arc<Mutex<CountingStore>>>,
+            Path(path): Path<String>,
+            body: Bytes,
+        ) -> Response {
+            let bytes = body.to_vec();
+            let etag = format!("\"{}\"", db::sha256_hex(&bytes));
+            let mut guard = store.lock().unwrap();
+            guard.puts.push(path.clone());
+            guard.objects.insert(path, (bytes, etag.clone()));
+            (StatusCode::OK, [(header::ETAG, etag)]).into_response()
+        }
+
+        let store = Arc::new(Mutex::new(CountingStore::default()));
+        let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .await
+            .unwrap();
+        let address = listener.local_addr().unwrap();
+        let router = Router::new()
+            .route("/{*path}", get(read).put(write))
+            .with_state(store.clone());
+        tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+        (format!("http://{address}"), store)
+    }
+
+    #[tokio::test]
+    async fn idle_sync_skips_redundant_puts_and_uses_etag_conditional_gets() {
+        let (endpoint, store) = spawn_etag_server().await;
+        let desktop = state("idle-s3-desktop");
+        let phone = state("idle-s3-phone");
+        let base_settings = serde_json::json!({
+            "theme": "paper",
+            "syncBackend": "s3",
+            "syncEndpoint": endpoint,
+            "syncBucket": "books",
+            "syncRegion": "auto",
+            "syncAccessKey": "ak",
+            "syncSecretKey": "sk",
+            "syncPrefix": "v1",
+            "syncLibrary": true
+        });
+        save_settings(&desktop, base_settings.clone()).unwrap();
+        let space = ensure_space(&desktop).unwrap();
+        let devices = serde_json::to_string(&[&desktop.device_id, &phone.device_id]).unwrap();
+        db::kv_set(&desktop, DEVICES_KEY, &devices).unwrap();
+        db::kv_set(&phone, SPACE_KEY, &serde_json::to_string(&space).unwrap()).unwrap();
+        db::kv_set(&phone, DEVICES_KEY, &devices).unwrap();
+        save_settings(&phone, base_settings).unwrap();
+
+        let book = db::import_book(
+            &desktop,
+            "essay.txt",
+            b"concise book content",
+            "Essay",
+            None,
+            "text/plain",
+            None,
+        )
+        .unwrap();
+
+        // Initial convergence: desktop publishes config (1 PUT) + book object + library snapshot,
+        // then phone pulls and publishes its own converged docs once.
+        synchronize(&desktop).await.unwrap();
+        assert_eq!(store.lock().unwrap().puts.len(), 1);
+        synchronize_library(&desktop).await.unwrap();
+        synchronize(&phone).await.unwrap();
+        synchronize_library(&phone).await.unwrap();
+        // Desktop pulls phone's docs once so both sides converge completely.
+        synchronize(&desktop).await.unwrap();
+        synchronize_library(&desktop).await.unwrap();
+        // Phone publishes its updated snapshot after attaching the book, then desktop observes it once.
+        synchronize(&phone).await.unwrap();
+        synchronize_library(&phone).await.unwrap();
+        synchronize(&desktop).await.unwrap();
+        synchronize_library(&desktop).await.unwrap();
+
+        // Now both devices are idle: repeated rounds must emit 0 PUTs and hit 304 on peer GETs.
+        {
+            let mut guard = store.lock().unwrap();
+            guard.puts.clear();
+            guard.gets_ok.clear();
+            guard.gets_not_modified.clear();
+        }
+        for _ in 0..3 {
+            assert_eq!(synchronize(&desktop).await.unwrap(), 0);
+            assert_eq!(synchronize_library(&desktop).await.unwrap(), 0);
+            assert_eq!(synchronize(&phone).await.unwrap(), 0);
+            assert_eq!(synchronize_library(&phone).await.unwrap(), 0);
+        }
+        {
+            let guard = store.lock().unwrap();
+            assert!(
+                guard.puts.is_empty(),
+                "idle sync must not issue PUTs, got {:?}",
+                guard.puts
+            );
+            assert!(
+                guard.gets_ok.is_empty(),
+                "idle sync must not re-download unchanged peer docs, got {:?}",
+                guard.gets_ok
+            );
+            assert_eq!(
+                guard.gets_not_modified.len(),
+                12,
+                "expected 3 rounds * 2 devices * 2 conditional GETs = 12 304 responses"
+            );
+        }
+
+        // Local setting change triggers exactly 1 config PUT and breaks peer's 304 cache.
+        {
+            let mut guard = store.lock().unwrap();
+            guard.puts.clear();
+            guard.gets_ok.clear();
+            guard.gets_not_modified.clear();
+        }
+        let mut updated = settings_object(&desktop).unwrap();
+        updated.insert("theme".into(), Value::String("night".into()));
+        save_settings(&desktop, Value::Object(updated)).unwrap();
+        synchronize(&desktop).await.unwrap();
+        synchronize_library(&desktop).await.unwrap();
+        assert_eq!(store.lock().unwrap().puts.len(), 1);
+        assert!(store.lock().unwrap().puts[0].contains("/config/"));
+        assert_eq!(synchronize(&phone).await.unwrap(), 1);
+        assert_eq!(settings_object(&phone).unwrap()["theme"], "night");
+
+        // Reading progress + excerpt change triggers exactly 1 library snapshot PUT (0 config PUTs).
+        {
+            let mut guard = store.lock().unwrap();
+            guard.puts.clear();
+            guard.gets_ok.clear();
+            guard.gets_not_modified.clear();
+        }
+        db::save_progress(&desktop, &book.id, "chapter-2", 0.5, Some("Ch 2"), None).unwrap();
+        db::upsert_excerpt(&desktop, &book.id, "chapter-2", "quote", Some("note"), "gold")
+            .unwrap();
+        synchronize(&desktop).await.unwrap();
+        synchronize_library(&desktop).await.unwrap();
+        {
+            let guard = store.lock().unwrap();
+            assert_eq!(guard.puts.len(), 1, "expected single library snapshot PUT");
+            assert!(guard.puts[0].contains("/library/devices/"));
+        }
+        assert!(synchronize_library(&phone).await.unwrap() > 0);
+        let phone_book = db::list_books(&phone).unwrap().remove(0);
+        assert_eq!(phone_book.locator.as_deref(), Some("chapter-2"));
+        assert_eq!(db::list_excerpts(&phone, Some(&phone_book.id)).unwrap().len(), 1);
+
+        // Heartbeat triggers a single config refresh once CONFIG_HEARTBEAT_INTERVAL elapses.
+        {
+            let mut published = load_published_state(&desktop, CONFIG_PUBLISH_STATE_KEY)
+                .unwrap()
+                .unwrap();
+            published.published_at =
+                published.published_at.saturating_sub(CONFIG_HEARTBEAT_INTERVAL.as_millis() as u64 + 1);
+            db::kv_set(
+                &desktop,
+                CONFIG_PUBLISH_STATE_KEY,
+                &serde_json::to_string(&published).unwrap(),
+            )
+            .unwrap();
+            store.lock().unwrap().puts.clear();
+        }
+        synchronize(&desktop).await.unwrap();
+        assert_eq!(store.lock().unwrap().puts.len(), 1);
+        store.lock().unwrap().puts.clear();
+        synchronize(&desktop).await.unwrap();
+        assert!(store.lock().unwrap().puts.is_empty());
+
+        // Switching backend prefix publishes to previous_backend only once across idle rounds.
+        let mut migrated = settings_object(&desktop).unwrap();
+        migrated.insert("syncPrefix".into(), Value::String("v2".into()));
+        save_settings(&desktop, Value::Object(migrated)).unwrap();
+        store.lock().unwrap().puts.clear();
+        synchronize(&desktop).await.unwrap();
+        assert_eq!(
+            store.lock().unwrap().puts.len(),
+            2,
+            "expected 1 PUT to previous prefix + 1 PUT to new prefix"
+        );
+        store.lock().unwrap().puts.clear();
+        synchronize(&desktop).await.unwrap();
+        assert!(
+            store.lock().unwrap().puts.is_empty(),
+            "subsequent idle sync must not repeat previous_backend PUTs"
+        );
+    }
+
+    #[tokio::test]
+    async fn failed_book_download_does_not_cache_peer_snapshot_etag() {
+        let (endpoint, store) = spawn_etag_server().await;
+        let desktop = state("retry-etag-desktop");
+        let phone = state("retry-etag-phone");
+        let settings = serde_json::json!({
+            "syncBackend": "s3",
+            "syncEndpoint": endpoint,
+            "syncBucket": "books",
+            "syncRegion": "auto",
+            "syncAccessKey": "ak",
+            "syncSecretKey": "sk",
+            "syncPrefix": "retry",
+            "syncLibrary": true
+        });
+        save_settings(&desktop, settings.clone()).unwrap();
+        let space = ensure_space(&desktop).unwrap();
+        let devices = serde_json::to_string(&[&desktop.device_id, &phone.device_id]).unwrap();
+        db::kv_set(&desktop, DEVICES_KEY, &devices).unwrap();
+        db::kv_set(&phone, SPACE_KEY, &serde_json::to_string(&space).unwrap()).unwrap();
+        db::kv_set(&phone, DEVICES_KEY, &devices).unwrap();
+        save_settings(&phone, settings).unwrap();
+
+        let book = db::import_book(
+            &desktop,
+            "pending.txt",
+            b"book bytes",
+            "Pending Book",
+            None,
+            "text/plain",
+            None,
+        )
+        .unwrap();
+        synchronize_library(&desktop).await.unwrap();
+
+        let object_path = format!(
+            "books/retry/trusted/{}/library/objects/{}",
+            space.id, book.sha256
+        );
+        let removed = store
+            .lock()
+            .unwrap()
+            .objects
+            .remove(&object_path)
+            .expect("uploaded book object");
+
+        // Round 1 fails to download the missing object; peer snapshot ETag must not be cached.
+        assert!(synchronize_library(&phone).await.is_err());
+        assert!(!db::list_books(&phone).unwrap()[0].is_available_locally);
+
+        // Restore the object without changing desktop's snapshot ETag.
+        store.lock().unwrap().objects.insert(object_path, removed);
+        assert!(synchronize_library(&phone).await.unwrap() > 0);
+        assert!(db::list_books(&phone).unwrap()[0].is_available_locally);
+
+        // Now that the download succeeded, peer snapshot ETag is cached and next sync gets 304.
+        {
+            let mut guard = store.lock().unwrap();
+            guard.gets_ok.clear();
+            guard.gets_not_modified.clear();
+            guard.puts.clear();
+        }
+        assert_eq!(synchronize_library(&phone).await.unwrap(), 0);
+        let guard = store.lock().unwrap();
+        assert!(guard.gets_ok.is_empty());
+        assert_eq!(guard.gets_not_modified.len(), 1);
     }
 }
