@@ -34,16 +34,15 @@
 
 <p>
   <a href="https://github.com/tianma-if/leeef-reader/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/readme/platforms/macos-dark.svg" /><img src="../../assets/readme/platforms/macos.svg" alt="下載 macOS 客戶端" width="40" height="40" /></picture></a>&nbsp;&nbsp;
-  <a href="https://github.com/tianma-if/leeef-reader/releases/latest"><img src="../../assets/readme/platforms/windows.svg" alt="下載 Windows 預覽版" width="40" height="40" /></a>&nbsp;&nbsp;
-  <a href="https://github.com/tianma-if/leeef-reader/releases/latest"><img src="../../assets/readme/platforms/android.svg" alt="下載 Android APK" width="40" height="40" /></a>&nbsp;&nbsp;
+  <a href="https://github.com/tianma-if/leeef-reader/releases/latest"><img src="../../assets/readme/platforms/windows.svg" alt="下載 Windows 客戶端" width="40" height="40" /></a>&nbsp;&nbsp;
   <a href="https://play.google.com/store/apps/details?id=dev.leeef.leeef_reader"><img src="../../assets/readme/platforms/google-play.svg" alt="在 Google Play 取得 Leeef Reader" width="40" height="40" /></a>&nbsp;&nbsp;
   <a href="https://apps.apple.com/app/id6805425493"><img src="../../assets/readme/platforms/app-store.svg" alt="在 App Store 下載 Leeef Reader" width="40" height="40" /></a>
 </p>
 
-- **macOS**：前往 [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest) 下載通用安裝包（DMG）。
-- **Windows（預覽版）**：前往 [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest) 下載 x64 安裝包（SmartScreen 可能顯示警示）。
-- **Android**：透過 [Google Play](https://play.google.com/store/apps/details?id=dev.leeef.leeef_reader) 安裝，或在 [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest) 下載 APK。
-- **iOS / iPadOS**：透過 [App Store](https://apps.apple.com/app/id6805425493) 安裝。
+- **macOS**：前往 [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest) 下載通用安裝包。
+- **Windows**：前往 [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest) 下載 x64 安裝包。
+- **Android**：透過 [Google Play](https://play.google.com/store/apps/details?id=dev.leeef.leeef_reader) 安裝。
+- **iOS / iPadOS**：透過 [App Store](https://apps.apple.com/app/id6805425493) 安裝（暫未上架中國大陸 App Store，需使用非中國大陸區 Apple ID 下載）。
 
 ---
 

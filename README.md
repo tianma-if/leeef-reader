@@ -34,16 +34,15 @@
 
 <p>
   <a href="https://github.com/tianma-if/leeef-reader/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/platforms/macos-dark.svg" /><img src="assets/readme/platforms/macos.svg" alt="Download Leeef Reader for macOS" width="40" height="40" /></picture></a>&nbsp;&nbsp;
-  <a href="https://github.com/tianma-if/leeef-reader/releases/latest"><img src="assets/readme/platforms/windows.svg" alt="Download the Leeef Reader Windows Preview" width="40" height="40" /></a>&nbsp;&nbsp;
-  <a href="https://github.com/tianma-if/leeef-reader/releases/latest"><img src="assets/readme/platforms/android.svg" alt="Download the Leeef Reader Android APK" width="40" height="40" /></a>&nbsp;&nbsp;
+  <a href="https://github.com/tianma-if/leeef-reader/releases/latest"><img src="assets/readme/platforms/windows.svg" alt="Download Leeef Reader for Windows" width="40" height="40" /></a>&nbsp;&nbsp;
   <a href="https://play.google.com/store/apps/details?id=dev.leeef.leeef_reader"><img src="assets/readme/platforms/google-play.svg" alt="Get Leeef Reader on Google Play" width="40" height="40" /></a>&nbsp;&nbsp;
   <a href="https://apps.apple.com/app/id6805425493"><img src="assets/readme/platforms/app-store.svg" alt="Download Leeef Reader on the App Store" width="40" height="40" /></a>
 </p>
 
-- **macOS**: Universal installer (DMG) on [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest).
-- **Windows (Preview)**: x64 installer on [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest) (SmartScreen may warn).
-- **Android**: Install via [Google Play](https://play.google.com/store/apps/details?id=dev.leeef.leeef_reader), or download the APK on [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest).
-- **iOS / iPadOS**: Install via the [App Store](https://apps.apple.com/app/id6805425493).
+- **macOS**: Universal installer on [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest).
+- **Windows**: x64 installer on [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest).
+- **Android**: Install via [Google Play](https://play.google.com/store/apps/details?id=dev.leeef.leeef_reader).
+- **iOS / iPadOS**: Install via the [App Store](https://apps.apple.com/app/id6805425493) (not yet available on the China mainland App Store; use a non-China mainland Apple ID).
 
 ---
 
