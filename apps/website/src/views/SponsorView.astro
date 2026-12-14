@@ -1,6 +1,6 @@
 ---
 import { Image } from 'astro:assets'
-import { ArrowUpRight, Github, Heart, MessageCircle, Star } from 'lucide-astro'
+import { ArrowUpRight } from 'lucide-astro'
 import BaseLayout from '@/layouts/BaseLayout.astro'
 import { LINKS } from '@/data/site'
 import type { Locale } from '@/i18n/utils'
@@ -23,68 +23,71 @@ const meta = isZh
         '支持 Leeef Reader 开源项目持续演进：通过微信支付或支付宝自愿赞助、加入天马 AI 交流群，或在 GitHub 提交 Star 与反馈。',
     }
   : {
-      title: 'Sponsor & Community — Leeef Reader',
+      title: 'Community & Sponsor — Leeef Reader',
       description:
-        'Support Leeef Reader’s ongoing open-source development across macOS, Windows, Android, and iOS, join the community, or star the project on GitHub.',
+        'Support Leeef Reader’s ongoing open-source development across Mac, Windows, Android, and iOS, join the community, or star the project on GitHub.',
     }
 ---
 
 <BaseLayout locale={locale} title={meta.title} description={meta.description}>
-  <section class="hero-aura border-b border-border/70 py-14 sm:py-20">
-    <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-      <div class="max-w-2xl">
-        <span
-          class="inline-flex items-center gap-2 rounded-full bg-gold-soft px-3 py-1 text-xs font-medium text-gold"
-        >
-          <Heart class="h-3.5 w-3.5" />
-          <span>{isZh ? '免费开源 · 社区驱动' : 'Free & Open Source · Community Supported'}</span>
-        </span>
-        <h1 class="font-editorial mt-5 text-4xl font-semibold text-foreground sm:text-5xl">
-          {isZh ? '赞助与社区支持' : 'Sponsor & Community'}
+  <section class="relative overflow-hidden pb-16 pt-14 sm:pt-20">
+    <!-- Warm honey-gold blob -->
+    <svg
+      aria-hidden="true"
+      class="pointer-events-none absolute -right-24 -top-10 h-[320px] w-[360px] text-(--blob-gold) opacity-45"
+      viewBox="0 0 360 320"
+      fill="currentColor"
+    >
+      <circle cx="200" cy="140" r="150" />
+    </svg>
+
+    <div class="relative mx-auto max-w-4xl px-5 sm:px-8">
+      <div class="mx-auto max-w-2xl text-center">
+        <p class="font-mono text-xs font-medium text-accent-coral">
+          {isZh ? '免费开源 · 社区驱动' : 'Free & Open Source · Community Supported'}
+        </p>
+        <h1 class="mt-3 text-4xl font-semibold tracking-[-0.025em] text-foreground sm:text-5xl">
+          {isZh ? '赞助与社区交流' : 'Sponsor & Community'}
         </h1>
         <p class="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">
           {
             isZh
-              ? 'Leeef Reader 是一款完全免费、基于 AGPL-3.0 协议开源的项目。持续维护 macOS、Windows、Android 与 iOS 四端开发、真机回归测试以及签名公证与发布设施，都需要长期的时间与资源投入。'
-              : 'Leeef Reader is a free, AGPL-3.0 open-source project. Sustaining cross-platform development across macOS, Windows, Android, and iOS—along with physical-device testing and code-signing infrastructure—takes ongoing time and resources.'
+              ? 'Leeef Reader 完全免费开源。持续维护 macOS、Windows、Android 与 iOS 四端开发、真机回归测试与签名公证，都离不开长期投入与社区支持。'
+              : 'Leeef Reader is completely free and open source under AGPL-3.0. Sustaining cross-platform development, real-device testing, and code signing relies on ongoing community support.'
           }
         </p>
       </div>
 
-      <!-- Donation QR Cards -->
-      <div class="mt-10 grid gap-6 md:grid-cols-2">
-        <div class="paper-card flex flex-col items-center rounded-3xl p-7 text-center">
-          <h2 class="font-editorial text-2xl font-semibold text-foreground">
-            {isZh ? '微信支付赞助' : 'WeChat Pay'}
-          </h2>
+      <!-- Voluntary donation QR codes -->
+      <div class="mt-14 grid gap-8 md:grid-cols-2">
+        <div class="bear-window flex flex-col items-center rounded-2xl p-7 text-center">
+          <h2 class="text-xl font-semibold text-foreground">{isZh ? '微信支付赞助' : 'WeChat Pay'}</h2>
           <p class="mt-1 text-xs text-muted-foreground">
-            {isZh ? '扫码自愿赞助，欢迎备注您的 GitHub ID' : 'Voluntary donation via WeChat Pay (optional GitHub ID note)'}
+            {isZh ? '扫码自愿赞助，欢迎备注您的 GitHub ID' : 'Voluntary donation via WeChat Pay'}
           </p>
-          <div class="mt-5 overflow-hidden rounded-2xl border border-border bg-white p-2.5 shadow-xs">
+          <div class="mt-5 overflow-hidden rounded-xl bg-white p-2">
             <Image
               src={wechatPayQr}
-              alt={isZh ? 'Leeef Reader 微信支付赞助二维码' : 'Leeef Reader WeChat Pay QR code'}
+              alt={isZh ? '微信支付赞助二维码' : 'WeChat Pay QR code'}
               widths={[320, 520]}
               format="webp"
-              class="h-64 w-auto rounded-xl object-contain"
+              class="h-60 w-auto rounded-lg object-contain"
             />
           </div>
         </div>
 
-        <div class="paper-card flex flex-col items-center rounded-3xl p-7 text-center">
-          <h2 class="font-editorial text-2xl font-semibold text-foreground">
-            {isZh ? '支付宝赞助' : 'Alipay'}
-          </h2>
+        <div class="bear-window flex flex-col items-center rounded-2xl p-7 text-center">
+          <h2 class="text-xl font-semibold text-foreground">{isZh ? '支付宝赞助' : 'Alipay'}</h2>
           <p class="mt-1 text-xs text-muted-foreground">
-            {isZh ? '扫码自愿赞助，感谢你的温暖支持' : 'Voluntary donation via Alipay — thank you for your support'}
+            {isZh ? '扫码自愿赞助，感谢每一份温暖支持' : 'Voluntary donation via Alipay'}
           </p>
-          <div class="mt-5 overflow-hidden rounded-2xl border border-border bg-white p-2.5 shadow-xs">
+          <div class="mt-5 overflow-hidden rounded-xl bg-white p-2">
             <Image
               src={alipayQr}
-              alt={isZh ? 'Leeef Reader 支付宝赞助二维码' : 'Leeef Reader Alipay QR code'}
+              alt={isZh ? '支付宝赞助二维码' : 'Alipay QR code'}
               widths={[320, 520]}
               format="webp"
-              class="h-64 w-auto rounded-xl object-contain"
+              class="h-60 w-auto rounded-lg object-contain"
             />
           </div>
         </div>
@@ -92,101 +95,91 @@ const meta = isZh
     </div>
   </section>
 
-  <!-- Community & Ecosystem -->
-  <section class="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">
-    <div class="grid gap-8 lg:grid-cols-12">
-      <div class="paper-card flex flex-col justify-between rounded-3xl p-7 lg:col-span-7">
-        <div>
-          <div class="inline-flex items-center gap-2 text-xs font-semibold text-gold uppercase">
-            <MessageCircle class="h-4 w-4" />
-            <span>{isZh ? '微信交流群' : 'WeChat Community Group'}</span>
-          </div>
-          <h2 class="font-editorial mt-3 text-2xl font-semibold text-foreground">
-            {isZh ? '加入天马 AI 交流群' : 'Join the Tianma AI & Reading Group'}
-          </h2>
-          <p class="mt-3 text-sm leading-7 text-muted-foreground">
-            {
-              isZh
-                ? '这里聚集了大量 Vibe Coding、AI 生产力与个人知识管理玩家，一起交流 Leeef Reader、EdgeEver、MCP 工作流与内容创作实践。'
-                : 'Connect with Chinese-speaking AI builders, Vibe Coding enthusiasts, and heavy readers sharing Leeef Reader, EdgeEver, and MCP workflows.'
-            }
-          </p>
-          <p class="mt-4 rounded-xl border border-border bg-surface-subtle/70 px-4 py-3 text-xs leading-relaxed text-foreground">
-            {
-              isZh ? (
-                <>
-                  扫描右侧二维码或添加微信 <code class="font-mono font-semibold">{LINKS.wechatId}</code>（备注「Leeef 进群」），群主将手动邀请入群。
-                </>
-              ) : (
-                <>
-                  Scan the QR code or add WeChat <code class="font-mono font-semibold">{LINKS.wechatId}</code> with note
-                  &ldquo;Leeef&rdquo; to be invited into the group.
-                </>
-              )
-            }
-          </p>
-        </div>
-
-        <div class="mt-6 flex flex-wrap gap-3 border-t border-border pt-5">
+  <!-- WeChat Group & GitHub -->
+  <section class="mx-auto max-w-4xl px-5 py-12 sm:px-8">
+    <div class="grid items-center gap-10 rounded-3xl bg-surface-subtle p-7 sm:p-10 md:grid-cols-12">
+      <div class="md:col-span-7">
+        <p class="font-mono text-xs font-medium text-accent-forest">
+          {isZh ? '微信交流群' : 'WeChat Community'}
+        </p>
+        <h2 class="mt-2 text-2xl font-semibold text-foreground">
+          {isZh ? '加入天马 AI 交流群' : 'Join the Tianma AI & Reading Group'}
+        </h2>
+        <p class="mt-3 text-[15px] leading-7 text-muted-foreground">
+          {
+            isZh
+              ? '聚集了大量 Vibe Coding、AI 生产力与个人知识管理玩家，一起交流 Leeef Reader、EdgeEver、MCP 工作流与内容创作实践。'
+              : 'Join AI builders and heavy readers sharing Leeef Reader, EdgeEver, and MCP knowledge workflows.'
+          }
+        </p>
+        <p class="mt-4 text-sm text-foreground">
+          {
+            isZh ? (
+              <>
+                扫码或添加微信 <code class="rounded-sm bg-background px-1.5 py-0.5 font-mono text-xs font-semibold">{LINKS.wechatId}</code>（备注「Leeef 进群」）。
+              </>
+            ) : (
+              <>
+                Scan the QR or add WeChat <code class="rounded-sm bg-background px-1.5 py-0.5 font-mono text-xs font-semibold">{LINKS.wechatId}</code> (note &ldquo;Leeef&rdquo;).
+              </>
+            )
+          }
+        </p>
+        <div class="mt-6 flex flex-wrap gap-3">
           <a
             href={LINKS.github}
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90"
+            class="bear-cta-solid rounded-lg px-4 py-2 text-xs font-semibold no-underline"
           >
-            <Star class="h-3.5 w-3.5" />
-            <span>{isZh ? '给项目点个 Star' : 'Star on GitHub'}</span>
+            {isZh ? 'GitHub 点 Star' : 'Star on GitHub'}
           </a>
           <a
             href={LINKS.issues}
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-4 py-2 text-xs font-medium text-foreground transition-colors hover:border-border-strong"
+            class="bear-cta-outline rounded-lg px-4 py-2 text-xs font-semibold no-underline"
           >
-            <Github class="h-3.5 w-3.5" />
-            <span>{isZh ? '提交 Issue 与建议' : 'GitHub Issues'}</span>
+            {isZh ? '提交 Issue 与反馈' : 'GitHub Issues'}
           </a>
         </div>
       </div>
 
-      <div class="paper-card flex flex-col items-center justify-center rounded-3xl p-7 text-center lg:col-span-5">
-        <div class="overflow-hidden rounded-2xl border border-border bg-white p-2.5 shadow-xs">
+      <div class="flex flex-col items-center md:col-span-5">
+        <div class="overflow-hidden rounded-2xl bg-white p-2.5 shadow-sm">
           <Image
             src={wechatGroupQr}
             alt={isZh ? '微信联系人二维码' : 'WeChat contact QR code'}
             widths={[320, 480]}
             format="webp"
-            class="h-64 w-auto rounded-xl object-contain"
+            class="h-56 w-auto rounded-xl object-contain"
           />
         </div>
-        <p class="mt-3 text-xs text-muted-foreground">
-          {isZh ? '微信扫码 · 备注「Leeef 进群」' : 'WeChat QR · Note "Leeef"'}
-        </p>
       </div>
     </div>
 
-    <!-- Related Projects & Acknowledgements -->
-    <div class="mt-10 grid gap-6 md:grid-cols-2">
-      <div class="paper-card rounded-3xl p-6">
-        <h3 class="font-editorial text-xl font-semibold text-foreground">
+    <!-- Related & Acknowledgements -->
+    <div class="mt-14 grid gap-10 md:grid-cols-2">
+      <div>
+        <h3 class="text-lg font-semibold text-foreground">
           {isZh ? '关联项目与友链' : 'Related Projects & Friends'}
         </h3>
-        <ul class="mt-4 space-y-3 text-sm text-muted-foreground">
+        <ul class="mt-4 space-y-4 text-sm text-muted-foreground">
           <li>
             <a
               href={LINKS.edgeever}
               target="_blank"
               rel="noopener noreferrer"
-              class="inline-flex items-center gap-1 font-semibold text-foreground hover:text-gold"
+              class="inline-flex items-center gap-1 font-semibold text-foreground hover:text-accent-blue"
             >
               <span>EdgeEver</span>
               <ArrowUpRight class="h-3.5 w-3.5" />
             </a>
-            <p class="mt-0.5 text-xs leading-relaxed">
+            <p class="mt-1 text-xs leading-relaxed">
               {
                 isZh
-                  ? '开源 AI 原生笔记应用与个人知识库（Cloudflare 100% 免费托管或 Docker 自托管），Leeef Reader 原生支持按书按章同步书摘与阅读统计。'
-                  : 'Open-source AI-native note-taking app & personal knowledge base (free on Cloudflare or Docker), natively supported by Leeef Reader.'
+                  ? '开源 AI 原生笔记与个人知识库（Cloudflare 免费托管或 Docker 自托管），Leeef Reader 原生支持按书按章同步书摘与阅读统计。'
+                  : 'Open-source AI-native note-taking app & personal knowledge base, natively supported for chapter-outlined excerpt sync.'
               }
             </p>
           </li>
@@ -195,36 +188,36 @@ const meta = isZh
               href={LINKS.linuxDo}
               target="_blank"
               rel="noopener noreferrer"
-              class="inline-flex items-center gap-1 font-semibold text-foreground hover:text-gold"
+              class="inline-flex items-center gap-1 font-semibold text-foreground hover:text-accent-blue"
             >
               <span>LINUX DO</span>
               <ArrowUpRight class="h-3.5 w-3.5" />
             </a>
-            <p class="mt-0.5 text-xs leading-relaxed">
+            <p class="mt-1 text-xs leading-relaxed">
               {isZh ? '技术交流与开源项目分享社区。' : 'A community for sharing technology and open-source projects.'}
             </p>
           </li>
         </ul>
       </div>
 
-      <div class="paper-card rounded-3xl p-6">
-        <h3 class="font-editorial text-xl font-semibold text-foreground">
+      <div>
+        <h3 class="text-lg font-semibold text-foreground">
           {isZh ? '开源致谢' : 'Acknowledgements'}
         </h3>
-        <ul class="mt-4 space-y-2.5 text-xs leading-6 text-muted-foreground">
+        <ul class="mt-4 space-y-2.5 text-sm leading-6 text-muted-foreground">
           <li>
-            • {isZh ? 'EPUB 分页与格式适配使用 ' : 'EPUB pagination & format adapters built on '}
-            <a href={LINKS.foliateJs} target="_blank" rel="noopener noreferrer" class="text-gold underline">foliate-js</a>
+            • {isZh ? 'EPUB 分页与格式适配使用 ' : 'EPUB pagination powered by '}
+            <a href={LINKS.foliateJs} target="_blank" rel="noopener noreferrer" class="text-accent-blue underline">foliate-js</a>
           </li>
           <li>
-            • {isZh ? '跨平台壳层与界面组件使用 ' : 'Cross-platform runtime & UI powered by '}
-            <a href={LINKS.tauri} target="_blank" rel="noopener noreferrer" class="text-gold underline">Tauri</a>
+            • {isZh ? '跨平台壳层与界面组件使用 ' : 'Desktop & mobile runtime built with '}
+            <a href={LINKS.tauri} target="_blank" rel="noopener noreferrer" class="text-accent-blue underline">Tauri</a>
             {isZh ? ' 与 ' : ' & '}
-            <a href={LINKS.shadcn} target="_blank" rel="noopener noreferrer" class="text-gold underline">shadcn/ui</a>
+            <a href={LINKS.shadcn} target="_blank" rel="noopener noreferrer" class="text-accent-blue underline">shadcn/ui</a>
           </li>
           <li>
-            • {isZh ? '界面布局与交互体验参考了 ' : 'UI & interaction craftsmanship inspired by '}
-            <a href={LINKS.readest} target="_blank" rel="noopener noreferrer" class="text-gold underline">Readest</a>
+            • {isZh ? '界面布局与交互参考了 ' : 'UI craftsmanship inspired by '}
+            <a href={LINKS.readest} target="_blank" rel="noopener noreferrer" class="text-accent-blue underline">Readest</a>
             {isZh ? ' 与 iReader。' : ' and iReader.'}
           </li>
         </ul>

@@ -1,5 +1,5 @@
 ---
-import { ArrowUpRight, CheckCircle2, Download, Github, Info, Terminal } from 'lucide-astro'
+import { ArrowUpRight, Check, Info } from 'lucide-astro'
 import BaseLayout from '@/layouts/BaseLayout.astro'
 import CopyBlock from '@/components/CopyBlock.astro'
 import { APP_VERSION, LINKS, SUPPORTED_FORMATS, UI_LANGUAGES } from '@/data/site'
@@ -19,9 +19,9 @@ const meta = isZh
         '免费下载 Leeef Reader 全平台客户端：macOS 通用安装包、Windows x64 安装包、Google Play Android 版与 App Store iOS / iPadOS 版。',
     }
   : {
-      title: `Download Leeef Reader v${APP_VERSION} — macOS, Windows, Android & iOS`,
+      title: `Download Leeef Reader v${APP_VERSION} — Mac, Windows, Android & iOS`,
       description:
-        'Download Leeef Reader for macOS (Universal), Windows (x64), Android (Google Play), and iOS / iPadOS (App Store). Open-source, free, and zero-account.',
+        'Download Leeef Reader for macOS (Universal), Windows (x64), Android (Google Play), and iOS / iPadOS (App Store). Free, open source, and zero account.',
     }
 
 const platforms = [
@@ -30,34 +30,34 @@ const platforms = [
     name: 'macOS',
     badge: isZh ? 'Apple Silicon & Intel 通用' : 'Universal (Apple Silicon & Intel)',
     desc: isZh
-      ? '已公证的 Universal DMG 安装包，支持内置自动更新（Tauri Updater），并默认自带本机 MCP Server 与完整同步配置入口。'
-      : 'Signed & notarized universal installer with built-in automatic updates, local MCP server, and full desktop sync & AI setup.',
-    cta: isZh ? '前往 GitHub Releases 下载' : 'Download from GitHub Releases',
+      ? '已签名公证的 Universal DMG 安装包，内置自动更新、本机 MCP Server 与完整同步配置入口。'
+      : 'Signed & notarized universal installer with automatic updates, local MCP server, and full sync setup.',
+    cta: isZh ? '前往 GitHub Releases 下载' : 'Download on GitHub Releases',
     href: LINKS.releasesLatest,
     iconLight: '/platforms/macos.svg',
     iconDark: '/platforms/macos-dark.svg',
-    note: isZh ? '提供 .dmg / .zip 及校验和' : 'Includes .dmg, .zip & updater signature',
+    note: isZh ? '含 .dmg / .zip 与更新签名' : 'Includes .dmg, .zip & updater signature',
   },
   {
     id: 'windows',
     name: 'Windows',
     badge: 'Windows 10 / 11 (x64)',
     desc: isZh
-      ? 'x64 NSIS 安装包，支持应用内签名更新包校验（Tauri Updater）与 SHA256SUMS 校验，内置本机 MCP Server 与全端同步配置。'
-      : 'x64 NSIS installer with verified Tauri Updater packages, SHA256 checksums, built-in local MCP server, and desktop sync configuration.',
-    cta: isZh ? '前往 GitHub Releases 下载' : 'Download from GitHub Releases',
+      ? 'x64 NSIS 安装包，支持签名更新包校验与 SHA256SUMS，内置本机 MCP Server 与桌面端同步配置。'
+      : 'x64 NSIS installer with verified Tauri Updater signatures, SHA256SUMS, and local MCP server.',
+    cta: isZh ? '前往 GitHub Releases 下载' : 'Download on GitHub Releases',
     href: LINKS.releasesLatest,
     iconLight: '/platforms/windows.svg',
     iconDark: '/platforms/windows.svg',
-    note: isZh ? '提供 x64 NSIS 安装器与 SHA256SUMS' : 'x64 NSIS installer with SHA256SUMS',
+    note: isZh ? 'x64 NSIS 安装器 · SHA256SUMS' : 'x64 NSIS installer · SHA256SUMS',
   },
   {
     id: 'android',
     name: 'Android',
     badge: 'Google Play',
     desc: isZh
-      ? '通过 Google Play 安装并支持应用内无缝更新。原生跟手滑动翻页、PDF 重排、扫码一次性配对同步桌面端配置与全书库。'
-      : 'Installed via Google Play with Flexible Updates. Native finger-following slide page turns, PDF reflow, and one-time QR/LAN pairing.',
+      ? '通过 Google Play 安装并支持应用内更新。原生跟手滑动翻页、PDF 重排、扫码一次性接收桌面端加密配置。'
+      : 'Installed via Google Play with Flexible Updates. Native slide page turns, PDF reflow, and QR pairing.',
     cta: isZh ? '在 Google Play 获取' : 'Get it on Google Play',
     href: LINKS.googlePlay,
     iconLight: '/platforms/google-play.svg',
@@ -69,13 +69,13 @@ const platforms = [
     name: 'iOS / iPadOS',
     badge: 'App Store',
     desc: isZh
-      ? '原生适配 iPhone 与 iPad 布局，支持跟手滑动翻页、PDF 重排、书摘与统计。暂未上架中国大陆 App Store，需使用非国区 Apple ID 下载。'
-      : 'Designed for iPhone and iPad with fluid slide turns, PDF reflow, excerpts, and reading stats. Not yet available on the China mainland App Store.',
+      ? '专为 iPhone 与 iPad 打造，支持跟手滑动翻页、PDF 重排与阅读统计。暂未上架中国大陆 App Store，需非国区 Apple ID。'
+      : 'Built for iPhone and iPad with slide turns, PDF reflow, and stats. Not yet on the China mainland App Store.',
     cta: isZh ? '前往 App Store 下载' : 'Download on the App Store',
     href: LINKS.appStore,
     iconLight: '/platforms/app-store.svg',
     iconDark: '/platforms/app-store.svg',
-    note: isZh ? 'App Store ID: 6805425493' : 'App Store ID: 6805425493',
+    note: 'App Store ID: 6805425493',
   },
 ]
 
@@ -87,78 +87,83 @@ bun run tauri dev`
 ---
 
 <BaseLayout locale={locale} title={meta.title} description={meta.description}>
-  <section class="hero-aura border-b border-border/70 py-14 sm:py-20">
-    <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-      <div class="max-w-3xl">
-        <span
-          class="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 font-mono text-xs text-muted-foreground"
-        >
-          <Download class="h-3.5 w-3.5 text-gold" />
-          <span>{isZh ? `最新正式版本 v${APP_VERSION}` : `Latest Release v${APP_VERSION}`}</span>
-        </span>
-        <h1 class="font-editorial mt-5 text-4xl font-semibold text-foreground sm:text-5xl">
+  <section class="relative overflow-hidden pb-16 pt-14 sm:pt-20">
+    <!-- Subtle warm sky blob top-right -->
+    <svg
+      aria-hidden="true"
+      class="pointer-events-none absolute -right-28 -top-12 h-[340px] w-[420px] text-(--blob-sky) opacity-45"
+      viewBox="0 0 420 340"
+      fill="currentColor"
+    >
+      <path d="M336 28C398 76 428 176 384 252C340 328 224 348 134 316C44 284 -16 200 12 116C40 32 274 -20 336 28Z" />
+    </svg>
+
+    <div class="relative mx-auto max-w-5xl px-5 sm:px-8">
+      <div class="mx-auto max-w-2xl text-center">
+        <p class="font-mono text-xs font-medium text-accent-blue">v{APP_VERSION} · AGPL-3.0</p>
+        <h1 class="mt-3 text-4xl font-semibold tracking-[-0.025em] text-foreground sm:text-5xl">
           {isZh ? '下载 Leeef Reader' : 'Download Leeef Reader'}
         </h1>
         <p class="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">
           {
             isZh
-              ? '全平台免费开源。建议先在 macOS 或 Windows 桌面端完成私有云与 AI 一次性配置，再通过扫码或局域网配对同步至手机与平板。'
-              : 'Free and open source across desktop and mobile. Configure private-cloud sync and AI once on macOS or Windows, then pair your phone or tablet in seconds.'
+              ? '全平台免费开源。建议先在 Mac 或 Windows 桌面端完成私有云与 AI 一次性配置，再用手机扫码配对同步。'
+              : 'Free and open source across desktop and mobile. Configure sync and AI once on Mac or Windows, then pair your phone in seconds.'
           }
         </p>
       </div>
 
-      <div class="mt-10 grid gap-6 md:grid-cols-2" data-platform-grid>
+      <div class="mt-14 grid gap-7 md:grid-cols-2">
         {
           platforms.map((platform) => (
             <article
               data-platform-card={platform.id}
-              class="paper-card flex flex-col justify-between rounded-3xl p-7 transition-all"
+              class="bear-window flex flex-col justify-between rounded-2xl p-7 transition-transform duration-200 hover:-translate-y-0.5"
             >
               <div>
                 <div class="flex items-start justify-between gap-4">
                   <div class="flex items-center gap-3.5">
-                    <div class="flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-surface-subtle">
+                    <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-surface-subtle">
                       <img
                         src={platform.iconLight}
                         alt={platform.name}
-                        width="28"
-                        height="28"
-                        class:list={['h-7 w-7', platform.iconDark !== platform.iconLight && 'dark:hidden']}
+                        width="26"
+                        height="26"
+                        class:list={['h-6.5 w-6.5', platform.iconDark !== platform.iconLight && 'dark:hidden']}
                       />
                       {platform.iconDark !== platform.iconLight && (
                         <img
                           src={platform.iconDark}
                           alt={platform.name}
-                          width="28"
-                          height="28"
-                          class="hidden h-7 w-7 dark:block"
+                          width="26"
+                          height="26"
+                          class="hidden h-6.5 w-6.5 dark:block"
                         />
                       )}
                     </div>
                     <div>
-                      <h2 class="font-editorial text-2xl font-semibold text-foreground">{platform.name}</h2>
+                      <h2 class="text-xl font-semibold text-foreground">{platform.name}</h2>
                       <p class="text-xs text-muted-foreground">{platform.badge}</p>
                     </div>
                   </div>
                   <span
                     data-recommended-pill
-                    class="hidden rounded-full bg-gold-soft px-2.5 py-1 text-[11px] font-semibold text-gold"
+                    class="hidden rounded-full bg-surface-subtle px-2.5 py-1 text-[11px] font-semibold text-accent-blue"
                   >
                     {isZh ? '当前设备' : 'Detected'}
                   </span>
                 </div>
 
-                <p class="mt-5 text-sm leading-7 text-muted-foreground">{platform.desc}</p>
+                <p class="mt-4 text-[14.5px] leading-7 text-muted-foreground">{platform.desc}</p>
               </div>
 
               <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
-                <span class="font-mono text-xs text-muted-foreground">{platform.note}</span>
+                <span class="font-mono text-[11.5px] text-muted-foreground">{platform.note}</span>
                 <a
                   href={platform.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                  class="bear-cta-outline inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold no-underline"
                 >
                   <span>{platform.cta}</span>
                   <ArrowUpRight class="h-3.5 w-3.5" />
@@ -169,29 +174,25 @@ bun run tauri dev`
         }
       </div>
 
-      <!-- Tip banner -->
-      <div class="mt-8 flex items-start gap-3 rounded-2xl border border-border bg-surface/80 p-4 text-sm text-muted-foreground">
-        <Info class="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+      <div class="mt-10 flex items-start gap-3 rounded-2xl bg-surface-subtle px-5 py-4 text-sm text-muted-foreground">
+        <Info class="mt-0.5 h-4 w-4 shrink-0 text-accent-blue" />
         <p class="leading-relaxed">
           {
             isZh ? (
               <>
                 <strong class="text-foreground">桌面优先配置提示：</strong>
-                对象存储（S3 / Cloudflare R2 / WebDAV）、AI 模型密钥与 EdgeEver 集成仅在 macOS / Windows 桌面端填写，再通过端到端加密配对安全同步到 iPhone、iPad 与 Android。详情见
-                <a href={localePath(locale, '/sync')} class="ml-1 text-gold underline underline-offset-3">
-                  私有云同步指南
+                对象存储（S3 / R2 / WebDAV）、AI 密钥与 EdgeEver 集成仅在 macOS / Windows 桌面端填写，配对后加密同步至移动端。
+                <a href={localePath(locale, '/sync')} class="ml-1 text-accent-blue underline underline-offset-3">
+                  查看同步说明
                 </a>
-                。
               </>
             ) : (
               <>
-                <strong class="text-foreground">Desktop-first configuration:</strong> Storage (S3 / R2 / WebDAV), AI API
-                keys, and EdgeEver integration are entered once on macOS or Windows and synced end-to-end encrypted to
-                your phone or tablet. See the{' '}
-                <a href={localePath(locale, '/sync')} class="text-gold underline underline-offset-3">
-                  Private-Cloud Sync guide
+                <strong class="text-foreground">Desktop-first setup:</strong> Storage (S3 / R2 / WebDAV), AI keys, and
+                EdgeEver settings are entered once on macOS or Windows and synced encrypted to mobile.{' '}
+                <a href={localePath(locale, '/sync')} class="text-accent-blue underline underline-offset-3">
+                  Read the Sync guide
                 </a>
-                .
               </>
             )
           }
@@ -200,103 +201,89 @@ bun run tauri dev`
     </div>
   </section>
 
-  <!-- Supported Formats & Languages -->
-  <section class="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
-    <div class="grid gap-8 lg:grid-cols-2">
-      <div class="paper-card rounded-3xl p-7">
-        <h2 class="font-editorial text-2xl font-semibold text-foreground">
-          {isZh ? '支持的电子书格式' : 'Supported Ebook Formats'}
+  <!-- Formats & Languages (clean borderless two-column layout) -->
+  <section class="mx-auto max-w-5xl px-5 py-14 sm:px-8">
+    <div class="grid gap-12 md:grid-cols-2">
+      <div>
+        <h2 class="text-2xl font-semibold text-accent-forest">
+          {isZh ? '支持的电子书格式' : 'Supported Formats'}
         </h2>
-        <p class="mt-2 text-sm text-muted-foreground">
+        <p class="mt-2.5 text-[15px] leading-7 text-muted-foreground">
           {
             isZh
-              ? '本地离线解析与封面提取，无需将书籍上传到任何第三方转码服务器。'
-              : 'Parsed locally with automatic cover and metadata extraction—no remote conversion servers.'
+              ? '本地离线解析与封面提取，无需上传到任何第三方转码服务器。PDF 支持移动端重排与自动裁边，TXT 支持智能分章。'
+              : 'Parsed completely offline with automatic cover extraction. PDF includes mobile reflow and margin cropping; TXT auto-detects chapters.'
           }
         </p>
-        <div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div class="mt-5 flex flex-wrap gap-2.5">
           {
             SUPPORTED_FORMATS.map((fmt) => (
-              <div class="flex items-center gap-2 rounded-xl border border-border bg-surface-subtle/65 px-3.5 py-2.5 text-sm font-medium text-foreground">
-                <CheckCircle2 class="h-4 w-4 text-gold" />
-                <span class="font-mono">{fmt}</span>
-              </div>
+              <span class="inline-flex items-center gap-1.5 rounded-lg bg-surface-subtle px-3 py-1.5 font-mono text-xs font-medium text-foreground">
+                <Check class="h-3.5 w-3.5 text-accent-forest" />
+                {fmt}
+              </span>
             ))
           }
         </div>
-        <p class="mt-4 text-xs leading-relaxed text-muted-foreground">
-          {
-            isZh
-              ? 'PDF 支持移动端重排模式、自动裁边与主题纸张色彩适配；TXT 支持智能章节目录识别。'
-              : 'PDF includes mobile-friendly reflow, automatic margin cropping, and theme paper adaptation; TXT features automatic chapter detection.'
-          }
-        </p>
       </div>
 
-      <div class="paper-card rounded-3xl p-7">
-        <h2 class="font-editorial text-2xl font-semibold text-foreground">
-          {isZh ? '8 种内置界面语言' : '8 Built-in Interface Languages'}
+      <div>
+        <h2 class="text-2xl font-semibold text-accent-plum">
+          {isZh ? '8 种内置界面语言' : '8 Built-in Languages'}
         </h2>
-        <p class="mt-2 text-sm text-muted-foreground">
+        <p class="mt-2.5 text-[15px] leading-7 text-muted-foreground">
           {
             isZh
-              ? '跟随系统语言或应用内自由切换，同时内置阅读正文简体 / 繁体中文实时转换。'
-              : 'Follows your system locale or switches in-app, alongside live Simplified/Traditional Chinese text conversion.'
+              ? '自动跟随系统语言或应用内自由切换，同时支持阅读正文简繁中文实时互转。'
+              : 'Matches your system language or switches anytime, alongside live Simplified/Traditional Chinese text conversion.'
           }
         </p>
         <div class="mt-5 flex flex-wrap gap-2">
           {
             UI_LANGUAGES.map((lang) => (
-              <span class="rounded-full border border-border bg-surface-subtle/70 px-3.5 py-1.5 text-xs font-medium text-foreground">
+              <span class="rounded-lg bg-surface-subtle px-3 py-1.5 text-xs font-medium text-foreground">
                 {lang}
               </span>
             ))
           }
-        </div>
-        <div class="mt-6 flex flex-wrap gap-3 border-t border-border pt-5 text-xs">
-          <a
-            href={LINKS.releases}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex items-center gap-1 font-medium text-gold hover:underline"
-          >
-            <span>{isZh ? '查看所有历史版本与更新日志' : 'All Releases & Changelogs'}</span>
-            <ArrowUpRight class="h-3.5 w-3.5" />
-          </a>
         </div>
       </div>
     </div>
   </section>
 
   <!-- Build from Source -->
-  <section class="mx-auto max-w-6xl px-4 pb-8 sm:px-6 lg:px-8">
-    <div class="grid items-start gap-8 lg:grid-cols-12">
+  <section class="mx-auto max-w-5xl px-5 py-14 sm:px-8">
+    <div class="grid items-center gap-10 lg:grid-cols-12">
       <div class="lg:col-span-5">
-        <div class="inline-flex items-center gap-2 rounded-full bg-surface-subtle px-3 py-1 text-xs font-medium text-muted-foreground">
-          <Terminal class="h-3.5 w-3.5 text-gold" />
-          <span>{isZh ? '开发者自行编译' : 'Build from Source'}</span>
-        </div>
-        <h2 class="font-editorial mt-3 text-2xl font-semibold text-foreground sm:text-3xl">
-          {isZh ? '从源码运行或参与贡献' : 'Run from source or contribute'}
+        <h2 class="text-2xl font-semibold text-foreground">
+          {isZh ? '从源码编译运行' : 'Build from source'}
         </h2>
-        <p class="mt-3 text-sm leading-7 text-muted-foreground">
+        <p class="mt-3 text-[15px] leading-7 text-muted-foreground">
           {
             isZh
-              ? 'Leeef Reader 主线基于 Tauri 2 + React 19 + Rust + Bun 构建。你可以随时在本地构建开发版本，或到 GitHub 提交 Issue 与 PR。'
-              : 'Powered by Tauri 2, React 19, Rust, and Bun. Build locally in minutes or inspect every line of sync and MCP code on GitHub.'
+              ? '基于 Tauri 2、React 19、Rust 与 Bun 构建。所有加密同步与本机 MCP 源码均在 GitHub 公开可审计。'
+              : 'Crafted with Tauri 2, React 19, Rust, and Bun. Inspect every line of encryption and MCP code on GitHub.'
           }
         </p>
-        <a
-          href={LINKS.github}
-          target="_blank"
-          rel="noopener noreferrer"
-          class="mt-5 inline-flex items-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-xs font-medium text-foreground transition-colors hover:border-border-strong"
-        >
-          <Github class="h-4 w-4" />
-          <span>tianma-if/leeef-reader</span>
-        </a>
+        <div class="mt-5 flex flex-wrap gap-4 text-sm">
+          <a
+            href={LINKS.github}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="font-medium text-accent-blue hover:underline"
+          >
+            GitHub →
+          </a>
+          <a
+            href={LINKS.releases}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="font-medium text-muted-foreground hover:text-foreground"
+          >
+            {isZh ? '所有历史版本 →' : 'All Releases →'}
+          </a>
+        </div>
       </div>
-
       <div class="lg:col-span-7">
         <CopyBlock id="build-from-source" locale={locale} title="shell" code={buildFromSource} />
       </div>
@@ -315,8 +302,7 @@ bun run tauri dev`
     if (!detected) return
     const card = document.querySelector(`[data-platform-card="${detected}"]`)
     if (!card) return
-    card.classList.add('ring-2', 'ring-gold/55')
-    const pill = card.querySelector('[data-recommended-pill]')
-    pill?.classList.remove('hidden')
+    card.classList.add('ring-2', 'ring-accent-blue/45')
+    card.querySelector('[data-recommended-pill]')?.classList.remove('hidden')
   })()
 </script>

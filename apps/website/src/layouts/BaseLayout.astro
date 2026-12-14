@@ -54,9 +54,7 @@ const htmlLang = locale === 'zh' ? 'zh-CN' : 'en'
       (() => {
         try {
           const saved = localStorage.getItem('leeef-site-theme')
-          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
-          const dark = saved ? saved === 'dark' : prefersDark
-          document.documentElement.classList.toggle('dark', dark)
+          document.documentElement.classList.toggle('dark', saved === 'dark')
         } catch {}
       })()
     </script>

@@ -1,0 +1,175 @@
+---
+import { Check, Copy, Sparkles, Terminal } from 'lucide-astro'
+import { MCP_CONFIG_SNIPPET } from '@/data/site'
+import type { Locale } from '@/i18n/utils'
+
+interface Props {
+  locale: Locale
+}
+
+const { locale } = Astro.props
+const isZh = locale === 'zh'
+
+const tabs = isZh
+  ? [
+      {
+        id: 'clean',
+        label: '整理书库',
+        prompt: '把书库里散乱的 300 本书按主题分好书架，规范书名并安全去重。',
+        steps: [
+          { tool: 'list_books', summary: '已读取 348 本藏书与 22 个现有书架' },
+          { tool: 'confirm_write', summary: '计划：规范 106 本书名作者 · 安全去重 22 本（保留全部书摘）' },
+          { tool: 'apply_write', summary: '确认后执行完毕 · 零书摘丢失' },
+        ],
+      },
+      {
+        id: 'cite',
+        label: '写作引用',
+        prompt: '检索我所有书摘里关于「长期复利决策」的段落，附跳回原文的链接。',
+        steps: [
+          { tool: 'search_excerpts', summary: '在 4 本书中命中 9 条相关书摘与批注' },
+          { tool: 'get_book_content', summary: '已补全上下文段落与章节出处' },
+          { tool: 'deep_link', summary: 'leeef-reader://excerpt/7c9e… → 点击直达桌面端原书页' },
+        ],
+      },
+      {
+        id: 'sync',
+        label: '配置同步',
+        prompt: '帮我把 Cloudflare R2 写入多端同步配置，测试连通性并开启全书库同步。',
+        steps: [
+          { tool: 'test_sync_connection', summary: 'R2 读写回读探针通过（凭据全程脱敏）' },
+          { tool: 'confirm_write', summary: '计划：写入 S3 同步配置并开启全书库同步' },
+          { tool: 'trigger_sync', summary: '已加密发布同步快照 · 手机扫码即可直连同步' },
+        ],
+      },
+    ]
+  : [
+      {
+        id: 'clean',
+        label: 'Organize',
+        prompt: 'Organize my 300+ ebooks into topical shelves, normalize titles, and deduplicate safely.',
+        steps: [
+          { tool: 'list_books', summary: 'Audited 348 books across 22 shelves' },
+          { tool: 'confirm_write', summary: 'Plan: normalize 106 titles & prune 22 duplicates (excerpts preserved)' },
+          { tool: 'apply_write', summary: 'Applied after confirmation · zero highlights lost' },
+        ],
+      },
+      {
+        id: 'cite',
+        label: 'Cite & Write',
+        prompt: 'Find my excerpts on long-term compounding decisions with deep links back to the pages.',
+        steps: [
+          { tool: 'search_excerpts', summary: 'Matched 9 excerpts and annotations across 4 books' },
+          { tool: 'get_book_content', summary: 'Pulled surrounding chapter context & exact citations' },
+          { tool: 'deep_link', summary: 'leeef-reader://excerpt/7c9e… → jumps straight to desktop page' },
+        ],
+      },
+      {
+        id: 'sync',
+        label: 'Cloud Setup',
+        prompt: 'Configure my Cloudflare R2 bucket for sync, test connectivity, and enable full library sync.',
+        steps: [
+          { tool: 'test_sync_connection', summary: 'R2 read/write probe succeeded (credentials redacted)' },
+          { tool: 'confirm_write', summary: 'Plan: save S3 backend and enable full library sync' },
+          { tool: 'trigger_sync', summary: 'Encrypted snapshot published · ready for phone pairing' },
+        ],
+      },
+    ]
+---
+
+<div class="bear-window relative mx-auto w-full max-w-[500px] overflow-hidden rounded-2xl bg-surface" data-mcp-stage>
+  <!-- Top bar -->
+  <div class="flex items-center justify-between border-b border-border px-4 py-3">
+    <div class="flex items-center gap-2">
+      <Terminal class="h-4 w-4 text-accent-blue" />
+      <span class="font-mono text-xs font-medium text-foreground">leeef-reader · Local MCP</span>
+    </div>
+    <div class="flex items-center gap-1 rounded-lg bg-surface-subtle p-0.5">
+      {
+        tabs.map((tab, idx) => (
+          <button
+            type="button"
+            data-mcp-tab={tab.id}
+            class:list={[
+              'cursor-pointer rounded-md px-2.5 py-1 text-[11.5px] font-medium transition-colors',
+              idx === 0
+                ? 'bg-surface text-foreground shadow-2xs'
+                : 'text-muted-foreground hover:text-foreground',
+            ]}
+          >
+            {tab.label}
+          </button>
+        ))
+      }
+    </div>
+  </div>
+
+  <!-- Tab Panels -->
+  <div class="p-5 sm:p-6">
+    {
+      tabs.map((tab, idx) => (
+        <div data-mcp-panel={tab.id} class:list={[idx !== 0 && 'hidden']}>
+          <div class="flex items-start gap-2.5 rounded-xl bg-surface-subtle px-3.5 py-3">
+            <Sparkles class="mt-0.5 h-4 w-4 shrink-0 text-accent-gold" />
+            <p class="text-[13.5px] leading-relaxed text-foreground">“{tab.prompt}”</p>
+          </div>
+
+          <div class="mt-4 space-y-2.5">
+            {tab.steps.map((step) => (
+              <div class="flex items-start gap-2.5 text-[12.5px]">
+                <span class="mt-0.5 inline-flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full bg-[#e6f3ec] text-accent-forest dark:bg-[#223c31]">
+                  <Check class="h-3 w-3" />
+                </span>
+                <div class="min-w-0">
+                  <code class="font-mono text-[11.5px] font-semibold text-accent-blue">{step.tool}</code>
+                  <p class="mt-0.5 leading-relaxed text-muted-foreground">{step.summary}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))
+    }
+
+    <!-- Bottom 1-click config bar -->
+    <div class="mt-5 flex items-center justify-between gap-2 border-t border-border pt-4">
+      <span class="font-mono text-[11px] text-muted-foreground">
+        Claude Code · Codex · Antigravity
+      </span>
+      <button
+        type="button"
+        data-copy-target="mcp-stage-hidden-json"
+        data-copied-label={isZh ? '已复制配置' : 'Config Copied'}
+        class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-2.5 py-1 text-[11.5px] font-medium text-foreground transition-colors hover:bg-surface-subtle data-[copied=true]:border-accent-forest data-[copied=true]:text-accent-forest"
+      >
+        <Copy class="h-3 w-3" />
+        <span data-copy-label>{isZh ? '复制 MCP JSON' : 'Copy MCP JSON'}</span>
+      </button>
+      <pre id="mcp-stage-hidden-json" class="hidden">{MCP_CONFIG_SNIPPET}</pre>
+    </div>
+  </div>
+</div>
+
+<script is:inline>
+  (() => {
+    document.querySelectorAll('[data-mcp-stage]').forEach((stage) => {
+      const tabs = [...stage.querySelectorAll('[data-mcp-tab]')]
+      const panels = [...stage.querySelectorAll('[data-mcp-panel]')]
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const id = tab.getAttribute('data-mcp-tab')
+          tabs.forEach((t) => {
+            const active = t === tab
+            t.classList.toggle('bg-surface', active)
+            t.classList.toggle('text-foreground', active)
+            t.classList.toggle('shadow-2xs', active)
+            t.classList.toggle('text-muted-foreground', !active)
+          })
+          panels.forEach((p) => {
+            p.classList.toggle('hidden', p.getAttribute('data-mcp-panel') !== id)
+          })
+        })
+      })
+    })
+  })()
+</script>

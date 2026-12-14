@@ -1,16 +1,5 @@
 ---
-import {
-  ArrowUpRight,
-  Cloud,
-  HardDrive,
-  History,
-  KeyRound,
-  Layers,
-  Lock,
-  QrCode,
-  RefreshCw,
-  ShieldCheck,
-} from 'lucide-astro'
+import { ArrowUpRight, HardDrive, History, KeyRound, Lock, QrCode, RefreshCw, ShieldCheck } from 'lucide-astro'
 import BaseLayout from '@/layouts/BaseLayout.astro'
 import ScreenshotFrame from '@/components/ScreenshotFrame.astro'
 import { LINKS } from '@/data/site'
@@ -30,47 +19,47 @@ const meta = isZh
   ? {
       title: '私有云端到端加密同步 — Leeef Reader',
       description:
-        '零账号自有云多端同步：支持 Cloudflare R2、AWS S3、MinIO、NAS 与 WebDAV。电脑一次配置、手机扫码配对直连云端，外加可选 EdgeEver 按书按章书摘大纲同步。',
+        '零账号自有云多端同步：支持 Cloudflare R2、AWS S3、MinIO、NAS 与 WebDAV。电脑一次配置、手机扫码配对直连云端，外加可选 EdgeEver 按书按章书摘同步。',
     }
   : {
       title: 'Private-Cloud End-to-End Encrypted Sync — Leeef Reader',
       description:
-        'Zero-account multi-device sync using your own S3-compatible storage (Cloudflare R2, AWS S3, MinIO, NAS) or WebDAV. End-to-end encrypted before upload with one-time desktop-to-mobile pairing.',
+        'Zero-account multi-device sync using your own S3-compatible storage (Cloudflare R2, AWS S3, MinIO, NAS) or WebDAV, encrypted on-device before upload.',
     }
 
-const storageBackends = isZh
+const backends = isZh
   ? [
       {
         name: 'Cloudflare R2（推荐）',
-        tag: '免费额度大 · 零出口流量费',
-        detail: '10 GB 免费存储 + 免出口流量费。按每本书约 5 MB 估算，免费额度即可存放约 2,000 本电子书与全量书摘封面。',
+        tag: '零出口流量费',
+        detail: '10 GB 免费存储 + 免出口流量费。按每本书约 5 MB 估算，免费额度即可存放约 2,000 本书与全部封面和书摘。',
       },
       {
         name: 'AWS S3 / 兼容对象存储',
-        tag: '任意 S3 协议',
-        detail: '兼容 AWS S3、阿里云 OSS、腾讯云 COS、Backblaze B2、MinIO 等任意支持标准 S3 API 的对象存储服务。',
+        tag: '标准 S3 API',
+        detail: '兼容 AWS S3、阿里云 OSS、腾讯云 COS、Backblaze B2、MinIO 等任意 S3 协议对象存储。',
       },
       {
         name: 'WebDAV / 自有 NAS / VPS',
         tag: '完全自托管',
-        detail: '支持群晖 / 飞牛 / Alist / Nextcloud / Caddy 等标准 WebDAV 服务，适合希望把数据留在自家 NAS 或 VPS 的读者。',
+        detail: '支持群晖 / 飞牛 / Nextcloud / Alist / Caddy 等标准 WebDAV，把数据彻底留在自家硬盘里。',
       },
     ]
   : [
       {
         name: 'Cloudflare R2 (Recommended)',
         tag: 'Zero Egress Fees',
-        detail: '10 GB free storage with zero egress charges. At ~5 MB per ebook, the free tier alone comfortably holds ~2,000 books plus covers and excerpts.',
+        detail: '10 GB free storage with zero egress fees—roughly 2,000 ebooks (~5 MB each) plus covers and excerpts on the free tier.',
       },
       {
         name: 'AWS S3 & S3-Compatible',
         tag: 'Standard S3 API',
-        detail: 'Works with AWS S3, Backblaze B2, MinIO, or any S3-compatible object storage provider you already trust.',
+        detail: 'Works seamlessly with AWS S3, Backblaze B2, MinIO, or any S3-compatible provider you already trust.',
       },
       {
         name: 'WebDAV / Self-Hosted NAS',
-        tag: 'Full Self-Hosting',
-        detail: 'Connect your home NAS, Nextcloud, or VPS over standard WebDAV to keep every byte on hardware you physically own.',
+        tag: 'Self-Hosted',
+        detail: 'Connect your home NAS, Nextcloud, or VPS via standard WebDAV to keep every byte on your own hardware.',
       },
     ]
 
@@ -78,228 +67,208 @@ const securitySpecs = isZh
   ? [
       {
         icon: 'lock',
-        title: '离开设备前即完成加密',
-        desc: '书籍文件按 SHA-256 内容寻址，书籍、封面、阅读进度、书摘、批注、书架与可迁移凭据在上传云端前均采用 AES-256-GCM 端到端加密。',
+        title: '离开设备前即加密',
+        desc: '书籍按 SHA-256 内容寻址，书籍、封面、进度、书摘、书架与可迁移凭据上传前全部 AES-256-GCM 端到端加密。',
       },
       {
         icon: 'qr',
-        title: 'X25519 临时密钥局域网 / 扫码配对',
-        desc: '每次配对生成临时 X25519 密钥与一次性会话，两端比对核对码确认后加密交付配置快照，完成后自动关闭发现会话。',
+        title: 'X25519 一次性扫码配对',
+        desc: '每次配对生成临时 X25519 密钥与核对码，确认后加密发送配置快照并立即关闭发现会话。',
       },
       {
         icon: 'key',
         title: 'Argon2id 离线加密恢复包',
-        desc: '可导出 .leeef-recovery 离线加密恢复包（独立恢复密码经 Argon2id 派生密钥），跨网络换机或所有设备丢失时均可安全恢复。',
+        desc: '可导出 .leeef-recovery 离线加密恢复包，跨网络换机或极端情况下也能独立恢复整个同步空间。',
       },
       {
         icon: 'history',
         title: '本机历史版本与误删恢复',
-        desc: '合并冲突与本地修改/删除均在本机归档历史快照，可在「历史版本与误删恢复」中随时对比并找回旧版书摘或阅读位置。',
+        desc: '合并冲突与本地修改/删除均在本机归档快照，随时可预览并找回旧版书摘或阅读位置。',
       },
       {
         icon: 'refresh',
-        title: '电脑关机也能独立同步',
-        desc: '配对后手机与电脑各自直接连接你的私有云（S3 / WebDAV），不依赖电脑开机做中转；桌面端更新模型或密钥会自动加密同步至手机。',
+        title: '电脑关机也能直连同步',
+        desc: '配对后手机与电脑各自直接连接私有云，无需电脑开机中转；桌面端更新模型或密钥会自动加密下发。',
       },
       {
         icon: 'shield',
         title: '设备撤销与密钥轮换',
-        desc: '支持撤销已配对设备并轮换下一密钥 epoch，被撤销的设备无法解密后续配置更新。',
+        desc: '支持撤销已配对设备并轮换新密钥 epoch，被撤销的设备无法解密后续配置更新。',
       },
     ]
   : [
       {
         icon: 'lock',
-        title: 'Encrypted Before Leaving Your Device',
-        desc: 'Books are SHA-256 content-addressed and encrypted with AES-256-GCM before upload, along with covers, progress, excerpts, bookmarks, shelves, and portable settings.',
+        title: 'Encrypted Before Upload',
+        desc: 'Books are SHA-256 content-addressed and encrypted with AES-256-GCM on-device alongside covers, progress, excerpts, and settings.',
       },
       {
         icon: 'qr',
-        title: 'X25519 One-Time QR / LAN Pairing',
-        desc: 'Each pairing session creates an ephemeral X25519 keypair and verification code. Once confirmed, encrypted settings transfer and discovery shuts down immediately.',
+        title: 'X25519 One-Time QR Pairing',
+        desc: 'Each pairing session uses an ephemeral X25519 keypair and verification code, shutting down discovery immediately after transfer.',
       },
       {
         icon: 'key',
-        title: 'Argon2id Offline Recovery Package',
-        desc: 'Export a .leeef-recovery file encrypted with an Argon2id-derived key from your own recovery passphrase—ideal for cross-network setup or disaster recovery.',
+        title: 'Argon2id Offline Recovery',
+        desc: 'Export a .leeef-recovery package protected by your own recovery passphrase for cross-network setup or disaster recovery.',
       },
       {
         icon: 'history',
-        title: 'Local Version History & Restore',
-        desc: 'Replaced or deleted excerpts and reading positions are archived locally so you can inspect conflicts and restore previous versions anytime.',
+        title: 'Local Version History',
+        desc: 'Replaced or deleted excerpts and positions are archived locally so you can inspect and restore previous versions anytime.',
       },
       {
         icon: 'refresh',
-        title: 'Independent Direct Cloud Sync',
-        desc: 'Once paired, phone and desktop sync straight to your S3 or WebDAV backend—no desktop relay needed even when your computer is turned off.',
+        title: 'Independent Direct Sync',
+        desc: 'Once paired, phone and desktop sync straight to your S3 or WebDAV backend—even when your computer is turned off.',
       },
       {
         icon: 'shield',
-        title: 'Device Revocation & Key Epochs',
-        desc: 'Revoking a device rotates the group key epoch wrapped only for remaining trusted devices, preventing the revoked device from decrypting future updates.',
+        title: 'Device Revocation & Epochs',
+        desc: 'Revoking a device rotates the group key epoch wrapped only for remaining trusted devices.',
       },
     ]
 ---
 
 <BaseLayout locale={locale} title={meta.title} description={meta.description}>
-  <section class="hero-aura border-b border-border/70 py-14 sm:py-20">
-    <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-      <div class="grid items-center gap-10 lg:grid-cols-12">
-        <div class="lg:col-span-6">
-          <span
-            class="inline-flex items-center gap-2 rounded-full bg-gold-soft px-3 py-1 text-xs font-medium text-gold"
-          >
-            <Cloud class="h-3.5 w-3.5" />
-            <span>{isZh ? '零账号 · 零订阅 · 端到端加密' : 'Zero Account · Zero Subscription · E2EE'}</span>
-          </span>
-          <h1 class="font-editorial mt-5 text-4xl font-semibold text-foreground sm:text-5xl">
-            {isZh ? '你的云，你的书库，永远掌握在你手中' : 'Your cloud. Your books. Always encrypted.'}
-          </h1>
-          <p class="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">
-            {
-              isZh
-                ? 'Leeef Reader 不运营集中式官方书库服务器。只需连接你的 S3 兼容存储或 WebDAV，在桌面端配置一次、手机扫码配对一次，即可在 macOS、Windows、Android、iOS 间无缝同步。'
-                : 'Leeef Reader does not run a proprietary cloud holding your books. Connect your own S3-compatible bucket or WebDAV server once on desktop, pair your phone once, and stay effortlessly in sync across macOS, Windows, Android, and iOS.'
-            }
-          </p>
-          <div class="mt-6 flex flex-wrap gap-3">
-            <a
-              href={localePath(locale, '/download')}
-              class="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
-            >
-              <span>{isZh ? '下载客户端开始配置' : 'Download to Get Started'}</span>
-            </a>
-            <a
-              href={LINKS.trustedSyncDoc}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-border-strong"
-            >
-              <span>{isZh ? '阅读完整技术设计文档' : 'Read Technical Design Doc (zh-CN)'}</span>
-              <ArrowUpRight class="h-4 w-4" />
-            </a>
-          </div>
-        </div>
+  <section class="relative overflow-hidden pb-16 pt-14 sm:pt-20">
+    <!-- Plum organic blob -->
+    <svg
+      aria-hidden="true"
+      class="pointer-events-none absolute -right-24 top-4 h-[400px] w-[520px] text-(--blob-plum) opacity-45"
+      viewBox="0 0 600 500"
+      fill="currentColor"
+    >
+      <path d="M118 44C214 -12 362 18 444 96C526 174 574 294 520 384C466 474 304 494 182 456C60 418 -20 320 8 214C36 108 22 100 118 44Z" />
+    </svg>
 
-        <div class="lg:col-span-6">
-          <ScreenshotFrame
-            src={settingSyncShot}
-            alt={
-              isZh
-                ? 'Leeef Reader 多端同步设置界面：配置 S3 / WebDAV 与管理已配对设备'
-                : 'Leeef Reader Multi-Device Sync settings showing S3/WebDAV and paired devices'
-            }
-            caption={
-              isZh
-                ? '设置 → 多端同步：配置私有云存储、同步范围与已配对可信设备'
-                : 'Settings → Multi-Device Sync: configure private storage, sync scope, and trusted devices'
-            }
-            widths={[560, 960]}
-          />
+    <div class="relative mx-auto grid max-w-5xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-12">
+      <div class="lg:col-span-6">
+        <p class="font-mono text-xs font-medium text-accent-plum">
+          {isZh ? '零账号 · 零订阅 · 端到端加密' : 'Zero Account · Zero Subscription · E2EE'}
+        </p>
+        <h1 class="mt-3 text-4xl font-semibold tracking-[-0.025em] text-foreground sm:text-[2.85rem] sm:leading-[1.15]">
+          {isZh ? '你的云，你的书库，永远掌握在自己手中' : 'Your cloud. Your books. Always encrypted.'}
+        </h1>
+        <p class="mt-4 text-[16px] leading-7 text-muted-foreground">
+          {
+            isZh
+              ? 'Leeef Reader 不运营集中式官方书库云。连接你的 S3 兼容存储或 WebDAV，在桌面端配置一次、手机扫码配对一次，即可跨 Mac、Windows、Android、iOS 独立直连同步。'
+              : 'Leeef Reader runs no proprietary cloud holding your books. Connect your own S3 bucket or WebDAV once on desktop, pair your phone once, and stay synced everywhere.'
+          }
+        </p>
+        <div class="mt-7 flex flex-wrap items-center gap-4">
+          <a
+            href={localePath(locale, '/download')}
+            class="bear-cta-outline rounded-lg px-5 py-2.5 text-sm font-semibold no-underline"
+          >
+            {isZh ? '下载客户端开始配置' : 'Download to Get Started'}
+          </a>
+          <a
+            href={LINKS.trustedSyncDoc}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1 text-sm font-medium text-accent-plum hover:underline"
+          >
+            <span>{isZh ? '完整技术设计文档' : 'Technical Design Doc (zh-CN)'}</span>
+            <ArrowUpRight class="h-4 w-4" />
+          </a>
         </div>
+      </div>
+
+      <div class="lg:col-span-6">
+        <ScreenshotFrame
+          src={settingSyncShot}
+          alt={isZh ? 'Leeef Reader 多端同步设置页' : 'Leeef Reader Multi-Device Sync settings'}
+          caption={isZh ? '设置 → 多端同步：私有云存储与已配对设备' : 'Settings → Multi-Device Sync'}
+          widths={[560, 920]}
+        />
       </div>
     </div>
   </section>
 
-  <!-- Supported Storage Backends -->
-  <section class="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
-    <div class="max-w-2xl">
-      <p class="text-xs font-semibold tracking-widest text-gold uppercase">
-        {isZh ? '兼容主流私有云存储' : 'Storage Backends'}
-      </p>
-      <h2 class="font-editorial mt-2 text-3xl font-semibold text-foreground">
-        {isZh ? '任选你信任的 S3 或 WebDAV 存储' : 'Bring any S3-compatible bucket or WebDAV server'}
-      </h2>
-    </div>
-
-    <div class="mt-8 grid gap-6 md:grid-cols-3">
+  <!-- Backends -->
+  <section class="mx-auto max-w-5xl px-5 py-14 sm:px-8">
+    <h2 class="text-2xl font-semibold text-foreground sm:text-3xl">
+      {isZh ? '支持任意 S3 兼容存储或 WebDAV' : 'Bring any S3-compatible bucket or WebDAV'}
+    </h2>
+    <div class="mt-8 grid gap-8 md:grid-cols-3">
       {
-        storageBackends.map((backend) => (
-          <article class="paper-card rounded-3xl p-6">
-            <div class="flex items-center justify-between gap-2">
-              <HardDrive class="h-5 w-5 text-gold" />
-              <span class="rounded-full bg-surface-subtle px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                {backend.tag}
-              </span>
+        backends.map((b) => (
+          <div class="rounded-2xl bg-surface-subtle p-6">
+            <div class="flex items-center justify-between">
+              <HardDrive class="h-5 w-5 text-accent-plum" />
+              <span class="font-mono text-[11px] font-medium text-accent-plum">{b.tag}</span>
             </div>
-            <h3 class="font-editorial mt-4 text-xl font-semibold text-foreground">{backend.name}</h3>
-            <p class="mt-2.5 text-sm leading-7 text-muted-foreground">{backend.detail}</p>
-          </article>
+            <h3 class="mt-4 text-[17px] font-semibold text-foreground">{b.name}</h3>
+            <p class="mt-2 text-[14.5px] leading-7 text-muted-foreground">{b.detail}</p>
+          </div>
         ))
       }
     </div>
   </section>
 
-  <!-- Security & Pairing Architecture -->
-  <section class="border-y border-border/80 bg-surface/55 py-16">
-    <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-      <div class="max-w-2xl">
-        <p class="text-xs font-semibold tracking-widest text-gold uppercase">
-          {isZh ? '可信设备与加密架构' : 'Trusted-Device Cryptography'}
-        </p>
-        <h2 class="font-editorial mt-2 text-3xl font-semibold text-foreground">
-          {isZh ? '为长期藏书设计的安全与容灾细节' : 'Security and resilience built for decades of reading'}
-        </h2>
-      </div>
-
-      <div class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {
-          securitySpecs.map((spec) => (
-            <div class="paper-card rounded-3xl p-6">
-              <div class="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-gold-soft text-gold">
-                {spec.icon === 'lock' && <Lock class="h-5 w-5" />}
-                {spec.icon === 'qr' && <QrCode class="h-5 w-5" />}
-                {spec.icon === 'key' && <KeyRound class="h-5 w-5" />}
-                {spec.icon === 'history' && <History class="h-5 w-5" />}
-                {spec.icon === 'refresh' && <RefreshCw class="h-5 w-5" />}
-                {spec.icon === 'shield' && <ShieldCheck class="h-5 w-5" />}
-              </div>
-              <h3 class="mt-4 text-base font-semibold text-foreground">{spec.title}</h3>
-              <p class="mt-2 text-sm leading-relaxed text-muted-foreground">{spec.desc}</p>
-            </div>
-          ))
-        }
-      </div>
+  <!-- Security Details (borderless grid) -->
+  <section class="mx-auto max-w-5xl px-5 py-14 sm:px-8">
+    <h2 class="text-2xl font-semibold text-accent-forest sm:text-3xl">
+      {isZh ? '为长期藏书设计的安全与容灾细节' : 'Security & resilience built to last'}
+    </h2>
+    <div class="mt-10 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+      {
+        securitySpecs.map((spec) => (
+          <div>
+            <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-surface-subtle text-accent-forest">
+              {spec.icon === 'lock' && <Lock class="h-4.5 w-4.5" />}
+              {spec.icon === 'qr' && <QrCode class="h-4.5 w-4.5" />}
+              {spec.icon === 'key' && <KeyRound class="h-4.5 w-4.5" />}
+              {spec.icon === 'history' && <History class="h-4.5 w-4.5" />}
+              {spec.icon === 'refresh' && <RefreshCw class="h-4.5 w-4.5" />}
+              {spec.icon === 'shield' && <ShieldCheck class="h-4.5 w-4.5" />}
+            </span>
+            <h3 class="mt-3.5 text-[16.5px] font-semibold text-foreground">{spec.title}</h3>
+            <p class="mt-2 text-[14.5px] leading-7 text-muted-foreground">{spec.desc}</p>
+          </div>
+        ))
+      }
     </div>
   </section>
 
-  <!-- EdgeEver Optional Sync -->
-  <section class="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8">
+  <!-- EdgeEver Optional Integration -->
+  <section class="mx-auto max-w-5xl px-5 py-16 sm:px-8">
     <div class="flex flex-col justify-between gap-6 md:flex-row md:items-end">
       <div class="max-w-2xl">
-        <div class="inline-flex items-center gap-2 rounded-full bg-surface-sage px-3 py-1 text-xs font-medium text-forest">
-          <Layers class="h-3.5 w-3.5" />
-          <span>{isZh ? '完全可选 · 零捆绑' : 'Completely Optional · Zero Lock-In'}</span>
-        </div>
-        <h2 class="font-editorial mt-4 text-3xl font-semibold text-foreground sm:text-4xl">
-          {isZh ? 'EdgeEver 书摘大纲与阅读统计同步' : 'Auto-sync structured outlines & stats to EdgeEver'}
+        <p class="font-mono text-xs font-medium text-accent-forest">
+          {isZh ? '完全可选 · 零捆绑' : 'Completely Optional · Zero Lock-In'}
+        </p>
+        <h2 class="mt-2 text-2xl font-semibold text-foreground sm:text-3xl">
+          {isZh ? 'EdgeEver 书摘大纲与阅读统计同步' : 'Structured outlines & stats sync to EdgeEver'}
         </h2>
-        <p class="mt-3 text-sm leading-7 text-muted-foreground sm:text-base">
+        <p class="mt-3 text-[15px] leading-7 text-muted-foreground">
           {
             isZh
-              ? '按需开启后，每本有书摘的书都会在开源笔记应用 EdgeEver 中自动维护一篇按卷/章排布的笔记，仅更新受管书摘区，绝不覆盖你手写的读后感；另可选按天低频更新「阅读统计」编辑风海报笔记。'
-              : 'When enabled, Leeef Reader maintains one structured note per book in open-source EdgeEver—grouped by chapter with an outline while preserving your own handwritten notes outside the managed block. Optional daily reading-stats poster notes are also supported.'
+              ? '按需开启后，每本有书摘的书都会在开源笔记应用 EdgeEver 中自动按卷/章汇总生成目录大纲，只更新受管书摘区，绝不覆盖你的手写读后感；另可选按天更新「阅读统计」海报笔记。'
+              : 'When enabled, Leeef Reader maintains one chapter-outlined note per book in open-source EdgeEver without overwriting your own handwritten prose—plus optional daily reading-stats poster notes.'
           }
         </p>
       </div>
-      <div class="flex flex-wrap gap-3">
+      <div class="flex shrink-0 gap-4 text-sm">
         <a
           href={LINKS.edgeever}
           target="_blank"
           rel="noopener noreferrer"
-          class="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-4 py-2 text-xs font-medium text-foreground transition-colors hover:border-border-strong"
+          class="inline-flex items-center gap-1 font-medium text-accent-forest hover:underline"
         >
           <span>EdgeEver GitHub</span>
-          <ArrowUpRight class="h-3.5 w-3.5" />
+          <ArrowUpRight class="h-4 w-4" />
         </a>
         <a
           href={LINKS.edgeeverSyncDoc}
           target="_blank"
           rel="noopener noreferrer"
-          class="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-4 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          class="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
         >
-          <span>{isZh ? '同步机制说明' : 'Sync Spec (zh-CN)'}</span>
-          <ArrowUpRight class="h-3.5 w-3.5" />
+          <span>{isZh ? '同步说明' : 'Sync Spec'}</span>
+          <ArrowUpRight class="h-4 w-4" />
         </a>
       </div>
     </div>
@@ -309,13 +278,13 @@ const securitySpecs = isZh
         src={edgeeverShot}
         alt={
           isZh
-            ? 'Leeef Reader 书摘按书按章自动同步至 EdgeEver 并生成目录大纲'
+            ? 'Leeef Reader 书摘按书按章自动同步至 EdgeEver 示例'
             : 'Leeef Reader excerpts synced to EdgeEver by book and chapter'
         }
         caption={
           isZh
-            ? '书摘与批注按书建档、按章节自动汇总至 EdgeEver，并自动生成可跳转大纲'
-            : 'Highlights and annotations grouped by book and chapter in EdgeEver with generated outlines'
+            ? '示例：书摘与批注按书建档、按章节自动汇总至 EdgeEver 并生成大纲'
+            : 'Highlights and notes grouped by book and chapter in EdgeEver with generated outlines'
         }
         widths={[768, 1280, 1600]}
       />
