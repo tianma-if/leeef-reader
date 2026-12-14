@@ -122,3 +122,57 @@ export function buildFaqPage(faqs: readonly FaqItem[]) {
     })),
   }
 }
+
+export interface HowToStepInput {
+  name: string
+  text: string
+}
+
+export function buildArticle(options: {
+  locale: Locale
+  headline: string
+  description: string
+  route: string
+  datePublished?: string
+  dateModified?: string
+  siteOrigin?: string
+}) {
+  const siteOrigin = options.siteOrigin || SITE_ORIGIN
+  const url = `${siteOrigin}${localePath(options.locale, options.route)}`
+  return {
+    '@type': 'TechArticle',
+    headline: options.headline,
+    description: options.description,
+    url,
+    mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+    inLanguage: options.locale === 'zh' ? 'zh-CN' : 'en',
+    image: `${siteOrigin}/og-image.jpg`,
+    datePublished: options.datePublished || '2026-12-14',
+    dateModified: options.dateModified || '2026-12-14',
+    author: { '@id': `${siteOrigin}/#organization` },
+    publisher: { '@id': `${siteOrigin}/#organization` },
+  }
+}
+
+export function buildHowTo(options: {
+  locale: Locale
+  name: string
+  description: string
+  steps: readonly HowToStepInput[]
+  siteOrigin?: string
+}) {
+  const siteOrigin = options.siteOrigin || SITE_ORIGIN
+  return {
+    '@type': 'HowTo',
+    name: options.name,
+    description: options.description,
+    inLanguage: options.locale === 'zh' ? 'zh-CN' : 'en',
+    image: `${siteOrigin}/og-image.jpg`,
+    step: options.steps.map((s, idx) => ({
+      '@type': 'HowToStep',
+      position: idx + 1,
+      name: s.name,
+      text: s.text,
+    })),
+  }
+}

@@ -1,0 +1,370 @@
+---
+import { ArrowRight, Check } from 'lucide-astro'
+import BaseLayout from '@/layouts/BaseLayout.astro'
+import {
+  buildArticle,
+  buildBreadcrumbList,
+  buildFaqPage,
+  buildOrganizationAndWebsite,
+  buildSoftwareApplication,
+  type FaqItem,
+} from '@/data/seo'
+import { localePath, type Locale } from '@/i18n/utils'
+
+interface Props {
+  locale: Locale
+}
+
+const { locale } = Astro.props
+const isZh = locale === 'zh'
+
+const meta = isZh
+  ? {
+      title: '开源跨平台电子书阅读器对比：Leeef Reader vs Kindle、Readest、Calibre、KOReader',
+      description:
+        '客观对比 Leeef Reader 与 Kindle、Readest、Calibre、KOReader 在跨平台支持、私有云端到端同步（S3 / WebDAV）、原生 MCP 与使用场景上的核心差异。',
+    }
+  : {
+      title: 'Open-Source Ebook Reader Comparison: Leeef vs Kindle, Readest, Calibre & KOReader',
+      description:
+        'An honest comparison of Leeef Reader, Kindle, Readest, Calibre, and KOReader across platforms, private-cloud E2EE S3/WebDAV sync, offline ownership, and native MCP AI workflows.',
+    }
+
+const comparisonRows = isZh
+  ? [
+      {
+        feature: '支持平台',
+        leeef: 'macOS / Windows / Android / iOS',
+        readest: '多端桌面与移动（持续演进）',
+        koreader: '墨水屏（Kindle / Kobo）与 Android',
+        calibre: '桌面端书库管理为主',
+        kindle: 'Kindle 设备 + 手机 / 桌面端',
+      },
+      {
+        feature: '开源协议',
+        leeef: 'AGPL-3.0 完全开源',
+        readest: '开源（云服务另计）',
+        koreader: 'AGPL-3.0 开源',
+        calibre: 'GPL-3.0 开源',
+        kindle: '闭源商业平台',
+      },
+      {
+        feature: '多端同步方式',
+        leeef: '零账号自有云（S3 / R2 / WebDAV）AES-256-GCM 端到端加密',
+        readest: '官方账号云同步为主',
+        koreader: '进度同步（KOSync / 插件）',
+        calibre: '内容服务器 / 第三方同步',
+        kindle: 'Amazon 账号封闭云',
+      },
+      {
+        feature: '支持格式',
+        leeef: 'EPUB / PDF（重排）/ TXT / MOBI / AZW3 / FB2',
+        readest: 'EPUB / MOBI / KF8 / PDF 等',
+        koreader: 'EPUB / PDF / DJVU / CBZ 等极丰富',
+        calibre: '几乎全格式管理与转码',
+        kindle: 'Kindle 书城 + Send to Kindle',
+      },
+      {
+        feature: '原生 MCP 与 AI Agent',
+        leeef: '桌面端内置 Rust MCP，支持两阶段确认整理与深链接检索',
+        readest: '无内置本机 MCP',
+        koreader: '无内置 MCP',
+        calibre: '需第三方插件或脚本',
+        kindle: '不支持外部 AI Agent 接入',
+      },
+      {
+        feature: '书摘沉淀与知识库',
+        leeef: '跨书检索、Markdown/金句卡导出、可选同步 EdgeEver',
+        readest: '应用内高亮与导出',
+        koreader: '高亮导出插件',
+        calibre: '桌面标注管理',
+        kindle: 'My Clippings / Readwise 付费接入',
+      },
+    ]
+  : [
+      {
+        feature: 'Platforms',
+        leeef: 'macOS, Windows, Android, iOS',
+        readest: 'Desktop & mobile',
+        koreader: 'E-ink (Kindle/Kobo) & Android',
+        calibre: 'Desktop library manager',
+        kindle: 'Kindle + mobile/desktop apps',
+      },
+      {
+        feature: 'License',
+        leeef: 'Open source (AGPL-3.0)',
+        readest: 'Open source (hosted cloud tiers)',
+        koreader: 'Open source (AGPL-3.0)',
+        calibre: 'Open source (GPL-3.0)',
+        kindle: 'Proprietary',
+      },
+      {
+        feature: 'Multi-Device Sync',
+        leeef: 'Zero-account BYO S3/R2/WebDAV with on-device E2EE',
+        readest: 'Account-based cloud sync',
+        koreader: 'Progress sync (KOSync / plugins)',
+        calibre: 'Content Server / third-party sync',
+        kindle: 'Amazon account cloud',
+      },
+      {
+        feature: 'Core Formats',
+        leeef: 'EPUB, PDF (reflow), TXT, MOBI, AZW3, FB2',
+        readest: 'EPUB, MOBI, KF8, PDF, etc.',
+        koreader: 'EPUB, PDF, DJVU, CBZ & more',
+        calibre: 'Broadest conversion & metadata tools',
+        kindle: 'Kindle Store + Send to Kindle',
+      },
+      {
+        feature: 'Native MCP for AI Agents',
+        leeef: 'Built-in local Rust MCP with two-phase confirmation & deep links',
+        readest: 'No built-in local MCP',
+        koreader: 'No built-in MCP',
+        calibre: 'Requires external scripts/plugins',
+        kindle: 'Closed ecosystem',
+      },
+      {
+        feature: 'Highlights & PKM',
+        leeef: 'Full-library search, Markdown/quote cards, optional EdgeEver sync',
+        readest: 'In-app notes & export',
+        koreader: 'Highlight export plugins',
+        calibre: 'Desktop annotation viewer',
+        kindle: 'My Clippings / paid third-party sync',
+      },
+    ]
+
+const scenarios = isZh
+  ? [
+      {
+        title: '什么时候优先选择 Leeef Reader？',
+        accent: 'text-accent-forest',
+        points: [
+          '你有大量本地 EPUB / PDF / TXT 电子书，希望在 Mac、Windows、Android、iOS 间无缝同步进度、书籍和书摘，但不想注册账号或按月交云同步费。',
+          '你看重隐私安全，希望数据上传到自己的 Cloudflare R2 / AWS S3 / 家庭 NAS WebDAV 前就完成端到端加密。',
+          '你日常使用 Claude Code、Codex、Antigravity 或 Cursor，希望 AI 直接安全整理书架、清洗书名、并在写作研究时引用本地书库正文与书摘。',
+        ],
+      },
+      {
+        title: '什么时候更适合用其他优秀工具？',
+        accent: 'text-accent-blue',
+        points: [
+          '如果你主力设备是墨水屏阅读器（Kindle 越狱、Kobo、PocketBook），KOReader 依然是墨水屏生态里的标杆选择。',
+          '如果你需要批量格式转换（例如大批量转码、去 DRM、抓取 ISBN 元数据、搭建 OPDS 书库服务器），Calibre 与 Leeef Reader 可以很好互补。',
+          '如果你只从官方书城买书且满足于单生态闭环，Kindle 或 Apple Books 的购书体验依然最省心。',
+        ],
+      },
+    ]
+  : [
+      {
+        title: 'When Leeef Reader is the best fit',
+        accent: 'text-accent-forest',
+        points: [
+          'You own a local library of EPUB, PDF, TXT, MOBI, AZW3, or FB2 files and want calm, fast sync across Mac, Windows, Android, and iOS with zero subscription fees.',
+          'You prefer strict data ownership—zero accounts, zero telemetry, and AES-256-GCM encryption before files touch your Cloudflare R2, AWS S3, or NAS WebDAV.',
+          'You work with Claude Code, Codex, Antigravity, or Cursor and want your local ebook library and highlights available through a safe, native local MCP server.',
+        ],
+      },
+      {
+        title: 'When another tool may fit better',
+        accent: 'text-accent-blue',
+        points: [
+          'If your primary device is a dedicated e-ink reader (Kobo, PocketBook, jailbroken Kindle), KOReader remains the gold standard for e-ink hardware.',
+          'If you need heavy batch format conversion, DRM tools, or an OPDS server, Calibre pairs well alongside Leeef Reader.',
+          'If you exclusively buy books inside a single commercial bookstore and do not care about local files or AI workflows, Kindle or Apple Books works out of the box.',
+        ],
+      },
+    ]
+
+const faqs: FaqItem[] = isZh
+  ? [
+      {
+        question: 'Leeef Reader 和 Readest 有什么区别？',
+        answer:
+          'Leeef Reader 在阅读排版与交互细节上致敬并参考了 Readest 与 iReader 的优秀设计，但在架构上走「零账号、自带私有云（S3 / R2 / WebDAV）端到端加密同步」与「桌面端原生本机 MCP AI 闭环」路线，不运营集中式官方付费书库云。',
+      },
+      {
+        question: '我已经在用 Calibre 管理电子书了，可以迁移到 Leeef Reader 吗？',
+        answer:
+          '完全可以。你可以直接批量导入本地目录里的 EPUB / PDF / MOBI / AZW3 / TXT 文件；接入桌面端 MCP 后，还能让 AI Agent 自动按主题帮你重建多级书架、清洗书名和去重。',
+      },
+      {
+        question: 'Leeef Reader 支持哪些手机和电脑系统？',
+        answer:
+          '支持 macOS（Apple Silicon & Intel 通用版）、Windows x64、Android（Google Play）以及 iOS / iPadOS（App Store）。',
+      },
+    ]
+  : [
+      {
+        question: 'How does Leeef Reader differ from Readest?',
+        answer:
+          'Leeef Reader draws inspiration from Readest and iReader for clean reading craft, while focusing on a zero-account architecture: bring-your-own S3/R2/WebDAV storage with on-device E2EE sync, plus a native local Rust MCP server for AI agents.',
+      },
+      {
+        question: 'Can I move my existing Calibre library into Leeef Reader?',
+        answer:
+          'Yes. Import your local EPUB, PDF, TXT, MOBI, AZW3, or FB2 folders directly on desktop—or connect Claude Code / Codex via Leeef Reader’s local MCP server to import, categorize shelves, clean messy titles, and deduplicate copies safely.',
+      },
+      {
+        question: 'Is Leeef Reader truly free without cloud sync limits?',
+        answer:
+          'Yes. Leeef Reader is open source under AGPL-3.0 and charges no sync subscription. Your storage capacity depends only on your own cloud bucket or NAS—for example, Cloudflare R2’s free 10 GB tier holds roughly 2,000 books with zero egress fees.',
+      },
+    ]
+
+const jsonLd = [
+  ...buildOrganizationAndWebsite(),
+  buildSoftwareApplication(locale),
+  buildBreadcrumbList(
+    locale,
+    isZh ? '开源电子书阅读器对比' : 'Ebook Reader Comparison',
+    '/alternatives',
+  ),
+  buildArticle({
+    locale,
+    headline: meta.title,
+    description: meta.description,
+    route: '/alternatives',
+  }),
+  buildFaqPage(faqs),
+]
+---
+
+<BaseLayout locale={locale} title={meta.title} description={meta.description} jsonLd={jsonLd}>
+  <section class="relative overflow-hidden pb-12 pt-14 sm:pt-20">
+    <svg
+      aria-hidden="true"
+      class="pointer-events-none absolute -right-24 top-4 h-[360px] w-[460px] text-(--blob-sage) opacity-45"
+      viewBox="0 0 600 500"
+      fill="currentColor"
+    >
+      <path d="M476 48C563 96 608 212 586 318C564 424 475 492 362 486C249 480 120 434 72 342C24 250 64 114 156 54C248 -6 389 0 476 48Z" />
+    </svg>
+
+    <div class="relative mx-auto max-w-4xl px-5 sm:px-8">
+      <p class="font-mono text-xs font-medium text-accent-forest">
+        {isZh ? '客观选型对比 · 2026' : 'Honest Comparison · 2026'}
+      </p>
+      <h1 class="mt-3 text-3xl font-semibold tracking-[-0.025em] text-foreground sm:text-[2.75rem] sm:leading-[1.16]">
+        {
+          isZh
+            ? '开源跨平台电子书阅读器对比：Leeef Reader vs Readest、KOReader、Calibre、Kindle'
+            : 'Open-source ebook reader comparison: Leeef Reader vs Readest, KOReader, Calibre & Kindle'
+        }
+      </h1>
+      <p class="mt-4 max-w-3xl text-[16px] leading-8 text-muted-foreground">
+        {
+          isZh
+            ? '不同阅读器解决的是不同读者的痛点。下面这份对比从平台覆盖、私有云加密同步、格式支持与 AI / MCP 知识库能力出发，帮你判断哪款最适合自己的本地电子书工作流。'
+            : 'Every ebook reader optimizes for a different workflow. Here is a straightforward look at how Leeef Reader compares on platforms, private-cloud E2EE sync, formats, and AI agent integration.'
+        }
+      </p>
+    </div>
+  </section>
+
+  <!-- Comparison Table -->
+  <section class="mx-auto max-w-5xl px-5 py-8 sm:px-8">
+    <div class="overflow-x-auto rounded-2xl border border-border bg-surface">
+      <table class="w-full min-w-[720px] border-collapse text-left text-[13.5px]">
+        <thead>
+          <tr class="border-b border-border bg-surface-subtle text-xs font-semibold text-foreground">
+            <th class="px-4 py-3.5">{isZh ? '对比维度' : 'Dimension'}</th>
+            <th class="px-4 py-3.5 text-accent-forest">Leeef Reader</th>
+            <th class="px-4 py-3.5">Readest</th>
+            <th class="px-4 py-3.5">KOReader</th>
+            <th class="px-4 py-3.5">Calibre</th>
+            <th class="px-4 py-3.5">Kindle</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-border">
+          {
+            comparisonRows.map((row) => (
+              <tr class="align-top">
+                <th class="px-4 py-3.5 font-semibold text-foreground">{row.feature}</th>
+                <td class="bg-surface-subtle/40 px-4 py-3.5 font-medium text-foreground">{row.leeef}</td>
+                <td class="px-4 py-3.5 text-muted-foreground">{row.readest}</td>
+                <td class="px-4 py-3.5 text-muted-foreground">{row.koreader}</td>
+                <td class="px-4 py-3.5 text-muted-foreground">{row.calibre}</td>
+                <td class="px-4 py-3.5 text-muted-foreground">{row.kindle}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- When to pick what -->
+  <section class="mx-auto max-w-5xl px-5 py-12 sm:px-8">
+    <div class="grid gap-8 md:grid-cols-2">
+      {
+        scenarios.map((group) => (
+          <div class="rounded-2xl bg-surface-subtle p-7">
+            <h2 class:list={['text-xl font-semibold', group.accent]}>{group.title}</h2>
+            <ul class="mt-4 space-y-3.5 text-[14.5px] leading-7 text-muted-foreground">
+              {group.points.map((pt) => (
+                <li class="flex items-start gap-2.5">
+                  <Check class="mt-1.5 h-4 w-4 shrink-0 text-accent-forest" />
+                  <span>{pt}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <!-- FAQ + CTA -->
+  <section class="mx-auto max-w-3xl px-5 py-10 sm:px-8">
+    <h2 class="text-2xl font-semibold text-foreground">
+      {isZh ? '选型常见问题' : 'Comparison FAQ'}
+    </h2>
+    <div class="mt-6 divide-y divide-border border-y border-border">
+      {
+        faqs.map((item) => (
+          <details class="group py-5">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-left text-[15.5px] font-semibold text-foreground marker:content-none">
+              <span>{item.question}</span>
+              <span
+                aria-hidden="true"
+                class="shrink-0 font-mono text-lg leading-none text-muted-foreground transition-transform duration-200 group-open:rotate-45"
+              >
+                +
+              </span>
+            </summary>
+            <p class="mt-3 pr-6 text-[14.5px] leading-7 text-muted-foreground">{item.answer}</p>
+          </details>
+        ))
+      }
+    </div>
+
+    <div class="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-surface-subtle p-6">
+      <div>
+        <p class="text-[16px] font-semibold text-foreground">
+          {isZh ? '准备好掌控自己的本地电子书库了吗？' : 'Ready to own your local ebook library?'}
+        </p>
+        <p class="mt-1 text-sm text-muted-foreground">
+          {
+            isZh
+              ? '免费下载全平台客户端，2 分钟配好私有云同步与本机 MCP。'
+              : 'Download for Mac, Windows, Android, or iOS—free and open source.'
+          }
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <a
+          href={localePath(locale, '/download')}
+          class="bear-cta-solid inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold no-underline"
+        >
+          <span>{isZh ? '立即下载' : 'Download'}</span>
+          <ArrowRight class="h-3.5 w-3.5" />
+        </a>
+        <a
+          href={localePath(locale, '/self-hosted-ebook-sync')}
+          class="bear-cta-outline inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold no-underline"
+        >
+          <span>{isZh ? '私有云同步教程' : 'Cloud Sync Guide'}</span>
+        </a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

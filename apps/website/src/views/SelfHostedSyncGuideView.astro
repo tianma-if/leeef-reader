@@ -1,0 +1,408 @@
+---
+import { ArrowRight, Check, HardDrive, KeyRound, QrCode, ShieldCheck } from 'lucide-astro'
+import BaseLayout from '@/layouts/BaseLayout.astro'
+import CopyBlock from '@/components/CopyBlock.astro'
+import {
+  buildArticle,
+  buildBreadcrumbList,
+  buildFaqPage,
+  buildHowTo,
+  buildOrganizationAndWebsite,
+  type FaqItem,
+  type HowToStepInput,
+} from '@/data/seo'
+import { localePath, type Locale } from '@/i18n/utils'
+
+interface Props {
+  locale: Locale
+}
+
+const { locale } = Astro.props
+const isZh = locale === 'zh'
+
+const meta = isZh
+  ? {
+      title: '私有云电子书同步指南：Cloudflare R2、S3 与 NAS WebDAV — Leeef Reader',
+      description:
+        '手把手教你用 Cloudflare R2 免费额度、AWS S3、MinIO 或群晖 / 飞牛 NAS WebDAV 为 Leeef Reader 配置零账号、端到端加密的跨平台电子书与书摘同步。',
+    }
+  : {
+      title: 'Self-Hosted Ebook Sync Guide: Cloudflare R2, S3 & WebDAV — Leeef Reader',
+      description:
+        'Step-by-step guide to syncing your EPUB and PDF library across Mac, Windows, Android, and iOS with Cloudflare R2, AWS S3, MinIO, or NAS WebDAV using end-to-end encryption.',
+    }
+
+const storageComparison = isZh
+  ? [
+      {
+        provider: 'Cloudflare R2（最推荐）',
+        cost: '10 GB 免费 + 0 出口流量费',
+        capacity: '约 2,000 本书（按 5 MB/本计）',
+        bestFor: '绝大多数跨端读者：免自建服务器，全球访问稳定，免费额度足够多年藏书。',
+      },
+      {
+        provider: '家用 NAS / WebDAV（群晖 / 飞牛 / Nextcloud / Alist）',
+        cost: '自有硬盘，零云端月费',
+        capacity: '取决于本地硬盘容量',
+        bestFor: '已有家庭 NAS 或自托管 VPS，希望书籍与密文完全留在自己硬件里的玩家。',
+      },
+      {
+        provider: 'AWS S3 / Backblaze B2 / 阿里云 OSS / MinIO',
+        cost: '按量计费或自建 MinIO',
+        capacity: '按需扩展',
+        bestFor: '已有云对象存储账户、或团队 / 个人自建 S3 协议服务的用户。',
+      },
+    ]
+  : [
+      {
+        provider: 'Cloudflare R2 (Recommended)',
+        cost: '10 GB free + $0 egress fees',
+        capacity: '~2,000 ebooks (~5 MB each)',
+        bestFor: 'Most readers: no server to maintain, fast global sync, generous free tier.',
+      },
+      {
+        provider: 'Home NAS / WebDAV (Synology, Nextcloud, Caddy)',
+        cost: 'Hardware you already own',
+        capacity: 'Limited only by your drive',
+        bestFor: 'Self-hosters who want every encrypted file stored strictly on home hardware.',
+      },
+      {
+        provider: 'AWS S3 / Backblaze B2 / MinIO',
+        cost: 'Pay-as-you-go or self-hosted',
+        capacity: 'Virtually unlimited',
+        bestFor: 'Readers who already run an S3-compatible bucket or private MinIO instance.',
+      },
+    ]
+
+const steps: HowToStepInput[] = isZh
+  ? [
+      {
+        name: '准备一个 S3 存储桶或 WebDAV 目录',
+        text: '在 Cloudflare R2 创建一个私有 Bucket（例如 leeef-reader-books）并签发仅限该桶读写的 S3 API Token（Access Key ID 与 Secret Access Key）；或者在你的 NAS / Nextcloud 中新建一个独立 WebDAV 目录与专用账号。',
+      },
+      {
+        name: '在 Mac 或 Windows 桌面端完成一次性配置',
+        text: '打开桌面端 Leeef Reader 的「设置 → 多端同步」，填入 Endpoint、Bucket 与凭据，先测试连通性，再将同步范围切换为「配置、书籍与阅读数据」。如果你已连接本机 MCP，也可以直接让 AI Agent 调用 test_sync_connection 与 update_sync_config 协助完成。',
+      },
+      {
+        name: '手机扫码或局域网一次性可信配对',
+        text: '在桌面端进入「设置 → 设备配对」点击「开始配对」，开启 5 分钟的一次性 X25519 临时会话；用 iOS 或 Android 端扫码或发现附近设备，核对两端验证码一致后，桌面端将端到端加密的配置与空间主密钥发送给手机并立即结束配对。此后手机与电脑各自直连你的私有云，电脑关机也能正常同步。',
+      },
+      {
+        name: '导出 .leeef-recovery 离线加密恢复包',
+        text: '在「设置 → 设备配对」中导出 .leeef-recovery 恢复包并设置独立恢复密码（采用 Argon2id 派生密钥 + AES-256-GCM 加密）。把恢复包与密码分开存放在密码管理器或加密硬盘中，跨网络换机或所有设备丢失时均可独立还原整个同步空间。',
+      },
+    ]
+  : [
+      {
+        name: 'Create a private S3 bucket or WebDAV folder',
+        text: 'In Cloudflare R2, create a private bucket (for example, leeef-reader-books) and generate a bucket-scoped S3 API token (Access Key ID + Secret Access Key). Alternatively, create a dedicated folder and user account on your NAS, Nextcloud, or WebDAV server.',
+      },
+      {
+        name: 'Configure sync once on Mac or Windows desktop',
+        text: 'Open Settings → Multi-Device Sync on desktop, enter your endpoint, bucket, and credentials, run a connectivity test, and set sync scope to "Settings, books, and reading data". If you use the built-in local MCP server, your AI agent can also run test_sync_connection and update_sync_config for you.',
+      },
+      {
+        name: 'Pair your phone via one-time X25519 QR or LAN handshake',
+        text: 'On desktop, open Settings → Device Pairing and start a 5-minute ephemeral X25519 session. Scan the QR code or pick the nearby device on Android/iOS and confirm the verification code. Once transferred, each device syncs directly with your S3 or WebDAV storage—even when your desktop is powered off.',
+      },
+      {
+        name: 'Export an Argon2id .leeef-recovery backup package',
+        text: 'Export a .leeef-recovery file protected by a separate recovery passphrase (Argon2id + AES-256-GCM). Store the file and passphrase separately so you can bootstrap a new device across networks or recover after losing all existing devices.',
+      },
+    ]
+
+const mcpSyncPrompt = isZh
+  ? '请帮我把 Cloudflare R2 写入 Leeef Reader 多端同步配置，先调用 test_sync_connection 验证读写连通性，确认无误后开启全书库同步。'
+  : 'Configure my Cloudflare R2 bucket in Leeef Reader multi-device sync, run test_sync_connection first to verify read/write access, and enable full library sync once confirmed.'
+
+const faqs: FaqItem[] = isZh
+  ? [
+      {
+        question: '我的书和书摘在 Cloudflare R2 或 WebDAV 上是明文保存的吗？',
+        answer:
+          '不是。书籍按 SHA-256 内容寻址，书籍文件、封面、阅读进度、书架、书摘、批注以及可迁移配置（含 AI / TTS 凭据）在离开设备前全部使用 AES-256-GCM 端到端加密，云端只存储密文对象。',
+      },
+      {
+        question: '电脑关机后，手机还能同步阅读进度和书籍吗？',
+        answer:
+          '可以。桌面端仅负责一次性填写云存储凭据和扫码配对；配对完成后，手机与电脑各自直接读写你的 S3 或 WebDAV 存储，不依赖电脑保持开机。',
+      },
+      {
+        question: '如果在两台设备离线读了同一本书，或者误删了书摘怎么办？',
+        answer:
+          '同步合并按时间戳与设备 ID 确定性合并，被替换或误删的书摘与阅读位置都会归档在本机「历史版本与误删恢复」中，你可以随时预览并一键回滚。',
+      },
+      {
+        question: '手机和电脑不在同一个局域网，怎么完成初次配对？',
+        answer:
+          '当 VPN 或跨网络环境阻止局域网扫码配对时，只需在桌面端导出 .leeef-recovery 加密恢复包，传到手机并在「设置 → 设备配对」中导入恢复包即可跨网络加入同一同步空间。',
+      },
+    ]
+  : [
+      {
+        question: 'Are my ebooks and highlights stored in plaintext on R2 or WebDAV?',
+        answer:
+          'No. Books are SHA-256 content-addressed and encrypted on-device with AES-256-GCM before upload, along with covers, reading positions, shelves, highlights, notes, and portable settings. Your storage backend only sees ciphertext.',
+      },
+      {
+        question: 'Does my computer need to stay on for mobile sync to work?',
+        answer:
+          'No. Desktop is only used once to enter storage credentials and pair your phone. After pairing, desktop and mobile talk directly to your own S3 or WebDAV storage independently.',
+      },
+      {
+        question: 'What happens if I read offline on two devices or accidentally delete a highlight?',
+        answer:
+          'Conflicts merge deterministically by timestamp and device ID, and any replaced or deleted highlights and reading positions are archived locally in Version History so you can inspect and restore them anytime.',
+      },
+      {
+        question: 'How do I pair a phone when desktop and mobile are not on the same LAN?',
+        answer:
+          'Export an Argon2id-encrypted .leeef-recovery file from desktop and import it on your phone under Settings → Device Pairing to join the same sync space across any network.',
+      },
+    ]
+
+const jsonLd = [
+  ...buildOrganizationAndWebsite(),
+  buildBreadcrumbList(
+    locale,
+    isZh ? '私有云电子书同步指南' : 'Self-Hosted Ebook Sync Guide',
+    '/self-hosted-ebook-sync',
+  ),
+  buildArticle({
+    locale,
+    headline: meta.title,
+    description: meta.description,
+    route: '/self-hosted-ebook-sync',
+  }),
+  buildHowTo({
+    locale,
+    name: isZh
+      ? '如何为 Leeef Reader 配置 Cloudflare R2 / S3 / WebDAV 端到端加密同步'
+      : 'How to Set Up End-to-End Encrypted Cloudflare R2, S3, or WebDAV Sync in Leeef Reader',
+    description: meta.description,
+    steps,
+  }),
+  buildFaqPage(faqs),
+]
+---
+
+<BaseLayout locale={locale} title={meta.title} description={meta.description} jsonLd={jsonLd}>
+  <section class="relative overflow-hidden pb-12 pt-14 sm:pt-20">
+    <svg
+      aria-hidden="true"
+      class="pointer-events-none absolute -right-24 top-4 h-[360px] w-[460px] text-(--blob-plum) opacity-45"
+      viewBox="0 0 600 500"
+      fill="currentColor"
+    >
+      <path d="M118 44C214 -12 362 18 444 96C526 174 574 294 520 384C466 474 304 494 182 456C60 418 -20 320 8 214C36 108 22 100 118 44Z" />
+    </svg>
+
+    <div class="relative mx-auto max-w-3xl px-5 sm:px-8">
+      <p class="font-mono text-xs font-medium text-accent-plum">
+        {isZh ? '专题指南 · S3 / Cloudflare R2 / WebDAV' : 'Setup Guide · S3 / Cloudflare R2 / WebDAV'}
+      </p>
+      <h1 class="mt-3 text-3xl font-semibold tracking-[-0.025em] text-foreground sm:text-[2.75rem] sm:leading-[1.16]">
+        {
+          isZh
+            ? '用自己的 Cloudflare R2 或 NAS WebDAV，零成本同步跨端电子书库'
+            : 'Self-hosted ebook sync with Cloudflare R2, S3, or WebDAV'
+        }
+      </h1>
+      <p class="mt-4 text-[16px] leading-8 text-muted-foreground">
+        {
+          isZh
+            ? '不需要注册官方账号，也不必为同步进度和藏书按月付费。这篇指南完整介绍如何把 Leeef Reader 连接到你自己的对象存储或家庭 NAS，在 Mac、Windows、Android 与 iOS 间实现端到端加密同步。'
+            : 'Sync your EPUB and PDF library, highlights, shelves, and reading progress across Mac, Windows, Android, and iOS—without a vendor account or monthly cloud subscription.'
+        }
+      </p>
+      <div class="mt-7 flex flex-wrap items-center gap-4">
+        <a
+          href={localePath(locale, '/download')}
+          class="bear-cta-solid inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold no-underline"
+        >
+          <span>{isZh ? '下载 Leeef Reader' : 'Download Leeef Reader'}</span>
+          <ArrowRight class="h-4 w-4" />
+        </a>
+        <a
+          href={localePath(locale, '/sync')}
+          class="text-sm font-medium text-accent-plum hover:underline"
+        >
+          {isZh ? '查看加密架构总览 →' : 'View sync architecture overview →'}
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Backend Selection Table -->
+  <section class="mx-auto max-w-4xl px-5 py-10 sm:px-8">
+    <h2 class="text-2xl font-semibold text-foreground">
+      {isZh ? '第一步：选择你的私有云存储后端' : 'Choosing your private-cloud storage backend'}
+    </h2>
+    <p class="mt-2.5 text-[15px] leading-7 text-muted-foreground">
+      {
+        isZh
+          ? '三种主流方案均支持完整的 AES-256-GCM 端到端加密与全书库同步，按你的使用习惯任选其一即可：'
+          : 'All three options support the exact same on-device AES-256-GCM encryption and full-library sync:'
+      }
+    </p>
+    <div class="mt-6 grid gap-5 md:grid-cols-3">
+      {
+        storageComparison.map((item) => (
+          <div class="rounded-2xl bg-surface-subtle p-6">
+            <HardDrive class="h-5 w-5 text-accent-plum" />
+            <h3 class="mt-3.5 text-[16.5px] font-semibold text-foreground">{item.provider}</h3>
+            <p class="mt-2 font-mono text-xs font-medium text-accent-forest">{item.cost}</p>
+            <p class="mt-1 text-xs text-muted-foreground">{item.capacity}</p>
+            <p class="mt-3 text-[14px] leading-6 text-muted-foreground">{item.bestFor}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <!-- Step-by-step HowTo -->
+  <section class="mx-auto max-w-3xl px-5 py-12 sm:px-8">
+    <h2 class="text-2xl font-semibold text-foreground sm:text-3xl">
+      {isZh ? '4 步完成跨端端到端加密同步' : '4 steps to end-to-end encrypted multi-device sync'}
+    </h2>
+    <ol class="mt-8 space-y-6">
+      {
+        steps.map((step, idx) => (
+          <li class="rounded-2xl border border-border bg-surface p-6">
+            <div class="flex items-start gap-4">
+              <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-subtle font-mono text-xs font-semibold text-accent-plum">
+                0{idx + 1}
+              </span>
+              <div>
+                <h3 class="text-[17px] font-semibold text-foreground">{step.name}</h3>
+                <p class="mt-2 text-[14.5px] leading-7 text-muted-foreground">{step.text}</p>
+              </div>
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+
+    <!-- MCP Shortcut callout -->
+    <div class="mt-10 rounded-2xl bg-surface-subtle p-6">
+      <p class="font-mono text-xs font-semibold text-accent-blue">
+        {isZh ? '进阶捷径 · 通过 MCP 让 AI 帮你配好同步' : 'Pro Tip · Let your AI agent configure sync via MCP'}
+      </p>
+      <p class="mt-2 text-[14.5px] leading-7 text-muted-foreground">
+        {
+          isZh
+            ? '如果不想手动核对 Endpoint 格式，接入桌面端本机 MCP 后，直接把下面这句话发给 Claude Code / Codex / Antigravity（凭据全程脱敏，写入前需你人工确认）：'
+            : 'Already connected a desktop MCP client? Ask your agent to probe read/write access and apply the config with two-phase confirmation (credentials stay redacted):'
+        }
+      </p>
+      <div class="mt-4">
+        <CopyBlock
+          id="sync-guide-mcp-prompt"
+          locale={locale}
+          title={isZh ? 'MCP 提示词示例' : 'MCP Prompt Example'}
+          code={mcpSyncPrompt}
+        />
+      </div>
+      <a
+        href={localePath(locale, '/mcp-ebook-library-guide')}
+        class="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-accent-blue hover:underline"
+      >
+        <span>{isZh ? '查看完整的 MCP 连接与实战指南' : 'Read the complete MCP setup guide'}</span>
+        <ArrowRight class="h-3.5 w-3.5" />
+      </a>
+    </div>
+  </section>
+
+  <!-- Key Guarantees -->
+  <section class="mx-auto max-w-4xl px-5 py-10 sm:px-8">
+    <div class="grid gap-6 sm:grid-cols-3">
+      <div class="rounded-2xl bg-surface-subtle p-5">
+        <ShieldCheck class="h-5 w-5 text-accent-forest" />
+        <h3 class="mt-3 text-[15.5px] font-semibold text-foreground">
+          {isZh ? 'AES-256-GCM 密文落盘' : 'AES-256-GCM Ciphertext'}
+        </h3>
+        <p class="mt-1.5 text-[13.5px] leading-6 text-muted-foreground">
+          {
+            isZh
+              ? '书籍按 SHA-256 去重寻址并在上传前加密，云服务商无法读取你的书库清单或书摘。'
+              : 'Books are SHA-256 content-addressed and encrypted before leaving your device.'
+          }
+        </p>
+      </div>
+      <div class="rounded-2xl bg-surface-subtle p-5">
+        <QrCode class="h-5 w-5 text-accent-blue" />
+        <h3 class="mt-3 text-[15.5px] font-semibold text-foreground">
+          {isZh ? '撤销设备自动轮换 Epoch' : 'Device Revocation & Epochs'}
+        </h3>
+        <p class="mt-1.5 text-[13.5px] leading-6 text-muted-foreground">
+          {
+            isZh
+              ? '遗失设备时可撤销信任并轮换新密钥 epoch，被撤销设备无法解密后续配置更新。'
+              : 'Revoking a lost device rotates the group key epoch wrapped only for remaining trusted devices.'
+          }
+        </p>
+      </div>
+      <div class="rounded-2xl bg-surface-subtle p-5">
+        <KeyRound class="h-5 w-5 text-accent-gold" />
+        <h3 class="mt-3 text-[15.5px] font-semibold text-foreground">
+          {isZh ? '仅同步你信任的范围' : 'Explicit Local Boundaries'}
+        </h3>
+        <p class="mt-1.5 text-[13.5px] leading-6 text-muted-foreground">
+          {
+            isZh
+              ? '设备私钥、本机路径与缓存永不上传；书摘与阅读位置冲突均保留本机历史版本。'
+              : 'Device private keys and local paths never leave your device; replaced notes stay in local history.'
+          }
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="mx-auto max-w-3xl px-5 py-12 sm:px-8">
+    <h2 class="text-2xl font-semibold text-foreground">
+      {isZh ? '私有云同步常见问题' : 'Private-cloud sync FAQ'}
+    </h2>
+    <div class="mt-6 divide-y divide-border border-y border-border">
+      {
+        faqs.map((item) => (
+          <details class="group py-5">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-left text-[15.5px] font-semibold text-foreground marker:content-none">
+              <span>{item.question}</span>
+              <span
+                aria-hidden="true"
+                class="shrink-0 font-mono text-lg leading-none text-muted-foreground transition-transform duration-200 group-open:rotate-45"
+              >
+                +
+              </span>
+            </summary>
+            <p class="mt-3 pr-6 text-[14.5px] leading-7 text-muted-foreground">{item.answer}</p>
+          </details>
+        ))
+      }
+    </div>
+
+    <div class="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-surface-subtle p-6">
+      <div>
+        <p class="text-[16px] font-semibold text-foreground">
+          {isZh ? '还在对比不同开源阅读器？' : 'Comparing cross-platform ebook readers?'}
+        </p>
+        <p class="mt-1 text-sm text-muted-foreground">
+          {
+            isZh
+              ? '看看 Leeef Reader 与 Kindle、Readest、Calibre、KOReader 的真实差异。'
+              : 'See an honest comparison of Leeef Reader vs Kindle, Readest, Calibre, and KOReader.'
+          }
+        </p>
+      </div>
+      <a
+        href={localePath(locale, '/alternatives')}
+        class="bear-cta-outline inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold no-underline"
+      >
+        <Check class="h-3.5 w-3.5" />
+        <span>{isZh ? '查看阅读器对比' : 'View Comparison'}</span>
+      </a>
+    </div>
+  </section>
+</BaseLayout>

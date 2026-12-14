@@ -551,6 +551,71 @@ const moreFeatures = isZh
     </div>
   </section>
 
+  <!-- GUIDES & COMPARISONS: Deep-dive hubs for search visitors -->
+  <section class="mx-auto max-w-5xl px-5 py-12 sm:px-8">
+    <div class="text-center">
+      <h2 class="text-2xl font-semibold tracking-[-0.02em] text-foreground sm:text-3xl">
+        {isZh ? '深度指南与阅读器选型' : 'Guides & comparisons'}
+      </h2>
+    </div>
+    <div class="mt-8 grid gap-5 md:grid-cols-3">
+      <a
+        href={localePath(locale, '/self-hosted-ebook-sync')}
+        class="group rounded-2xl bg-surface-subtle p-6 no-underline transition-colors hover:bg-surface-subtle/80"
+      >
+        <p class="font-mono text-xs font-medium text-accent-plum">
+          {isZh ? '私有云教程' : 'Sync Guide'}
+        </p>
+        <h3 class="mt-2 text-[16.5px] font-semibold text-foreground group-hover:text-accent-plum">
+          {isZh ? 'Cloudflare R2、S3 与 NAS WebDAV 同步指南' : 'Self-Hosted R2, S3 & WebDAV Sync Guide'}
+        </h3>
+        <p class="mt-2 text-[13.5px] leading-6 text-muted-foreground">
+          {
+            isZh
+              ? '4 步配好零出口流量费的加密多端同步与离线恢复包。'
+              : 'Set up zero-egress E2EE multi-device ebook sync and Argon2id recovery in 4 steps.'
+          }
+        </p>
+      </a>
+      <a
+        href={localePath(locale, '/mcp-ebook-library-guide')}
+        class="group rounded-2xl bg-surface-subtle p-6 no-underline transition-colors hover:bg-surface-subtle/80"
+      >
+        <p class="font-mono text-xs font-medium text-accent-blue">
+          {isZh ? 'MCP 实战' : 'MCP Playbook'}
+        </p>
+        <h3 class="mt-2 text-[16.5px] font-semibold text-foreground group-hover:text-accent-blue">
+          {isZh ? '用 Claude Code / Codex 管理本地电子书库' : 'Connect Claude Code & Codex via Local MCP'}
+        </h3>
+        <p class="mt-2 text-[13.5px] leading-6 text-muted-foreground">
+          {
+            isZh
+              ? '两阶段确认整理多级书架、清洗去重与附带深链接的写作检索。'
+              : 'Organize shelves, clean metadata safely, and cite passages with leeef-reader:// links.'
+          }
+        </p>
+      </a>
+      <a
+        href={localePath(locale, '/alternatives')}
+        class="group rounded-2xl bg-surface-subtle p-6 no-underline transition-colors hover:bg-surface-subtle/80"
+      >
+        <p class="font-mono text-xs font-medium text-accent-forest">
+          {isZh ? '客观对比' : 'Comparison'}
+        </p>
+        <h3 class="mt-2 text-[16.5px] font-semibold text-foreground group-hover:text-accent-forest">
+          {isZh ? 'Leeef Reader vs Readest / KOReader / Calibre / Kindle' : 'Leeef vs Readest, KOReader, Calibre & Kindle'}
+        </h3>
+        <p class="mt-2 text-[13.5px] leading-6 text-muted-foreground">
+          {
+            isZh
+              ? '从平台、私有云加密、格式与 AI 工作流看哪款更适合你。'
+              : 'See where Leeef Reader shines and when e-ink or conversion tools fit better.'
+          }
+        </p>
+      </a>
+    </div>
+  </section>
+
   <!-- FAQ: Calm editorial Q&A for visitors & search engines -->
   <section class="mx-auto max-w-3xl px-5 py-16 sm:px-8 sm:py-24">
     <div class="text-center">

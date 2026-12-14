@@ -330,8 +330,14 @@ const walkthrough = isZh
         </p>
         <div class="mt-6 flex flex-wrap gap-3">
           <a
-            href={localePath(locale, '/sync')}
+            href={localePath(locale, '/mcp-ebook-library-guide')}
             class="bear-cta-outline rounded-lg px-4 py-2 text-xs font-semibold no-underline"
+          >
+            {isZh ? 'MCP 完整实战指南 →' : 'Full MCP Setup Guide →'}
+          </a>
+          <a
+            href={localePath(locale, '/sync')}
+            class="inline-flex items-center px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground"
           >
             {isZh ? '了解私有云同步 →' : 'Explore Cloud Sync →'}
           </a>

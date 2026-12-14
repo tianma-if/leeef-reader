@@ -171,10 +171,16 @@ const securitySpecs = isZh
             {isZh ? '下载客户端开始配置' : 'Download to Get Started'}
           </a>
           <a
+            href={localePath(locale, '/self-hosted-ebook-sync')}
+            class="inline-flex items-center gap-1 text-sm font-medium text-accent-plum hover:underline"
+          >
+            <span>{isZh ? 'R2 / WebDAV 实操教程 →' : 'Step-by-step R2 / WebDAV Guide →'}</span>
+          </a>
+          <a
             href={LINKS.trustedSyncDoc}
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex items-center gap-1 text-sm font-medium text-accent-plum hover:underline"
+            class="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground"
           >
             <span>{isZh ? '完整技术设计文档' : 'Technical Design Doc (zh-CN)'}</span>
             <ArrowUpRight class="h-4 w-4" />
