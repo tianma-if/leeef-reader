@@ -2,16 +2,20 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   applyViewLayout,
   bookCss,
+  customFontColorForTheme,
   DEFAULT_FONT_SIZE,
   DEFAULT_FONT_WEIGHT,
   DEFAULT_LINE_HEIGHT,
   DEFAULT_PAGE_MARGIN,
   DEFAULT_PARAGRAPH_SPACING,
   DEFAULT_PDF_ZOOM,
+  fontColorSettingKey,
   highlightDraw,
+  isLightHexColor,
   matchSpacingPreset,
   MAX_PDF_ZOOM,
   MIN_PDF_ZOOM,
+  normalizeCustomFontColor,
   PAGE_MARGIN_PX,
   resolveColumnCount,
   resolveFontWeight,
@@ -21,6 +25,7 @@ import {
   resolvePdfCropMargins,
   resolvePdfReflow,
   resolvePdfZoom,
+  resolveTextColor,
   SPACING_PRESETS,
   stepPdfZoom,
   themeOf,
@@ -106,25 +111,90 @@ describe('bookCss', () => {
     expect(css).toContain('font-family: inherit !important')
   })
 
-  it('uses night palette and dark color-scheme', () => {
+  it('uses night palette and dark color-scheme and overrides book text and element backgrounds', () => {
     const css = bookCss({ theme: 'night', fontSize: 22, lineHeight: 1.8 })
     expect(css).toContain('#d6d6d6')
     expect(css).toContain('#121212')
     expect(css).toContain('22px')
     expect(css).toContain('1.8')
     expect(css).toContain('color-scheme: dark')
+    expect(css).toContain('html body *:not(#__leeef_noop__):not(svg):not(svg *)')
+    expect(css).toContain('color: #d6d6d6 !important;')
+    expect(css).toContain('background-color: transparent !important;')
   })
 
-  it('applies dark color-scheme for additional dark themes and light for additional light themes', () => {
+  it('applies dark color-scheme and descendant overrides for all dark themes while keeping light themes non-destructive', () => {
     const charcoalCss = bookCss({ theme: 'charcoal' })
     expect(charcoalCss).toContain('#25272a')
     expect(charcoalCss).toContain('#cfd4dc')
     expect(charcoalCss).toContain('color-scheme: dark')
+    expect(charcoalCss).toContain('html body *:not(#__leeef_noop__):not(svg):not(svg *)')
+    expect(charcoalCss).toContain('background-color: transparent !important;')
+
+    const duskCss = bookCss({ theme: 'dusk' })
+    expect(duskCss).toContain('#201b17')
+    expect(duskCss).toContain('#d5c7b4')
+    expect(duskCss).toContain('color-scheme: dark')
+    expect(duskCss).toContain('color: #d5c7b4 !important;')
 
     const sageCss = bookCss({ theme: 'sage' })
     expect(sageCss).toContain('#e6f0e8')
     expect(sageCss).toContain('#233027')
     expect(sageCss).toContain('color-scheme: light')
+    expect(sageCss).not.toContain('html body *:not(#__leeef_noop__):not(svg):not(svg *)')
+    expect(sageCss).not.toContain('background-color: transparent !important;')
+  })
+
+  it('applies custom font colors per light/dark polarity without leaking across modes', () => {
+    const darkWithCustom = bookCss({
+      theme: 'charcoal',
+      darkFontColor: '#F3F4F6',
+      lightFontColor: '#111111',
+    })
+    expect(darkWithCustom).toContain('color: #f3f4f6 !important;')
+    expect(darkWithCustom).not.toContain('#111111')
+    expect(darkWithCustom).toContain('html body *:not(#__leeef_noop__):not(svg):not(svg *)')
+    expect(darkWithCustom).toContain('background-color: transparent !important;')
+
+    const lightWithCustom = bookCss({
+      theme: 'paper',
+      darkFontColor: '#f3f4f6',
+      lightFontColor: '#5B4636',
+    })
+    expect(lightWithCustom).toContain('color: #5b4636 !important;')
+    expect(lightWithCustom).not.toContain('#f3f4f6')
+    expect(lightWithCustom).toContain('html body *:not(#__leeef_noop__):not(svg):not(svg *)')
+    expect(lightWithCustom).not.toContain('background-color: transparent !important;')
+
+    const darkWithEmptyOrInvalid = bookCss({
+      theme: 'dusk',
+      darkFontColor: 'not-a-color',
+    })
+    expect(darkWithEmptyOrInvalid).toContain('color: #d5c7b4 !important;')
+  })
+})
+
+describe('custom font color helpers', () => {
+  it('normalizes valid hex strings and rejects invalid ones', () => {
+    expect(normalizeCustomFontColor(' #ABC ')).toBe('#aabbcc')
+    expect(normalizeCustomFontColor('#E6D8C3')).toBe('#e6d8c3')
+    expect(normalizeCustomFontColor('')).toBeNull()
+    expect(normalizeCustomFontColor('red')).toBeNull()
+    expect(normalizeCustomFontColor('#12345')).toBeNull()
+    expect(normalizeCustomFontColor(undefined)).toBeNull()
+  })
+
+  it('resolves text colors and polarity keys accurately', () => {
+    expect(fontColorSettingKey(false)).toBe('lightFontColor')
+    expect(fontColorSettingKey(true)).toBe('darkFontColor')
+    expect(isLightHexColor('#f3f4f6')).toBe(true)
+    expect(isLightHexColor('#111111')).toBe(false)
+
+    expect(customFontColorForTheme({ theme: 'night', darkFontColor: '#fff' })).toBe('#ffffff')
+    expect(customFontColorForTheme({ theme: 'paper', darkFontColor: '#fff' })).toBeNull()
+    expect(resolveTextColor({ theme: 'night' })).toBe('#d6d6d6')
+    expect(resolveTextColor({ theme: 'night', darkFontColor: '#e6d8c3' })).toBe('#e6d8c3')
+    expect(resolveTextColor({ theme: 'paper', darkFontColor: '#e6d8c3' })).toBe('#292b29')
   })
 })
 

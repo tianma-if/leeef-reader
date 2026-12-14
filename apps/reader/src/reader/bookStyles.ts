@@ -22,6 +22,49 @@ export const LIGHT_THEME_NAMES = THEME_NAMES.filter((name) => !THEMES[name].dark
 export const DARK_THEME_NAMES = THEME_NAMES.filter((name) => THEMES[name].dark)
 export const QUICK_THEME_NAMES: readonly ThemeName[] = ['paper', 'sepia', 'blush', 'sage', 'night']
 
+export const LIGHT_FONT_COLOR_PRESETS = [
+  '#111111',
+  '#292b29',
+  '#5b4636',
+  '#233027',
+  '#2b3a4a',
+] as const
+
+export const DARK_FONT_COLOR_PRESETS = [
+  '#f3f4f6',
+  '#d6d6d6',
+  '#e6d8c3',
+  '#c8d6cc',
+  '#c7d5e8',
+] as const
+
+const HEX_COLOR_3_RE = /^#([0-9a-f]{3})$/i
+const HEX_COLOR_6_RE = /^#[0-9a-f]{6}$/i
+
+export const normalizeCustomFontColor = (value: unknown): string | null => {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (HEX_COLOR_6_RE.test(trimmed)) return trimmed.toLowerCase()
+  const short = trimmed.match(HEX_COLOR_3_RE)
+  if (short) {
+    const [r, g, b] = short[1]
+    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase()
+  }
+  return null
+}
+
+export const fontColorSettingKey = (dark: boolean): 'darkFontColor' | 'lightFontColor' =>
+  dark ? 'darkFontColor' : 'lightFontColor'
+
+export const isLightHexColor = (hex: string): boolean => {
+  const normalized = normalizeCustomFontColor(hex)
+  if (!normalized) return false
+  const r = parseInt(normalized.slice(1, 3), 16)
+  const g = parseInt(normalized.slice(3, 5), 16)
+  const b = parseInt(normalized.slice(5, 7), 16)
+  return (r * 299 + g * 587 + b * 114) / 1000 >= 150
+}
+
 export type SpacingPresetId = 'compact' | 'balanced' | 'relaxed' | 'airy'
 
 export type SpacingPreset = {
@@ -155,23 +198,39 @@ export const stepPdfZoom = (currentScale: number, delta: number) => {
 
 export const themeOf = (settings: Settings) => THEMES[resolveThemeName(settings.theme)]
 
+export const customFontColorForTheme = (
+  settings: Settings,
+  dark = themeOf(settings).dark,
+): string | null =>
+  normalizeCustomFontColor(dark ? settings.darkFontColor : settings.lightFontColor)
+
+export const resolveTextColor = (settings: Settings): string => {
+  const theme = themeOf(settings)
+  return customFontColorForTheme(settings, theme.dark) ?? theme.fg
+}
+
 export const bookCss = (settings: Settings, mobile = false) => {
   const theme = themeOf(settings)
+  const customColor = customFontColorForTheme(settings, theme.dark)
+  const textColor = customColor ?? theme.fg
   const fontSize = settings.fontSize ?? DEFAULT_FONT_SIZE
   const fontWeight = resolveFontWeight(settings.fontWeight)
   const lineHeight = settings.lineHeight ?? DEFAULT_LINE_HEIGHT
   const paragraphSpacing = resolveParagraphSpacing(settings.paragraphSpacing)
   const font = resolveFont(settings.fontFamily)
   const night = theme.dark
+  const overrideTextColor = night || customColor !== null
   const override = shouldOverrideBookFont(font)
   return `
-html {
+html:not(#__leeef_noop__) {
   color-scheme: ${night ? 'dark' : 'light'};
+  color: ${textColor} !important;
+  background: ${theme.bg} !important;
   touch-action: pan-x pan-y;
 ${mobile ? '' : '  text-rendering: optimizeLegibility;\n'}  hanging-punctuation: allow-end;
 }
-body {
-  color: ${theme.fg} !important;
+html body:not(#__leeef_noop__) {
+  color: ${textColor} !important;
   background: ${theme.bg} !important;
   font-size: ${fontSize}px !important;
   font-weight: ${fontWeight} !important;
@@ -179,6 +238,25 @@ body {
   font-family: ${font.stack} !important;
   orphans: 1 !important;
   widows: 1 !important;
+}
+${
+  overrideTextColor
+    ? `html body *:not(#__leeef_noop__):not(svg):not(svg *) {
+  color: ${textColor} !important;
+}
+html body a:not(#__leeef_noop__),
+html body a:not(#__leeef_noop__):link,
+html body a:not(#__leeef_noop__):visited {
+  color: ${textColor} !important;
+}`
+    : ''
+}
+${
+  night
+    ? `html body *:not(#__leeef_noop__):not(svg):not(svg *):not(img):not(video):not(canvas) {
+  background-color: transparent !important;
+}`
+    : ''
 }
 p, div, blockquote, li {
   orphans: 1 !important;

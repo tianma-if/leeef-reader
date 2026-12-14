@@ -35,6 +35,8 @@ describe('settingsCache persistence safety', () => {
     const storage = makeMemoryStorage()
     const fullSettings: Settings = {
       theme: 'night',
+      lightFontColor: '#292b29',
+      darkFontColor: '#e6d8c3',
       fontSize: 19,
       fontWeight: 500,
       lineHeight: 1.8,
@@ -64,6 +66,8 @@ describe('settingsCache persistence safety', () => {
     const restored = readCachedReadingSettings(storage)
     expect(restored).toEqual({
       theme: 'night',
+      lightFontColor: '#292b29',
+      darkFontColor: '#e6d8c3',
       fontSize: 19,
       fontWeight: 500,
       lineHeight: 1.8,

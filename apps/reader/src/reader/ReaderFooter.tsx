@@ -37,6 +37,8 @@ import {
   QUICK_THEME_NAMES,
   SPACING_PRESETS,
   THEMES,
+  customFontColorForTheme,
+  fontColorSettingKey,
   matchSpacingPreset,
   resolveFontWeight,
   resolvePageMargin,
@@ -48,6 +50,7 @@ import {
   type SpacingPresetId,
   type ThemeName,
 } from './bookStyles'
+import { FontColorControl } from './FontColorControl'
 import { FontPicker } from './FontPicker'
 import { resolveFont } from './fonts'
 import {
@@ -265,6 +268,7 @@ function ThemeSwatches({
 function QuickThemeRow({
   theme,
   moreOpen,
+  hasCustomFontColor = false,
   pillClass,
   activePillClass,
   onSelect,
@@ -272,6 +276,7 @@ function QuickThemeRow({
 }: {
   theme: ThemeName
   moreOpen: boolean
+  hasCustomFontColor?: boolean
   pillClass: string
   activePillClass: string
   onSelect: (name: ThemeName) => void
@@ -313,7 +318,7 @@ function QuickThemeRow({
         aria-expanded={moreOpen}
         className={cn(
           'flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full border px-3 text-xs font-medium transition-colors',
-          moreOpen || isExtraThemeActive ? activePillClass : pillClass,
+          moreOpen || isExtraThemeActive || hasCustomFontColor ? activePillClass : pillClass,
         )}
         onClick={onToggleMore}
       >
@@ -498,6 +503,8 @@ function ReaderSettingsPanel({
 }) {
   const [detail, setDetail] = useState<SettingsDetail>('none')
   const theme = resolveThemeName(settings.theme)
+  const themeDark = THEMES[theme].dark
+  const customFontColor = customFontColorForTheme(settings, themeDark)
   const fontSize = settings.fontSize ?? DEFAULT_FONT_SIZE
   const fontWeight = resolveFontWeight(settings.fontWeight)
   const lineHeight = settings.lineHeight ?? DEFAULT_LINE_HEIGHT
@@ -665,6 +672,7 @@ function ReaderSettingsPanel({
       <QuickThemeRow
         theme={theme}
         moreOpen={detail === 'themes'}
+        hasCustomFontColor={customFontColor !== null}
         pillClass={pillClass}
         activePillClass={activePillClass}
         onSelect={(name) => onPatch({ theme: name })}
@@ -750,9 +758,22 @@ function ReaderSettingsPanel({
       ) : null}
 
       {detail === 'themes' ? (
-        <div className="grid gap-2 pt-1">
+        <div className="grid gap-3 pt-1">
           <Separator className="bg-current/10" />
           <ThemeSwatches theme={theme} onSelect={(name) => onPatch({ theme: name })} />
+          <div className="grid gap-1.5">
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="font-medium opacity-60">{t('reader.footer.fontColor')}</span>
+              <span className="font-mono opacity-55">
+                {(customFontColor ?? THEMES[theme].fg).toUpperCase()}
+              </span>
+            </div>
+            <FontColorControl
+              theme={theme}
+              customColor={customFontColor}
+              onChange={(nextColor) => onPatch({ [fontColorSettingKey(themeDark)]: nextColor })}
+            />
+          </div>
         </div>
       ) : null}
 

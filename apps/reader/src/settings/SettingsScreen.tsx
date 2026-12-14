@@ -81,12 +81,16 @@ import {
   FONT_WEIGHT_OPTIONS,
   LIGHT_THEME_NAMES,
   THEMES,
+  customFontColorForTheme,
+  fontColorSettingKey,
+  normalizeCustomFontColor,
   resolveFontWeight,
   resolvePageMargin,
   resolveParagraphSpacing,
   resolveThemeName,
   type ThemeName,
 } from '../reader/bookStyles'
+import { FontColorControl } from '../reader/FontColorControl'
 import { mountReadingFont } from '../reader/fontLoader'
 import { READING_FONTS, resolveFont } from '../reader/fonts'
 import { listSystemTtsVoices } from '../reader/ttsEngine'
@@ -176,6 +180,8 @@ const SECTIONS: {
 
 const INSTANT_KEYS: readonly (keyof Settings)[] = [
   'theme',
+  'lightFontColor',
+  'darkFontColor',
   'fontFamily',
   'fontSize',
   'fontWeight',
@@ -436,8 +442,12 @@ export function SettingsScreen({
   }
 
   const currentReadingTheme = resolveThemeName(value.theme)
+  const currentThemeDark = THEMES[currentReadingTheme].dark
+  const currentCustomFontColor = customFontColorForTheme(value, currentThemeDark)
   const readingCustomized =
     currentReadingTheme !== 'paper' ||
+    Boolean(normalizeCustomFontColor(value.lightFontColor)) ||
+    Boolean(normalizeCustomFontColor(value.darkFontColor)) ||
     (value.fontFamily ?? DEFAULT_FONT_FAMILY) !== DEFAULT_FONT_FAMILY ||
     (value.fontSize ?? DEFAULT_FONT_SIZE) !== DEFAULT_FONT_SIZE ||
     resolvedWeight !== DEFAULT_FONT_WEIGHT ||
@@ -484,6 +494,8 @@ export function SettingsScreen({
                       setAppTheme('light')
                       patchInstant({
                         theme: 'paper',
+                        lightFontColor: '',
+                        darkFontColor: '',
                         fontFamily: DEFAULT_FONT_FAMILY,
                         fontSize: DEFAULT_FONT_SIZE,
                         fontWeight: DEFAULT_FONT_WEIGHT,
@@ -620,6 +632,23 @@ export function SettingsScreen({
                       </SelectGroup>
                     </SelectContent>
                   </Select>
+                </div>
+              </SettingRow>
+
+              <SettingRow
+                title={t('settings.reading.fontColor')}
+                description={t('settings.reading.fontColorHint')}
+                icon={<Type />}
+              >
+                <div className="w-full sm:w-auto">
+                  <FontColorControl
+                    theme={currentReadingTheme}
+                    customColor={currentCustomFontColor}
+                    surface="settings"
+                    onChange={(nextColor) =>
+                      patchInstant({ [fontColorSettingKey(currentThemeDark)]: nextColor })
+                    }
+                  />
                 </div>
               </SettingRow>
             </SettingGroup>

@@ -13,6 +13,8 @@ type PersistedReadingSettings = {
 
 const READING_SETTING_KEYS = [
   'theme',
+  'lightFontColor',
+  'darkFontColor',
   'fontSize',
   'fontWeight',
   'lineHeight',
