@@ -2,7 +2,7 @@
   <img src="assets/brand/leeef-reader-logo.png" alt="Leeef Reader logo" width="64" height="64" />
   <h1>Leeef Reader</h1>
   <p>
-    <b>Open-source, cross-platform ebook reader with private-cloud E2EE sync and native MCP—turning your library into an AI-accessible knowledge base.</b>
+    <b>Open-source, cross-platform ebook reader with encrypted private-cloud sync and native MCP—turning your library into an AI-accessible knowledge base.</b>
   </p>
   <p>
     <a href="https://github.com/tianma-if/leeef-reader/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/leeef-reader?color=eab308&amp;label=Stars" alt="GitHub Stars" /></a>
@@ -67,7 +67,7 @@ Leeef Reader is built for heavy, wide-ranging readers who own a **local ebook li
 <a id="sync"></a>
 ## 2. Private-Cloud Multi-Device Sync
 
-- **Zero-account, own-cloud E2EE sync**: Connect your own S3-compatible storage (Cloudflare R2, AWS S3, MinIO, other cloud providers, or your own NAS / VPS) or WebDAV server. Books, covers, progress, excerpts, notes, bookmarks, and shelves are end-to-end encrypted on-device before upload—zero subscription fees or vendor lock-in. At ~5 MB per book, Cloudflare R2's free tier alone holds ~2,000 books with zero egress fees, backed by local version history and encrypted offline recovery packages.
+- **Zero-account, encrypted own-cloud sync**: Connect your own S3-compatible storage (Cloudflare R2, AWS S3, MinIO, other cloud providers, or your own NAS / VPS) or WebDAV server. Books, covers, progress, excerpts, notes, bookmarks, and shelves are end-to-end encrypted on-device before upload—zero subscription fees or vendor lock-in. At ~5 MB per book, Cloudflare R2's free tier alone holds ~2,000 books with zero egress fees, backed by local version history and encrypted offline recovery packages.
 - **Configure once on desktop, sync directly via your cloud**: Same-Wi-Fi discovery or QR pairing is only needed once to transfer cloud, AI, and integration configs to your phone—no manual key entry on mobile. Once paired, desktop and mobile each sync directly with your private cloud (S3 / WebDAV), so your phone stays in sync even when your computer is off; any later model switches, key rotations, or sync updates on desktop are automatically synced encrypted through your cloud storage with no re-pairing ever needed ([design docs (zh-CN)](docs/trusted-device-sync.md)).
 - **EdgeEver excerpt & stats sync (optional, zero lock-in)**: Auto-sync excerpts and notes by book and chapter to [EdgeEver](https://github.com/tianma-if/edgeever) with generated outlines without overwriting your own handwritten prose, plus an optional (off by default) low-frequency daily reading statistics poster note ([sync docs (zh-CN)](docs/edgeever-excerpt-sync.md)).
 
@@ -172,7 +172,7 @@ Tests: `bun run test` (frontend) and `cargo test --lib` (in `apps/reader/src-tau
 apps/reader                 Tauri 2 + Vite + React client
 apps/reader/public/vendor/foliate-js
                             Vendored ebook paginator (EPUB / MOBI / AZW3 / FB2 / PDF)
-apps/reader/src-tauri       Rust host, SQLite, E2EE sync, EdgeEver sync & MCP
+apps/reader/src-tauri       Rust host, SQLite, encrypted sync, EdgeEver sync & MCP
 apps/reader/src-tauri/plugins/native-bridge
                             Native mobile page capture & file picker
 docs                        Architecture, page-turn benchmarks, pairing & release docs

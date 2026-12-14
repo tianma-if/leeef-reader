@@ -67,7 +67,7 @@ Leeef Reader est conçu pour les grands lecteurs aux goûts variés disposant d'
 <a id="sync"></a>
 ## 2. Synchronisation multi-appareils sur cloud privé
 
-- **Synchronisation E2EE sans compte sur votre propre cloud** : Connectez votre propre stockage compatible S3 (Cloudflare R2, AWS S3, MinIO, autres fournisseurs cloud ou votre propre NAS / VPS) ou serveur WebDAV. Livres, couvertures, progression, extraits, notes, marque-pages et étagères sont chiffrés de bout en bout sur l'appareil avant l'envoi — sans abonnement ni verrouillage fournisseur. À environ 5 Mo par livre, l'offre gratuite de Cloudflare R2 suffit à elle seule pour ~2 000 livres sans frais de trafic sortant, avec historique local des versions et packs de récupération hors ligne chiffrés.
+- **Synchronisation chiffrée sans compte sur votre propre cloud** : Connectez votre propre stockage compatible S3 (Cloudflare R2, AWS S3, MinIO, autres fournisseurs cloud ou votre propre NAS / VPS) ou serveur WebDAV. Livres, couvertures, progression, extraits, notes, marque-pages et étagères sont chiffrés de bout en bout sur l'appareil avant l'envoi — sans abonnement ni verrouillage fournisseur. À environ 5 Mo par livre, l'offre gratuite de Cloudflare R2 suffit à elle seule pour ~2 000 livres sans frais de trafic sortant, avec historique local des versions et packs de récupération hors ligne chiffrés.
 - **Configurez une fois sur ordinateur, synchronisez directement via votre cloud** : Le même réseau Wi-Fi ou le jumelage par QR code n'est requis qu'une seule fois pour transférer vers votre téléphone les configurations cloud, IA et intégrations — sans saisie manuelle de clés sur mobile. Une fois jumelés, ordinateur et mobile se synchronisent chacun directement avec votre cloud privé (S3 / WebDAV), permettant à votre téléphone de rester synchronisé même lorsque votre ordinateur est éteint ; tout changement ultérieur de modèle, de clé ou de synchronisation sur ordinateur est automatiquement propagé de manière chiffrée via votre cloud sans jamais rejumeler ([documentation de conception (zh-CN)](../trusted-device-sync.md)).
 - **Synchronisation des extraits et statistiques vers EdgeEver (optionnelle, sans verrouillage)** : Synchronise automatiquement extraits et notes par livre et par chapitre vers [EdgeEver](https://github.com/tianma-if/edgeever) avec plan généré, sans écraser vos propres notes manuscrites, plus une note poster quotidienne optionnelle (désactivée par défaut) de statistiques de lecture ([documentation de synchronisation (zh-CN)](../edgeever-excerpt-sync.md)).
 
@@ -172,7 +172,7 @@ Tests : `bun run test` (frontend) et `cargo test --lib` (dans `apps/reader/src-t
 apps/reader                 Client Tauri 2 + Vite + React
 apps/reader/public/vendor/foliate-js
                             Paginateur d'ebooks intégré (EPUB / MOBI / AZW3 / FB2 / PDF)
-apps/reader/src-tauri       Hôte Rust, SQLite, sync E2EE, sync EdgeEver & MCP
+apps/reader/src-tauri       Hôte Rust, SQLite, sync chiffrée, sync EdgeEver & MCP
 apps/reader/src-tauri/plugins/native-bridge
                             Capture de page mobile native & sélecteur de fichiers
 docs                        Architecture, benchmarks de pagination, jumelage & publication
