@@ -13,7 +13,7 @@
     <a href="#sponsor"><img src="https://img.shields.io/badge/Sponsor-%E6%94%AF%E6%8C%81%E9%A1%B9%E7%9B%AE-ea4aaa?logo=github-sponsors" alt="赞助与支持" /></a>
   </p>
   <p>
-    <b>简体中文</b> | <a href="README.md">English</a>
+    <a href="README.md">English</a> | <b>简体中文</b> | <a href="docs/i18n/README.zh-TW.md">繁體中文</a> | <a href="docs/i18n/README.ja.md">日本語</a> | <a href="docs/i18n/README.de.md">Deutsch</a> | <a href="docs/i18n/README.es.md">Español</a> | <a href="docs/i18n/README.fr.md">Français</a> | <a href="docs/i18n/README.pt-BR.md">Português (Brasil)</a>
   </p>
   <p>
     <a href="#downloads">📥 客户端下载</a> &nbsp;|&nbsp;

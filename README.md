@@ -13,7 +13,7 @@
     <a href="#sponsor"><img src="https://img.shields.io/badge/Sponsor-Leeef_Reader-ea4aaa?logo=github-sponsors" alt="Sponsor &amp; Support" /></a>
   </p>
   <p>
-    <a href="README.zh-CN.md">简体中文</a> | <b>English</b>
+    <b>English</b> | <a href="README.zh-CN.md">简体中文</a> | <a href="docs/i18n/README.zh-TW.md">繁體中文</a> | <a href="docs/i18n/README.ja.md">日本語</a> | <a href="docs/i18n/README.de.md">Deutsch</a> | <a href="docs/i18n/README.es.md">Español</a> | <a href="docs/i18n/README.fr.md">Français</a> | <a href="docs/i18n/README.pt-BR.md">Português (Brasil)</a>
   </p>
   <p>
     <a href="#downloads">📥 Downloads</a> &nbsp;|&nbsp;

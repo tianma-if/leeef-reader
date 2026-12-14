@@ -4,6 +4,7 @@
 
 - [English README](../../README.md)
 - [简体中文 README](../../README.zh-CN.md)
+- 其他语言：[繁體中文](../../docs/i18n/README.zh-TW.md) · [日本語](../../docs/i18n/README.ja.md) · [Deutsch](../../docs/i18n/README.de.md) · [Español](../../docs/i18n/README.es.md) · [Français](../../docs/i18n/README.fr.md) · [Português (Brasil)](../../docs/i18n/README.pt-BR.md)
 
 开发入口：
 
