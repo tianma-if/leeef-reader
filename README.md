@@ -5,10 +5,10 @@
     <b>Open-source, cross-platform ebook reader with private-cloud E2EE sync and native MCP—turning your library into an AI-accessible knowledge base.</b>
   </p>
   <p>
+    <a href="https://github.com/tianma-if/leeef-reader/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/leeef-reader?color=eab308&amp;label=Stars" alt="GitHub Stars" /></a>
     <a href="https://github.com/tianma-if/leeef-reader/releases/latest"><img src="https://img.shields.io/github/v/release/tianma-if/leeef-reader?color=16a34a&amp;label=Release" alt="Latest Release" /></a>
     <a href="https://github.com/tianma-if/leeef-reader/releases"><img src="https://img.shields.io/github/downloads/tianma-if/leeef-reader/total?color=0284c7&amp;label=Downloads" alt="GitHub Release Downloads" /></a>
     <a href="https://github.com/tianma-if/leeef-reader/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/tianma-if/leeef-reader/ci.yml?branch=main&amp;label=CI" alt="CI Status" /></a>
-    <a href="https://github.com/tianma-if/leeef-reader/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/leeef-reader?color=eab308&amp;label=Stars" alt="GitHub Stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL_v3-2563eb" alt="License: AGPL v3" /></a>
     <a href="#sponsor"><img src="https://img.shields.io/badge/Sponsor-Leeef_Reader-ea4aaa?logo=github-sponsors" alt="Sponsor &amp; Support" /></a>
   </p>
@@ -47,6 +47,17 @@
 
 ---
 
+<a id="why"></a>
+## Why Leeef Reader
+
+Leeef Reader is built for heavy, wide-ranging readers who own a **local ebook library**—not an online bookstore or web-scraper aggregator—focusing on three persistent pain points:
+
+- **No platform lock-in for your library**: Commercial subscriptions can sync books, but lock years of ebooks, reading history, and highlights inside a single closed ecosystem. Your library belongs in your own private cloud—zero subscription fees, zero vendor lock-in.
+- **A two-way AI knowledge loop**: Your books and highlights form a personal knowledge base. With native MCP, external AI agents can both organize and clean up a sprawling library and draw from your books and excerpts as **external knowledge** for writing and decision-making.
+- **Structured notes instead of static exports**: Highlights and annotations can automatically sync by book and chapter into browsable outlined notes (e.g., via EdgeEver—completely optional, zero lock-in) for effortless review and reuse.
+
+---
+
 <a id="reading"></a>
 ## 1. Reading Experience
 
@@ -57,9 +68,9 @@
 <a id="sync"></a>
 ## 2. Private-Cloud Multi-Device Sync
 
-- **Zero-account, own-cloud E2EE sync**: Connect your own S3-compatible bucket (Cloudflare R2, AWS S3, MinIO, etc.) or WebDAV server. Books, covers, progress, excerpts, notes, bookmarks, and shelves are end-to-end encrypted on-device before upload—zero subscription fees or vendor lock-in, backed by local version history and encrypted offline recovery packages.
+- **Zero-account, own-cloud E2EE sync**: Connect your own S3-compatible storage (Cloudflare R2, AWS S3, MinIO, other cloud providers, or your own NAS / VPS) or WebDAV server. Books, covers, progress, excerpts, notes, bookmarks, and shelves are end-to-end encrypted on-device before upload—zero subscription fees or vendor lock-in. At ~5 MB per book, Cloudflare R2's free tier alone holds ~2,000 books with zero egress fees, backed by local version history and encrypted offline recovery packages.
 - **Configure once on desktop, sync directly via your cloud**: Same-Wi-Fi discovery or QR pairing is only needed once to transfer cloud, AI, and integration configs to your phone—no manual key entry on mobile. Once paired, desktop and mobile each sync directly with your private cloud (S3 / WebDAV), so your phone stays in sync even when your computer is off; any later model switches, key rotations, or sync updates on desktop are automatically synced encrypted through your cloud storage with no re-pairing ever needed ([design docs (zh-CN)](docs/trusted-device-sync.md)).
-- **EdgeEver excerpt & stats sync**: Auto-sync excerpts and notes by book and chapter to [EdgeEver](https://github.com/tianma-if/edgeever) with generated outlines without overwriting your own handwritten prose, plus an optional (off by default) low-frequency daily reading statistics poster note ([sync docs (zh-CN)](docs/edgeever-excerpt-sync.md)).
+- **EdgeEver excerpt & stats sync (optional, zero lock-in)**: Auto-sync excerpts and notes by book and chapter to [EdgeEver](https://github.com/tianma-if/edgeever) with generated outlines without overwriting your own handwritten prose, plus an optional (off by default) low-frequency daily reading statistics poster note ([sync docs (zh-CN)](docs/edgeever-excerpt-sync.md)).
 
 <p align="center">
   <img src="assets/example/sync-edgeever-notes.png" alt="Example of Leeef Reader excerpts auto-synced to EdgeEver, organized by book and chapter with a document outline" width="820" />
@@ -70,11 +81,12 @@
 <a id="ai"></a>
 ## 3. Native MCP & AI
 
-- **Built-in local MCP server**: Enabled automatically on desktop (can be disabled anytime)—copy the connection config in one click to connect Claude Code, Codex, Antigravity, or any MCP-compatible AI agent to query book metadata, full text, excerpts, and reading stats on demand, configure and test multi-device S3/WebDAV sync, or delegate bulk imports, bookshelf organization, and metadata cleanup (mutations require confirmation).
+- **Built-in local MCP server**: Enabled automatically on desktop (can be disabled anytime)—copy the connection config in one click to connect Claude Code, Codex, Antigravity, or any MCP-compatible AI agent. Delegate bulk imports, library cleanup, incremental filing, and S3/WebDAV sync setup (mutations require confirmation), or let your agent query full text, excerpts, and reading stats on demand as **external knowledge for writing and decision-making**.
 - **Bring-your-own AI model**: Configure any OpenAI-compatible API (OpenAI, DeepSeek, OpenRouter, etc.) once on desktop—auto-synced to mobile—for cross-book Q&A and in-reader passage explanation, translation, and chapter summarization.
 - **Example MCP prompts**:
   - *"Configure multi-device sync using my Cloudflare R2 bucket, test read/write connectivity, and enable full library sync."*
   - *"Import the ebooks in `~/Downloads/ebooks`, organize them into bookshelves by topic, and fill in missing descriptions."*
+  - *"Pull supporting arguments and exact citations from my books and excerpts on long-term compounding decisions to outline an essay."*
   - *"Where did I leave off in Walden? Give me a spoiler-free recap up to my current reading position."*
   - *"Search all my excerpts for passages about 'living deliberately' and include deep links back to the original pages."*
   - *"Review my reading time, active streak, and saved excerpts across books for this month."*

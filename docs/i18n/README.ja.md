@@ -5,10 +5,10 @@
     <b>プライベートクラウドによるエンドツーエンド暗号化同期とネイティブ MCP を備えた、オープンソースのクロスプラットフォーム電子書籍リーダー。あなたの蔵書を AI から検索・管理できるナレッジベースに変えます。</b>
   </p>
   <p>
+    <a href="https://github.com/tianma-if/leeef-reader/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/leeef-reader?color=eab308&amp;label=Stars" alt="GitHub Stars" /></a>
     <a href="https://github.com/tianma-if/leeef-reader/releases/latest"><img src="https://img.shields.io/github/v/release/tianma-if/leeef-reader?color=16a34a&amp;label=Release" alt="最新リリース" /></a>
     <a href="https://github.com/tianma-if/leeef-reader/releases"><img src="https://img.shields.io/github/downloads/tianma-if/leeef-reader/total?color=0284c7&amp;label=Downloads" alt="GitHub Release ダウンロード数" /></a>
     <a href="https://github.com/tianma-if/leeef-reader/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/tianma-if/leeef-reader/ci.yml?branch=main&amp;label=CI" alt="CI ステータス" /></a>
-    <a href="https://github.com/tianma-if/leeef-reader/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/leeef-reader?color=eab308&amp;label=Stars" alt="GitHub Stars" /></a>
     <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-AGPL_v3-2563eb" alt="ライセンス: AGPL v3" /></a>
     <a href="#sponsor"><img src="https://img.shields.io/badge/Sponsor-Leeef_Reader-ea4aaa?logo=github-sponsors" alt="スポンサー・支援" /></a>
   </p>
@@ -47,6 +47,17 @@
 
 ---
 
+<a id="why"></a>
+## なぜ Leeef Reader を作ったのか
+
+Leeef Reader は、**ローカルに自分の電子書籍ライブラリを持つ**多読家のために設計されています。オンライン書店やスクレイパー型アグリゲーターではなく、長年の読書で蓄積される 3 つの課題を解決することに焦点を当てています。
+
+- **蔵書を特定プラットフォームに閉じ込めない**：商用サブスクリプションでも同期はできますが、長年集めた数百冊の書籍・読書履歴・ハイライトが閉じたエコシステムにロックされてしまいます。あなたの蔵書は自身のプライベートクラウドに置くべきです——月額課金もベンダーロックインもありません。
+- **AI 時代の双方向ナレッジループ**：読んだ本とハイライトは個人の知識体系そのものです。ネイティブ MCP により、外部 AI エージェントは散らかった蔵書の整理・クレンジングを行えるだけでなく、**執筆や意思決定のための外部知識**として書籍本文やハイライトを自在に参照できます。
+- **単なるエクスポートではなく構造化ノートへ**：ハイライトとメモを書籍・章ごとに目次アウトライン付きのノートへ自動集約（例：EdgeEver 連携。完全オプション・ロックインなし）し、あとから何度も振り返って活用できます。
+
+---
+
 <a id="reading"></a>
 ## 1. 読書体験
 
@@ -57,9 +68,9 @@
 <a id="sync"></a>
 ## 2. プライベートクラウドによるマルチデバイス同期
 
-- **アカウント不要・独自クラウドでの E2EE 同期**：ご自身の S3 互換ストレージ（Cloudflare R2、AWS S3、MinIO など）または WebDAV サーバーに接続。書籍、表紙、読書位置、ハイライト、メモ、ブックマーク、本棚はすべて端末上でエンドツーエンド暗号化してからアップロードされます。サブスクリプション料金やベンダーロックインはなく、ローカルのバージョン履歴や暗号化オフライン復旧パッケージも備えています。
+- **アカウント不要・独自クラウドでの E2EE 同期**：ご自身の S3 互換ストレージ（Cloudflare R2、AWS S3、MinIO、その他のクラウド、自宅 NAS / VPS など）または WebDAV サーバーに接続。書籍、表紙、読書位置、ハイライト、メモ、ブックマーク、本棚はすべて端末上でエンドツーエンド暗号化してからアップロードされます。サブスクリプション料金やベンダーロックインはなく、1 冊あたり約 5 MB とすると Cloudflare R2 の無料枠だけで約 2,000 冊を転送料無料で保存可能。ローカルのバージョン履歴や暗号化オフライン復旧パッケージも備えています。
 - **デスクトップで一度設定すれば、モバイルはクラウドへ直接同期**：同一 Wi-Fi での検出や QR ペアリングが必要なのは初回のみ。クラウド・AI・連携設定を暗号化してスマートフォンへ転送するため、モバイル側での手動キー入力は不要です。ペアリング後はデスクトップとモバイルがそれぞれ直接プライベートクラウド（S3 / WebDAV）と同期するため、PC の電源がオフでもいつでも同期可能。その後のモデル変更、キー更新、同期設定の変更もクラウド経由で自動同期され、再ペアリングは不要です（[設計ドキュメント（zh-CN）](../trusted-device-sync.md)）。
-- **EdgeEver ハイライト＆読書統計同期**：ハイライトとメモを書籍・章ごとに [EdgeEver](https://github.com/tianma-if/edgeever) へ自動同期し、目次アウトラインを生成。ご自身で書き加えた文章は上書きされません。さらに、任意で有効化できる（初期設定オフ）低頻度のデイリー読書統計ポスターノートも利用できます（[同期ドキュメント（zh-CN）](../edgeever-excerpt-sync.md)）。
+- **EdgeEver ハイライト＆読書統計同期（完全オプション・ロックインなし）**：ハイライトとメモを書籍・章ごとに [EdgeEver](https://github.com/tianma-if/edgeever) へ自動同期し、目次アウトラインを生成。ご自身で書き加えた文章は上書きされません。さらに、任意で有効化できる（初期設定オフ）低頻度のデイリー読書統計ポスターノートも利用できます（[同期ドキュメント（zh-CN）](../edgeever-excerpt-sync.md)）。
 
 <p align="center">
   <img src="../../assets/example/sync-edgeever-notes.png" alt="Leeef Reader のハイライトを EdgeEver へ自動同期し、書籍・章ごとに整理してアウトラインを生成した例" width="820" />
@@ -70,11 +81,12 @@
 <a id="ai"></a>
 ## 3. ネイティブ MCP と AI
 
-- **組み込みローカル MCP サービス**：デスクトップ版ではデフォルトで自動起動（いつでも無効化可能）。ワンクリックで接続設定をコピーするだけで Claude Code、Codex、Antigravity や任意の MCP 対応 AI エージェントと連携できます。書籍メタデータ、本文、ハイライト、読書統計の検索に加え、S3 / WebDAV 同期の設定・テスト、一括インポート、本棚整理、メタデータ整備まで委任できます（変更操作は事前確認が必要）。
+- **組み込みローカル MCP サービス**：デスクトップ版ではデフォルトで自動起動（いつでも無効化可能）。ワンクリックで接続設定をコピーするだけで Claude Code、Codex、Antigravity や任意の MCP 対応 AI エージェントと連携できます。一括インポート、蔵書クレンジング、継続的な自動仕分け、S3 / WebDAV 同期の設定・テストを委任できる（変更操作は事前確認が必要）だけでなく、**執筆や意思決定の外部知識**として本文・ハイライト・読書統計をオンデマンドで参照させることもできます。
 - **お好みの AI モデルをそのまま利用**：OpenAI 互換 API（OpenAI、DeepSeek、OpenRouter など）をデスクトップで一度設定するだけでモバイルへ自動同期。蔵書横断 Q&A や、読書中の箇所解説・翻訳・章の要約に活用できます。
 - **MCP プロンプト例**：
   - *「Cloudflare R2 バケットを使ってマルチデバイス同期を設定し、読み書きの疎通確認をして、ライブラリ全体の同期を有効にして。」*
   - *「`~/Downloads/ebooks` にある電子書籍を一括インポートして、テーマ別の本棚に分類し、欠けている紹介文を補完して。」*
+  - *「蔵書とハイライトから『長期的・複利的な意思決定』に関する根拠と出典箇所を抜き出して、記事の構成案を作って。」*
   - *「『ウォールデン』を前回どこまで読んだ？現在の読書位置までのネタバレなしあらすじをまとめて。」*
   - *「すべてのハイライトから『意識的に生きる』に関する箇所を検索し、元のページへ戻れるリンクを付けて。」*
   - *「今月の読書時間、連続読書日数、各書籍で保存したハイライトを振り返って。」*

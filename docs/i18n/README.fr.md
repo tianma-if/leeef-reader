@@ -5,10 +5,10 @@
     <b>Liseuse open source multiplateforme avec synchronisation chiffrée de bout en bout sur cloud privé et MCP natif — transformez votre bibliothèque en base de connaissances accessible par l'IA.</b>
   </p>
   <p>
+    <a href="https://github.com/tianma-if/leeef-reader/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/leeef-reader?color=eab308&amp;label=Stars" alt="Étoiles GitHub" /></a>
     <a href="https://github.com/tianma-if/leeef-reader/releases/latest"><img src="https://img.shields.io/github/v/release/tianma-if/leeef-reader?color=16a34a&amp;label=Release" alt="Dernière version" /></a>
     <a href="https://github.com/tianma-if/leeef-reader/releases"><img src="https://img.shields.io/github/downloads/tianma-if/leeef-reader/total?color=0284c7&amp;label=Downloads" alt="Téléchargements GitHub Releases" /></a>
     <a href="https://github.com/tianma-if/leeef-reader/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/tianma-if/leeef-reader/ci.yml?branch=main&amp;label=CI" alt="Statut CI" /></a>
-    <a href="https://github.com/tianma-if/leeef-reader/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/leeef-reader?color=eab308&amp;label=Stars" alt="Étoiles GitHub" /></a>
     <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-AGPL_v3-2563eb" alt="Licence : AGPL v3" /></a>
     <a href="#sponsor"><img src="https://img.shields.io/badge/Sponsor-Leeef_Reader-ea4aaa?logo=github-sponsors" alt="Soutenir le projet" /></a>
   </p>
@@ -47,6 +47,17 @@
 
 ---
 
+<a id="why"></a>
+## Pourquoi Leeef Reader
+
+Leeef Reader est conçu pour les grands lecteurs aux goûts variés disposant d'une **bibliothèque numérique locale** — ce n'est ni une librairie en ligne ni un agrégateur de sources web — et répond à trois problèmes récurrents :
+
+- **Aucun enfermement propriétaire pour votre bibliothèque** : Les abonnements commerciaux synchronisent vos livres, mais verrouillent des années d'e-books, d'historique de lecture et d'extraits dans un écosystème fermé. Votre bibliothèque appartient à votre propre cloud privé — sans abonnement ni verrouillage.
+- **Une boucle de connaissances IA bidirectionnelle** : Vos livres et extraits forment votre base de connaissances personnelle. Grâce au MCP natif, vos agents IA externes peuvent à la fois organiser et nettoyer une bibliothèque foisonnante et puiser dans vos livres et extraits comme **source de connaissances externe** pour écrire et décider.
+- **Des notes structurées plutôt que des exports statiques** : Extraits et annotations peuvent se synchroniser automatiquement par livre et par chapitre sous forme de notes avec plan (ex. via EdgeEver — entièrement optionnel, sans verrouillage) pour être relus et réutilisés facilement.
+
+---
+
 <a id="reading"></a>
 ## 1. Expérience de lecture
 
@@ -57,9 +68,9 @@
 <a id="sync"></a>
 ## 2. Synchronisation multi-appareils sur cloud privé
 
-- **Synchronisation E2EE sans compte sur votre propre cloud** : Connectez votre propre bucket compatible S3 (Cloudflare R2, AWS S3, MinIO, etc.) ou serveur WebDAV. Livres, couvertures, progression, extraits, notes, marque-pages et étagères sont chiffrés de bout en bout sur l'appareil avant l'envoi — sans abonnement ni verrouillage fournisseur, avec historique local des versions et packs de récupération hors ligne chiffrés.
+- **Synchronisation E2EE sans compte sur votre propre cloud** : Connectez votre propre stockage compatible S3 (Cloudflare R2, AWS S3, MinIO, autres fournisseurs cloud ou votre propre NAS / VPS) ou serveur WebDAV. Livres, couvertures, progression, extraits, notes, marque-pages et étagères sont chiffrés de bout en bout sur l'appareil avant l'envoi — sans abonnement ni verrouillage fournisseur. À environ 5 Mo par livre, l'offre gratuite de Cloudflare R2 suffit à elle seule pour ~2 000 livres sans frais de trafic sortant, avec historique local des versions et packs de récupération hors ligne chiffrés.
 - **Configurez une fois sur ordinateur, synchronisez directement via votre cloud** : Le même réseau Wi-Fi ou le jumelage par QR code n'est requis qu'une seule fois pour transférer vers votre téléphone les configurations cloud, IA et intégrations — sans saisie manuelle de clés sur mobile. Une fois jumelés, ordinateur et mobile se synchronisent chacun directement avec votre cloud privé (S3 / WebDAV), permettant à votre téléphone de rester synchronisé même lorsque votre ordinateur est éteint ; tout changement ultérieur de modèle, de clé ou de synchronisation sur ordinateur est automatiquement propagé de manière chiffrée via votre cloud sans jamais rejumeler ([documentation de conception (zh-CN)](../trusted-device-sync.md)).
-- **Synchronisation des extraits et statistiques vers EdgeEver** : Synchronise automatiquement extraits et notes par livre et par chapitre vers [EdgeEver](https://github.com/tianma-if/edgeever) avec plan généré, sans écraser vos propres notes manuscrites, plus une note poster quotidienne optionnelle (désactivée par défaut) de statistiques de lecture ([documentation de synchronisation (zh-CN)](../edgeever-excerpt-sync.md)).
+- **Synchronisation des extraits et statistiques vers EdgeEver (optionnelle, sans verrouillage)** : Synchronise automatiquement extraits et notes par livre et par chapitre vers [EdgeEver](https://github.com/tianma-if/edgeever) avec plan généré, sans écraser vos propres notes manuscrites, plus une note poster quotidienne optionnelle (désactivée par défaut) de statistiques de lecture ([documentation de synchronisation (zh-CN)](../edgeever-excerpt-sync.md)).
 
 <p align="center">
   <img src="../../assets/example/sync-edgeever-notes.png" alt="Exemple d'extraits Leeef Reader synchronisés automatiquement vers EdgeEver, organisés par livre et chapitre avec table des matières" width="820" />
@@ -70,11 +81,12 @@
 <a id="ai"></a>
 ## 3. MCP natif & IA
 
-- **Service MCP local intégré** : Activé automatiquement sur ordinateur (désactivable à tout moment) — copiez la configuration de connexion en un clic pour connecter Claude Code, Codex, Antigravity ou tout agent IA compatible MCP afin d'interroger métadonnées, texte intégral, extraits et statistiques à la demande, configurer et tester la synchronisation S3/WebDAV, ou déléguer imports en masse, organisation d'étagères et nettoyage des métadonnées (les modifications exigent une confirmation).
+- **Service MCP local intégré** : Activé automatiquement sur ordinateur (désactivable à tout moment) — copiez la configuration de connexion en un clic pour connecter Claude Code, Codex, Antigravity ou tout agent IA compatible MCP : déléguez imports en masse, nettoyage de bibliothèque, classement incrémental et configuration de la synchronisation S3/WebDAV (les modifications exigent une confirmation), ou laissez votre agent consulter texte intégral, extraits et statistiques à la demande comme **source de connaissances externe pour l'écriture et la prise de décision**.
 - **Apportez votre propre modèle d'IA** : Configurez n'importe quelle API compatible OpenAI (OpenAI, DeepSeek, OpenRouter, etc.) une fois sur ordinateur — automatiquement synchronisée sur mobile — pour des questions-réponses inter-livres ainsi que l'explication de passages, la traduction et le résumé de chapitres en cours de lecture.
 - **Exemples de prompts MCP** :
   - *« Configure la synchronisation multi-appareils avec mon bucket Cloudflare R2, teste la lecture/écriture et active la synchronisation complète de la bibliothèque. »*
   - *« Importe les livres numériques dans `~/Downloads/ebooks`, classe-les par thème dans des étagères et complète les descriptions manquantes. »*
+  - *« Extrais de mes livres et extraits des arguments et citations exactes sur les décisions à long terme afin de structurer un essai. »*
   - *« Où m'étais-je arrêté dans Walden ? Fais-moi un récapitulatif sans spoiler jusqu'à ma position actuelle. »*
   - *« Recherche dans tous mes extraits les passages sur « vivre délibérément » avec des liens directs vers les pages d'origine. »*
   - *« Fais le bilan de mon temps de lecture, de ma série active et des extraits enregistrés ce mois-ci. »*

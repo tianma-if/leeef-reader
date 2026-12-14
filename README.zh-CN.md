@@ -5,10 +5,10 @@
     <b>开源跨平台电子书阅读器：私有云端到端多端同步，原生 MCP 让你的书库成为外部 AI 可管理、可检索的知识库。</b>
   </p>
   <p>
+    <a href="https://github.com/tianma-if/leeef-reader/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/leeef-reader?color=eab308&amp;label=Stars" alt="GitHub Stars" /></a>
     <a href="https://github.com/tianma-if/leeef-reader/releases/latest"><img src="https://img.shields.io/github/v/release/tianma-if/leeef-reader?color=16a34a&amp;label=Release" alt="最新版本" /></a>
     <a href="https://github.com/tianma-if/leeef-reader/releases"><img src="https://img.shields.io/github/downloads/tianma-if/leeef-reader/total?color=0284c7&amp;label=Downloads" alt="GitHub Release 下载量" /></a>
     <a href="https://github.com/tianma-if/leeef-reader/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/tianma-if/leeef-reader/ci.yml?branch=main&amp;label=CI" alt="CI 状态" /></a>
-    <a href="https://github.com/tianma-if/leeef-reader/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/leeef-reader?color=eab308&amp;label=Stars" alt="GitHub Stars" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL_v3-2563eb" alt="License: AGPL v3" /></a>
     <a href="#sponsor"><img src="https://img.shields.io/badge/Sponsor-%E6%94%AF%E6%8C%81%E9%A1%B9%E7%9B%AE-ea4aaa?logo=github-sponsors" alt="赞助与支持" /></a>
   </p>
@@ -47,6 +47,17 @@
 
 ---
 
+<a id="why"></a>
+## 为什么做 Leeef Reader
+
+Leeef Reader 面向拥有**本地自有书库**的跨领域重度读者——它不是在线书城或书源聚合器，而是致力于解决电子书长期积累中的三个核心痛点：
+
+- **个人书库不被平台锁死**：商业阅读会员虽能同步，却把多年积累的几百本书、阅读进度与书摘锁在单一封闭生态里。你的书库、进度与笔记应该掌握在自己的私有云里，零订阅、无绑定。
+- **AI 时代的双向知识闭环**：读过的书与书摘本质上是个人知识体系。通过原生 MCP，外部 AI 既能帮你清洗和整理庞杂书库，又能反向读取这些书籍与书摘作为**长期知识供给**，辅助内容创作与决策参考。
+- **书摘自动沉淀为结构化笔记**：不止于零散划线或手动导出，而是按书、按章节实时汇总并生成目录大纲（如对接 EdgeEver，完全可选、零捆绑），方便长期回看与复用。
+
+---
+
 <a id="reading"></a>
 ## 1. 阅读体验
 
@@ -57,9 +68,9 @@
 <a id="sync"></a>
 ## 2. 私有云多端同步
 
-- **无账号自有云端到端同步**：接入你自己的 S3 兼容存储（Cloudflare R2、AWS S3、MinIO 等）或 WebDAV，书籍、封面、进度、书摘、批注、书签与书架均在本机端到端加密后同步——零订阅费、无平台锁定，配合本机历史版本回滚与离线加密恢复包，换机或误删都能安心找回。
+- **无账号自有云端到端同步**：接入你自己的 S3 兼容存储（Cloudflare R2、AWS S3、MinIO、其他云厂商或自有 NAS / VPS）或 WebDAV，书籍、封面、进度、书摘、批注、书签与书架均在本机端到端加密后同步——零订阅费、无平台锁定；以每本书约 5 MB 估算，仅 Cloudflare R2 的免费额度即可存放约 2,000 本书且免出口流量费，并配合本机历史版本回滚与离线加密恢复包，换机或误删都能安心找回。
 - **电脑一次配置，手机免密直连云端同步**：同一 Wi-Fi 仅用于首次扫码或局域网发现，将云存储、AI 模型与集成配置加密同步至手机，无需在手机端重复填写；配对完成后，手机与电脑各自直接连接你的私有云（S3 / WebDAV）同步，电脑关机也能随时同步，后续电脑端更换模型或密钥均通过私有云加密自动下发，无需二次配对（[设计说明](docs/trusted-device-sync.md)）。
-- **EdgeEver 书摘与统计同步**：将书摘与批注按书建档、按章节自动汇总至 [EdgeEver](https://github.com/tianma-if/edgeever) 并自动生成目录大纲，同时保护书摘笔记中你的手写正文不被覆盖；另可选开启（默认关闭）按天低频更新的「阅读统计」海报笔记（[同步说明](docs/edgeever-excerpt-sync.md)）。
+- **EdgeEver 书摘与统计同步（完全可选、零捆绑）**：将书摘与批注按书建档、按章节自动汇总至 [EdgeEver](https://github.com/tianma-if/edgeever) 并自动生成目录大纲，同时保护书摘笔记中你的手写正文不被覆盖；另可选开启（默认关闭）按天低频更新的「阅读统计」海报笔记（[同步说明](docs/edgeever-excerpt-sync.md)）。
 
 <p align="center">
   <img src="assets/example/sync-edgeever-notes.png" alt="Leeef Reader 同步至 EdgeEver 的书摘示例：按书建档、按章节自动分组并生成目录大纲" width="820" />
@@ -70,11 +81,12 @@
 <a id="ai"></a>
 ## 3. 原生 MCP 与 AI
 
-- **开箱即用的本机 MCP**：桌面端默认自动开启（可随时停用），一键复制连接配置即可接入 Claude Code、Codex、Antigravity 等 AI Agent——既可按需检索书架信息、正文、书摘与阅读统计，也可交由 Agent 配置并测试 S3 / WebDAV 多端同步、批量导书、整理书架和补全元数据（变更前需确认）。
+- **开箱即用的本机 MCP**：桌面端默认自动开启（可随时停用），一键复制连接配置即可接入 Claude Code、Codex、Antigravity 等 AI Agent——一方面可交由 Agent 批量导书、清洗整理几百本散乱书库、增量归架并配置测试 S3 / WebDAV 同步（变更前需确认）；另一方面可在**内容创作与决策参考**时按需检索引用书库全文、书摘与阅读统计，让整个书库成为外部 AI 的个人知识供给。
 - **自带模型全端问答**：在桌面端接入任意 OpenAI 兼容模型（OpenAI、DeepSeek、OpenRouter 等，配对后自动同步至手机），全端支持跨书问答，以及阅读中划词解释、翻译与章节总结。
 - **MCP 典型指令示例**：
   - *「帮我把 Cloudflare R2 写入 Leeef Reader 多端同步配置，测试读写连通性，并开启全书库同步。」*
   - *「把 `~/Downloads/ebooks` 里的电子书批量导入，按主题归类进不同书架，并补全缺失简介。」*
+  - *「结合我书库里相关书籍的正文和书摘，整理关于『长期主义与复利决策』的论据与原文出处，作为这篇文章的写作素材。」*
   - *「我上次读《春秋》停在哪了？结合我的当前进度和附近书摘，做个防剧透前情回顾。」*
   - *「检索我所有书摘里关于『清醒地生活』的段落，并附上跳回桌面端原文位置的链接。」*
   - *「复盘我本月的阅读时长、连续阅读天数，以及各本书沉淀的书摘与批注。」*
