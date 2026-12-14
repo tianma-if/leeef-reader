@@ -7,7 +7,7 @@ const site = process.env.SITE_URL || 'https://leeefreader.org'
 export default defineConfig({
   site,
   output: 'static',
-  trailingSlash: 'ignore',
+  trailingSlash: 'always',
   i18n: {
     defaultLocale: 'en',
     locales: ['en', 'zh'],
@@ -17,10 +17,12 @@ export default defineConfig({
   },
   integrations: [
     sitemap({
+      filter: (page) => !page.endsWith('/404/') && !page.endsWith('/404'),
+      lastmod: new Date(),
       i18n: {
         defaultLocale: 'en',
         locales: {
-          en: 'en-US',
+          en: 'en',
           zh: 'zh-CN',
         },
       },

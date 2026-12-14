@@ -2,22 +2,35 @@
 import '@/styles/global.css'
 import Header from '@/components/Header.astro'
 import Footer from '@/components/Footer.astro'
-import { switchLocalePath, type Locale } from '@/i18n/utils'
+import { switchLocalePath, withTrailingSlash, type Locale } from '@/i18n/utils'
 
 interface Props {
   locale: Locale
   title: string
   description: string
   noIndex?: boolean
+  ogImageAlt?: string
+  jsonLd?: Record<string, unknown> | Array<Record<string, unknown>>
 }
 
-const { locale, title, description, noIndex = false } = Astro.props
+const { locale, title, description, noIndex = false, ogImageAlt, jsonLd } = Astro.props
 const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://leeefreader.org'
-const canonicalUrl = new URL(Astro.url.pathname, siteOrigin).toString()
+const canonicalUrl = new URL(withTrailingSlash(Astro.url.pathname), siteOrigin).toString()
 const enUrl = new URL(switchLocalePath('en', Astro.url.pathname), siteOrigin).toString()
 const zhUrl = new URL(switchLocalePath('zh', Astro.url.pathname), siteOrigin).toString()
 const ogImage = new URL('/og-image.jpg', siteOrigin).toString()
+const resolvedOgImageAlt =
+  ogImageAlt ||
+  (locale === 'zh'
+    ? 'Leeef Reader 跨平台本地电子书阅读器桌面端与移动端预览'
+    : 'Leeef Reader cross-platform local ebook reader on desktop and mobile')
 const htmlLang = locale === 'zh' ? 'zh-CN' : 'en'
+const structuredData =
+  !noIndex && jsonLd
+    ? Array.isArray(jsonLd)
+      ? { '@context': 'https://schema.org', '@graph': jsonLd }
+      : { '@context': 'https://schema.org', ...jsonLd }
+    : null
 ---
 
 <!doctype html>
@@ -28,27 +41,50 @@ const htmlLang = locale === 'zh' ? 'zh-CN' : 'en'
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
     <meta name="description" content={description} />
-    {noIndex && <meta name="robots" content="noindex, nofollow" />}
+    <meta
+      name="robots"
+      content={noIndex
+        ? 'noindex, nofollow'
+        : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'}
+    />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141618" media="(prefers-color-scheme: dark)" />
 
+    <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
     <link rel="apple-touch-icon" href="/brand/leeef-reader-logo.png" />
-    <link rel="canonical" href={canonicalUrl} />
-    <link rel="alternate" hreflang="en" href={enUrl} />
-    <link rel="alternate" hreflang="zh-CN" href={zhUrl} />
-    <link rel="alternate" hreflang="x-default" href={enUrl} />
+    {
+      !noIndex && (
+        <>
+          <link rel="canonical" href={canonicalUrl} />
+          <link rel="alternate" hreflang="en" href={enUrl} />
+          <link rel="alternate" hreflang="zh-CN" href={zhUrl} />
+          <link rel="alternate" hreflang="x-default" href={enUrl} />
+        </>
+      )
+    }
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Leeef Reader" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonicalUrl} />
+    {!noIndex && <meta property="og:url" content={canonicalUrl} />}
     <meta property="og:image" content={ogImage} />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="2400" />
+    <meta property="og:image:height" content="1200" />
+    <meta property="og:image:alt" content={resolvedOgImageAlt} />
     <meta property="og:locale" content={locale === 'zh' ? 'zh_CN' : 'en_US'} />
+    <meta property="og:locale:alternate" content={locale === 'zh' ? 'en_US' : 'zh_CN'} />
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={resolvedOgImageAlt} />
+
+    {structuredData && <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />}
 
     <script is:inline>
       (() => {

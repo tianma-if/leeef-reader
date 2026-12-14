@@ -15,6 +15,12 @@ import FloatingThemeCluster from '@/components/FloatingThemeCluster.astro'
 import InteractiveMcpStage from '@/components/InteractiveMcpStage.astro'
 import ScreenshotFrame from '@/components/ScreenshotFrame.astro'
 import { APP_VERSION, LINKS } from '@/data/site'
+import {
+  buildFaqPage,
+  buildOrganizationAndWebsite,
+  buildSoftwareApplication,
+  type FaqItem,
+} from '@/data/seo'
 import { localePath, type Locale } from '@/i18n/utils'
 
 import heroEn from '@/assets/images/hero-en.webp'
@@ -32,15 +38,67 @@ const heroImg = isZh ? heroZh : heroEn
 
 const meta = isZh
   ? {
-      title: 'Leeef Reader — 真正属于你的本地电子书阅读器 · 私有云同步与原生 MCP',
+      title: 'Leeef Reader — 开源跨平台本地电子书阅读器 · S3/WebDAV 同步与 MCP',
       description:
-        '开源跨平台本地电子书阅读器：零账号私有云端到端多端同步（S3 / WebDAV），原生本机 MCP 让你的书库成为外部 AI 可管理、可检索的个人知识库。',
+        '免费开源跨平台本地电子书阅读器，支持 EPUB、PDF、TXT、MOBI、AZW3、FB2；零账号私有云端到端加密同步（Cloudflare R2 / S3 / WebDAV），内置本机 MCP 连接 Claude Code 等 AI 工具。',
     }
   : {
-      title: 'Leeef Reader — The Ebook Reader You Actually Own',
+      title: 'Leeef Reader — Open-Source EPUB & PDF Reader with Sync & MCP',
       description:
-        'Open-source, cross-platform local ebook reader with encrypted S3/WebDAV sync and native local MCP on Mac, Windows, Android, and iOS.',
+        'Free, open-source cross-platform local ebook reader for EPUB, PDF, TXT, MOBI, AZW3, and FB2. End-to-end encrypted S3/WebDAV sync and native local MCP on Mac, Windows, Android, and iOS.',
     }
+
+const faqs: FaqItem[] = isZh
+  ? [
+      {
+        question: 'Leeef Reader 是免费的吗？需要注册账号吗？',
+        answer:
+          'Leeef Reader 基于 AGPL-3.0 完全免费开源，没有任何订阅费、广告或遥测 SDK。软件无需注册或登录账号，书籍、进度与书摘默认全部保存在你的设备本地。',
+      },
+      {
+        question: '不依赖官方服务器，多端同步是如何工作的？',
+        answer:
+          '你可以接入自己的 Cloudflare R2（免费额度即可存放约 2,000 本书且免出口流量费）、AWS S3、MinIO、NAS 或 WebDAV。数据在离开设备前通过 AES-256-GCM 端到端加密；在电脑端配置一次后，手机扫码配对即可独立直连云端同步。',
+      },
+      {
+        question: '支持哪些电子书格式和操作系统？',
+        answer:
+          '支持 macOS（Apple Silicon & Intel 通用版）、Windows x64、Android（Google Play）以及 iOS / iPadOS（App Store）。原生离线支持 EPUB、PDF（含移动端重排与自动裁边）、TXT 智能分章、MOBI、AZW3 与 FB2。',
+      },
+      {
+        question: '桌面端内置的本机 MCP 服务可以用来做什么？',
+        answer:
+          '桌面端内置仅本机监听的 MCP Server，一键复制配置即可接入 Claude Code、Codex、Antigravity 或 Cursor。你可以让 AI 批量导入书籍、规划多级书架、清洗书名与去重（写入前需两阶段确认），或在写作研究时检索全库正文与书摘并附带直达原文页的深链接。',
+      },
+    ]
+  : [
+      {
+        question: 'Is Leeef Reader free and does it require an account?',
+        answer:
+          'Yes. Leeef Reader is completely free and open source under AGPL-3.0 with no subscriptions, ads, or telemetry. No account is required—your books, reading progress, and highlights stay local on your device by default.',
+      },
+      {
+        question: 'How does multi-device sync work without a central Leeef cloud?',
+        answer:
+          'Connect your own Cloudflare R2 (whose free tier stores roughly 2,000 ebooks with zero egress fees), AWS S3, MinIO, NAS, or WebDAV. Everything is encrypted on-device with AES-256-GCM before upload; configure once on desktop, pair your phone via QR code, and each device syncs directly to your cloud.',
+      },
+      {
+        question: 'Which ebook formats and platforms are supported?',
+        answer:
+          'Leeef Reader runs on macOS (Universal), Windows (x64), Android (Google Play), and iOS / iPadOS (App Store). It parses EPUB, PDF (with mobile reflow and auto margin cropping), TXT with smart chapter detection, MOBI, AZW3, and FB2 completely offline.',
+      },
+      {
+        question: 'What can I do with the built-in local MCP server?',
+        answer:
+          'The desktop app includes a local-only, token-authenticated MCP server for Claude Code, Codex, Antigravity, and Cursor. Your AI agent can bulk-import books, organize multi-level shelves, clean metadata and deduplicate copies with two-phase confirmation, or search your full library and highlights with deep links back to the exact page.',
+      },
+    ]
+
+const homeJsonLd = [
+  ...buildOrganizationAndWebsite(),
+  buildSoftwareApplication(locale),
+  buildFaqPage(faqs),
+]
 
 const laurels = isZh
   ? [
@@ -133,7 +191,7 @@ const moreFeatures = isZh
     ]
 ---
 
-<BaseLayout locale={locale} title={meta.title} description={meta.description}>
+<BaseLayout locale={locale} title={meta.title} description={meta.description} jsonLd={homeJsonLd}>
   <!-- HERO: Bear-style airy pure white canvas + brush underline + platform switcher + floating window -->
   <section class="relative pt-14 pb-12 sm:pt-20 sm:pb-16">
     <div class="mx-auto max-w-5xl px-5 text-center sm:px-8">
@@ -490,6 +548,33 @@ const moreFeatures = isZh
           ))
         }
       </div>
+    </div>
+  </section>
+
+  <!-- FAQ: Calm editorial Q&A for visitors & search engines -->
+  <section class="mx-auto max-w-3xl px-5 py-16 sm:px-8 sm:py-24">
+    <div class="text-center">
+      <h2 class="text-3xl font-semibold tracking-[-0.02em] text-foreground sm:text-[2.35rem]">
+        {isZh ? '常见问题' : 'Frequently asked questions'}
+      </h2>
+    </div>
+    <div class="mt-10 divide-y divide-border border-y border-border">
+      {
+        faqs.map((item) => (
+          <details class="group py-5">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-left text-[16px] font-semibold text-foreground marker:content-none">
+              <span>{item.question}</span>
+              <span
+                aria-hidden="true"
+                class="shrink-0 font-mono text-lg leading-none text-muted-foreground transition-transform duration-200 group-open:rotate-45"
+              >
+                +
+              </span>
+            </summary>
+            <p class="mt-3 pr-6 text-[14.5px] leading-7 text-muted-foreground">{item.answer}</p>
+          </details>
+        ))
+      }
     </div>
   </section>
 

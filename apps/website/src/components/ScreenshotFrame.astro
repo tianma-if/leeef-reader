@@ -37,6 +37,7 @@ const {
       quality={90}
       loading={priority ? 'eager' : 'lazy'}
       decoding={priority ? 'sync' : 'async'}
+      fetchpriority={priority ? 'high' : undefined}
       class="block h-auto w-full object-cover"
     />
   </button>

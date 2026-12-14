@@ -3,6 +3,7 @@ import { ArrowUpRight, HardDrive, History, KeyRound, Lock, QrCode, RefreshCw, Sh
 import BaseLayout from '@/layouts/BaseLayout.astro'
 import ScreenshotFrame from '@/components/ScreenshotFrame.astro'
 import { LINKS } from '@/data/site'
+import { buildBreadcrumbList, buildOrganizationAndWebsite } from '@/data/seo'
 import { localePath, type Locale } from '@/i18n/utils'
 
 import settingSyncShot from '@/assets/images/setting/sync-multi-device.png'
@@ -17,15 +18,20 @@ const isZh = locale === 'zh'
 
 const meta = isZh
   ? {
-      title: '私有云端到端加密同步 — Leeef Reader',
+      title: '私有云端到端加密同步（S3 / R2 / WebDAV）— Leeef Reader',
       description:
-        '零账号自有云多端同步：支持 Cloudflare R2、AWS S3、MinIO、NAS 与 WebDAV。电脑一次配置、手机扫码配对直连云端，外加可选 EdgeEver 按书按章书摘同步。',
+        '零账号自有云电子书多端同步：支持 Cloudflare R2、AWS S3、MinIO、NAS 与 WebDAV。离开设备前 AES-256-GCM 加密，手机扫码配对直连云端，可选 EdgeEver 按书按章书摘同步。',
     }
   : {
-      title: 'Private-Cloud End-to-End Encrypted Sync — Leeef Reader',
+      title: 'Private-Cloud E2EE Ebook Sync (S3, R2 & WebDAV) — Leeef Reader',
       description:
-        'Zero-account multi-device sync using your own S3-compatible storage (Cloudflare R2, AWS S3, MinIO, NAS) or WebDAV, encrypted on-device before upload.',
+        'Zero-account multi-device ebook sync using Cloudflare R2, AWS S3, MinIO, NAS, or WebDAV—encrypted on-device with AES-256-GCM before upload.',
     }
+
+const syncJsonLd = [
+  ...buildOrganizationAndWebsite(),
+  buildBreadcrumbList(locale, isZh ? '私有云同步' : 'Cloud Sync', '/sync'),
+]
 
 const backends = isZh
   ? [
@@ -130,7 +136,7 @@ const securitySpecs = isZh
     ]
 ---
 
-<BaseLayout locale={locale} title={meta.title} description={meta.description}>
+<BaseLayout locale={locale} title={meta.title} description={meta.description} jsonLd={syncJsonLd}>
   <section class="relative overflow-hidden pb-16 pt-14 sm:pt-20">
     <!-- Plum organic blob -->
     <svg

@@ -6,12 +6,17 @@ export function normalizeRoute(path: string): string {
   return cleaned.startsWith('/') ? cleaned : `/${cleaned}`
 }
 
+export function withTrailingSlash(path: string): string {
+  const normalized = normalizeRoute(path)
+  return normalized === '/' ? '/' : `${normalized}/`
+}
+
 export function localePath(locale: Locale, route: string): string {
   const normalized = normalizeRoute(route)
   if (locale === 'en') {
-    return normalized
+    return normalized === '/' ? '/' : `${normalized}/`
   }
-  return normalized === '/' ? '/zh/' : `/zh${normalized}`
+  return normalized === '/' ? '/zh/' : `/zh${normalized}/`
 }
 
 export function stripLocale(pathname: string): string {

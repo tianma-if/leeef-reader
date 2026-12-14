@@ -3,6 +3,11 @@ import { ArrowUpRight, Check, Info } from 'lucide-astro'
 import BaseLayout from '@/layouts/BaseLayout.astro'
 import CopyBlock from '@/components/CopyBlock.astro'
 import { APP_VERSION, LINKS, SUPPORTED_FORMATS, UI_LANGUAGES } from '@/data/site'
+import {
+  buildBreadcrumbList,
+  buildOrganizationAndWebsite,
+  buildSoftwareApplication,
+} from '@/data/seo'
 import { localePath, type Locale } from '@/i18n/utils'
 
 interface Props {
@@ -84,9 +89,14 @@ cd leeef-reader/apps/reader
 bun install
 bun run fonts:fetch   # Fetch bundled reading fonts on first run
 bun run tauri dev`
+const downloadJsonLd = [
+  ...buildOrganizationAndWebsite(),
+  buildSoftwareApplication(locale),
+  buildBreadcrumbList(locale, isZh ? '下载' : 'Download', '/download'),
+]
 ---
 
-<BaseLayout locale={locale} title={meta.title} description={meta.description}>
+<BaseLayout locale={locale} title={meta.title} description={meta.description} jsonLd={downloadJsonLd}>
   <section class="relative overflow-hidden pb-16 pt-14 sm:pt-20">
     <!-- Subtle warm sky blob top-right -->
     <svg

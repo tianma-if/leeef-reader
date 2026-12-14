@@ -4,6 +4,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro'
 import CopyBlock from '@/components/CopyBlock.astro'
 import ScreenshotFrame from '@/components/ScreenshotFrame.astro'
 import { MCP_CONFIG_SNIPPET } from '@/data/site'
+import { buildBreadcrumbList, buildOrganizationAndWebsite } from '@/data/seo'
 import { localePath, type Locale } from '@/i18n/utils'
 
 import mcpConnectShot from '@/assets/images/ai/mcp-connect.png'
@@ -21,15 +22,20 @@ const isZh = locale === 'zh'
 
 const meta = isZh
   ? {
-      title: '原生 MCP 与 AI 知识库 — Leeef Reader',
+      title: '原生本机 MCP Server 与 AI 书库知识库 — Leeef Reader',
       description:
-        '桌面端内置本机 MCP Server，一键接入 Claude Code、Codex、Antigravity 等 AI Agent：批量导书、书架规划、数据清洗、跨书检索与写作引用。',
+        '桌面端内置 Rust MCP Server，一键接入 Claude Code、Codex、Antigravity 与 Cursor：批量导书、多级书架规划、安全去重清洗，以及附带深链接的全库正文与书摘检索。',
     }
   : {
-      title: 'Native MCP & AI Knowledge Base — Leeef Reader',
+      title: 'Native Local MCP Server for Ebook Libraries — Leeef Reader',
       description:
-        'Connect Claude Code, Codex, Antigravity, or any MCP client to your local ebook library in one click—automate cleanup with confirmation and cite passages while writing.',
+        'Connect Claude Code, Codex, Antigravity, or Cursor to your local EPUB & PDF library via built-in MCP—automate shelf cleanup with confirmation and cite passages with deep links.',
     }
+
+const mcpJsonLd = [
+  ...buildOrganizationAndWebsite(),
+  buildBreadcrumbList(locale, isZh ? 'MCP 与 AI' : 'MCP & AI', '/mcp'),
+]
 
 const prompts = isZh
   ? [
@@ -156,7 +162,7 @@ const walkthrough = isZh
     ]
 ---
 
-<BaseLayout locale={locale} title={meta.title} description={meta.description}>
+<BaseLayout locale={locale} title={meta.title} description={meta.description} jsonLd={mcpJsonLd}>
   <section class="relative overflow-hidden pb-16 pt-14 sm:pt-20">
     <!-- Sky-blue blob -->
     <svg
