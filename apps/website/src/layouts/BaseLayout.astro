@@ -1,0 +1,154 @@
+---
+import '@/styles/global.css'
+import Header from '@/components/Header.astro'
+import Footer from '@/components/Footer.astro'
+import { switchLocalePath, type Locale } from '@/i18n/utils'
+
+interface Props {
+  locale: Locale
+  title: string
+  description: string
+  noIndex?: boolean
+}
+
+const { locale, title, description, noIndex = false } = Astro.props
+const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://leeefreader.org'
+const canonicalUrl = new URL(Astro.url.pathname, siteOrigin).toString()
+const enUrl = new URL(switchLocalePath('en', Astro.url.pathname), siteOrigin).toString()
+const zhUrl = new URL(switchLocalePath('zh', Astro.url.pathname), siteOrigin).toString()
+const ogImage = new URL('/og-image.jpg', siteOrigin).toString()
+const htmlLang = locale === 'zh' ? 'zh-CN' : 'en'
+---
+
+<!doctype html>
+<html lang={htmlLang}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="generator" content={Astro.generator} />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {noIndex && <meta name="robots" content="noindex, nofollow" />}
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/brand/leeef-reader-logo.png" />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="alternate" hreflang="en" href={enUrl} />
+    <link rel="alternate" hreflang="zh-CN" href={zhUrl} />
+    <link rel="alternate" hreflang="x-default" href={enUrl} />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Leeef Reader" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:locale" content={locale === 'zh' ? 'zh_CN' : 'en_US'} />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+
+    <script is:inline>
+      (() => {
+        try {
+          const saved = localStorage.getItem('leeef-site-theme')
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+          const dark = saved ? saved === 'dark' : prefersDark
+          document.documentElement.classList.toggle('dark', dark)
+        } catch {}
+      })()
+    </script>
+  </head>
+  <body class="flex min-h-dvh flex-col bg-background text-foreground">
+    <Header locale={locale} />
+    <main class="flex-1">
+      <slot />
+    </main>
+    <Footer locale={locale} />
+
+    <!-- Screenshot zoom dialog -->
+    <dialog
+      id="leeef-lightbox"
+      class="m-auto max-h-[92dvh] max-w-[94vw] rounded-2xl border border-border bg-surface p-2 text-foreground shadow-2xl backdrop:bg-black/75 backdrop:backdrop-blur-xs"
+    >
+      <div class="relative flex flex-col items-center">
+        <button
+          type="button"
+          id="leeef-lightbox-close"
+          aria-label={locale === 'zh' ? '关闭预览' : 'Close preview'}
+          class="absolute right-2 top-2 z-10 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/65 text-sm font-semibold text-white transition hover:bg-black/85"
+        >
+          ✕
+        </button>
+        <img
+          id="leeef-lightbox-img"
+          src=""
+          alt=""
+          class="max-h-[82dvh] w-auto max-w-full rounded-xl object-contain"
+        />
+        <p id="leeef-lightbox-caption" class="px-3 py-2 text-center text-xs text-muted-foreground"></p>
+      </div>
+    </dialog>
+
+    <script is:inline>
+      (() => {
+        // Theme toggle
+        document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const isDark = document.documentElement.classList.toggle('dark')
+            try {
+              localStorage.setItem('leeef-site-theme', isDark ? 'dark' : 'light')
+            } catch {}
+          })
+        })
+
+        // Copy buttons
+        document.querySelectorAll('[data-copy-target]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const targetId = btn.getAttribute('data-copy-target')
+            const directText = btn.getAttribute('data-copy-text')
+            const text = directText ?? (targetId ? document.getElementById(targetId)?.textContent : '')
+            if (!text) return
+            try {
+              await navigator.clipboard.writeText(text.trim())
+              const label = btn.querySelector('[data-copy-label]')
+              if (label) {
+                const prev = label.textContent
+                label.textContent = btn.getAttribute('data-copied-label') || 'Copied'
+                btn.setAttribute('data-copied', 'true')
+                setTimeout(() => {
+                  label.textContent = prev
+                  btn.removeAttribute('data-copied')
+                }, 1800)
+              }
+            } catch {}
+          })
+        })
+
+        // Lightbox for screenshots
+        const dialog = document.getElementById('leeef-lightbox')
+        const img = document.getElementById('leeef-lightbox-img')
+        const caption = document.getElementById('leeef-lightbox-caption')
+        const closeBtn = document.getElementById('leeef-lightbox-close')
+        if (dialog instanceof HTMLDialogElement && img instanceof HTMLImageElement) {
+          document.querySelectorAll('[data-zoomable]').forEach((el) => {
+            el.addEventListener('click', () => {
+              const targetImg = el.querySelector('img')
+              if (!targetImg) return
+              img.src = targetImg.currentSrc || targetImg.src
+              img.alt = targetImg.alt || ''
+              if (caption) caption.textContent = el.getAttribute('data-caption') || targetImg.alt || ''
+              dialog.showModal()
+            })
+          })
+          closeBtn?.addEventListener('click', () => dialog.close())
+          dialog.addEventListener('click', (e) => {
+            if (e.target === dialog) dialog.close()
+          })
+        }
+      })()
+    </script>
+  </body>
+</html>

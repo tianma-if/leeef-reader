@@ -1,0 +1,176 @@
+---
+import { APP_VERSION, LINKS } from '@/data/site'
+import { localePath, type Locale } from '@/i18n/utils'
+
+interface Props {
+  locale: Locale
+}
+
+const { locale } = Astro.props
+const isZh = locale === 'zh'
+---
+
+<footer class="mt-24 border-t border-border bg-surface/65">
+  <div class="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
+    <div class="grid gap-10 md:grid-cols-12">
+      <div class="md:col-span-5">
+        <a href={localePath(locale, '/')} class="inline-flex items-center gap-2.5">
+          <img
+            src="/brand/leeef-reader-logo.svg"
+            alt="Leeef Reader"
+            width="30"
+            height="30"
+            class="h-7.5 w-7.5 rounded-lg"
+          />
+          <span class="font-editorial text-lg font-semibold text-foreground">Leeef Reader</span>
+          <span
+            class="rounded-full border border-border bg-background px-2 py-0.5 font-mono text-[11px] text-muted-foreground"
+          >
+            v{APP_VERSION}
+          </span>
+        </a>
+        <p class="mt-4 max-w-sm text-sm leading-relaxed text-muted-foreground">
+          {
+            isZh
+              ? '开源跨平台本地电子书阅读器。私有云端到端加密同步，原生本机 MCP 让你的书库成为外部 AI 可管理、可检索的个人知识库。'
+              : 'Open-source, cross-platform local ebook reader. End-to-end encrypted private-cloud sync with native local MCP—turning your library into an AI-accessible personal knowledge base.'
+          }
+        </p>
+        <p class="mt-4 text-xs leading-relaxed text-muted-foreground/85">
+          {
+            isZh
+              ? '仅作为本地阅读与多端同步工具，不提供、不内置也不托管任何书源或电子书内容。'
+              : 'Local ebook reader and sync tool only—does not provide, bundle, or host book sources or copyrighted ebook content.'
+          }
+        </p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7">
+        <div>
+          <h3 class="text-xs font-semibold tracking-wider text-foreground uppercase">
+            {isZh ? '产品' : 'Product'}
+          </h3>
+          <ul class="mt-3.5 space-y-2.5 text-sm text-muted-foreground">
+            <li>
+              <a class="transition-colors hover:text-foreground" href={localePath(locale, '/download')}>
+                {isZh ? '客户端下载' : 'Downloads'}
+              </a>
+            </li>
+            <li>
+              <a class="transition-colors hover:text-foreground" href={localePath(locale, '/sync')}>
+                {isZh ? '私有云同步' : 'Private-Cloud Sync'}
+              </a>
+            </li>
+            <li>
+              <a class="transition-colors hover:text-foreground" href={localePath(locale, '/mcp')}>
+                {isZh ? '原生 MCP 与 AI' : 'Native MCP & AI'}
+              </a>
+            </li>
+            <li>
+              <a class="transition-colors hover:text-foreground" href={localePath(locale, '/sponsor')}>
+                {isZh ? '赞助与社区' : 'Sponsor & Community'}
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="text-xs font-semibold tracking-wider text-foreground uppercase">
+            {isZh ? '资源与开源' : 'Open Source'}
+          </h3>
+          <ul class="mt-3.5 space-y-2.5 text-sm text-muted-foreground">
+            <li>
+              <a
+                class="transition-colors hover:text-foreground"
+                href={LINKS.github}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                GitHub
+              </a>
+            </li>
+            <li>
+              <a
+                class="transition-colors hover:text-foreground"
+                href={LINKS.releases}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {isZh ? '更新日志' : 'Releases'}
+              </a>
+            </li>
+            <li>
+              <a
+                class="transition-colors hover:text-foreground"
+                href={LINKS.issues}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {isZh ? '问题反馈' : 'Issues & Feedback'}
+              </a>
+            </li>
+            <li>
+              <a
+                class="transition-colors hover:text-foreground"
+                href={LINKS.license}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                AGPL-3.0 License
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="text-xs font-semibold tracking-wider text-foreground uppercase">
+            {isZh ? '生态与法律' : 'Ecosystem & Legal'}
+          </h3>
+          <ul class="mt-3.5 space-y-2.5 text-sm text-muted-foreground">
+            <li>
+              <a
+                class="transition-colors hover:text-foreground"
+                href={LINKS.edgeever}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                EdgeEver
+              </a>
+            </li>
+            <li>
+              <a
+                class="transition-colors hover:text-foreground"
+                href={LINKS.linuxDo}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                LINUX DO
+              </a>
+            </li>
+            <li>
+              <a class="transition-colors hover:text-foreground" href={localePath(locale, '/privacy')}>
+                {isZh ? '隐私政策' : 'Privacy Policy'}
+              </a>
+            </li>
+            <li>
+              <a class="transition-colors hover:text-foreground" href={LINKS.email}>
+                {isZh ? '联系作者' : 'Contact'}
+              </a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div
+      class="mt-12 flex flex-col items-start justify-between gap-3 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center"
+    >
+      <p>
+        © 2026 Leeef Reader · {isZh ? '基于 AGPL-3.0 协议开源' : 'Released under the AGPL-3.0 License'}
+      </p>
+      <p>
+        {isZh ? '由 Tauri 2、Rust、foliate-js 与 Astro 构建' : 'Built with Tauri 2, Rust, foliate-js & Astro'}
+      </p>
+    </div>
+  </div>
+</footer>

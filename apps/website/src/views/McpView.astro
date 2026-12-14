@@ -1,0 +1,371 @@
+---
+import { BookMarked, Copy, Cpu, Link2, ShieldAlert, Sparkles, Terminal } from 'lucide-astro'
+import BaseLayout from '@/layouts/BaseLayout.astro'
+import CopyBlock from '@/components/CopyBlock.astro'
+import ScreenshotFrame from '@/components/ScreenshotFrame.astro'
+import { MCP_CONFIG_SNIPPET } from '@/data/site'
+import { localePath, type Locale } from '@/i18n/utils'
+
+import mcpConnectShot from '@/assets/images/ai/mcp-connect.png'
+import mcpStructureShot from '@/assets/images/ai/mcp-structure.png'
+import mcpCleaningShot from '@/assets/images/ai/mcp-cleaning.png'
+import mcpIncrementalShot from '@/assets/images/ai/mcp-incremental.png'
+import settingMcpShot from '@/assets/images/setting/mcp.png'
+
+interface Props {
+  locale: Locale
+}
+
+const { locale } = Astro.props
+const isZh = locale === 'zh'
+
+const meta = isZh
+  ? {
+      title: '原生 MCP 与 AI 知识库 — Leeef Reader',
+      description:
+        '桌面端内置本机 MCP Server，一键接入 Claude Code、Codex、Antigravity 等 AI Agent：批量导书、书架规划、数据清洗、跨书检索与写作引用，并支持自带 OpenAI 兼容模型。',
+    }
+  : {
+      title: 'Native MCP & AI Knowledge Base — Leeef Reader',
+      description:
+        'Connect Claude Code, Codex, Antigravity, or any MCP client to your local ebook library in one click—automate library cleanup with confirmation and cite full text and excerpts while writing.',
+    }
+
+const prompts = isZh
+  ? [
+      {
+        tag: '云同步配置',
+        text: '帮我把 Cloudflare R2 写入 Leeef Reader 多端同步配置，测试读写连通性，并开启全书库同步。',
+      },
+      {
+        tag: '批量整理',
+        text: '把 ~/Downloads/ebooks 里的电子书批量导入，按主题归类进不同书架，并补全缺失简介。',
+      },
+      {
+        tag: '写作引用',
+        text: '结合我书库里相关书籍的正文和书摘，整理关于「长期主义与复利决策」的论据与原文出处，作为这篇文章的写作素材。',
+      },
+      {
+        tag: '防剧透回顾',
+        text: '我上次读《春秋》停在哪了？结合我的当前进度和附近书摘，做个防剧透前情回顾。',
+      },
+      {
+        tag: '深度跳转检索',
+        text: '检索我所有书摘里关于「清醒地生活」的段落，并附上跳回桌面端原文位置的链接。',
+      },
+      {
+        tag: '阅读复盘',
+        text: '复盘我本月的阅读时长、连续阅读天数，以及各本书沉淀的书摘与批注。',
+      },
+    ]
+  : [
+      {
+        tag: 'Sync Setup',
+        text: 'Configure multi-device sync using my Cloudflare R2 bucket, test read/write connectivity, and enable full library sync.',
+      },
+      {
+        tag: 'Library Filing',
+        text: 'Import the ebooks in ~/Downloads/ebooks, organize them into bookshelves by topic, and fill in missing descriptions.',
+      },
+      {
+        tag: 'Writing Research',
+        text: 'Pull supporting arguments and exact citations from my books and excerpts on long-term compounding decisions to outline an essay.',
+      },
+      {
+        tag: 'Spoiler-Free Recap',
+        text: 'Where did I leave off in Walden? Give me a spoiler-free recap up to my current reading position.',
+      },
+      {
+        tag: 'Excerpt Deep Links',
+        text: 'Search all my excerpts for passages about "living deliberately" and include deep links back to the original pages.',
+      },
+      {
+        tag: 'Reading Review',
+        text: 'Review my reading time, active streak, and saved excerpts across books for this month.',
+      },
+    ]
+
+const walkthrough = isZh
+  ? [
+      {
+        step: '案例 01',
+        title: '粘贴本机配置，一步连通外部 AI Agent',
+        body: '在桌面端打开「设置 → AI 与集成 → 本机 MCP 服务」，点击「复制连接配置」粘贴到 Claude Code、Codex 或 Antigravity 即可立即连接，无需手动部署服务或上传书籍。',
+        img: mcpConnectShot,
+        alt: '粘贴本机 MCP 连接配置，一键将 Leeef Reader 接入外部 AI Agent',
+      },
+      {
+        step: '案例 02',
+        title: '通览全库藏书，定制多级主题书架方案',
+        body: 'Agent 读取书库书名、作者与已有分类后，结合你的阅读偏好规划出结构清晰的多级书架体系，在真正执行前先向你汇报方案。',
+        img: mcpStructureShot,
+        alt: 'AI Agent 读取书库后按阅读偏好生成 4 大类 2 层书架目录方案',
+      },
+      {
+        step: '案例 03',
+        title: '两阶段确认后清洗数据，零丢失书摘与书签',
+        body: '确认执行后，Agent 批量归类、规范 106 本书的书名与作者、安全去重 22 本冗余副本——同时完整迁移并保留每一条书摘、批注与书签。',
+        img: mcpCleaningShot,
+        alt: '用户确认后 AI Agent 清洗书库并保留全部书摘与书签',
+      },
+      {
+        step: '案例 04',
+        title: '后续新增书籍，一句话持续增量维护',
+        body: '以后每次新导入电子书，只需对 Agent 说一句话：自动增量归架、清理书名水印、补全作者信息，并识别移除重复或损坏的旧版本。',
+        img: mcpIncrementalShot,
+        alt: '后续新增书籍时一句话让 AI Agent 自动增量归架与元数据补全',
+      },
+    ]
+  : [
+      {
+        step: 'Case 01',
+        title: 'Paste the local config to connect in one step',
+        body: 'Open Settings → AI & Integrations → Local MCP Server on desktop, click Copy Connection Config, and paste it into Claude Code, Codex, or Antigravity—no cloud account or external server needed.',
+        img: mcpConnectShot,
+        alt: 'Connecting Leeef Reader to an external AI agent using the one-click local MCP config',
+      },
+      {
+        step: 'Case 02',
+        title: 'Inspect your entire library & propose a shelf hierarchy',
+        body: 'Your AI agent audits titles, authors, and existing folders to design a clean multi-level bookshelf hierarchy tailored to your reading habits—always presenting the plan first.',
+        img: mcpStructureShot,
+        alt: 'AI agent proposing a 2-level topical bookshelf hierarchy',
+      },
+      {
+        step: 'Case 03',
+        title: 'Clean up & deduplicate safely after confirmation',
+        body: 'Once confirmed, the agent categorizes books, normalizes messy titles and authors, and removes duplicate editions—while keeping every excerpt, note, and bookmark intact.',
+        img: mcpCleaningShot,
+        alt: 'AI agent cleaning up 106 titles and deduplicating 22 copies while preserving excerpts',
+      },
+      {
+        step: 'Case 04',
+        title: 'Ongoing incremental maintenance in one sentence',
+        body: 'Whenever new ebooks arrive, ask your agent to file new imports, strip filename watermarks, fill missing authors, and prune broken or redundant editions.',
+        img: mcpIncrementalShot,
+        alt: 'Ongoing incremental library maintenance via AI agent',
+      },
+    ]
+---
+
+<BaseLayout locale={locale} title={meta.title} description={meta.description}>
+  <section class="hero-aura border-b border-border/70 py-14 sm:py-20">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <div class="grid items-start gap-10 lg:grid-cols-12">
+        <div class="lg:col-span-6">
+          <span
+            class="inline-flex items-center gap-2 rounded-full bg-gold-soft px-3 py-1 text-xs font-medium text-gold"
+          >
+            <Terminal class="h-3.5 w-3.5" />
+            <span>{isZh ? '官方 Rust MCP SDK (rmcp) 驱动' : 'Powered by Official Rust MCP SDK (rmcp)'}</span>
+          </span>
+          <h1 class="font-editorial mt-5 text-4xl font-semibold text-foreground sm:text-5xl">
+            {isZh ? '让整个本地书库，成为 AI 的个人知识供给' : 'Turn your local library into an AI knowledge base'}
+          </h1>
+          <p class="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">
+            {
+              isZh
+                ? 'Leeef Reader 桌面端默认开启本机 MCP 服务（仅监听本机并附带鉴权 Token，可随时一键启停）。无论你是想整理几百本杂乱藏书，还是在写文章、做研究时随时引用书中原文与书摘，都能无缝衔接。'
+                : 'Leeef Reader runs a local-only, token-authenticated MCP server on desktop (toggleable anytime). Delegate sprawling library organization to your agent or pull cited passages and excerpts straight into your writing workflow.'
+            }
+          </p>
+
+          <div class="mt-6 flex flex-wrap gap-2 text-xs text-muted-foreground">
+            {
+              ['Claude Code', 'Codex', 'Antigravity', 'Cursor', isZh ? '任意标准 MCP 客户端' : 'Any MCP Client'].map(
+                (client) => (
+                  <span class="rounded-full border border-border bg-surface px-3 py-1 font-medium text-foreground">
+                    {client}
+                  </span>
+                ),
+              )
+            }
+          </div>
+        </div>
+
+        <div class="lg:col-span-6">
+          <CopyBlock
+            id="mcp-page-config"
+            locale={locale}
+            title={isZh ? '设置 → AI 与集成 → 复制连接配置' : 'Settings → AI & Integrations → Copy Config'}
+            code={MCP_CONFIG_SNIPPET}
+          />
+          <p class="mt-3 text-xs leading-relaxed text-muted-foreground">
+            {
+              isZh
+                ? '实际端口与本地 Bearer Token 由客户端自动生成。在设置页点击「复制连接配置」即可拿到可直接粘贴的真实 JSON。'
+                : 'Your actual local port and bearer token are generated automatically by Leeef Reader—click "Copy Connection Config" inside desktop Settings.'
+            }
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Architecture highlights -->
+  <section class="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
+    <div class="grid gap-6 md:grid-cols-3">
+      <div class="paper-card rounded-3xl p-6">
+        <ShieldAlert class="h-5 w-5 text-gold" />
+        <h2 class="mt-4 text-base font-semibold text-foreground">
+          {isZh ? '写入操作两阶段确认' : 'Two-Phase Write Confirmation'}
+        </h2>
+        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+          {
+            isZh
+              ? '所有删除、批量改名、移架与同步配置修改都经过预览计划（confirm_write）与确认执行（apply_write），且敏感凭据在回显与审计日志中全程脱敏。'
+              : 'Mutations like renames, shelf moves, deduplication, and sync config updates use explicit plan preview and confirmation (confirm_write → apply_write), with credentials redacted.'
+          }
+        </p>
+      </div>
+
+      <div class="paper-card rounded-3xl p-6">
+        <Link2 class="h-5 w-5 text-gold" />
+        <h2 class="mt-4 text-base font-semibold text-foreground">
+          {isZh ? '直达原文位置的深链接' : 'Deep Links Back to Exact Passages'}
+        </h2>
+        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+          {
+            isZh
+              ? 'MCP 检索结果可返回 leeef-reader://excerpt/<id> 与 leeef-reader://resume/<id> 协议链接，点击即可唤醒桌面端直接跳回对应书页。'
+              : 'Search results can return leeef-reader://excerpt/<id> and leeef-reader://resume/<id> deep links—jump straight from your AI chat back into the exact page.'
+          }
+        </p>
+      </div>
+
+      <div class="paper-card rounded-3xl p-6">
+        <Sparkles class="h-5 w-5 text-gold" />
+        <h2 class="mt-4 text-base font-semibold text-foreground">
+          {isZh ? '内置自带模型全端问答' : 'Bring-Your-Own In-Reader AI'}
+        </h2>
+        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+          {
+            isZh
+              ? '除了外部 MCP，还可配置任意 OpenAI 兼容 API（OpenAI、DeepSeek、OpenRouter 等），一次配置自动加密同步至手机，支持划词解释、翻译与章节总结。'
+              : 'Configure any OpenAI-compatible API (OpenAI, DeepSeek, OpenRouter, etc.) once on desktop—automatically synced to mobile for passage explanation, translation, and chapter summaries.'
+          }
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Copyable Prompt Gallery -->
+  <section class="border-y border-border/80 bg-surface/55 py-16">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <div class="max-w-2xl">
+        <p class="text-xs font-semibold tracking-widest text-gold uppercase">
+          {isZh ? '开箱即用的指令模板' : 'Ready-to-Use Prompts'}
+        </p>
+        <h2 class="font-editorial mt-2 text-3xl font-semibold text-foreground">
+          {isZh ? 'MCP 典型指令示例' : 'What you can ask your AI agent'}
+        </h2>
+        <p class="mt-2 text-sm text-muted-foreground">
+          {
+            isZh
+              ? '点击任意卡片右上角即可复制指令，直接发给已接入 Leeef Reader 的 AI Agent。'
+              : 'Copy any prompt below and run it directly in your connected MCP client.'
+          }
+        </p>
+      </div>
+
+      <div class="mt-8 grid gap-4 md:grid-cols-2">
+        {
+          prompts.map((item, idx) => (
+            <div class="paper-card flex flex-col justify-between rounded-2xl p-5">
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="rounded-full bg-surface-subtle px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    {item.tag}
+                  </span>
+                  <button
+                    type="button"
+                    data-copy-target={`mcp-prompt-${idx}`}
+                    data-copied-label={isZh ? '已复制' : 'Copied'}
+                    class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground data-[copied=true]:border-gold data-[copied=true]:text-gold"
+                  >
+                    <Copy class="h-3 w-3" />
+                    <span data-copy-label>{isZh ? '复制' : 'Copy'}</span>
+                  </button>
+                </div>
+                <p id={`mcp-prompt-${idx}`} class="mt-3 text-sm leading-7 text-foreground">
+                  {item.text}
+                </p>
+              </div>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 Real-World Screenshots -->
+  <section class="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8">
+    <div class="max-w-2xl">
+      <p class="text-xs font-semibold tracking-widest text-gold uppercase">
+        {isZh ? '真实场景演示' : 'Real-World Walkthrough'}
+      </p>
+      <h2 class="font-editorial mt-2 text-3xl font-semibold text-foreground sm:text-4xl">
+        {isZh ? '从一键连接到百本书库自动清洗' : 'From 1-click connect to automated library hygiene'}
+      </h2>
+    </div>
+
+    <div class="mt-12 space-y-16">
+      {
+        walkthrough.map((item, idx) => (
+          <div class="grid items-center gap-8 lg:grid-cols-12">
+            <div class:list={['lg:col-span-5', idx % 2 === 1 && 'lg:order-2']}>
+              <span class="font-mono text-xs font-semibold text-gold">{item.step}</span>
+              <h3 class="font-editorial mt-2 text-2xl font-semibold text-foreground">{item.title}</h3>
+              <p class="mt-3 text-sm leading-7 text-muted-foreground sm:text-base">{item.body}</p>
+            </div>
+            <div class:list={['lg:col-span-7', idx % 2 === 1 && 'lg:order-1']}>
+              <ScreenshotFrame src={item.img} alt={item.alt} widths={[600, 1000]} />
+            </div>
+          </div>
+        ))
+      }
+    </div>
+
+    <!-- Settings preview & next step -->
+    <div class="mt-20 grid items-center gap-8 rounded-3xl border border-border bg-surface/75 p-7 sm:p-10 lg:grid-cols-12">
+      <div class="lg:col-span-6">
+        <div class="inline-flex items-center gap-2 text-xs font-semibold text-gold">
+          <Cpu class="h-4 w-4" />
+          <span>{isZh ? '设置入口一览' : 'Inside Desktop Settings'}</span>
+        </div>
+        <h3 class="font-editorial mt-3 text-2xl font-semibold text-foreground">
+          {isZh ? '一站式管理本机 MCP、自定义模型与 EdgeEver' : 'Manage MCP, custom AI models & EdgeEver in one panel'}
+        </h3>
+        <p class="mt-3 text-sm leading-7 text-muted-foreground">
+          {
+            isZh
+              ? '不熟悉 Cloudflare R2 或 WebDAV 搭建？接入 MCP 后，直接让你的 AI Agent 帮你检查配置、测试连通性并启用全书库同步。'
+              : 'New to Cloudflare R2 or WebDAV? Once connected via MCP, your AI agent can test storage connectivity and help configure private-cloud sync safely.'
+          }
+        </p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <a
+            href={localePath(locale, '/sync')}
+            class="inline-flex items-center gap-1.5 rounded-full bg-primary px-5 py-2.5 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90"
+          >
+            <BookMarked class="h-3.5 w-3.5" />
+            <span>{isZh ? '了解私有云同步架构' : 'Explore Private-Cloud Sync'}</span>
+          </a>
+          <a
+            href={localePath(locale, '/download')}
+            class="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-5 py-2.5 text-xs font-medium text-foreground transition-colors hover:border-border-strong"
+          >
+            <span>{isZh ? '下载桌面端' : 'Download Desktop App'}</span>
+          </a>
+        </div>
+      </div>
+      <div class="lg:col-span-6">
+        <ScreenshotFrame
+          src={settingMcpShot}
+          alt={isZh ? 'Leeef Reader AI 与集成设置界面' : 'Leeef Reader AI & Integrations settings screen'}
+          widths={[520, 880]}
+        />
+      </div>
+    </div>
+  </section>
+</BaseLayout>

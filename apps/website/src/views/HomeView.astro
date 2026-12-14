@@ -1,0 +1,673 @@
+---
+import {
+  ArrowRight,
+  BookOpen,
+  Cloud,
+  Cpu,
+  Download,
+  FileText,
+  Github,
+  Heart,
+  Layers,
+  Lock,
+  QrCode,
+  ShieldCheck,
+  Sparkles,
+  Terminal,
+} from 'lucide-astro'
+import BaseLayout from '@/layouts/BaseLayout.astro'
+import ScreenshotFrame from '@/components/ScreenshotFrame.astro'
+import ReadingThemePreview from '@/components/ReadingThemePreview.astro'
+import CopyBlock from '@/components/CopyBlock.astro'
+import { APP_VERSION, LINKS, MCP_CONFIG_SNIPPET, SUPPORTED_FORMATS, UI_LANGUAGES } from '@/data/site'
+import { localePath, type Locale } from '@/i18n/utils'
+
+import heroEn from '@/assets/images/hero-en.webp'
+import heroZh from '@/assets/images/hero-zh.webp'
+import readingShot from '@/assets/images/reading/reading.png'
+import excerptsShot from '@/assets/images/reading/excerpts.png'
+import edgeeverShot from '@/assets/images/sync-edgeever-notes.png'
+import mcpConnectShot from '@/assets/images/ai/mcp-connect.png'
+import mcpCleaningShot from '@/assets/images/ai/mcp-cleaning.png'
+import settingSyncShot from '@/assets/images/setting/sync-multi-device.png'
+import settingMcpShot from '@/assets/images/setting/mcp.png'
+
+interface Props {
+  locale: Locale
+}
+
+const { locale } = Astro.props
+const isZh = locale === 'zh'
+const heroImg = isZh ? heroZh : heroEn
+
+const meta = isZh
+  ? {
+      title: 'Leeef Reader — 开源跨平台本地电子书阅读器 · 私有云同步与原生 MCP',
+      description:
+        '开源跨平台电子书阅读器：零账号私有云端到端多端同步（S3 / WebDAV），原生本机 MCP 让你的书库成为外部 AI 可管理、可检索的个人知识库。支持 macOS、Windows、Android 与 iOS。',
+    }
+  : {
+      title: 'Leeef Reader — Open-Source Ebook Reader with Private-Cloud Sync & Native MCP',
+      description:
+        'Open-source, cross-platform local ebook reader with end-to-end encrypted S3/WebDAV sync and native local MCP—turning your library into an AI-accessible personal knowledge base on macOS, Windows, Android, and iOS.',
+    }
+
+const pillars = isZh
+  ? [
+      {
+        icon: 'lock',
+        eyebrow: '数据主权',
+        title: '个人书库不被平台锁死',
+        body: '商业阅读会员把多年积累的书籍、进度与书摘锁在封闭生态里。Leeef Reader 零账号、零订阅，书库完整存放在你的 S3 或 WebDAV 私有云中，随时带走。',
+      },
+      {
+        icon: 'cpu',
+        eyebrow: 'AI 双向闭环',
+        title: '让 AI 既会整理书库，也能读懂你的书',
+        body: '桌面端原生内置本机 MCP Server。外部 AI Agent 既能帮你批量导入、归架、清洗百本藏书，也能按需检索全文与书摘，作为创作与决策的外部知识供给。',
+      },
+      {
+        icon: 'layers',
+        eyebrow: '知识沉淀',
+        title: '书摘自动沉淀为结构化笔记',
+        body: '告别零散划线与手工导出。可选对接 EdgeEver，按书建档、按章节自动汇总目录大纲，同时保护你手写的读后感不被覆盖，完全可选、零捆绑。',
+      },
+    ]
+  : [
+      {
+        icon: 'lock',
+        eyebrow: 'Library Ownership',
+        title: 'No platform lock-in for your library',
+        body: 'Commercial subscriptions lock years of books, reading progress, and highlights inside closed silos. Leeef Reader requires no account and syncs end-to-end encrypted through your own S3 or WebDAV storage.',
+      },
+      {
+        icon: 'cpu',
+        eyebrow: 'Two-Way AI Loop',
+        title: 'AI that organizes and reads alongside you',
+        body: 'A built-in local MCP server connects Claude Code, Codex, Antigravity, and any MCP client—automating bulk imports and library cleanup while supplying books and excerpts as external knowledge for writing.',
+      },
+      {
+        icon: 'layers',
+        eyebrow: 'Structured Notes',
+        title: 'Highlights that grow into real notes',
+        body: 'Go beyond static exports. Optionally auto-sync highlights and notes by book and chapter into browsable outlines in EdgeEver without overwriting your handwritten prose—zero lock-in.',
+      },
+    ]
+
+const samplePrompts = isZh
+  ? [
+      '「把 ~/Downloads/ebooks 里的电子书批量导入，按主题归类进不同书架，并补全缺失简介。」',
+      '「结合我书库里相关书籍的正文和书摘，整理关于『长期主义与复利决策』的论据与原文出处。」',
+      '「我上次读《瓦尔登湖》停在哪了？结合当前进度和附近书摘，做个防剧透前情回顾。」',
+      '「帮我把 Cloudflare R2 写入 Leeef Reader 多端同步配置，测试读写连通性，并开启全书库同步。」',
+    ]
+  : [
+      '"Import the ebooks in ~/Downloads/ebooks, organize them into bookshelves by topic, and fill in missing descriptions."',
+      '"Pull supporting arguments and exact citations from my books and excerpts on long-term compounding decisions to outline an essay."',
+      '"Where did I leave off in Walden? Give me a spoiler-free recap up to my current reading position."',
+      '"Configure multi-device sync using my Cloudflare R2 bucket, test read/write connectivity, and enable full library sync."',
+    ]
+
+const setupSteps = isZh
+  ? [
+      {
+        step: '01',
+        title: '电脑端一次配置',
+        body: '在 macOS / Windows 端开启本机 MCP（或手动填入 S3 / WebDAV 凭据），也可直接让 AI Agent 通过 MCP 协助写入并测试连通性；按需配置自带 AI 模型与 EdgeEver 笔记同步。',
+      },
+      {
+        step: '02',
+        title: '手机扫码或局域网一次性配对',
+        body: '仅首次配对需在同一 Wi-Fi 下。核对确认码或扫描二维码，通过 X25519 + AES-256-GCM 一步将加密配置传输至手机，移动端全程零手输密钥。',
+      },
+      {
+        step: '03',
+        title: '各端直连私有云独立同步',
+        body: '配对后手机与电脑各自直接连接你的私有云（S3 / WebDAV），电脑关机也能随时同步书库、进度与书摘；后续桌面端更换模型或密钥自动加密下发。',
+      },
+    ]
+  : [
+      {
+        step: '01',
+        title: 'Configure once on desktop',
+        body: 'On macOS or Windows, paste the 1-click MCP config into your AI agent—or enter S3 / WebDAV credentials directly in Settings → Multi-Device Sync. Optionally add an OpenAI-compatible model and EdgeEver.',
+      },
+      {
+        step: '02',
+        title: 'Pair your phone once via Wi-Fi or QR',
+        body: 'Same Wi-Fi is only needed once. Scan the QR code or verify the pairing code to receive all encrypted cloud and AI settings via X25519 + AES-256-GCM—zero manual key entry on mobile.',
+      },
+      {
+        step: '03',
+        title: 'Sync directly via your private cloud',
+        body: 'After pairing, desktop and mobile each talk directly to your S3 or WebDAV storage. Your phone stays in sync even when your computer is off, and future setting updates propagate automatically.',
+      },
+    ]
+---
+
+<BaseLayout locale={locale} title={meta.title} description={meta.description}>
+  <!-- Hero -->
+  <section class="hero-aura relative overflow-hidden border-b border-border/70">
+    <div class="mx-auto max-w-6xl px-4 pb-16 pt-14 sm:px-6 sm:pb-24 sm:pt-20 lg:px-8">
+      <div class="mx-auto max-w-3xl text-center">
+        <a
+          href={LINKS.releasesLatest}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-2 rounded-full border border-border bg-surface/90 px-3.5 py-1.5 text-xs font-medium text-muted-foreground shadow-2xs transition-colors hover:border-gold/50 hover:text-foreground"
+        >
+          <span class="h-1.5 w-1.5 rounded-full bg-gold"></span>
+          <span>
+            {
+              isZh
+                ? `开源跨平台 v${APP_VERSION} · AGPL-3.0 · 零订阅零账号`
+                : `Open Source v${APP_VERSION} · AGPL-3.0 · Zero Account, Zero Subscription`
+            }
+          </span>
+          <ArrowRight class="h-3.5 w-3.5" />
+        </a>
+
+        <h1
+          class="font-editorial mt-7 text-4xl font-semibold tracking-tight text-foreground sm:text-5xl lg:text-[3.65rem] lg:leading-[1.12]"
+        >
+          {
+            isZh ? (
+              <>
+                你的本地书库，
+                <br class="hidden sm:inline" />
+                <span class="text-gold">私有云同步</span>，与 AI 共读
+              </>
+            ) : (
+              <>
+                Own your ebook library.
+                <br class="hidden sm:inline" />
+                <span class="text-gold">Private-cloud sync</span> &amp; native MCP.
+              </>
+            )
+          }
+        </h1>
+
+        <p class="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+          {
+            isZh
+              ? 'Leeef Reader 是一款面向重度本地藏书读者的开源跨平台阅读器。丝滑原生翻页、S3 / WebDAV 端到端加密同步，并通过本机 MCP 让外部 AI 帮你整理书库、检索知识。'
+              : 'Built for heavy readers with a local ebook collection. Silky native page turns, zero-account encrypted S3 & WebDAV sync, and a built-in local MCP server that turns your books into an AI-ready knowledge base.'
+          }
+        </p>
+
+        <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
+          <a
+            href={localePath(locale, '/download')}
+            class="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-6 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:-translate-y-0.5 hover:opacity-92"
+          >
+            <Download class="h-4 w-4" />
+            <span>{isZh ? '免费下载全平台客户端' : 'Download for All Platforms'}</span>
+          </a>
+          <a
+            href={localePath(locale, '/mcp')}
+            class="inline-flex h-11 items-center gap-2 rounded-full border border-border bg-surface px-5 text-sm font-medium text-foreground shadow-2xs transition-colors hover:border-border-strong hover:bg-surface-subtle"
+          >
+            <Terminal class="h-4 w-4 text-gold" />
+            <span>{isZh ? '探索 MCP 与 AI 工作流' : 'Explore MCP & AI'}</span>
+          </a>
+          <a
+            href={LINKS.github}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex h-11 items-center gap-2 rounded-full border border-border bg-surface/70 px-5 text-sm font-medium text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground"
+          >
+            <Github class="h-4 w-4" />
+            <span>GitHub</span>
+          </a>
+        </div>
+
+        <!-- Platform strip -->
+        <div class="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 text-xs text-muted-foreground">
+          <a
+            href={LINKS.releasesLatest}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-2 transition-colors hover:text-foreground"
+          >
+            <img src="/platforms/macos.svg" alt="" width="18" height="18" class="h-4.5 w-4.5 dark:hidden" />
+            <img src="/platforms/macos-dark.svg" alt="" width="18" height="18" class="hidden h-4.5 w-4.5 dark:block" />
+            <span>macOS Universal</span>
+          </a>
+          <a
+            href={LINKS.releasesLatest}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-2 transition-colors hover:text-foreground"
+          >
+            <img src="/platforms/windows.svg" alt="" width="18" height="18" class="h-4.5 w-4.5" />
+            <span>Windows x64</span>
+          </a>
+          <a
+            href={LINKS.googlePlay}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-2 transition-colors hover:text-foreground"
+          >
+            <img src="/platforms/google-play.svg" alt="" width="18" height="18" class="h-4.5 w-4.5" />
+            <span>Android</span>
+          </a>
+          <a
+            href={LINKS.appStore}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-2 transition-colors hover:text-foreground"
+          >
+            <img src="/platforms/app-store.svg" alt="" width="18" height="18" class="h-4.5 w-4.5" />
+            <span>iOS / iPadOS</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Hero Showcase -->
+      <div class="mx-auto mt-12 max-w-5xl sm:mt-16">
+        <ScreenshotFrame
+          src={heroImg}
+          alt={
+            isZh
+              ? 'Leeef Reader 手机端阅读页与桌面端书架实机预览'
+              : 'Leeef Reader mobile reading and desktop bookshelf preview'
+          }
+          priority
+          widths={[768, 1200, 1600]}
+        />
+      </div>
+    </div>
+  </section>
+
+  <!-- Why Leeef Reader -->
+  <section class="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8">
+    <div class="max-w-2xl">
+      <p class="text-xs font-semibold tracking-widest text-gold uppercase">
+        {isZh ? '为什么做 Leeef Reader' : 'Why Leeef Reader'}
+      </p>
+      <h2 class="font-editorial mt-3 text-3xl font-semibold text-foreground sm:text-4xl">
+        {isZh ? '解决本地书库长期积累的三个核心痛点' : 'Designed for serious readers who own their books'}
+      </h2>
+      <p class="mt-3 text-base leading-relaxed text-muted-foreground">
+        {
+          isZh
+            ? '它不是在线书城，也不是书源聚合器——而是专为你多年积累的自有电子书库打造的长期阅读、同步与知识沉淀工具。'
+            : 'Not an online bookstore or scraper aggregator—a calm, permanent home for the books, highlights, and notes you accumulate over years.'
+        }
+      </p>
+    </div>
+
+    <div class="mt-12 grid gap-6 md:grid-cols-3">
+      {
+        pillars.map((item) => (
+          <article class="paper-card flex flex-col rounded-3xl p-7">
+            <div class="flex items-center justify-between">
+              <span class="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-gold-soft text-gold">
+                {item.icon === 'lock' && <Lock class="h-5 w-5" />}
+                {item.icon === 'cpu' && <Cpu class="h-5 w-5" />}
+                {item.icon === 'layers' && <Layers class="h-5 w-5" />}
+              </span>
+              <span class="font-mono text-[11px] text-muted-foreground uppercase">{item.eyebrow}</span>
+            </div>
+            <h3 class="font-editorial mt-6 text-xl font-semibold text-foreground">{item.title}</h3>
+            <p class="mt-3 text-sm leading-7 text-muted-foreground">{item.body}</p>
+          </article>
+        ))
+      }
+    </div>
+  </section>
+
+  <!-- Section 1: Reading Experience -->
+  <section class="border-y border-border/80 bg-surface/55 py-20">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <div class="grid items-start gap-12 lg:grid-cols-12">
+        <div class="lg:col-span-5">
+          <div class="inline-flex items-center gap-2 rounded-full bg-surface-sage px-3 py-1 text-xs font-medium text-forest">
+            <BookOpen class="h-3.5 w-3.5" />
+            <span>{isZh ? '01 · 阅读体验' : '01 · Reading Experience'}</span>
+          </div>
+          <h2 class="font-editorial mt-4 text-3xl font-semibold text-foreground sm:text-4xl">
+            {isZh ? '沉浸、丝滑、久读不累' : 'Tactile, fluid reading built for focus'}
+          </h2>
+          <p class="mt-4 text-sm leading-7 text-muted-foreground sm:text-base">
+            {
+              isZh
+                ? 'GPU 合成与 iOS / Android 双端原生截屏渲染驱动，支持连滑打断与章节预加载。手机端跟手滑动、桌面端优雅翻页，同时提供连续滚动模式。'
+                : 'GPU-composited rendering with native iOS & Android slide capture supports interruptible rapid swipes and chapter preloading—finger-following turns on mobile, fluid paging on desktop, plus continuous scroll.'
+            }
+          </p>
+
+          <dl class="mt-7 space-y-4 text-sm">
+            <div class="flex gap-3">
+              <FileText class="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+              <div>
+                <dt class="font-semibold text-foreground">
+                  {isZh ? '6 大主流格式 + PDF 重排' : '6 Ebook Formats + PDF Reflow'}
+                </dt>
+                <dd class="mt-0.5 text-muted-foreground">
+                  {
+                    isZh
+                      ? '原生支持 EPUB、PDF（支持移动端重排与自动裁边）、TXT 自动分章、MOBI、AZW3 与 FB2。'
+                      : 'EPUB, PDF (with mobile-friendly reflow and auto margin cropping), TXT with chapter detection, MOBI, AZW3, and FB2.'
+                  }
+                </dd>
+              </div>
+            </div>
+            <div class="flex gap-3">
+              <Sparkles class="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+              <div>
+                <dt class="font-semibold text-foreground">
+                  {isZh ? '精选排版、简繁转换与朗读' : 'Curated Typography, TTS & 8 Languages'}
+                </dt>
+                <dd class="mt-0.5 text-muted-foreground">
+                  {
+                    isZh
+                      ? '内置多款精选阅读字体与 9 种纸张/护眼/夜读主题，支持简繁转换、TTS 语音朗读与 8 种界面语言。'
+                      : 'Bundled reading fonts, nine paper & dark themes, Simplified/Traditional Chinese conversion, TTS read-aloud, and 8 UI languages.'
+                  }
+                </dd>
+              </div>
+            </div>
+            <div class="flex gap-3">
+              <BookOpen class="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+              <div>
+                <dt class="font-semibold text-foreground">
+                  {isZh ? '书摘、金句卡片与阅读热力图' : 'Excerpts, Quote Cards & Reading Stats'}
+                </dt>
+                <dd class="mt-0.5 text-muted-foreground">
+                  {
+                    isZh
+                      ? '整页下拉即可添加/取消书签，跨书检索书摘批注、导出 Markdown / TXT、生成分享金句卡片，并记录 16 周阅读热力图与时段习惯。'
+                      : 'Pull down anywhere to bookmark, search excerpts across books, export Markdown/TXT, share quote image cards, and track streaks and reading habits.'
+                  }
+                </dd>
+              </div>
+            </div>
+          </dl>
+
+          <div class="mt-6 flex flex-wrap gap-2">
+            {
+              SUPPORTED_FORMATS.map((fmt) => (
+                <span class="rounded-lg border border-border bg-surface px-2.5 py-1 font-mono text-xs font-medium text-foreground">
+                  {fmt}
+                </span>
+              ))
+            }
+          </div>
+        </div>
+
+        <div class="space-y-6 lg:col-span-7">
+          <ReadingThemePreview locale={locale} />
+
+          <div class="grid gap-5 sm:grid-cols-2">
+            <ScreenshotFrame
+              src={readingShot}
+              alt={isZh ? 'Leeef Reader 桌面端阅读界面与护眼青笺主题' : 'Leeef Reader desktop reading screen with sage paper theme'}
+              caption={isZh ? '护眼纸张主题与极简阅读工具栏' : 'Eye-care paper theme & minimal reading controls'}
+              widths={[480, 800]}
+            />
+            <ScreenshotFrame
+              src={excerptsShot}
+              alt={isZh ? 'Leeef Reader 书摘、批注与目录管理界面' : 'Leeef Reader excerpts, annotations, and chapter notes'}
+              caption={isZh ? '跨书书摘、批注整理与导出' : 'Organized excerpts, annotations & Markdown export'}
+              widths={[480, 800]}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 2: Private-Cloud Sync -->
+  <section class="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8">
+    <div class="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+      <div class="max-w-2xl">
+        <div class="inline-flex items-center gap-2 rounded-full bg-gold-soft px-3 py-1 text-xs font-medium text-gold">
+          <Cloud class="h-3.5 w-3.5" />
+          <span>{isZh ? '02 · 私有云多端同步' : '02 · Private-Cloud Multi-Device Sync'}</span>
+        </div>
+        <h2 class="font-editorial mt-4 text-3xl font-semibold text-foreground sm:text-4xl">
+          {isZh ? '零账号，端到端加密，直连你的自有云' : 'Zero-account E2EE sync on your own cloud'}
+        </h2>
+        <p class="mt-3 text-base leading-relaxed text-muted-foreground">
+          {
+            isZh
+              ? '接入 Cloudflare R2、AWS S3、MinIO、NAS 或 WebDAV。书籍、进度、书摘、批注与书架离开设备前全部端到端加密——以每本 5 MB 估算，仅 R2 免费额度即可存约 2,000 本书且免出口流量费。'
+              : 'Connect Cloudflare R2, AWS S3, MinIO, your NAS, or WebDAV. Books, covers, progress, excerpts, bookmarks, and shelves are encrypted on-device before upload—Cloudflare R2’s free tier alone holds ~2,000 books with zero egress fees.'
+          }
+        </p>
+      </div>
+      <a
+        href={localePath(locale, '/sync')}
+        class="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-gold hover:underline"
+      >
+        <span>{isZh ? '查看加密同步与 EdgeEver 架构' : 'Explore Sync & Security Architecture'}</span>
+        <ArrowRight class="h-4 w-4" />
+      </a>
+    </div>
+
+    <div class="mt-10 grid gap-6 lg:grid-cols-3">
+      <div class="paper-card rounded-3xl p-6">
+        <ShieldCheck class="h-5 w-5 text-gold" />
+        <h3 class="mt-4 text-base font-semibold text-foreground">
+          {isZh ? 'S3 兼容存储与 WebDAV' : 'S3-Compatible & WebDAV'}
+        </h3>
+        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+          {
+            isZh
+              ? '按 SHA-256 内容寻址，上传前 AES-256-GCM 加密。搭配本机历史版本回滚与 Argon2id 离线加密恢复包，误删或换机都安心。'
+              : 'SHA-256 content-addressed files encrypted with AES-256-GCM before upload, backed by local version history and Argon2id encrypted offline recovery packages.'
+          }
+        </p>
+      </div>
+      <div class="paper-card rounded-3xl p-6">
+        <QrCode class="h-5 w-5 text-gold" />
+        <h3 class="mt-4 text-base font-semibold text-foreground">
+          {isZh ? '一次配对，手机免密直连云端' : 'Pair once, sync independently'}
+        </h3>
+        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+          {
+            isZh
+              ? '桌面端配置一次，手机扫码或局域网发现一次性接收加密配置。配对后各端直连云端，电脑关机手机照常同步。'
+              : 'Configure once on desktop and pair via QR or LAN discovery. Afterwards, desktop and mobile sync directly to your cloud—no desktop daemon needed.'
+          }
+        </p>
+      </div>
+      <div class="paper-card rounded-3xl p-6">
+        <Layers class="h-5 w-5 text-gold" />
+        <h3 class="mt-4 text-base font-semibold text-foreground">
+          {isZh ? '可选对接 EdgeEver 书摘大纲' : 'Optional EdgeEver Outline Sync'}
+        </h3>
+        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+          {
+            isZh
+              ? '自动按书建档、按章节汇总书摘与批注至开源笔记 EdgeEver，不覆盖手写正文；另可选按天更新阅读统计海报。'
+              : 'Automatically sync excerpts and notes by book and chapter to open-source EdgeEver with outlines intact—preserving your own prose, completely optional.'
+          }
+        </p>
+      </div>
+    </div>
+
+    <div class="mt-10">
+      <ScreenshotFrame
+        src={edgeeverShot}
+        alt={
+          isZh
+            ? 'Leeef Reader 书摘与批注按书按章自动同步至 EdgeEver 示例'
+            : 'Example of Leeef Reader excerpts auto-synced to EdgeEver by book and chapter'
+        }
+        caption={
+          isZh
+            ? '可选集成：书摘与批注按书、按章自动同步至 EdgeEver，并自动生成章节大纲'
+            : 'Optional integration: Excerpts & notes auto-synced to EdgeEver by book and chapter with generated outlines'
+        }
+        widths={[768, 1280, 1600]}
+      />
+    </div>
+  </section>
+
+  <!-- Section 3: Native MCP & AI -->
+  <section class="border-y border-border/80 bg-surface-warm/60 py-20 dark:bg-surface/45">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <div class="grid items-start gap-12 lg:grid-cols-12">
+        <div class="lg:col-span-6">
+          <div class="inline-flex items-center gap-2 rounded-full bg-gold-soft px-3 py-1 text-xs font-medium text-gold">
+            <Terminal class="h-3.5 w-3.5" />
+            <span>{isZh ? '03 · 原生 MCP 与 AI' : '03 · Native MCP & AI'}</span>
+          </div>
+          <h2 class="font-editorial mt-4 text-3xl font-semibold text-foreground sm:text-4xl">
+            {isZh ? '一键接入外部 AI Agent，释放整个书库的价值' : 'Connect any AI agent to your local library in one click'}
+          </h2>
+          <p class="mt-4 text-sm leading-7 text-muted-foreground sm:text-base">
+            {
+              isZh
+                ? '桌面端默认开启本机 MCP 服务（可随时停用），一键复制配置即可接入 Claude Code、Codex、Antigravity 等 Agent。写入与清理均采用两阶段人工确认，安全可控；同时内置自带模型（OpenAI / DeepSeek / OpenRouter 等）全端划词解释、翻译与跨书问答。'
+                : 'Built-in local MCP runs automatically on desktop (disable anytime). Copy one JSON block into Claude Code, Codex, or Antigravity to manage hundreds of books with two-phase write confirmation—or cite full text, excerpts, and reading stats while writing.'
+            }
+          </p>
+
+          <div class="mt-6">
+            <CopyBlock
+              id="home-mcp-snippet"
+              locale={locale}
+              title="mcpServers · local HTTP"
+              code={MCP_CONFIG_SNIPPET}
+            />
+          </div>
+
+          <div class="mt-6 space-y-2.5">
+            <p class="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+              {isZh ? '你可以直接对 AI 说：' : 'Example prompts for your AI agent:'}
+            </p>
+            {
+              samplePrompts.map((prompt) => (
+                <div class="rounded-2xl border border-border bg-surface/90 px-4 py-3 text-sm leading-relaxed text-foreground">
+                  {prompt}
+                </div>
+              ))
+            }
+          </div>
+
+          <div class="mt-7">
+            <a
+              href={localePath(locale, '/mcp')}
+              class="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+            >
+              <span>{isZh ? '查看完整 MCP 指南与 4 组实机案例' : 'Read Full MCP Guide & 4 Real Examples'}</span>
+              <ArrowRight class="h-4 w-4" />
+            </a>
+          </div>
+        </div>
+
+        <div class="space-y-6 lg:col-span-6">
+          <ScreenshotFrame
+            src={mcpConnectShot}
+            alt={
+              isZh
+                ? '粘贴本机 MCP 配置一键接入外部 AI Agent'
+                : 'Paste local MCP config to connect your AI agent in one step'
+            }
+            caption={
+              isZh
+                ? '步骤 1：一键复制本机 MCP 配置，秒级接入外部 AI Agent'
+                : 'Step 1: Paste the one-click local MCP config into your AI agent'
+            }
+            widths={[560, 960]}
+          />
+          <ScreenshotFrame
+            src={mcpCleaningShot}
+            alt={
+              isZh
+                ? '用户确认后 AI Agent 清洗 106 本书名作者并安全去重 22 本冗余副本'
+                : 'After confirmation, AI agent cleans 106 book titles and deduplicates 22 copies while preserving excerpts'
+            }
+            caption={
+              isZh
+                ? '步骤 2：人工确认后批量归架、规范书名与作者、安全去重（完整保留书摘与书签）'
+                : 'Step 2: Confirmed cleanup—normalize titles & authors and safely deduplicate while preserving highlights'
+            }
+            widths={[560, 960]}
+          />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Quick Setup (2-Minute Workflow) -->
+  <section class="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8">
+    <div class="mx-auto max-w-2xl text-center">
+      <p class="text-xs font-semibold tracking-widest text-gold uppercase">
+        {isZh ? '2 分钟上手' : '2-Minute Setup'}
+      </p>
+      <h2 class="font-editorial mt-3 text-3xl font-semibold text-foreground sm:text-4xl">
+        {isZh ? '三步搭好你的跨端阅读与 AI 工作流' : 'Three steps to a complete cross-device workflow'}
+      </h2>
+    </div>
+
+    <div class="mt-12 grid gap-6 md:grid-cols-3">
+      {
+        setupSteps.map((item) => (
+          <div class="paper-card relative rounded-3xl p-7">
+            <span class="font-mono text-2xl font-semibold text-gold/80">{item.step}</span>
+            <h3 class="font-editorial mt-4 text-xl font-semibold text-foreground">{item.title}</h3>
+            <p class="mt-3 text-sm leading-7 text-muted-foreground">{item.body}</p>
+          </div>
+        ))
+      }
+    </div>
+
+    <div class="mt-10 grid gap-6 md:grid-cols-2">
+      <ScreenshotFrame
+        src={settingSyncShot}
+        alt={isZh ? 'Leeef Reader 多端同步设置界面' : 'Leeef Reader Multi-Device Sync settings'}
+        caption={isZh ? '设置 → 多端同步：私有云存储与已配对设备' : 'Settings → Multi-Device Sync: private-cloud storage & paired devices'}
+        widths={[540, 880]}
+      />
+      <ScreenshotFrame
+        src={settingMcpShot}
+        alt={isZh ? 'Leeef Reader AI 与集成设置界面' : 'Leeef Reader AI & Integrations settings'}
+        caption={isZh ? '设置 → AI 与集成：本机 MCP、自带 AI 模型与 EdgeEver 同步' : 'Settings → AI & Integrations: local MCP, custom AI model & EdgeEver'}
+        widths={[540, 880]}
+      />
+    </div>
+  </section>
+
+  <!-- Built with Craft / Open Source CTA -->
+  <section class="mx-auto max-w-6xl px-4 pb-8 sm:px-6 lg:px-8">
+    <div class="paper-card hero-aura overflow-hidden rounded-[2rem] p-8 sm:p-12 lg:p-14">
+      <div class="grid items-center gap-8 lg:grid-cols-12">
+        <div class="lg:col-span-8">
+          <p class="text-xs font-semibold tracking-widest text-gold uppercase">
+            {isZh ? '开源 · 透明 · 持续演进' : 'Open Source · Local-First · Built to Last'}
+          </p>
+          <h2 class="font-editorial mt-3 text-3xl font-semibold text-foreground sm:text-4xl">
+            {isZh ? '把阅读的安静与数据的掌控权，交还给你自己' : 'Bring calm focus and true ownership back to your library'}
+          </h2>
+          <p class="mt-4 max-w-2xl text-sm leading-7 text-muted-foreground sm:text-base">
+            {
+              isZh
+                ? `基于 Tauri 2、Rust、SQLite、foliate-js 与官方 Rust MCP SDK（rmcp）构建。已内置 ${UI_LANGUAGES.length} 种界面语言，完全免费开源（AGPL-3.0）。`
+                : `Crafted with Tauri 2, Rust, SQLite, foliate-js, and the official Rust MCP SDK (rmcp). Available in ${UI_LANGUAGES.length} UI languages under the AGPL-3.0 license.`
+            }
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-3 lg:col-span-4 lg:justify-end">
+          <a
+            href={localePath(locale, '/download')}
+            class="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-6 text-sm font-medium text-primary-foreground shadow-sm transition-opacity hover:opacity-92"
+          >
+            <Download class="h-4 w-4" />
+            <span>{isZh ? '立即下载' : 'Download Now'}</span>
+          </a>
+          <a
+            href={localePath(locale, '/sponsor')}
+            class="inline-flex h-11 items-center gap-2 rounded-full border border-border bg-surface px-5 text-sm font-medium text-foreground transition-colors hover:border-gold/50"
+          >
+            <Heart class="h-4 w-4 text-gold" />
+            <span>{isZh ? '支持项目' : 'Sponsor'}</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

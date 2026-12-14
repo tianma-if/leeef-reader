@@ -1,0 +1,176 @@
+@import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/newsreader";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-serif: "Newsreader Variable", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-warm: var(--surface-warm);
+  --color-surface-sage: var(--surface-sage);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-forest: var(--forest);
+}
+
+:root {
+  color-scheme: light;
+  --background: #f5f6f4;
+  --foreground: #171d1a;
+  --surface: #ffffff;
+  --surface-subtle: #eeefe9;
+  --surface-warm: #faf5e8;
+  --surface-sage: #eaf0eb;
+  --muted: #eceee9;
+  --muted-foreground: #58635e;
+  --border: rgba(23, 29, 26, 0.095);
+  --border-strong: rgba(23, 29, 26, 0.16);
+  --primary: #1a2822;
+  --primary-foreground: #fcfbf7;
+  --gold: #a6853c;
+  --gold-soft: rgba(184, 152, 82, 0.16);
+  --forest: #243b30;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #121517;
+  --foreground: #efece4;
+  --surface: #181c20;
+  --surface-subtle: #1e2328;
+  --surface-warm: #221f18;
+  --surface-sage: #18211c;
+  --muted: #20252b;
+  --muted-foreground: #98a2a8;
+  --border: rgba(239, 236, 228, 0.1);
+  --border-strong: rgba(239, 236, 228, 0.18);
+  --primary: #efece4;
+  --primary-foreground: #121517;
+  --gold: #d4b36a;
+  --gold-soft: rgba(212, 179, 106, 0.15);
+  --forest: #9fc0ad;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--background);
+    color: var(--foreground);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--gold) 28%, transparent);
+  }
+}
+
+/* Subtle editorial parchment aura for hero & highlights */
+.hero-aura {
+  background:
+    radial-gradient(65% 55% at 50% 0%, rgba(235, 202, 135, 0.22) 0%, rgba(235, 202, 135, 0) 70%),
+    radial-gradient(45% 45% at 85% 20%, rgba(164, 196, 174, 0.14) 0%, rgba(164, 196, 174, 0) 70%);
+}
+
+.dark .hero-aura {
+  background:
+    radial-gradient(60% 50% at 50% 0%, rgba(212, 179, 106, 0.12) 0%, rgba(212, 179, 106, 0) 70%),
+    radial-gradient(45% 40% at 85% 15%, rgba(92, 138, 112, 0.1) 0%, rgba(92, 138, 112, 0) 70%);
+}
+
+.paper-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 20, 0.04),
+    0 10px 30px -18px rgba(15, 23, 20, 0.12);
+}
+
+.dark .paper-card {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 16px 36px -20px rgba(0, 0, 0, 0.55);
+}
+
+.frame-showcase {
+  border: 1px solid var(--border);
+  box-shadow:
+    0 2px 6px rgba(15, 23, 20, 0.05),
+    0 24px 60px -28px rgba(15, 23, 20, 0.22);
+}
+
+.dark .frame-showcase {
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.4),
+    0 28px 64px -26px rgba(0, 0, 0, 0.72);
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+  letter-spacing: -0.015em;
+}
+
+/* Prose styling for Privacy Policy and long-form guides */
+.leeef-prose h2 {
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  line-height: 1.35;
+  font-weight: 600;
+  margin-top: 2.5rem;
+  margin-bottom: 0.85rem;
+  color: var(--foreground);
+}
+
+.leeef-prose p {
+  margin-top: 0.85rem;
+  line-height: 1.8;
+  color: var(--muted-foreground);
+}
+
+.leeef-prose ul {
+  margin-top: 0.9rem;
+  padding-left: 1.25rem;
+  list-style-type: disc;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  color: var(--muted-foreground);
+  line-height: 1.75;
+}
+
+.leeef-prose strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.leeef-prose a {
+  color: var(--gold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.leeef-prose a:hover {
+  opacity: 0.85;
+}

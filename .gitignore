@@ -29,6 +29,12 @@ apps/reader/dist/
 apps/reader/src-tauri/target/
 apps/reader/src-tauri/gen/schemas/
 
+# Astro website (apps/website)
+apps/website/node_modules/
+apps/website/dist/
+apps/website/.astro/
+apps/website/.wrangler/
+
 # Local environment/secrets
 .env
 .env.*
