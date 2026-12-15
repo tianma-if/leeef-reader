@@ -1066,7 +1066,7 @@ export const de = {
 
   // LibraryBackup
   'settings.export.groupTitle': 'Portabler Bibliotheksexport',
-  'settings.export.groupDesc': 'Exportiert deine lokale Bibliothek unverschlüsselt als Standard-E-Books mit lesbaren Titeln, Autoren und Dateiendungen – ohne Größenlimit, sofort bereit für andere Reader.',
+  'settings.export.groupDesc': 'Exportiert deine lokale Bibliothek unverschlüsselt als Standard-E-Books mit lesbaren Titeln, Autoren und Dateiendungen – ohne Größenlimit, jederzeit frei zu jedem anderen Reader wechselbar.',
   'settings.export.preserveShelvesTitle': 'Regalordner-Struktur beibehalten',
   'settings.export.preserveShelvesDesc': 'Bildet verschachtelte Regalordner unter books/ nach; deaktiviert werden alle Bücher flach exportiert.',
   'settings.export.includeMetadataTitle': 'Markdown-Notizen & JSON-Index einschließen',

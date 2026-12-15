@@ -1066,7 +1066,7 @@ export const zhTW = {
 
   // LibraryBackup
   'settings.export.groupTitle': '可遷移書庫匯出',
-  'settings.export.groupDesc': '將本機書庫以標準電子書格式明文匯出（自動依書名與作者命名並補齊副檔名），方便遷移至其他閱讀軟體或長期封存，不受大小限制。',
+  'settings.export.groupDesc': '將本機書庫以標準格式明文匯出（自動依書名與作者命名並補齊副檔名），不限容量，隨時遷移至其他閱讀軟體或長期封存，真正來去自由。',
   'settings.export.preserveShelvesTitle': '依書架目錄建立資料夾',
   'settings.export.preserveShelvesDesc': '在 books/ 下還原多層書架目錄結構；關閉時全部書籍平鋪匯出。',
   'settings.export.includeMetadataTitle': '附帶書摘（Markdown）與書庫索引（JSON）',

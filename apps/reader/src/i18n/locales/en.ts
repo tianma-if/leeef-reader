@@ -1066,7 +1066,7 @@ export const en = {
 
   // LibraryBackup
   'settings.export.groupTitle': 'Portable Library Export',
-  'settings.export.groupDesc': 'Export your local library as standard DRM-free ebook files with readable titles, authors, and extensions—ready to move to any other reader or archive with no size limit.',
+  'settings.export.groupDesc': 'Export your local library as standard DRM-free ebook files with readable titles, authors, and extensions—no size limit, free to come and go to any other reader anytime.',
   'settings.export.preserveShelvesTitle': 'Preserve bookshelf folders',
   'settings.export.preserveShelvesDesc': 'Recreate nested bookshelf folders under books/; turn off to export all books into a flat folder.',
   'settings.export.includeMetadataTitle': 'Include Markdown notes & JSON index',

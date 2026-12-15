@@ -1066,7 +1066,7 @@ export const ptBR = {
 
   // LibraryBackup
   'settings.export.groupTitle': 'Exportação portátil da biblioteca',
-  'settings.export.groupDesc': 'Exporta sua biblioteca local em arquivos padrão sem DRM com títulos, autores e extensões legíveis, sem limite de tamanho e pronta para migrar para outro leitor.',
+  'settings.export.groupDesc': 'Exporta sua biblioteca local em arquivos padrão sem DRM com títulos, autores e extensões legíveis, sem limite de tamanho e com total liberdade para migrar para qualquer outro leitor.',
   'settings.export.preserveShelvesTitle': 'Manter pastas das estantes',
   'settings.export.preserveShelvesDesc': 'Recria a estrutura de estantes em books/; desative para exportar todos os livros em uma única pasta.',
   'settings.export.includeMetadataTitle': 'Incluir notas Markdown e índice JSON',

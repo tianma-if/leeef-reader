@@ -1066,7 +1066,7 @@ export const ja = {
 
   // LibraryBackup
   'settings.export.groupTitle': '移行用ライブラリ書き出し',
-  'settings.export.groupDesc': 'ローカルの蔵書を標準フォーマットのまま平文で書き出します（書名・著者名と正しい拡張子を自動復元）。容量上限なしで他のリーダーへ移行や長期保存ができます。',
+  'settings.export.groupDesc': 'ローカル蔵書を標準フォーマットのまま平文で書き出します（書名・著者名と正しい拡張子を自動復元）。容量上限なしで他のリーダーへもいつでも出入り自由です。',
   'settings.export.preserveShelvesTitle': '本棚フォルダ階層を保持',
   'settings.export.preserveShelvesDesc': 'books/ 配下に多階層の本棚フォルダを再現します。オフにするとすべてフラットに書き出します。',
   'settings.export.includeMetadataTitle': 'Markdown ハイライトと JSON インデックスを含める',

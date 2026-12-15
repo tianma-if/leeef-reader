@@ -1064,7 +1064,7 @@ export const zhCN = {
 
   // LibraryBackup
   'settings.export.groupTitle': '可迁移书库导出',
-  'settings.export.groupDesc': '将本地书库按原始标准格式明文导出（自动按书名与作者命名并补全扩展名），方便迁移到其他阅读软件或长期归档，不受大小限制。',
+  'settings.export.groupDesc': '将本地书库按标准格式明文导出（自动按书名与作者命名并补全扩展名），不限容量，随时迁移至其他阅读软件或长期归档，真正来去自由。',
   'settings.export.preserveShelvesTitle': '按书架目录组织文件夹',
   'settings.export.preserveShelvesDesc': '在 books/ 下还原多级书架目录结构；关闭时全部书籍平铺导出。',
   'settings.export.includeMetadataTitle': '附带书摘（Markdown）与书库索引（JSON）',
