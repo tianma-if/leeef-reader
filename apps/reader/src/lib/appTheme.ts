@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react'
-import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useTheme } from 'next-themes'
 import { api, isMobile } from '../api'
@@ -144,10 +143,42 @@ export async function syncReadingThemeWithAppMode(
   return target
 }
 
+export type StartupThemeAction =
+  | { kind: 'none' }
+  | { kind: 'adopt-dark-app' }
+  | { kind: 'align-reading'; target: ThemeName }
+
+export function resolveStartupThemeAction(
+  storedAppTheme: string | null,
+  settingsTheme: ThemeName | undefined,
+  systemTheme?: string,
+): StartupThemeAction {
+  if (storedAppTheme === null) {
+    if (isDarkReadingTheme(settingsTheme)) {
+      return { kind: 'adopt-dark-app' }
+    }
+    if (!settingsTheme) {
+      const resolved = resolveAppThemeMode('system', systemTheme)
+      if (resolved === 'dark') {
+        return { kind: 'align-reading', target: readingThemeForAppMode('dark', settingsTheme) }
+      }
+    }
+    return { kind: 'none' }
+  }
+  if (storedAppTheme === 'system') {
+    const resolved = resolveAppThemeMode('system', systemTheme)
+    const target = readingThemeForAppMode(resolved, settingsTheme)
+    if (settingsTheme !== target) {
+      return { kind: 'align-reading', target }
+    }
+  }
+  return { kind: 'none' }
+}
+
 /**
  * Keeps the native desktop window theme, next-themes (.dark class), and persisted
- * reading theme (`settings.theme`) aligned across startup, OS theme changes, and
- * cross-device settings sync.
+ * local reading theme (`settings.theme`) aligned across startup and OS theme changes.
+ * Themes are device-local and intentionally never overwritten by cross-device sync.
  */
 export function AppThemeCoordinator() {
   const { theme, resolvedTheme, systemTheme, setTheme } = useTheme()
@@ -172,45 +203,32 @@ export function AppThemeCoordinator() {
     void getCurrentWindow().setTheme(nativeTheme).catch(() => undefined)
   }, [theme, resolvedTheme])
 
-  // On first launch after upgrading, align app theme if user had saved a dark reading theme
-  // without an explicit app theme preference yet.
+  // On startup, migrate legacy dark reading themes without an explicit app theme preference,
+  // and align the local reading theme when following the OS light/dark mode.
   useEffect(() => {
     let disposed = false
     void fetchSettings()
       .then((settings) => {
-        if (disposed || !settings.theme) return
-        rememberReadingTheme(settings.theme)
-        let hasStoredAppTheme = false
+        if (disposed) return
+        if (settings.theme) {
+          rememberReadingTheme(settings.theme)
+        }
+        let storedAppTheme: string | null = null
         try {
-          hasStoredAppTheme = localStorage.getItem(NEXT_THEMES_STORAGE_KEY) !== null
+          storedAppTheme = localStorage.getItem(NEXT_THEMES_STORAGE_KEY)
         } catch {
           // Ignore storage errors.
         }
-        if (!hasStoredAppTheme && isDarkReadingTheme(settings.theme)) {
+        const action = resolveStartupThemeAction(storedAppTheme, settings.theme)
+        if (action.kind === 'adopt-dark-app') {
           setTheme('dark')
+        } else if (action.kind === 'align-reading') {
+          void saveSettingsCached({ ...settings, theme: action.target }).catch(() => undefined)
         }
       })
       .catch(() => undefined)
     return () => {
       disposed = true
-    }
-  }, [setTheme])
-
-  // When cross-device sync updates settings.theme, align the app theme accordingly.
-  useEffect(() => {
-    let disposed = false
-    const subscription = listen('settings-synced', () => {
-      void fetchSettings({ force: true })
-        .then((settings) => {
-          if (disposed || !settings.theme) return
-          rememberReadingTheme(settings.theme)
-          setTheme(appThemeForReadingTheme(settings.theme))
-        })
-        .catch(() => undefined)
-    })
-    return () => {
-      disposed = true
-      void subscription.then((unlisten) => unlisten()).catch(() => undefined)
     }
   }, [setTheme])
 

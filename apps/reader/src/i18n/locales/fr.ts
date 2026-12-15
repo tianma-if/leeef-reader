@@ -1241,6 +1241,7 @@ export const fr = {
   'settings.reading.modeLight': 'Clair',
   'settings.reading.modeDark': 'Sombre',
   'settings.reading.uiLanguageHint': 'Enregistré uniquement sur cet appareil, non synchronisé',
+  'settings.reading.themeLocalHint': 'Enregistré uniquement sur cet appareil, non synchronisé',
   'settings.reading.readingBackdrop': 'Fond de lecture',
   'settings.reading.lightPaperGroup': 'Papier clair',
   'settings.reading.darkNightGroup': 'Nuit sombre',

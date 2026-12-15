@@ -10,6 +10,7 @@ import {
   rememberLightReadingTheme,
   rememberReadingTheme,
   resolveAppThemeMode,
+  resolveStartupThemeAction,
 } from './appTheme'
 
 function installLocalStorage() {
@@ -86,5 +87,35 @@ describe('appTheme helpers', () => {
     expect(resolveAppThemeMode('light', 'dark')).toBe('light')
     expect(resolveAppThemeMode('system', 'dark')).toBe('dark')
     expect(resolveAppThemeMode('system', 'light')).toBe('light')
+  })
+
+  it('aligns startup theme only from local preferences and OS mode', () => {
+    rememberLightReadingTheme('sepia')
+    rememberDarkReadingTheme('dusk')
+
+    // Legacy upgrade without stored app theme adopts dark mode if reading theme was dark.
+    expect(resolveStartupThemeAction(null, 'night', 'light')).toEqual({ kind: 'adopt-dark-app' })
+    expect(resolveStartupThemeAction(null, 'paper', 'dark')).toEqual({ kind: 'none' })
+    // Fresh install with no saved reading theme matches dark OS.
+    expect(resolveStartupThemeAction(null, undefined, 'dark')).toEqual({
+      kind: 'align-reading',
+      target: 'dusk',
+    })
+    expect(resolveStartupThemeAction(null, undefined, 'light')).toEqual({ kind: 'none' })
+
+    // Explicit system mode aligns local reading theme when OS switched while closed.
+    expect(resolveStartupThemeAction('system', 'night', 'light')).toEqual({
+      kind: 'align-reading',
+      target: 'sepia',
+    })
+    expect(resolveStartupThemeAction('system', 'paper', 'dark')).toEqual({
+      kind: 'align-reading',
+      target: 'dusk',
+    })
+    expect(resolveStartupThemeAction('system', 'sepia', 'light')).toEqual({ kind: 'none' })
+
+    // Explicit light/dark mode never overrides reading theme on startup.
+    expect(resolveStartupThemeAction('light', 'paper', 'dark')).toEqual({ kind: 'none' })
+    expect(resolveStartupThemeAction('dark', 'night', 'light')).toEqual({ kind: 'none' })
   })
 })

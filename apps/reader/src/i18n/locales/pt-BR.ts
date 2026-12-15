@@ -1241,6 +1241,7 @@ export const ptBR = {
   'settings.reading.modeLight': 'Claro',
   'settings.reading.modeDark': 'Escuro',
   'settings.reading.uiLanguageHint': 'Salvo apenas neste dispositivo; não sincroniza entre dispositivos',
+  'settings.reading.themeLocalHint': 'Salvo apenas neste dispositivo; não sincroniza entre dispositivos',
   'settings.reading.readingBackdrop': 'Fundo de leitura',
   'settings.reading.lightPaperGroup': 'Papel claro',
   'settings.reading.darkNightGroup': 'Noturno escuro',

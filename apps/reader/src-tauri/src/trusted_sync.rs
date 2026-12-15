@@ -773,8 +773,13 @@ async fn run_and_publish(app: Option<&AppHandle>, state: &AppState, runtime: &Sy
 }
 
 pub fn save_settings(state: &AppState, value: Value) -> Result<(), String> {
+    save_settings_and_should_sync(state, value).map(|_| ())
+}
+
+pub fn save_settings_and_should_sync(state: &AppState, value: Value) -> Result<bool, String> {
     let previous = settings_object(state)?;
     let next = value.as_object().cloned().unwrap_or_default();
+    let should_sync = should_trigger_sync_after_settings_change(&previous, &next);
     if load_space(state)?.is_some()
         && backend_fingerprint(&previous) != backend_fingerprint(&next)
         && configured_backend_from(&previous).is_ok()
@@ -787,7 +792,7 @@ pub fn save_settings(state: &AppState, value: Value) -> Result<(), String> {
     }
     crate::edgeever::persist_settings(state, &value)?;
     let _ = capture_configuration(state)?;
-    Ok(())
+    Ok(should_sync)
 }
 
 fn portable_key(key: &str) -> bool {
@@ -799,7 +804,37 @@ fn portable_key(key: &str) -> bool {
             | "opdsCatalogs"
             | "uiLocale"
             | "locale"
+            | "theme"
     )
+}
+
+fn should_trigger_sync_after_settings_change(
+    previous: &Map<String, Value>,
+    next: &Map<String, Value>,
+) -> bool {
+    let auto_sync_enabled_now = next
+        .get("autoSync")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    if !auto_sync_enabled_now {
+        return false;
+    }
+    let was_auto_sync_enabled = previous
+        .get("autoSync")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    if !was_auto_sync_enabled {
+        return true;
+    }
+    previous
+        .keys()
+        .chain(next.keys())
+        .filter(|key| portable_key(key))
+        .any(|key| {
+            let prev_val = previous.get(key).unwrap_or(&Value::Null);
+            let next_val = next.get(key).unwrap_or(&Value::Null);
+            value_digest(prev_val) != value_digest(next_val)
+        })
 }
 
 fn auto_sync_enabled(state: &AppState) -> bool {
@@ -812,6 +847,7 @@ fn auto_sync_enabled(state: &AppState) -> bool {
 fn capture_configuration(state: &AppState) -> Result<BTreeMap<String, ConfigurationEntry>, String> {
     let settings = settings_object(state)?;
     let mut versions = load_versions(state)?;
+    versions.retain(|key, _| portable_key(key));
     let keys: BTreeSet<String> = settings
         .keys()
         .filter(|key| portable_key(key))
@@ -3319,13 +3355,14 @@ mod tests {
         save_settings(
             &state,
             serde_json::json!({
-                "theme": "paper", "fontSize": 18, "autoSync": true, "opdsCatalogs": []
+                "theme": "paper", "fontFamily": "serif", "fontSize": 18, "autoSync": true, "opdsCatalogs": []
             }),
         )
         .unwrap();
         let local = capture_configuration(&state).unwrap();
+        assert!(!local.contains_key("theme"));
         assert!(!local.contains_key("opdsCatalogs"));
-        let timestamp = local["theme"].modified_at + 10;
+        let timestamp = local["fontSize"].modified_at + 10;
         let remote = ConfigurationDocument {
             version: 1,
             space_id: "space".into(),
@@ -3337,6 +3374,14 @@ mod tests {
                     "theme".into(),
                     ConfigurationEntry {
                         value: Value::String("night".into()),
+                        modified_at: timestamp,
+                        modified_by: "remote".into(),
+                    },
+                ),
+                (
+                    "fontFamily".into(),
+                    ConfigurationEntry {
+                        value: Value::String("sans".into()),
                         modified_at: timestamp,
                         modified_by: "remote".into(),
                     },
@@ -3369,7 +3414,8 @@ mod tests {
         };
         assert_eq!(merge_configuration(&state, [remote]).unwrap(), 2);
         let settings = settings_object(&state).unwrap();
-        assert_eq!(settings["theme"], "night");
+        assert_eq!(settings["theme"], "paper");
+        assert_eq!(settings["fontFamily"], "sans");
         assert_eq!(settings["fontSize"], 22);
         assert_eq!(settings["autoSync"], true);
         assert_eq!(settings["opdsCatalogs"], serde_json::json!([]));
@@ -3411,6 +3457,7 @@ mod tests {
             &source,
             serde_json::json!({
                 "theme": "night",
+                "fontSize": 20,
                 "aiKey": "secret-key",
                 "syncBackend": "webdav",
                 "syncEndpoint": "https://dav.example.com/leeef"
@@ -3422,14 +3469,19 @@ mod tests {
         assert!(!package.contains("secret-key"));
 
         let restored = state("recovery-target");
-        save_settings(&restored, serde_json::json!({"autoSync": false})).unwrap();
+        save_settings(
+            &restored,
+            serde_json::json!({"theme": "paper", "autoSync": false}),
+        )
+        .unwrap();
         assert!(
             import_recovery(&restored, &package, "wrong password but long enough", false,).is_err()
         );
         import_recovery(&restored, &package, "correct horse battery staple", false).unwrap();
         assert_eq!(load_space(&restored).unwrap().unwrap().id, source_space.id);
         let settings = settings_object(&restored).unwrap();
-        assert_eq!(settings["theme"], "night");
+        assert_eq!(settings["theme"], "paper");
+        assert_eq!(settings["fontSize"], 20);
         assert_eq!(settings["aiKey"], "secret-key");
         assert_eq!(settings["autoSync"], false);
     }
@@ -3437,7 +3489,7 @@ mod tests {
     #[test]
     fn recovery_does_not_replace_another_space_without_confirmation() {
         let source = state("recovery-replace-source");
-        save_settings(&source, serde_json::json!({"theme": "sepia"})).unwrap();
+        save_settings(&source, serde_json::json!({"fontSize": 20})).unwrap();
         ensure_space(&source).unwrap();
         let package = export_recovery(&source, "twelve-character-password").unwrap();
 
@@ -3502,11 +3554,13 @@ mod tests {
             &desktop,
             serde_json::json!({
                 "theme": "paper",
+                "fontSize": 18,
                 "syncBackend": "webdav",
                 "syncEndpoint": endpoint
             }),
         )
         .unwrap();
+        save_settings(&phone, serde_json::json!({"theme": "sepia"})).unwrap();
         let space = ensure_space(&desktop).unwrap();
         let devices = serde_json::to_string(&[&desktop.device_id, &phone.device_id]).unwrap();
         db::kv_set(&desktop, DEVICES_KEY, &devices).unwrap();
@@ -3528,6 +3582,7 @@ mod tests {
             },
         )
         .unwrap();
+        assert_eq!(settings_object(&phone).unwrap()["theme"], "sepia");
 
         let tablet_id = uuid::Uuid::new_v4().to_string();
         update_roster(&desktop, &space, |ids, names, _| {
@@ -3539,10 +3594,12 @@ mod tests {
         synchronize(&desktop).await.unwrap();
         let mut updated = settings_object(&desktop).unwrap();
         updated.insert("theme".into(), Value::String("night".into()));
+        updated.insert("fontSize".into(), Value::from(20));
         save_settings(&desktop, Value::Object(updated)).unwrap();
         synchronize(&desktop).await.unwrap();
         assert_eq!(synchronize(&phone).await.unwrap(), 1);
-        assert_eq!(settings_object(&phone).unwrap()["theme"], "night");
+        assert_eq!(settings_object(&phone).unwrap()["fontSize"], 20);
+        assert_eq!(settings_object(&phone).unwrap()["theme"], "sepia");
         let synced = SyncRuntime::default().status(&phone);
         assert_eq!(synced.paired_devices.len(), 2);
         assert!(synced
@@ -3555,7 +3612,7 @@ mod tests {
             .any(|device| device.id == tablet_id && device.name.as_deref() == Some("Test tablet")));
 
         let mut migrated = settings_object(&desktop).unwrap();
-        migrated.insert("theme".into(), Value::String("sepia".into()));
+        migrated.insert("fontSize".into(), Value::from(22));
         migrated.insert(
             "syncEndpoint".into(),
             Value::String(format!("{endpoint}/next")),
@@ -3564,6 +3621,7 @@ mod tests {
         synchronize(&desktop).await.unwrap();
         assert!(synchronize(&phone).await.unwrap() >= 2);
         let phone_settings = settings_object(&phone).unwrap();
+        assert_eq!(phone_settings["fontSize"], 22);
         assert_eq!(phone_settings["theme"], "sepia");
         assert_eq!(phone_settings["syncEndpoint"], format!("{endpoint}/next"));
         synchronize(&phone).await.unwrap();
@@ -4435,7 +4493,7 @@ mod tests {
         save_settings(
             &state,
             serde_json::json!({
-                "theme": "paper",
+                "fontSize": 18,
                 "uiLocale": "ja",
                 "locale": "ja"
             }),
@@ -4446,7 +4504,7 @@ mod tests {
         assert!(!captured.contains_key("uiLocale"));
         assert!(!captured.contains_key("locale"));
 
-        let timestamp = captured["theme"].modified_at + 100;
+        let timestamp = captured["fontSize"].modified_at + 100;
         let remote = ConfigurationDocument {
             version: 1,
             space_id: "space".into(),
@@ -4455,9 +4513,9 @@ mod tests {
             device_profiles: BTreeMap::new(),
             entries: BTreeMap::from([
                 (
-                    "theme".into(),
+                    "fontSize".into(),
                     ConfigurationEntry {
-                        value: Value::String("night".into()),
+                        value: Value::from(22),
                         modified_at: timestamp,
                         modified_by: "remote".into(),
                     },
@@ -4483,7 +4541,7 @@ mod tests {
 
         merge_configuration(&state, [remote.clone()]).unwrap();
         let merged = settings_object(&state).unwrap();
-        assert_eq!(merged.get("theme"), Some(&Value::String("night".into())));
+        assert_eq!(merged.get("fontSize"), Some(&Value::from(22)));
         assert_eq!(merged.get("uiLocale"), Some(&Value::String("ja".into())));
         assert_eq!(merged.get("locale"), Some(&Value::String("ja".into())));
 
@@ -4492,6 +4550,94 @@ mod tests {
         assert_eq!(paired.get("locale"), Some(&Value::String("ja".into())));
         assert!(!versions.contains_key("uiLocale"));
         assert!(!versions.contains_key("locale"));
+    }
+
+    #[test]
+    fn theme_key_never_syncs_across_devices_or_triggers_sync() {
+        let state = state("theme-local-only");
+        save_settings(
+            &state,
+            serde_json::json!({
+                "theme": "paper",
+                "fontSize": 18
+            }),
+        )
+        .unwrap();
+
+        // Simulate a legacy device that previously stored a version entry for "theme".
+        let mut legacy_versions = load_versions(&state).unwrap();
+        legacy_versions.insert(
+            "theme".into(),
+            ConfigurationVersion {
+                digest: value_digest(&Value::String("paper".into())),
+                modified_at: 1,
+                modified_by: state.device_id.clone(),
+            },
+        );
+        save_versions(&state, &legacy_versions).unwrap();
+
+        let captured = capture_configuration(&state).unwrap();
+        assert!(!captured.contains_key("theme"));
+        assert!(!load_versions(&state).unwrap().contains_key("theme"));
+
+        // Changing only local theme does not trigger background sync.
+        let trigger_on_theme = save_settings_and_should_sync(
+            &state,
+            serde_json::json!({
+                "theme": "sepia",
+                "fontSize": 18
+            }),
+        )
+        .unwrap();
+        assert!(!trigger_on_theme);
+
+        // Changing a portable setting still triggers sync.
+        let trigger_on_font = save_settings_and_should_sync(
+            &state,
+            serde_json::json!({
+                "theme": "sepia",
+                "fontSize": 20
+            }),
+        )
+        .unwrap();
+        assert!(trigger_on_font);
+
+        let captured = capture_configuration(&state).unwrap();
+        let timestamp = captured["fontSize"].modified_at + 100;
+        let remote = ConfigurationDocument {
+            version: 1,
+            space_id: "space".into(),
+            device_id: "mobile".into(),
+            device_names: BTreeMap::new(),
+            device_profiles: BTreeMap::new(),
+            entries: BTreeMap::from([
+                (
+                    "theme".into(),
+                    ConfigurationEntry {
+                        value: Value::String("night".into()),
+                        modified_at: timestamp,
+                        modified_by: "mobile".into(),
+                    },
+                ),
+                (
+                    "fontSize".into(),
+                    ConfigurationEntry {
+                        value: Value::from(24),
+                        modified_at: timestamp,
+                        modified_by: "mobile".into(),
+                    },
+                ),
+            ]),
+        };
+
+        assert_eq!(merge_configuration(&state, [remote.clone()]).unwrap(), 1);
+        let merged = settings_object(&state).unwrap();
+        assert_eq!(merged.get("theme"), Some(&Value::String("sepia".into())));
+        assert_eq!(merged.get("fontSize"), Some(&Value::from(24)));
+
+        let (paired, versions, _) = pairing_configuration(merged, remote);
+        assert_eq!(paired.get("theme"), Some(&Value::String("sepia".into())));
+        assert!(!versions.contains_key("theme"));
     }
 
     #[derive(Default)]
@@ -4561,6 +4707,7 @@ mod tests {
         let phone = state("idle-s3-phone");
         let base_settings = serde_json::json!({
             "theme": "paper",
+            "fontSize": 18,
             "syncBackend": "s3",
             "syncEndpoint": endpoint,
             "syncBucket": "books",
@@ -4637,7 +4784,22 @@ mod tests {
             );
         }
 
-        // Local setting change triggers exactly 1 config PUT and breaks peer's 304 cache.
+        // Local-only theme change must emit 0 PUTs and leave peer's theme untouched.
+        {
+            let mut guard = store.lock().unwrap();
+            guard.puts.clear();
+            guard.gets_ok.clear();
+            guard.gets_not_modified.clear();
+        }
+        let mut theme_only = settings_object(&desktop).unwrap();
+        theme_only.insert("theme".into(), Value::String("night".into()));
+        save_settings(&desktop, Value::Object(theme_only)).unwrap();
+        synchronize(&desktop).await.unwrap();
+        assert!(store.lock().unwrap().puts.is_empty());
+        assert_eq!(synchronize(&phone).await.unwrap(), 0);
+        assert_eq!(settings_object(&phone).unwrap()["theme"], "paper");
+
+        // Portable setting change triggers exactly 1 config PUT and breaks peer's 304 cache.
         {
             let mut guard = store.lock().unwrap();
             guard.puts.clear();
@@ -4645,14 +4807,15 @@ mod tests {
             guard.gets_not_modified.clear();
         }
         let mut updated = settings_object(&desktop).unwrap();
-        updated.insert("theme".into(), Value::String("night".into()));
+        updated.insert("fontSize".into(), Value::from(21));
         save_settings(&desktop, Value::Object(updated)).unwrap();
         synchronize(&desktop).await.unwrap();
         synchronize_library(&desktop).await.unwrap();
         assert_eq!(store.lock().unwrap().puts.len(), 1);
         assert!(store.lock().unwrap().puts[0].contains("/config/"));
         assert_eq!(synchronize(&phone).await.unwrap(), 1);
-        assert_eq!(settings_object(&phone).unwrap()["theme"], "night");
+        assert_eq!(settings_object(&phone).unwrap()["fontSize"], 21);
+        assert_eq!(settings_object(&phone).unwrap()["theme"], "paper");
 
         // Reading progress + excerpt change triggers exactly 1 library snapshot PUT (0 config PUTs).
         {

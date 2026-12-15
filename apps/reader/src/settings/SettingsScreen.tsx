@@ -552,7 +552,11 @@ export function SettingsScreen({
                 </div>
               </SettingRow>
 
-              <SettingRow title={t('settings.reading.appearanceMode')} icon={<SunMoon />}>
+              <SettingRow
+                title={t('settings.reading.appearanceMode')}
+                description={t('settings.reading.themeLocalHint')}
+                icon={<SunMoon />}
+              >
                 <SettingSegmented
                   ariaLabel={t('settings.reading.appAppearanceAria')}
                   className="sm:w-72"
@@ -586,7 +590,11 @@ export function SettingsScreen({
                 />
               </SettingRow>
 
-              <SettingRow title={t('settings.reading.readingBackdrop')} icon={<Palette />}>
+              <SettingRow
+                title={t('settings.reading.readingBackdrop')}
+                description={t('settings.reading.themeLocalHint')}
+                icon={<Palette />}
+              >
                 <div className="w-full sm:w-72">
                   <Select
                     value={currentReadingTheme}

@@ -1241,6 +1241,7 @@ export const de = {
   'settings.reading.modeLight': 'Hell',
   'settings.reading.modeDark': 'Dunkel',
   'settings.reading.uiLanguageHint': 'Wird nur auf diesem Gerät gespeichert und nicht synchronisiert',
+  'settings.reading.themeLocalHint': 'Wird nur auf diesem Gerät gespeichert und nicht synchronisiert',
   'settings.reading.readingBackdrop': 'Lesehintergrund',
   'settings.reading.lightPaperGroup': 'Helles Papier',
   'settings.reading.darkNightGroup': 'Dunkel & Nacht',

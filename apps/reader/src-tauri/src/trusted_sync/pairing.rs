@@ -961,6 +961,7 @@ mod tests {
             r#"{"theme":"night","aiKey":"test-key"}"#,
         )
         .unwrap();
+        db::kv_set(&phone, "settings", r#"{"theme":"paper"}"#).unwrap();
         let runtime = SyncRuntime::default();
         let offer = start_pairing(desktop.clone(), runtime.clone())
             .await
@@ -1046,6 +1047,10 @@ mod tests {
                 assert_eq!(
                     super::super::settings_object(&phone).unwrap()["aiKey"],
                     "test-key"
+                );
+                assert_eq!(
+                    super::super::settings_object(&phone).unwrap()["theme"],
+                    "paper"
                 );
             } else {
                 assert!(result.err().unwrap().contains("拒绝"));

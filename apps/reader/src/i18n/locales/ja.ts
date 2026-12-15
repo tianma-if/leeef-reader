@@ -1241,6 +1241,7 @@ export const ja = {
   'settings.reading.modeLight': 'ライト',
   'settings.reading.modeDark': 'ダーク',
   'settings.reading.uiLanguageHint': 'このデバイスにのみ保存され、マルチデバイス同期の対象にはなりません',
+  'settings.reading.themeLocalHint': 'このデバイスにのみ保存され、マルチデバイス同期の対象にはなりません',
   'settings.reading.readingBackdrop': '読書画面の背景',
   'settings.reading.lightPaperGroup': 'ライトペーパー',
   'settings.reading.darkNightGroup': 'ダークナイト',

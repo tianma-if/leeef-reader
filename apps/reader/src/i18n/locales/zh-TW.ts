@@ -1241,6 +1241,7 @@ export const zhTW = {
   'settings.reading.modeLight': '淺色',
   'settings.reading.modeDark': '深色',
   'settings.reading.uiLanguageHint': '僅儲存在目前裝置，不參與多裝置同步',
+  'settings.reading.themeLocalHint': '僅儲存在目前裝置，不參與多裝置同步',
   'settings.reading.readingBackdrop': '閱讀底色',
   'settings.reading.lightPaperGroup': '淺色紙張',
   'settings.reading.darkNightGroup': '深色夜間',

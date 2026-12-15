@@ -639,8 +639,9 @@ fn save_settings(
     runtime: State<trusted_sync::SyncRuntime>,
     value: serde_json::Value,
 ) -> Result<(), String> {
-    trusted_sync::save_settings(&state, value)?;
-    runtime.trigger();
+    if trusted_sync::save_settings_and_should_sync(&state, value)? {
+        runtime.trigger();
+    }
     Ok(())
 }
 

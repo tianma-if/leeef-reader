@@ -1239,6 +1239,7 @@ export const zhCN = {
   'settings.reading.modeLight': '浅色',
   'settings.reading.modeDark': '深色',
   'settings.reading.uiLanguageHint': '仅保存在当前设备，不参与多端同步',
+  'settings.reading.themeLocalHint': '仅保存在当前设备，不参与多端同步',
   'settings.reading.readingBackdrop': '阅读底色',
   'settings.reading.lightPaperGroup': '浅色纸张',
   'settings.reading.darkNightGroup': '深色夜间',

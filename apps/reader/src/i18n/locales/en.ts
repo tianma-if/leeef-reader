@@ -1241,6 +1241,7 @@ export const en = {
   'settings.reading.modeLight': 'Light',
   'settings.reading.modeDark': 'Dark',
   'settings.reading.uiLanguageHint': 'Saved on this device only and not synced across devices',
+  'settings.reading.themeLocalHint': 'Saved on this device only and not synced across devices',
   'settings.reading.readingBackdrop': 'Page Theme',
   'settings.reading.lightPaperGroup': 'Light Themes',
   'settings.reading.darkNightGroup': 'Dark Themes',
