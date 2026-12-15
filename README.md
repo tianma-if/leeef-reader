@@ -84,13 +84,28 @@ Leeef Reader is built for heavy, wide-ranging readers who own a **local ebook li
 
 - **Built-in local MCP server**: Enabled automatically on desktop (can be disabled anytime)—copy the connection config in one click to connect Claude Code, Codex, Antigravity, or any MCP-compatible AI agent. Delegate bulk imports, library cleanup, incremental filing, and S3/WebDAV sync setup (mutations require confirmation), or let your agent query full text, excerpts, and reading stats on demand as **external knowledge for writing and decision-making**.
 - **Bring-your-own AI model**: Configure any OpenAI-compatible API (OpenAI, DeepSeek, OpenRouter, etc.) once on desktop—auto-synced to mobile—for cross-book Q&A and in-reader passage explanation, translation, and chapter summarization.
-- **Example MCP prompts**:
-  - *"Configure multi-device sync using my Cloudflare R2 bucket, test read/write connectivity, and enable full library sync."*
-  - *"Import the ebooks in `~/Downloads/ebooks`, organize them into bookshelves by topic, and fill in missing descriptions."*
-  - *"Pull supporting arguments and exact citations from my books and excerpts on long-term compounding decisions to outline an essay."*
-  - *"Where did I leave off in Walden? Give me a spoiler-free recap up to my current reading position."*
-  - *"Search all my excerpts for passages about 'living deliberately' and include deep links back to the original pages."*
-  - *"Review my reading time, active streak, and saved excerpts across books for this month."*
+
+### MCP Capabilities
+
+| Area | Capabilities |
+| --- | --- |
+| **Library & Metadata** | List/search books, inspect metadata & library stats; import local ebooks (EPUB / PDF / TXT / MOBI / AZW3 / FB2), edit title/author/description/rating, and soft-delete books. |
+| **Full-Text & Search** | Inspect book TOC, read chapters or PDF page ranges (downloads cloud-synced books on demand), and search full text within one book or across locally available books with context snippets. |
+| **Bookshelves** | Inspect nested bookshelf trees; create, rename, move, or delete shelves (preserving books), and add, remove, or move books between shelves. |
+| **Excerpts & Bookmarks** | List and search excerpts/notes across books with chapter citations and `leeef-reader://` deep links; create, edit, or delete excerpts (auto-syncs to EdgeEver if enabled) and bookmarks. |
+| **Progress, Recaps & Stats** | Query reading progress, spoiler-free recaps up to your saved position (with resume links), streaks, weekday/hourly habits, date-range reviews, and session history; update reading progress. |
+| **Private-Cloud Sync** | Inspect sync status & paired devices (credentials redacted), test S3/WebDAV read/write connectivity without saving, configure S3-compatible/WebDAV sync & scope, and trigger sync on demand. |
+
+> Runs on `127.0.0.1` only with Bearer token auth, exposing both MCP Tools and `leeef://` Resources. Every library or sync-config mutation uses a two-phase confirmation flow (`confirm_write` → `apply_write`) with audit logging; sync credentials are write-only and never returned.
+
+### Example MCP Prompts
+
+- *"Configure multi-device sync using my Cloudflare R2 bucket, test read/write connectivity, and enable full library sync."*
+- *"Import the ebooks in `~/Downloads/ebooks`, organize them into bookshelves by topic, and fill in missing descriptions."*
+- *"Pull supporting arguments and exact citations from my books and excerpts on long-term compounding decisions to outline an essay."*
+- *"Where did I leave off in Walden? Give me a spoiler-free recap up to my current reading position."*
+- *"Search all my excerpts for passages about 'living deliberately' and include deep links back to the original pages."*
+- *"Review my reading time, active streak, and saved excerpts across books for this month."*
 
 <p align="center">
   <img src="assets/example/ai/ai-manage-library-structure-mcp-connect.png" alt="Connecting Leeef Reader to an external AI agent by pasting the one-click local MCP connection config" width="760" />

@@ -84,13 +84,28 @@ Leeef Reader richtet sich an vielseitig interessierte Vielleser mit einer **eige
 
 - **Integrierter lokaler MCP-Dienst**: Auf dem Desktop automatisch aktiviert (jederzeit abschaltbar) – kopiere die Verbindungskonfiguration mit einem Klick, um Claude Code, Codex, Antigravity oder jeden anderen MCP-kompatiblen KI-Agenten anzubinden. Delegiere Massenimporte, Bibliotheksbereinigung, laufende Einsortierung sowie die S3-/WebDAV-Sync-Einrichtung (Änderungen erfordern eine Bestätigung), oder lass deinen Agenten Volltext, Auszüge und Lesestatistiken bei Bedarf als **externe Wissensquelle für Schreiben und Entscheidungen** abfragen.
 - **Eigenes KI-Modell mitbringen**: Konfiguriere eine beliebige OpenAI-kompatible API (OpenAI, DeepSeek, OpenRouter usw.) einmal am Desktop – automatisch aufs Smartphone synchronisiert – für buchübergreifende Fragen sowie Textstellen-Erklärungen, Übersetzungen und Kapitelzusammenfassungen direkt beim Lesen.
-- **Beispiel-Prompts für MCP**:
-  - *„Konfiguriere die geräteübergreifende Synchronisierung mit meinem Cloudflare-R2-Bucket, teste Lese-/Schreibzugriff und aktiviere die vollständige Bibliothekssynchronisierung.“*
-  - *„Importiere die E-Books in `~/Downloads/ebooks`, ordne sie thematisch in Regale ein und ergänze fehlende Beschreibungen.“*
-  - *„Ziehe Belege und genaue Textstellen aus meinen Büchern und Auszügen zu langfristigen Entscheidungen zusammen, um eine Artikelgliederung zu entwerfen.“*
-  - *„Wo habe ich bei ‚Walden‘ aufgehört? Gib mir eine spoilerfreie Zusammenfassung bis zu meiner aktuellen Leseposition.“*
-  - *„Durchsuche alle meine Auszüge nach Stellen über ‚bewusstes Leben‘ und füge Direktlinks zurück zu den Originalseiten hinzu.“*
-  - *„Analysiere meine Lesezeit, aktive Leseserie und gespeicherten Auszüge über alle Bücher in diesem Monat.“*
+
+### MCP-Funktionen im Überblick
+
+| Bereich | Fähigkeiten |
+| --- | --- |
+| **Bibliothek & Metadaten** | Bücher auflisten/durchsuchen, Metadaten & Bibliotheksstatistiken einsehen; lokale E-Books importieren (EPUB / PDF / TXT / MOBI / AZW3 / FB2), Titel/Autor/Beschreibung/Bewertung bearbeiten und Bücher vorläufig löschen (Soft-Delete). |
+| **Volltext & Suche** | Inhaltsverzeichnis (TOC) prüfen, Kapitel oder PDF-Seitenbereiche lesen (lädt Cloud-synchronisierte Bücher bei Bedarf nach) und im Volltext eines Buchs oder lokal verfügbarer Bücher mit Kontextausschnitten suchen. |
+| **Regale** | Verschachtelte Regalstrukturen einsehen; Regale erstellen, umbenennen, verschieben oder löschen (Bücher bleiben erhalten) sowie Bücher hinzufügen, entfernen oder zwischen Regalen verschieben. |
+| **Auszüge & Lesezeichen** | Auszüge/Notizen buchübergreifend mit Kapitelangabe und `leeef-reader://`-Direktlinks auflisten und durchsuchen; Auszüge (löst bei Aktivierung die EdgeEver-Synchronisierung aus) und Lesezeichen erstellen, bearbeiten oder löschen. |
+| **Fortschritt, Rückblick & Statistik** | Lesefortschritt, spoilerfreie Zusammenfassungen bis zur gespeicherten Position (mit Fortsetzen-Link), Leseserien, Wochentags-/Uhrzeitgewohnheiten, zeitraumbezogene Auswertungen und Sitzungsverlauf abfragen; Lesefortschritt aktualisieren. |
+| **Private-Cloud-Synchronisierung** | Sync-Status & gekoppelte Geräte prüfen (Zugangsdaten geschwärzt), S3-/WebDAV-Lese-/Schreibzugriff ohne Speichern testen, S3-kompatible/WebDAV-Synchronisierung samt Umfang konfigurieren und Synchronisierung bei Bedarf auslösen. |
+
+> Läuft ausschließlich lokal auf `127.0.0.1` mit Bearer-Token-Authentifizierung und stellt sowohl MCP-Tools als auch `leeef://`-Ressourcen bereit. Jede Änderung an Bibliothek oder Sync-Konfiguration durchläuft eine zweistufige Bestätigung (`confirm_write` → `apply_write`) mit Audit-Protokollierung; Sync-Zugangsdaten sind nur schreibbar und werden niemals zurückgegeben.
+
+### Beispiel-Prompts für MCP
+
+- *„Konfiguriere die geräteübergreifende Synchronisierung mit meinem Cloudflare-R2-Bucket, teste Lese-/Schreibzugriff und aktiviere die vollständige Bibliothekssynchronisierung.“*
+- *„Importiere die E-Books in `~/Downloads/ebooks`, ordne sie thematisch in Regale ein und ergänze fehlende Beschreibungen.“*
+- *„Ziehe Belege und genaue Textstellen aus meinen Büchern und Auszügen zu langfristigen Entscheidungen zusammen, um eine Artikelgliederung zu entwerfen.“*
+- *„Wo habe ich bei ‚Walden‘ aufgehört? Gib mir eine spoilerfreie Zusammenfassung bis zu meiner aktuellen Leseposition.“*
+- *„Durchsuche alle meine Auszüge nach Stellen über ‚bewusstes Leben‘ und füge Direktlinks zurück zu den Originalseiten hinzu.“*
+- *„Analysiere meine Lesezeit, aktive Leseserie und gespeicherten Auszüge über alle Bücher in diesem Monat.“*
 
 <p align="center">
   <img src="../../assets/example/ai/ai-manage-library-structure-mcp-connect.png" alt="Verbindung von Leeef Reader mit einem externen KI-Agenten durch Einfügen der Ein-Klick-MCP-Konfiguration" width="760" />

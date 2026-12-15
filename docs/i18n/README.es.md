@@ -84,13 +84,28 @@ Leeef Reader está pensado para lectores intensivos y eclécticos con una **bibl
 
 - **Servicio MCP local integrado**: Activado automáticamente en escritorio (se puede desactivar en cualquier momento). Copia la configuración de conexión con un clic para conectar Claude Code, Codex, Antigravity o cualquier agente de IA compatible con MCP: delega importaciones masivas, limpieza de biblioteca, archivo incremental y configuración de sincronización S3/WebDAV (las modificaciones requieren confirmación), o permite que tu agente consulte texto completo, extractos y estadísticas bajo demanda como **conocimiento externo para escribir y tomar decisiones**.
 - **Usa tu propio modelo de IA**: Configura cualquier API compatible con OpenAI (OpenAI, DeepSeek, OpenRouter, etc.) una sola vez en escritorio —sincronizada automáticamente al móvil— para preguntas entre varios libros y explicación de pasajes, traducción y resumen de capítulos durante la lectura.
-- **Ejemplos de prompts MCP**:
-  - *«Configura la sincronización multidispositivo con mi bucket de Cloudflare R2, prueba la conectividad de lectura/escritura y activa la sincronización completa de la biblioteca.»*
-  - *«Importa los libros electrónicos de `~/Downloads/ebooks`, organízalos en estanterías por tema y completa las descripciones que falten.»*
-  - *«Reúne argumentos y citas exactas de mis libros y extractos sobre decisiones de largo plazo para estructurar un ensayo.»*
-  - *«¿Dónde me quedé en Walden? Hazme un resumen sin spoilers hasta mi posición actual de lectura.»*
-  - *«Busca en todos mis extractos pasajes sobre 'vivir deliberadamente' e incluye enlaces directos a las páginas originales.»*
-  - *«Revisa mi tiempo de lectura, racha activa y extractos guardados en todos los libros de este mes.»*
+
+### Capacidades de MCP
+
+| Área | Capacidades |
+| --- | --- |
+| **Biblioteca y metadatos** | Listar/buscar libros, consultar metadatos y estadísticas de la biblioteca; importar e-books locales (EPUB / PDF / TXT / MOBI / AZW3 / FB2), editar título/autor/descripción/valoración y eliminar libros de forma lógica. |
+| **Texto completo y búsqueda** | Consultar el índice (TOC), leer capítulos o rangos de páginas PDF (descarga bajo demanda libros sincronizados en la nube) y buscar texto completo en un libro o en los libros disponibles localmente con fragmentos de contexto. |
+| **Estanterías** | Consultar jerarquías anidadas de estanterías; crear, renombrar, mover o eliminar estanterías (conservando los libros), y añadir, quitar o mover libros entre estanterías. |
+| **Extractos y marcadores** | Listar y buscar extractos/notas entre libros con referencia de capítulo y enlaces directos `leeef-reader://`; crear, editar o eliminar extractos (activa la sincronización con EdgeEver si está habilitada) y marcadores. |
+| **Progreso, resúmenes y estadísticas** | Consultar progreso de lectura, resúmenes sin spoilers hasta tu posición guardada (con enlace para reanudar), rachas, hábitos por día/hora, repasos por rango de fechas e historial de sesiones; actualizar el progreso de lectura. |
+| **Sincronización en nube privada** | Consultar el estado de sincronización y dispositivos vinculados (credenciales ocultas), probar la conectividad de lectura/escritura S3/WebDAV sin guardar, configurar almacenamiento S3/WebDAV y alcance, y lanzar una sincronización bajo demanda. |
+
+> Se ejecuta solo en `127.0.0.1` con autenticación por token Bearer y expone tanto herramientas MCP como recursos `leeef://`. Toda modificación de la biblioteca o de la configuración de sincronización sigue una confirmación en dos fases (`confirm_write` → `apply_write`) con registro de auditoría; las credenciales de sincronización son de solo escritura y nunca se devuelven.
+
+### Ejemplos de prompts MCP
+
+- *«Configura la sincronización multidispositivo con mi bucket de Cloudflare R2, prueba la conectividad de lectura/escritura y activa la sincronización completa de la biblioteca.»*
+- *«Importa los libros electrónicos de `~/Downloads/ebooks`, organízalos en estanterías por tema y completa las descripciones que falten.»*
+- *«Reúne argumentos y citas exactas de mis libros y extractos sobre decisiones de largo plazo para estructurar un ensayo.»*
+- *«¿Dónde me quedé en Walden? Hazme un resumen sin spoilers hasta mi posición actual de lectura.»*
+- *«Busca en todos mis extractos pasajes sobre 'vivir deliberadamente' e incluye enlaces directos a las páginas originales.»*
+- *«Revisa mi tiempo de lectura, racha activa y extractos guardados en todos los libros de este mes.»*
 
 <p align="center">
   <img src="../../assets/example/ai/ai-manage-library-structure-mcp-connect.png" alt="Conexión de Leeef Reader a un agente de IA externo pegando la configuración MCP local con un clic" width="760" />
