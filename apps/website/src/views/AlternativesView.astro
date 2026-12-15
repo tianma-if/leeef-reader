@@ -54,7 +54,7 @@ const ui = pickLocale(locale, {
     dimensionCol: 'Dimension',
     faqHeading: 'Comparison FAQ',
     ctaTitle: 'Ready to own your local ebook library?',
-    ctaSubtitle: 'Download for Mac, Windows, Android, or iOS—free and open source.',
+    ctaSubtitle: 'Download for Mac, Windows, Linux, Android, or iOS—free and open source.',
     ctaDownload: 'Download',
     ctaSyncGuide: 'Cloud Sync Guide',
   },
@@ -78,7 +78,7 @@ const ui = pickLocale(locale, {
     dimensionCol: '比較項目',
     faqHeading: '比較に関するよくある質問',
     ctaTitle: 'ローカル電子書籍ライブラリを自分の手に取り戻しませんか？',
-    ctaSubtitle: 'macOS・Windows・Android・iOS 向けに無料・オープンソースでダウンロードできます。',
+    ctaSubtitle: 'macOS・Windows・Linux・Android・iOS 向けに無料・オープンソースでダウンロードできます。',
     ctaDownload: 'ダウンロード',
     ctaSyncGuide: 'プライベートクラウド同期ガイド',
   },
@@ -90,7 +90,7 @@ const ui = pickLocale(locale, {
     dimensionCol: 'Vergleichskriterium',
     faqHeading: 'Häufige Fragen zum Vergleich',
     ctaTitle: 'Bereit für die volle Kontrolle über deine lokale E-Book-Bibliothek?',
-    ctaSubtitle: 'Kostenlos und Open Source für macOS, Windows, Android und iOS herunterladen.',
+    ctaSubtitle: 'Kostenlos und Open Source für macOS, Windows, Linux, Android und iOS herunterladen.',
     ctaDownload: 'Herunterladen',
     ctaSyncGuide: 'Anleitung zur Cloud-Synchronisierung',
   },
@@ -102,7 +102,7 @@ const ui = pickLocale(locale, {
     dimensionCol: 'Dimensión',
     faqHeading: 'Preguntas frecuentes sobre la comparativa',
     ctaTitle: '¿Listo para tomar el control de tu biblioteca local de e-books?',
-    ctaSubtitle: 'Descárgalo gratis y en código abierto para Mac, Windows, Android o iOS.',
+    ctaSubtitle: 'Descárgalo gratis y en código abierto para Mac, Windows, Linux, Android o iOS.',
     ctaDownload: 'Descargar',
     ctaSyncGuide: 'Guía de sincronización privada',
   },
@@ -112,7 +112,7 @@ const comparisonRows = pickLocale(locale, {
   en: [
     {
       feature: 'Platforms',
-      leeef: 'macOS, Windows, Android, iOS',
+      leeef: 'macOS, Windows, Linux, Android, iOS',
       readest: 'Desktop & mobile',
       koreader: 'E-ink (Kindle/Kobo) & Android',
       calibre: 'Desktop library manager',
@@ -162,7 +162,7 @@ const comparisonRows = pickLocale(locale, {
   zh: [
     {
       feature: '支持平台',
-      leeef: 'macOS / Windows / Android / iOS',
+      leeef: 'macOS / Windows / Linux / Android / iOS',
       readest: '多端桌面与移动（持续演进）',
       koreader: '墨水屏（Kindle / Kobo）与 Android',
       calibre: '桌面端书库管理为主',
@@ -212,7 +212,7 @@ const comparisonRows = pickLocale(locale, {
   ja: [
     {
       feature: '対応プラットフォーム',
-      leeef: 'macOS / Windows / Android / iOS',
+      leeef: 'macOS / Windows / Linux / Android / iOS',
       readest: 'デスクトップおよびモバイル',
       koreader: 'E-Ink 端末（Kindle / Kobo）および Android',
       calibre: 'デスクトップ向け書庫管理が中心',
@@ -262,7 +262,7 @@ const comparisonRows = pickLocale(locale, {
   de: [
     {
       feature: 'Plattformen',
-      leeef: 'macOS, Windows, Android, iOS',
+      leeef: 'macOS, Windows, Linux, Android, iOS',
       readest: 'Desktop & Mobilgeräte',
       koreader: 'E-Ink (Kindle/Kobo) & Android',
       calibre: 'Desktop-Bibliotheksverwaltung',
@@ -312,7 +312,7 @@ const comparisonRows = pickLocale(locale, {
   es: [
     {
       feature: 'Plataformas',
-      leeef: 'macOS, Windows, Android, iOS',
+      leeef: 'macOS, Windows, Linux, Android, iOS',
       readest: 'Escritorio y móvil',
       koreader: 'Tinta electrónica (Kindle/Kobo) y Android',
       calibre: 'Gestor de biblioteca de escritorio',
@@ -367,7 +367,7 @@ const scenarios = pickLocale(locale, {
       title: 'When Leeef Reader is the best fit',
       accent: 'text-accent-forest',
       points: [
-        'You own a local library of EPUB, PDF, TXT, MOBI, AZW3, or FB2 files and want calm, fast sync across Mac, Windows, Android, and iOS with zero subscription fees.',
+        'You own a local library of EPUB, PDF, TXT, MOBI, AZW3, or FB2 files and want calm, fast sync across Mac, Windows, Linux, Android, and iOS with zero subscription fees.',
         'You prefer strict data ownership—zero accounts, zero telemetry, and AES-256-GCM encryption before files touch your Cloudflare R2, AWS S3, or NAS WebDAV.',
         'You work with Claude Code, Codex, Antigravity, or Cursor and want your local ebook library and highlights available through a safe, native local MCP server.',
       ],
@@ -387,7 +387,7 @@ const scenarios = pickLocale(locale, {
       title: '什么时候优先选择 Leeef Reader？',
       accent: 'text-accent-forest',
       points: [
-        '你有大量本地 EPUB / PDF / TXT 电子书，希望在 Mac、Windows、Android、iOS 间无缝同步进度、书籍和书摘，但不想注册账号或按月交云同步费。',
+        '你有大量本地 EPUB / PDF / TXT 电子书，希望在 Mac、Windows、Linux、Android、iOS 间无缝同步进度、书籍和书摘，但不想注册账号或按月交云同步费。',
         '你看重隐私安全，希望数据上传到自己的 Cloudflare R2 / AWS S3 / 家庭 NAS WebDAV 前就完成端到端加密。',
         '你日常使用 Claude Code、Codex、Antigravity 或 Cursor，希望 AI 直接安全整理书架、清洗书名、并在写作研究时引用本地书库正文与书摘。',
       ],
@@ -407,7 +407,7 @@ const scenarios = pickLocale(locale, {
       title: 'Leeef Reader が最適なケース',
       accent: 'text-accent-forest',
       points: [
-        '手元に EPUB・PDF・TXT・MOBI・AZW3・FB2 のローカル電子書籍を多数所有しており、Mac・Windows・Android・iOS 間で月額料金やアカウント登録なしに高速かつ静かに同期したい場合。',
+        '手元に EPUB・PDF・TXT・MOBI・AZW3・FB2 のローカル電子書籍を多数所有しており、Mac・Windows・Linux・Android・iOS 間で月額料金やアカウント登録なしに高速かつ静かに同期したい場合。',
         'データの完全な所有権とプライバシーを重視し、Cloudflare R2・AWS S3・自宅 NAS の WebDAV へアップロードする前に端末上で AES-256-GCM 暗号化を徹底したい場合。',
         '日常的に Claude Code・Codex・Antigravity・Cursor を利用しており、安全なネイティブローカル MCP サーバー経由で蔵書整理や執筆時の本文・ハイライト引用を行いたい場合。',
       ],
@@ -427,7 +427,7 @@ const scenarios = pickLocale(locale, {
       title: 'Wann Leeef Reader die beste Wahl ist',
       accent: 'text-accent-forest',
       points: [
-        'Du besitzt eine lokale Sammlung aus EPUB-, PDF-, TXT-, MOBI-, AZW3- oder FB2-Dateien und möchtest sie schnell, ruhig und ohne Abogebühren zwischen Mac, Windows, Android und iOS synchronisieren.',
+        'Du besitzt eine lokale Sammlung aus EPUB-, PDF-, TXT-, MOBI-, AZW3- oder FB2-Dateien und möchtest sie schnell, ruhig und ohne Abogebühren zwischen Mac, Windows, Linux, Android und iOS synchronisieren.',
         'Du legst größten Wert auf Datenhoheit – ohne Konto, ohne Telemetrie und mit AES-256-GCM-Verschlüsselung, bevor Dateien dein Cloudflare R2, AWS S3 oder NAS WebDAV erreichen.',
         'Du arbeitest mit Claude Code, Codex, Antigravity oder Cursor und möchtest deine lokale E-Book-Bibliothek und Auszüge über einen sicheren, nativen lokalen MCP-Server einbinden.',
       ],
@@ -447,7 +447,7 @@ const scenarios = pickLocale(locale, {
       title: 'Cuándo Leeef Reader es la mejor opción',
       accent: 'text-accent-forest',
       points: [
-        'Tienes una biblioteca local de archivos EPUB, PDF, TXT, MOBI, AZW3 o FB2 y buscas una sincronización rápida, tranquila y sin suscripciones entre Mac, Windows, Android e iOS.',
+        'Tienes una biblioteca local de archivos EPUB, PDF, TXT, MOBI, AZW3 o FB2 y buscas una sincronización rápida, tranquila y sin suscripciones entre Mac, Windows, Linux, Android e iOS.',
         'Priorizas el control estricto de tus datos: cero cuentas, cero telemetría y cifrado AES-256-GCM antes de que tus archivos lleguen a Cloudflare R2, AWS S3 o tu NAS WebDAV.',
         'Trabajas con Claude Code, Codex, Antigravity o Cursor y quieres acceder a tu biblioteca local y tus extractos mediante un servidor MCP local seguro y nativo.',
       ],
@@ -496,7 +496,7 @@ const faqs: FaqItem[] = pickLocale(locale, {
     {
       question: 'Leeef Reader 支持哪些手机和电脑系统？',
       answer:
-        '支持 macOS（Apple Silicon & Intel 通用版）、Windows x64、Android（Google Play）以及 iOS / iPadOS（App Store）。',
+        '支持 macOS（Apple Silicon & Intel 通用版）、Windows x64、Linux（x64 AppImage）、Android（Google Play）以及 iOS / iPadOS（App Store）。',
     },
   ],
   ja: [

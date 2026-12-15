@@ -35,12 +35,14 @@
 <p>
   <a href="https://github.com/tianma-if/leeef-reader/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/readme/platforms/macos-dark.svg" /><img src="../../assets/readme/platforms/macos.svg" alt="macOS 版 Leeef Reader をダウンロード" width="40" height="40" /></picture></a>&nbsp;&nbsp;
   <a href="https://github.com/tianma-if/leeef-reader/releases/latest"><img src="../../assets/readme/platforms/windows.svg" alt="Windows 版 Leeef Reader をダウンロード" width="40" height="40" /></a>&nbsp;&nbsp;
+  <a href="https://github.com/tianma-if/leeef-reader/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/readme/platforms/tux-dark.svg" /><img src="../../assets/readme/platforms/tux.svg" alt="Linux x64 AppImage 版 Leeef Reader をダウンロード" width="40" height="40" /></picture></a>&nbsp;&nbsp;
   <a href="https://play.google.com/store/apps/details?id=dev.leeef.leeef_reader"><img src="../../assets/readme/platforms/google-play.svg" alt="Google Play で Leeef Reader を入手" width="40" height="40" /></a>&nbsp;&nbsp;
   <a href="https://apps.apple.com/app/id6805425493"><img src="../../assets/readme/platforms/app-store.svg" alt="App Store で Leeef Reader をダウンロード" width="40" height="40" /></a>
 </p>
 
 - **macOS**：[GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest) からユニバーサルインストーラーをダウンロード。
 - **Windows**：[GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest) から x64 インストーラーをダウンロード。
+- **Linux**：[GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest) から x64 AppImage をダウンロード（[Linux 利用ガイド](../linux.md)）。
 - **Android**：[Google Play](https://play.google.com/store/apps/details?id=dev.leeef.leeef_reader) からインストール。
 - **iOS / iPadOS**：[App Store](https://apps.apple.com/app/id6805425493) からインストール（中国本土の App Store では未配信のため、中国本土以外の Apple ID が必要です）。
 
@@ -119,7 +121,7 @@ Leeef Reader は、**ローカルに自分の電子書籍ライブラリを持�
 <a id="setup"></a>
 ## クイックセットアップ（2 分で整うクロスデバイス環境）
 
-1. **デスクトップで初回設定を行う**（macOS / Windows）：
+1. **デスクトップで初回設定を行う**（macOS / Windows / Linux）：
    - **AI エージェントを接続（MCP）**：`設定 → AI と連携 → ローカル MCP サービス` を開き、**「接続設定をコピー」** をクリックして Claude Code、Codex、Antigravity に貼り付けます（Cloudflare R2 / S3 や WebDAV の準備から同期設定の書き込み・テストまで、エージェントに MCP 経由で手伝ってもらうこともできます）。
    - **プライベートクラウド同期を有効化**：`設定 → マルチデバイス同期` を開くか（または接続済み AI エージェントに MCP 経由で依頼し）、S3 互換ストレージまたは WebDAV の認証情報を入力して `同期範囲` を **「設定とライブラリ」** に設定します。
    - **AI と EdgeEver（任意）**：`設定 → AI と連携` で OpenAI 互換 API キーを追加し、必要に応じて `EdgeEver ノート同期` を有効化します。
@@ -203,7 +205,7 @@ assets/brand                ロゴ・ブランドアセット
 <a id="sponsor"></a>
 ## スポンサー・支援
 
-Leeef Reader は無料のオープンソースプロジェクトです。macOS、Windows、Android、iOS での継続的な開発、実機テスト、コード署名インフラの維持には継続的な労力とリソースが必要です。
+Leeef Reader は無料のオープンソースプロジェクトです。macOS、Windows、Linux、Android、iOS での継続的な開発、実機テスト、コード署名インフラの維持には継続的な労力とリソースが必要です。
 
 - [Leeef Reader を支援する](../sponsor.md) — WeChat Pay または Alipay による任意のご支援
 

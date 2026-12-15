@@ -1,19 +1,19 @@
 # Leeef Reader
 
-> Open-source (AGPL-3.0), cross-platform local ebook reader for macOS, Windows, Android, and iOS/iPadOS with zero-account private-cloud end-to-end encrypted sync (S3 / Cloudflare R2 / WebDAV) and a built-in native local MCP server for AI agents.
+> Open-source (AGPL-3.0), cross-platform local ebook reader for macOS, Windows, Linux, Android, and iOS/iPadOS with zero-account private-cloud end-to-end encrypted sync (S3 / Cloudflare R2 / WebDAV) and a built-in native local MCP server for AI agents.
 
 ## Key Capabilities
 
 - **Supported Formats (Offline)**: EPUB, PDF (with mobile reflow and auto margin cropping), TXT (smart chapter detection), MOBI, AZW3, and FB2.
 - **Zero-Account Private-Cloud Sync**: Sync books, covers, shelves, reading progress, bookmarks, highlights, notes, reading stats, and encrypted portable settings across devices using Cloudflare R2, AWS S3, MinIO, NAS, or WebDAV. Encrypted on-device with AES-256-GCM before upload; X25519 one-time QR pairing; Argon2id encrypted `.leeef-recovery` offline backups.
-- **Native Local MCP Server**: Built into the desktop app (macOS & Windows) using the official Rust MCP SDK (`rmcp`). Connects to Claude Code, Codex, Antigravity, Cursor, or any MCP client on `127.0.0.1` with token auth and two-phase write confirmation (`confirm_write` -> `apply_write`). Supports bulk import, shelf organization, metadata cleaning, full-text/excerpt search, and `leeef-reader://` deep links back to the original page.
+- **Native Local MCP Server**: Built into the desktop app (macOS, Windows & Linux) using the official Rust MCP SDK (`rmcp`). Connects to Claude Code, Codex, Antigravity, Cursor, or any MCP client on `127.0.0.1` with token auth and two-phase write confirmation (`confirm_write` -> `apply_write`). Supports bulk import, shelf organization, metadata cleaning, full-text/excerpt search, and `leeef-reader://` deep links back to the original page.
 - **Reading Craft & Privacy**: 8 built-in UI languages, live Simplified/Traditional Chinese conversion, 9 paper/dark themes, BYO OpenAI-compatible AI assistant, TTS read-aloud, 16-week reading heatmap, and optional chapter-outlined excerpt sync to open-source EdgeEver. No account, no ads, no analytics or telemetry SDKs.
 
 ## Official Pages
 
 ### English
 - [Home (English)](https://leeefreader.org/)
-- [Download (macOS, Windows, Android, iOS)](https://leeefreader.org/download/)
+- [Download (macOS, Windows, Linux, Android, iOS)](https://leeefreader.org/download/)
 - [Private-Cloud E2EE Sync (S3 / R2 / WebDAV)](https://leeefreader.org/sync/)
 - [Native MCP & AI Knowledge Base](https://leeefreader.org/mcp/)
 - [Community & Sponsor](https://leeefreader.org/sponsor/)
@@ -49,7 +49,7 @@
 ## Links
 
 - GitHub Repository: https://github.com/tianma-if/leeef-reader
-- Latest Desktop Releases (macOS & Windows): https://github.com/tianma-if/leeef-reader/releases/latest
+- Latest Desktop Releases (macOS, Windows & Linux): https://github.com/tianma-if/leeef-reader/releases/latest
 - Android (Google Play): https://play.google.com/store/apps/details?id=dev.leeef.leeef_reader
 - iOS / iPadOS (App Store): https://apps.apple.com/app/id6805425493
 - Related Project (EdgeEver): https://edgeever.org/

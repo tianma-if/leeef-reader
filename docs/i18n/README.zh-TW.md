@@ -35,12 +35,14 @@
 <p>
   <a href="https://github.com/tianma-if/leeef-reader/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/readme/platforms/macos-dark.svg" /><img src="../../assets/readme/platforms/macos.svg" alt="下載 macOS 客戶端" width="40" height="40" /></picture></a>&nbsp;&nbsp;
   <a href="https://github.com/tianma-if/leeef-reader/releases/latest"><img src="../../assets/readme/platforms/windows.svg" alt="下載 Windows 客戶端" width="40" height="40" /></a>&nbsp;&nbsp;
+  <a href="https://github.com/tianma-if/leeef-reader/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/readme/platforms/tux-dark.svg" /><img src="../../assets/readme/platforms/tux.svg" alt="下載 Linux x64 AppImage 客戶端" width="40" height="40" /></picture></a>&nbsp;&nbsp;
   <a href="https://play.google.com/store/apps/details?id=dev.leeef.leeef_reader"><img src="../../assets/readme/platforms/google-play.svg" alt="在 Google Play 取得 Leeef Reader" width="40" height="40" /></a>&nbsp;&nbsp;
   <a href="https://apps.apple.com/app/id6805425493"><img src="../../assets/readme/platforms/app-store.svg" alt="在 App Store 下載 Leeef Reader" width="40" height="40" /></a>
 </p>
 
 - **macOS**：前往 [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest) 下載通用安裝包。
 - **Windows**：前往 [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest) 下載 x64 安裝包。
+- **Linux**：前往 [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest) 下載 x64 AppImage（[使用說明](../linux.zh-CN.md)）。
 - **Android**：透過 [Google Play](https://play.google.com/store/apps/details?id=dev.leeef.leeef_reader) 安裝。
 - **iOS / iPadOS**：透過 [App Store](https://apps.apple.com/app/id6805425493) 安裝（暫未上架中國大陸 App Store，需使用非中國大陸區 Apple ID 下載）。
 
@@ -119,7 +121,7 @@ Leeef Reader 面向擁有**本機自有書庫**的跨領域重度讀者——它
 <a id="setup"></a>
 ## 快速設定（2 分鐘建置跨裝置工作流）
 
-1. **在電腦端完成一次性設定**（macOS / Windows）：
+1. **在電腦端完成一次性設定**（macOS / Windows / Linux）：
    - **接入外部 AI Agent（MCP）**：開啟 `設定 → AI 與整合 → 本機 MCP 服務`，點擊 **「複製連線設定」** 貼到 Claude Code、Codex 或 Antigravity（你的 Agent 也能協助建立 Cloudflare R2 / S3 或 WebDAV，並透過 MCP 直接寫入與測試同步設定）。
    - **啟用私有雲同步**：開啟 `設定 → 多裝置同步`（或交由已連線的 AI Agent 透過 MCP 設定），填入 S3 相容儲存或 WebDAV 憑證，並將 `同步範圍` 設為 **「設定與書庫」**。
    - **選用 AI 與 EdgeEver**：在 `設定 → AI 與整合` 中填入任意 OpenAI 相容 API 金鑰，並可依需求開啟 `EdgeEver 筆記同步`。
@@ -203,7 +205,7 @@ assets/brand                Logo 與品牌識別
 <a id="sponsor"></a>
 ## 贊助與支持
 
-Leeef Reader 是一款免費開源專案。持續推進 macOS、Windows、Android 與 iOS 跨平台開發、實體裝置測試以及簽章與發佈基礎設施，皆需要長期的心力與資源投入。
+Leeef Reader 是一款免費開源專案。持續推進 macOS、Windows、Linux、Android 與 iOS 跨平台開發、實體裝置測試以及簽章與發佈基礎設施，皆需要長期的心力與資源投入。
 
 - [支持 Leeef Reader](../sponsor.zh-CN.md) — 透過微信支付或支付寶自願贊助
 

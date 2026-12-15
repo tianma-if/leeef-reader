@@ -98,7 +98,7 @@ export function buildSoftwareApplication(locale: Locale, siteOrigin = SITE_ORIGI
     description,
     applicationCategory: 'UtilitiesApplication',
     applicationSubCategory: 'Ebook Reader',
-    operatingSystem: 'macOS, Windows, Android, iOS, iPadOS',
+    operatingSystem: 'macOS, Windows, Linux, Android, iOS, iPadOS',
     softwareVersion: APP_VERSION,
     license: 'https://www.gnu.org/licenses/agpl-3.0.en.html',
     isAccessibleForFree: true,

@@ -39,7 +39,7 @@ const meta = pickLocale(locale, {
   en: {
     title: 'Leeef Reader — Open-Source EPUB & PDF Reader with Sync & MCP',
     description:
-      'Free, open-source cross-platform local ebook reader for EPUB, PDF, TXT, MOBI, AZW3, and FB2. End-to-end encrypted S3/WebDAV sync and native local MCP on Mac, Windows, Android, and iOS.',
+      'Free, open-source cross-platform local ebook reader for EPUB, PDF, TXT, MOBI, AZW3, and FB2. End-to-end encrypted S3/WebDAV sync and native local MCP on Mac, Windows, Linux, Android, and iOS.',
   },
   zh: {
     title: 'Leeef Reader — 开源跨平台本地电子书阅读器 · S3/WebDAV 同步与 MCP',
@@ -49,17 +49,17 @@ const meta = pickLocale(locale, {
   ja: {
     title: 'Leeef Reader — オープンソース EPUB・PDF リーダー · S3/WebDAV 同期と MCP',
     description:
-      '無料・オープンソースのクロスプラットフォーム電子書籍リーダー。EPUB・PDF・TXT・MOBI・AZW3・FB2 に対応し、アカウント不要のエンドツーエンド暗号化同期（Cloudflare R2 / S3 / WebDAV）とローカル MCP を Mac・Windows・Android・iOS で利用可能。',
+      '無料・オープンソースのクロスプラットフォーム電子書籍リーダー。EPUB・PDF・TXT・MOBI・AZW3・FB2 に対応し、アカウント不要のエンドツーエンド暗号化同期（Cloudflare R2 / S3 / WebDAV）とローカル MCP を Mac・Windows・Linux・Android・iOS で利用可能。',
   },
   de: {
     title: 'Leeef Reader — Open-Source EPUB- & PDF-Reader mit Sync & MCP',
     description:
-      'Kostenloser, quelloffener plattformübergreifender lokaler E-Book-Reader für EPUB, PDF, TXT, MOBI, AZW3 und FB2. Ende-zu-Ende-verschlüsselte S3-/WebDAV-Synchronisierung und natives lokales MCP für Mac, Windows, Android und iOS.',
+      'Kostenloser, quelloffener plattformübergreifender lokaler E-Book-Reader für EPUB, PDF, TXT, MOBI, AZW3 und FB2. Ende-zu-Ende-verschlüsselte S3-/WebDAV-Synchronisierung und natives lokales MCP für Mac, Windows, Linux, Android und iOS.',
   },
   es: {
     title: 'Leeef Reader — Lector de EPUB y PDF Open Source con Sync y MCP',
     description:
-      'Lector de libros electrónicos local, gratuito y de código abierto para EPUB, PDF, TXT, MOBI, AZW3 y FB2. Sincronización cifrada de extremo a extremo por S3/WebDAV y MCP local nativo en Mac, Windows, Android e iOS.',
+      'Lector de libros electrónicos local, gratuito y de código abierto para EPUB, PDF, TXT, MOBI, AZW3 y FB2. Sincronización cifrada de extremo a extremo por S3/WebDAV y MCP local nativo en Mac, Windows, Linux, Android e iOS.',
   },
 })
 
@@ -78,7 +78,7 @@ const faqs: FaqItem[] = pickLocale(locale, {
     {
       question: 'Which ebook formats and platforms are supported?',
       answer:
-        'Leeef Reader runs on macOS (Universal), Windows (x64), Android (Google Play), and iOS / iPadOS (App Store). It parses EPUB, PDF (with mobile reflow and auto margin cropping), TXT with smart chapter detection, MOBI, AZW3, and FB2 completely offline.',
+        'Leeef Reader runs on macOS (Universal), Windows (x64), Linux (x64 AppImage), Android (Google Play), and iOS / iPadOS (App Store). It parses EPUB, PDF (with mobile reflow and auto margin cropping), TXT with smart chapter detection, MOBI, AZW3, and FB2 completely offline.',
     },
     {
       question: 'What can I do with the built-in local MCP server?',
@@ -100,7 +100,7 @@ const faqs: FaqItem[] = pickLocale(locale, {
     {
       question: '支持哪些电子书格式和操作系统？',
       answer:
-        '支持 macOS（Apple Silicon & Intel 通用版）、Windows x64、Android（Google Play）以及 iOS / iPadOS（App Store）。原生离线支持 EPUB、PDF（含移动端重排与自动裁边）、TXT 智能分章、MOBI、AZW3 与 FB2。',
+        '支持 macOS（Apple Silicon & Intel 通用版）、Windows x64、Linux（x64 AppImage）、Android（Google Play）以及 iOS / iPadOS（App Store）。原生离线支持 EPUB、PDF（含移动端重排与自动裁边）、TXT 智能分章、MOBI、AZW3 与 FB2。',
     },
     {
       question: '桌面端内置的本机 MCP 服务可以用来做什么？',
@@ -122,7 +122,7 @@ const faqs: FaqItem[] = pickLocale(locale, {
     {
       question: '対応している電子書籍フォーマットと OS を教えてください。',
       answer:
-        'macOS（Apple Silicon / Intel ユニバーサル版）、Windows（x64）、Android（Google Play）、iOS / iPadOS（App Store）に対応しています。EPUB、PDF（モバイルリフロー・余白自動トリミング対応）、スマート章分割付き TXT、MOBI、AZW3、FB2 を完全オフラインで解析・閲覧できます。',
+        'macOS（Apple Silicon / Intel ユニバーサル版）、Windows（x64）、Linux（x64 AppImage）、Android（Google Play）、iOS / iPadOS（App Store）に対応しています。EPUB、PDF（モバイルリフロー・余白自動トリミング対応）、スマート章分割付き TXT、MOBI、AZW3、FB2 を完全オフラインで解析・閲覧できます。',
     },
     {
       question: 'デスクトップ内蔵のローカル MCP サーバーでは何ができますか？',
@@ -144,7 +144,7 @@ const faqs: FaqItem[] = pickLocale(locale, {
     {
       question: 'Welche E-Book-Formate und Betriebssysteme werden unterstützt?',
       answer:
-        'Leeef Reader läuft auf macOS (Universal), Windows (x64), Android (Google Play) und iOS / iPadOS (App Store). Es verarbeitet EPUB, PDF (mit mobilem Reflow und automatischem Randzuschnitt), TXT mit intelligenter Kapitelerkennung, MOBI, AZW3 und FB2 vollständig offline.',
+        'Leeef Reader läuft auf macOS (Universal), Windows (x64), Linux (x64 AppImage), Android (Google Play) und iOS / iPadOS (App Store). Es verarbeitet EPUB, PDF (mit mobilem Reflow und automatischem Randzuschnitt), TXT mit intelligenter Kapitelerkennung, MOBI, AZW3 und FB2 vollständig offline.',
     },
     {
       question: 'Wofür lässt sich der integrierte lokale MCP-Server nutzen?',
@@ -166,7 +166,7 @@ const faqs: FaqItem[] = pickLocale(locale, {
     {
       question: '¿Qué formatos de libros electrónicos y plataformas son compatibles?',
       answer:
-        'Leeef Reader funciona en macOS (Universal), Windows (x64), Android (Google Play) e iOS / iPadOS (App Store). Procesa totalmente sin conexión EPUB, PDF (con reflujo móvil y recorte automático de márgenes), TXT con detección inteligente de capítulos, MOBI, AZW3 y FB2.',
+        'Leeef Reader funciona en macOS (Universal), Windows (x64), Linux (x64 AppImage), Android (Google Play) e iOS / iPadOS (App Store). Procesa totalmente sin conexión EPUB, PDF (con reflujo móvil y recorte automático de márgenes), TXT con detección inteligente de capítulos, MOBI, AZW3 y FB2.',
     },
     {
       question: '¿Qué puedo hacer con el servidor MCP local integrado?',
@@ -410,7 +410,7 @@ const copy = pickLocale(locale, {
     heroHighlight: 'truly own',
     heroBrushViewBox: '0 0 180 14',
     heroBrushPath: 'M3 10.5C48 4 128 3.5 177 9.5',
-    heroSubtitle: 'Private-cloud sync & native MCP on Mac, Windows, Android & iOS',
+    heroSubtitle: 'Private-cloud sync & native MCP on Mac, Windows, Linux, Android & iOS',
     heroImgAlt: 'Leeef Reader mobile reading and desktop bookshelf preview',
     editorialTitle: 'Read naturally',
     editorialDesc:
@@ -480,7 +480,7 @@ const copy = pickLocale(locale, {
     heroHighlight: '本地电子书库',
     heroBrushViewBox: '0 0 220 14',
     heroBrushPath: 'M3 10.5C58 4 152 3.5 217 9.5',
-    heroSubtitle: '私有云端到端同步，原生 MCP 连接 AI —— 支持 Mac、Windows、Android 与 iOS',
+    heroSubtitle: '私有云端到端同步，原生 MCP 连接 AI —— 支持 Mac、Windows、Linux、Android 与 iOS',
     heroImgAlt: 'Leeef Reader 手机端阅读页与桌面端书架实机预览',
     editorialTitle: '纯粹阅读，无平台锁定',
     editorialDesc:
@@ -549,7 +549,7 @@ const copy = pickLocale(locale, {
     heroHighlight: 'ローカル電子書庫',
     heroBrushViewBox: '0 0 220 14',
     heroBrushPath: 'M3 10.5C58 4 152 3.5 217 9.5',
-    heroSubtitle: 'プライベートクラウド同期とネイティブ MCP 連携 —— Mac・Windows・Android・iOS 対応',
+    heroSubtitle: 'プライベートクラウド同期とネイティブ MCP 連携 —— Mac・Windows・Linux・Android・iOS 対応',
     heroImgAlt: 'Leeef Reader のモバイル読書画面とデスクトップ本棚のプレビュー',
     editorialTitle: '純粋な読書、ロックインなし',
     editorialDesc:
@@ -619,7 +619,7 @@ const copy = pickLocale(locale, {
     heroHighlight: 'wirklich deine',
     heroBrushViewBox: '0 0 200 14',
     heroBrushPath: 'M3 10.5C52 4 140 3.5 197 9.5',
-    heroSubtitle: 'Private-Cloud-Sync & natives MCP für Mac, Windows, Android & iOS',
+    heroSubtitle: 'Private-Cloud-Sync & natives MCP für Mac, Windows, Linux, Android & iOS',
     heroImgAlt: 'Vorschau von Leeef Reader mit mobiler Leseansicht und Desktop-Bücherregal',
     editorialTitle: 'Natürlich lesen, ohne Bindung',
     editorialDesc:
@@ -689,7 +689,7 @@ const copy = pickLocale(locale, {
     heroHighlight: 'sí son tuyos',
     heroBrushViewBox: '0 0 200 14',
     heroBrushPath: 'M3 10.5C52 4 140 3.5 197 9.5',
-    heroSubtitle: 'Sincronización en nube privada y MCP nativo en Mac, Windows, Android e iOS',
+    heroSubtitle: 'Sincronización en nube privada y MCP nativo en Mac, Windows, Linux, Android e iOS',
     heroImgAlt: 'Vista previa de lectura móvil y estantería de escritorio de Leeef Reader',
     editorialTitle: 'Lectura natural, sin ataduras',
     editorialDesc:

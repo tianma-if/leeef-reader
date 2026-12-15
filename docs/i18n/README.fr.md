@@ -35,12 +35,14 @@
 <p>
   <a href="https://github.com/tianma-if/leeef-reader/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/readme/platforms/macos-dark.svg" /><img src="../../assets/readme/platforms/macos.svg" alt="Télécharger Leeef Reader pour macOS" width="40" height="40" /></picture></a>&nbsp;&nbsp;
   <a href="https://github.com/tianma-if/leeef-reader/releases/latest"><img src="../../assets/readme/platforms/windows.svg" alt="Télécharger Leeef Reader pour Windows" width="40" height="40" /></a>&nbsp;&nbsp;
+  <a href="https://github.com/tianma-if/leeef-reader/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="../../assets/readme/platforms/tux-dark.svg" /><img src="../../assets/readme/platforms/tux.svg" alt="Télécharger Leeef Reader pour Linux (AppImage x64)" width="40" height="40" /></picture></a>&nbsp;&nbsp;
   <a href="https://play.google.com/store/apps/details?id=dev.leeef.leeef_reader"><img src="../../assets/readme/platforms/google-play.svg" alt="Obtenir Leeef Reader sur Google Play" width="40" height="40" /></a>&nbsp;&nbsp;
   <a href="https://apps.apple.com/app/id6805425493"><img src="../../assets/readme/platforms/app-store.svg" alt="Télécharger Leeef Reader sur l'App Store" width="40" height="40" /></a>
 </p>
 
 - **macOS** : Installateur universel sur [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest).
 - **Windows** : Installateur x64 sur [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest).
+- **Linux** : AppImage x64 sur [GitHub Releases](https://github.com/tianma-if/leeef-reader/releases/latest) ([guide Linux](../linux.md)).
 - **Android** : Installer via [Google Play](https://play.google.com/store/apps/details?id=dev.leeef.leeef_reader).
 - **iOS / iPadOS** : Installer via l'[App Store](https://apps.apple.com/app/id6805425493) (non encore disponible sur l'App Store de Chine continentale ; utilisez un identifiant Apple d'une autre région).
 
@@ -119,7 +121,7 @@ Leeef Reader est conçu pour les grands lecteurs aux goûts variés disposant d'
 <a id="setup"></a>
 ## Configuration rapide (Workflow multi-appareils en 2 minutes)
 
-1. **Configurez une fois sur ordinateur** (macOS / Windows) :
+1. **Configurez une fois sur ordinateur** (macOS / Windows / Linux) :
    - **Connectez votre agent IA (MCP)** : Ouvrez `Réglages → IA et intégrations → Service MCP local` et cliquez sur **Copier la configuration** pour la coller dans Claude Code, Codex ou Antigravity (votre agent peut aussi vous aider à configurer Cloudflare R2 / S3 ou WebDAV et écrire/tester la synchronisation directement via MCP).
    - **Activez la synchronisation sur cloud privé** : Ouvrez `Réglages → Synchronisation multi-appareils` (ou déléguez-le à votre agent IA via MCP), renseignez vos identifiants S3 ou WebDAV et réglez `Portée de la synchronisation` sur **Réglages et bibliothèque**.
    - **IA et EdgeEver en option** : Dans `Réglages → IA et intégrations`, ajoutez une clé API compatible OpenAI et activez au besoin `Synchronisation de notes EdgeEver`.
@@ -203,7 +205,7 @@ assets/brand                Logo et éléments de marque
 <a id="sponsor"></a>
 ## Sponsor & soutien
 
-Leeef Reader est un projet gratuit et open source. Maintenir le développement multiplateforme sur macOS, Windows, Android et iOS, les tests sur appareils réels et l'infrastructure de signature de code demande un investissement continu en temps et en ressources.
+Leeef Reader est un projet gratuit et open source. Maintenir le développement multiplateforme sur macOS, Windows, Linux, Android et iOS, les tests sur appareils réels et l'infrastructure de signature de code demande un investissement continu en temps et en ressources.
 
 - [Soutenir Leeef Reader](../sponsor.md) — Don volontaire via WeChat Pay ou Alipay
 

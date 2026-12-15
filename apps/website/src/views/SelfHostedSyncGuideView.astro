@@ -23,7 +23,7 @@ const meta = pickLocale(locale, {
   en: {
     title: 'Self-Hosted Ebook Sync Guide: Cloudflare R2, S3 & WebDAV — Leeef Reader',
     description:
-      'Step-by-step guide to syncing your EPUB and PDF library across Mac, Windows, Android, and iOS with Cloudflare R2, AWS S3, MinIO, or NAS WebDAV using end-to-end encryption.',
+      'Step-by-step guide to syncing your EPUB and PDF library across Mac, Windows, Linux, Android, and iOS with Cloudflare R2, AWS S3, MinIO, or NAS WebDAV using end-to-end encryption.',
   },
   zh: {
     title: '私有云电子书同步指南：Cloudflare R2、S3 与 NAS WebDAV — Leeef Reader',
@@ -33,17 +33,17 @@ const meta = pickLocale(locale, {
   ja: {
     title: 'プライベートクラウド電子書籍同期ガイド：Cloudflare R2・S3・WebDAV — Leeef Reader',
     description:
-      'Cloudflare R2 の無料枠、AWS S3、MinIO、または自宅 NAS の WebDAV を使い、Mac・Windows・Android・iOS 間で EPUB・PDF ライブラリとハイライトをエンドツーエンド暗号化同期する手順を詳しく解説します。',
+      'Cloudflare R2 の無料枠、AWS S3、MinIO、または自宅 NAS の WebDAV を使い、Mac・Windows・Linux・Android・iOS 間で EPUB・PDF ライブラリとハイライトをエンドツーエンド暗号化同期する手順を詳しく解説します。',
   },
   de: {
     title: 'Anleitung für selbst gehostete E-Book-Synchronisierung: Cloudflare R2, S3 & WebDAV — Leeef Reader',
     description:
-      'Schritt-für-Schritt-Anleitung zur Ende-zu-Ende-verschlüsselten Synchronisierung deiner EPUB- und PDF-Bibliothek zwischen Mac, Windows, Android und iOS über Cloudflare R2, AWS S3, MinIO oder NAS WebDAV.',
+      'Schritt-für-Schritt-Anleitung zur Ende-zu-Ende-verschlüsselten Synchronisierung deiner EPUB- und PDF-Bibliothek zwischen Mac, Windows, Linux, Android und iOS über Cloudflare R2, AWS S3, MinIO oder NAS WebDAV.',
   },
   es: {
     title: 'Guía de sincronización privada de e-books: Cloudflare R2, S3 y WebDAV — Leeef Reader',
     description:
-      'Guía paso a paso para sincronizar tu biblioteca de EPUB y PDF entre Mac, Windows, Android e iOS con Cloudflare R2, AWS S3, MinIO o NAS WebDAV mediante cifrado de extremo a extremo.',
+      'Guía paso a paso para sincronizar tu biblioteca de EPUB y PDF entre Mac, Windows, Linux, Android e iOS con Cloudflare R2, AWS S3, MinIO o NAS WebDAV mediante cifrado de extremo a extremo.',
   },
 })
 
@@ -54,7 +54,7 @@ const ui = pickLocale(locale, {
       'How to Set Up End-to-End Encrypted Cloudflare R2, S3, or WebDAV Sync in Leeef Reader',
     eyebrow: 'Setup Guide · S3 / Cloudflare R2 / WebDAV',
     h1: 'Self-hosted ebook sync with Cloudflare R2, S3, or WebDAV',
-    lead: 'Sync your EPUB and PDF library, highlights, shelves, and reading progress across Mac, Windows, Android, and iOS—without a vendor account or monthly cloud subscription.',
+    lead: 'Sync your EPUB and PDF library, highlights, shelves, and reading progress across Mac, Windows, Linux, Android, and iOS—without a vendor account or monthly cloud subscription.',
     ctaDownload: 'Download Leeef Reader',
     ctaArchOverview: 'View sync architecture overview →',
     backendHeading: 'Choosing your private-cloud storage backend',
@@ -85,7 +85,7 @@ const ui = pickLocale(locale, {
     howToName: '如何为 Leeef Reader 配置 Cloudflare R2 / S3 / WebDAV 端到端加密同步',
     eyebrow: '专题指南 · S3 / Cloudflare R2 / WebDAV',
     h1: '用自己的 Cloudflare R2 或 NAS WebDAV，零成本同步跨端电子书库',
-    lead: '不需要注册官方账号，也不必为同步进度和藏书按月付费。这篇指南完整介绍如何把 Leeef Reader 连接到你自己的对象存储或家庭 NAS，在 Mac、Windows、Android 与 iOS 间实现端到端加密同步。',
+    lead: '不需要注册官方账号，也不必为同步进度和藏书按月付费。这篇指南完整介绍如何把 Leeef Reader 连接到你自己的对象存储或家庭 NAS，在 Mac、Windows、Linux、Android 与 iOS 间实现端到端加密同步。',
     ctaDownload: '下载 Leeef Reader',
     ctaArchOverview: '查看加密架构总览 →',
     backendHeading: '第一步：选择你的私有云存储后端',
@@ -114,7 +114,7 @@ const ui = pickLocale(locale, {
       'Leeef Reader で Cloudflare R2・S3・WebDAV のエンドツーエンド暗号化同期を設定する方法',
     eyebrow: 'セットアップガイド · S3 / Cloudflare R2 / WebDAV',
     h1: 'Cloudflare R2・S3・WebDAV で構築するプライベートクラウド電子書籍同期',
-    lead: '公式アカウントの作成も月額クラウド課金も不要です。EPUB・PDF ライブラリ、ハイライト、本棚、読書位置を自分のオブジェクトストレージや自宅 NAS 経由で、Mac・Windows・Android・iOS 間にエンドツーエンド暗号化同期できます。',
+    lead: '公式アカウントの作成も月額クラウド課金も不要です。EPUB・PDF ライブラリ、ハイライト、本棚、読書位置を自分のオブジェクトストレージや自宅 NAS 経由で、Mac・Windows・Linux・Android・iOS 間にエンドツーエンド暗号化同期できます。',
     ctaDownload: 'Leeef Reader をダウンロード',
     ctaArchOverview: '同期アーキテクチャの概要を見る →',
     backendHeading: 'プライベートクラウドのストレージを選ぶ',
@@ -147,7 +147,7 @@ const ui = pickLocale(locale, {
       'Ende-zu-Ende-verschlüsselte Cloudflare-R2-, S3- oder WebDAV-Synchronisierung in Leeef Reader einrichten',
     eyebrow: 'Einrichtungsanleitung · S3 / Cloudflare R2 / WebDAV',
     h1: 'Selbst gehostete E-Book-Synchronisierung mit Cloudflare R2, S3 oder WebDAV',
-    lead: 'Synchronisiere deine EPUB- und PDF-Bibliothek, Auszüge, Regale und deinen Lesefortschritt zwischen Mac, Windows, Android und iOS – ganz ohne Herstellerkonto oder monatliches Cloud-Abo.',
+    lead: 'Synchronisiere deine EPUB- und PDF-Bibliothek, Auszüge, Regale und deinen Lesefortschritt zwischen Mac, Windows, Linux, Android und iOS – ganz ohne Herstellerkonto oder monatliches Cloud-Abo.',
     ctaDownload: 'Leeef Reader herunterladen',
     ctaArchOverview: 'Sync-Architektur im Überblick ansehen →',
     backendHeading: 'Deinen Private-Cloud-Speicher auswählen',
@@ -180,7 +180,7 @@ const ui = pickLocale(locale, {
       'Cómo configurar la sincronización cifrada de extremo a extremo con Cloudflare R2, S3 o WebDAV en Leeef Reader',
     eyebrow: 'Guía de configuración · S3 / Cloudflare R2 / WebDAV',
     h1: 'Sincronización privada de e-books con Cloudflare R2, S3 o WebDAV',
-    lead: 'Sincroniza tu biblioteca de EPUB y PDF, extractos, estanterías y progreso de lectura entre Mac, Windows, Android e iOS, sin crear una cuenta de proveedor ni pagar suscripciones mensuales.',
+    lead: 'Sincroniza tu biblioteca de EPUB y PDF, extractos, estanterías y progreso de lectura entre Mac, Windows, Linux, Android e iOS, sin crear una cuenta de proveedor ni pagar suscripciones mensuales.',
     ctaDownload: 'Descargar Leeef Reader',
     ctaArchOverview: 'Ver resumen de la arquitectura de sincronización →',
     backendHeading: 'Elige tu backend de almacenamiento en nube privada',
@@ -319,7 +319,7 @@ const steps: HowToStepInput[] = pickLocale(locale, {
       text: 'In Cloudflare R2, create a private bucket (for example, leeef-reader-books) and generate a bucket-scoped S3 API token (Access Key ID + Secret Access Key). Alternatively, create a dedicated folder and user account on your NAS, Nextcloud, or WebDAV server.',
     },
     {
-      name: 'Configure sync once on Mac or Windows desktop',
+      name: 'Configure sync once on Mac, Windows, or Linux desktop',
       text: 'Open Settings → Multi-Device Sync on desktop, enter your endpoint, bucket, and credentials, run a connectivity test, and set sync scope to "Settings, books, and reading data". If you use the built-in local MCP server, your AI agent can also run test_sync_connection and update_sync_config for you.',
     },
     {
@@ -337,7 +337,7 @@ const steps: HowToStepInput[] = pickLocale(locale, {
       text: '在 Cloudflare R2 创建一个私有 Bucket（例如 leeef-reader-books）并签发仅限该桶读写的 S3 API Token（Access Key ID 与 Secret Access Key）；或者在你的 NAS / Nextcloud 中新建一个独立 WebDAV 目录与专用账号。',
     },
     {
-      name: '在 Mac 或 Windows 桌面端完成一次性配置',
+      name: '在 Mac、Windows 或 Linux 桌面端完成一次性配置',
       text: '打开桌面端 Leeef Reader 的「设置 → 多端同步」，填入 Endpoint、Bucket 与凭据，先测试连通性，再将同步范围切换为「配置、书籍与阅读数据」。如果你已连接本机 MCP，也可以直接让 AI Agent 调用 test_sync_connection 与 update_sync_config 协助完成。',
     },
     {
@@ -355,7 +355,7 @@ const steps: HowToStepInput[] = pickLocale(locale, {
       text: 'Cloudflare R2 でプライベートバケット（例：leeef-reader-books）を作成し、そのバケットのみ読み書きできる S3 API トークン（Access Key ID と Secret Access Key）を発行します。あるいは、NAS・Nextcloud・WebDAV サーバー上に専用のフォルダとアカウントを作成します。',
     },
     {
-      name: 'Mac または Windows デスクトップで初回設定を行う',
+      name: 'Mac・Windows・Linux デスクトップで初回設定を行う',
       text: 'デスクトップ版の「設定 → マルチデバイス同期」を開き、エンドポイント・バケット・認証情報を入力して接続テストを実行したうえで、同期範囲を「設定・書籍・読書データ」に切り替えます。内蔵ローカル MCP サーバーを接続していれば、AI エージェントに test_sync_connection と update_sync_config を実行してもらうこともできます。',
     },
     {
@@ -373,7 +373,7 @@ const steps: HowToStepInput[] = pickLocale(locale, {
       text: 'Erstelle in Cloudflare R2 einen privaten Bucket (z. B. leeef-reader-books) und generiere ein auf diesen Bucket beschränktes S3-API-Token (Access Key ID + Secret Access Key). Alternativ richtest du einen eigenen Ordner samt Benutzerkonto auf deinem NAS, in Nextcloud oder auf deinem WebDAV-Server ein.',
     },
     {
-      name: 'Synchronisierung einmalig auf Mac oder Windows einrichten',
+      name: 'Synchronisierung einmalig auf Mac, Windows oder Linux einrichten',
       text: 'Öffne auf dem Desktop „Einstellungen → Geräteübergreifende Synchronisierung“, gib Endpunkt, Bucket und Zugangsdaten ein, führe einen Verbindungstest durch und stelle den Umfang auf „Einstellungen, Bücher und Lesedaten“. Wenn du den integrierten lokalen MCP-Server nutzt, kann dein KI-Agent auch test_sync_connection und update_sync_config für dich ausführen.',
     },
     {
@@ -391,7 +391,7 @@ const steps: HowToStepInput[] = pickLocale(locale, {
       text: 'En Cloudflare R2, crea un bucket privado (por ejemplo, leeef-reader-books) y genera un token de API S3 limitado a ese bucket (Access Key ID + Secret Access Key). También puedes crear una carpeta dedicada y una cuenta de usuario en tu NAS, Nextcloud o servidor WebDAV.',
     },
     {
-      name: 'Configura la sincronización una sola vez en Mac o Windows',
+      name: 'Configura la sincronización una sola vez en Mac, Windows o Linux',
       text: 'Abre «Ajustes → Sincronización multidispositivo» en escritorio, introduce tu endpoint, bucket y credenciales, ejecuta la prueba de conectividad y selecciona «Ajustes, libros y datos de lectura» como alcance. Si usas el servidor MCP local integrado, tu agente de IA también puede ejecutar test_sync_connection y update_sync_config por ti.',
     },
     {
