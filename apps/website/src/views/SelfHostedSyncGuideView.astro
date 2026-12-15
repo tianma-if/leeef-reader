@@ -435,6 +435,11 @@ const faqs: FaqItem[] = pickLocale(locale, {
       answer:
         'Export an Argon2id-encrypted .leeef-recovery file from desktop and import it on your phone under Settings → Device Pairing to join the same sync space across any network.',
     },
+    {
+      question: 'Since R2/WebDAV stores encrypted ciphertext, how do I export plaintext ebooks if I switch apps?',
+      answer:
+        'Cloud encryption protects privacy on third-party storage, while your synced desktop library can be exported in one click under Settings → Backup & Recovery → Portable Library Export into standard plaintext ebooks, bookshelf folders, Markdown notes, and an open library.json.',
+    },
   ],
   zh: [
     {
@@ -456,6 +461,11 @@ const faqs: FaqItem[] = pickLocale(locale, {
       question: '手机和电脑不在同一个局域网，怎么完成初次配对？',
       answer:
         '当 VPN 或跨网络环境阻止局域网扫码配对时，只需在桌面端导出 .leeef-recovery 加密恢复包，传到手机并在「设置 → 设备配对」中导入恢复包即可跨网络加入同一同步空间。',
+    },
+    {
+      question: '云端（R2 / WebDAV）里存的都是密文，将来换软件怎么把电子书导出来？',
+      answer:
+        '云端加密是为了保护隐私，换软件时只需在桌面端同步后打开「设置 → 备份与恢复 → 可迁移书库导出」，即可一键导出明文标准电子书、书架目录、Markdown 书摘与开放的 library.json。',
     },
   ],
   ja: [
@@ -479,6 +489,11 @@ const faqs: FaqItem[] = pickLocale(locale, {
       answer:
         'デスクトップから Argon2id 暗号化の .leeef-recovery ファイルを書き出し、スマートフォンの「設定 → デバイスペアリング」からインポートすれば、異なるネットワーク間でも同じ同期空間に参加できます。',
     },
+    {
+      question: 'R2 や WebDAV には暗号化データが保存されますが、別のアプリへ乗り換えるときはどう取り出しますか？',
+      answer:
+        'クラウド暗号化はプライバシー保護のための仕組みです。移行時はデスクトップ版へ同期したうえで「設定 → バックアップと復元 → 移行用ライブラリ書き出し」を使えば、平文の標準電子書籍、本棚フォルダ、Markdown ノート、library.json をまとめて書き出せます。',
+    },
   ],
   de: [
     {
@@ -501,6 +516,11 @@ const faqs: FaqItem[] = pickLocale(locale, {
       answer:
         'Exportiere auf dem Desktop eine Argon2id-verschlüsselte .leeef-recovery-Datei und importiere sie auf dem Smartphone unter „Einstellungen → Gerätekopplung“, um netzwerkübergreifend demselben Sync-Bereich beizutreten.',
     },
+    {
+      question: 'Da R2/WebDAV nur verschlüsselte Daten speichert: Wie exportiere ich meine E-Books im Klartext beim App-Wechsel?',
+      answer:
+        'Die Cloud-Verschlüsselung schützt deine Daten auf fremdem Speicher. Für einen Wechsel synchronisierst du auf den Desktop und exportierst unter „Einstellungen → Backup & Wiederherstellung → Portabler Bibliotheksexport“ alle Bücher im Klartext samt Regalordnern, Markdown-Notizen und offener library.json.',
+    },
   ],
   es: [
     {
@@ -522,6 +542,11 @@ const faqs: FaqItem[] = pickLocale(locale, {
       question: '¿Cómo vinculo un teléfono si el ordenador y el móvil no están en la misma red local?',
       answer:
         'Exporta desde el escritorio un archivo .leeef-recovery cifrado con Argon2id e impórtalo en tu teléfono desde «Ajustes → Vinculación de dispositivos» para unirte al mismo espacio de sincronización desde cualquier red.',
+    },
+    {
+      question: 'Si R2/WebDAV guarda datos cifrados, ¿cómo exporto mis libros en texto plano si cambio de aplicación?',
+      answer:
+        'El cifrado en la nube protege tu privacidad en almacenamiento externo. Al cambiar de app, sincroniza en escritorio y usa «Ajustes → Copia de seguridad y recuperación → Exportación portable de biblioteca» para exportar tus libros estándar en texto plano, carpetas de estanterías, notas Markdown y library.json.',
     },
   ],
 })
