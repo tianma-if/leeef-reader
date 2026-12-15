@@ -8,62 +8,243 @@ import {
   buildOrganizationAndWebsite,
   buildSoftwareApplication,
 } from '@/data/seo'
-import { localePath, type Locale } from '@/i18n/utils'
+import { localePath, pickLocale, type Locale } from '@/i18n/utils'
 
 interface Props {
   locale: Locale
 }
 
 const { locale } = Astro.props
-const isZh = locale === 'zh'
 
-const meta = isZh
-  ? {
-      title: `下载 Leeef Reader v${APP_VERSION} — macOS / Windows / Android / iOS`,
-      description:
-        '免费下载 Leeef Reader 全平台客户端：macOS 通用安装包、Windows x64 安装包、Google Play Android 版与 App Store iOS / iPadOS 版。',
-    }
-  : {
-      title: `Download Leeef Reader v${APP_VERSION} — Mac, Windows, Android & iOS`,
-      description:
-        'Download Leeef Reader for macOS (Universal), Windows (x64), Android (Google Play), and iOS / iPadOS (App Store). Free, open source, and zero account.',
-    }
+const meta = pickLocale(locale, {
+  en: {
+    title: `Download Leeef Reader v${APP_VERSION} — Mac, Windows, Android & iOS`,
+    description:
+      'Download Leeef Reader for macOS (Universal), Windows (x64), Android (Google Play), and iOS / iPadOS (App Store). Free, open source, and zero account.',
+  },
+  zh: {
+    title: `下载 Leeef Reader v${APP_VERSION} — macOS / Windows / Android / iOS`,
+    description:
+      '免费下载 Leeef Reader 全平台客户端：macOS 通用安装包、Windows x64 安装包、Google Play Android 版与 App Store iOS / iPadOS 版。',
+  },
+  ja: {
+    title: `Leeef Reader v${APP_VERSION} ダウンロード — Mac・Windows・Android・iOS`,
+    description:
+      'Leeef Reader の各プラットフォーム版を無料ダウンロード：macOS ユニバーサル版、Windows x64 版、Google Play Android 版、App Store iOS / iPadOS 版。',
+  },
+  de: {
+    title: `Leeef Reader v${APP_VERSION} herunterladen — Mac, Windows, Android & iOS`,
+    description:
+      'Lade Leeef Reader kostenlos für macOS (Universal), Windows (x64), Android (Google Play) und iOS / iPadOS (App Store) herunter. Open Source und ohne Konto.',
+  },
+  es: {
+    title: `Descargar Leeef Reader v${APP_VERSION} — Mac, Windows, Android e iOS`,
+    description:
+      'Descarga gratis Leeef Reader para macOS (Universal), Windows (x64), Android (Google Play) e iOS / iPadOS (App Store). Código abierto y sin cuenta.',
+  },
+})
+
+const copy = pickLocale(locale, {
+  en: {
+    breadcrumb: 'Download',
+    heading: 'Download Leeef Reader',
+    subtitle:
+      'Free and open source across desktop and mobile. Configure sync and AI once on Mac or Windows, then pair your phone in seconds.',
+    detected: 'Detected',
+    desktopTipTitle: 'Desktop-first setup:',
+    desktopTipBody:
+      'Storage (S3 / R2 / WebDAV), AI keys, and EdgeEver settings are entered once on macOS or Windows and synced encrypted to mobile.',
+    desktopTipLink: 'Read the Sync guide',
+    desktopTipSpace: true,
+    formatsTitle: 'Supported Formats',
+    formatsDesc:
+      'Parsed completely offline with automatic cover extraction. PDF includes mobile reflow and margin cropping; TXT auto-detects chapters.',
+    languagesTitle: '8 Built-in Languages',
+    languagesDesc:
+      'Matches your system language or switches anytime, alongside live Simplified/Traditional Chinese text conversion.',
+    sourceTitle: 'Build from source',
+    sourceDesc:
+      'Crafted with Tauri 2, React 19, Rust, and Bun. Inspect every line of encryption and MCP code on GitHub.',
+    allReleases: 'All Releases →',
+    fontsComment: '# Fetch bundled reading fonts on first run',
+  },
+  zh: {
+    breadcrumb: '下载',
+    heading: '下载 Leeef Reader',
+    subtitle:
+      '全平台免费开源。建议先在 Mac 或 Windows 桌面端完成私有云与 AI 一次性配置，再用手机扫码配对同步。',
+    detected: '当前设备',
+    desktopTipTitle: '桌面优先配置提示：',
+    desktopTipBody:
+      '对象存储（S3 / R2 / WebDAV）、AI 密钥与 EdgeEver 集成仅在 macOS / Windows 桌面端填写，配对后加密同步至移动端。',
+    desktopTipLink: '查看同步说明',
+    desktopTipSpace: false,
+    formatsTitle: '支持的电子书格式',
+    formatsDesc:
+      '本地离线解析与封面提取，无需上传到任何第三方转码服务器。PDF 支持移动端重排与自动裁边，TXT 支持智能分章。',
+    languagesTitle: '8 种内置界面语言',
+    languagesDesc:
+      '自动跟随系统语言或应用内自由切换，同时支持阅读正文简繁中文实时互转。',
+    sourceTitle: '从源码编译运行',
+    sourceDesc:
+      '基于 Tauri 2、React 19、Rust 与 Bun 构建。所有加密同步与本机 MCP 源码均在 GitHub 公开可审计。',
+    allReleases: '所有历史版本 →',
+    fontsComment: '# Fetch bundled reading fonts on first run',
+  },
+  ja: {
+    breadcrumb: 'ダウンロード',
+    heading: 'Leeef Reader をダウンロード',
+    subtitle:
+      'デスクトップとモバイルの全プラットフォームで無料・オープンソース。まず Mac または Windows で同期と AI を一度設定し、スマホを QR ペアリングするのがおすすめです。',
+    detected: '現在の端末',
+    desktopTipTitle: 'デスクトップ優先の設定について：',
+    desktopTipBody:
+      'オブジェクトストレージ（S3 / R2 / WebDAV）、AI キー、EdgeEver 連携は macOS / Windows デスクトップ版で一度入力するだけで、ペアリング後に暗号化されてモバイルへ同期されます。',
+    desktopTipLink: '同期ガイドを見る',
+    desktopTipSpace: false,
+    formatsTitle: '対応電子書籍フォーマット',
+    formatsDesc:
+      '外部の変換サーバーへ送信せず、すべて端末ローカルでオフライン解析と表紙抽出を実行。PDF はモバイルリフローと余白自動トリミング、TXT はスマート章分割に対応しています。',
+    languagesTitle: '8 種類の内蔵 UI 言語',
+    languagesDesc:
+      'システム言語に自動追従し、アプリ内からいつでも切り替え可能。本文の中国語簡体字・繁体字リアルタイム変換にも対応しています。',
+    sourceTitle: 'ソースコードからビルド',
+    sourceDesc:
+      'Tauri 2、React 19、Rust、Bun で構築。暗号化同期とローカル MCP のすべての実装を GitHub で公開・監査できます。',
+    allReleases: 'すべてのリリース履歴 →',
+    fontsComment: '# 初回のみ同梱の読書用フォントを取得',
+  },
+  de: {
+    breadcrumb: 'Download',
+    heading: 'Leeef Reader herunterladen',
+    subtitle:
+      'Kostenlos und Open Source auf Desktop und Mobilgeräten. Richte Sync und KI einmal auf Mac oder Windows ein und kopple dein Smartphone in Sekunden.',
+    detected: 'Erkanntes Gerät',
+    desktopTipTitle: 'Desktop-zuerst-Einrichtung:',
+    desktopTipBody:
+      'Speicher (S3 / R2 / WebDAV), KI-Schlüssel und EdgeEver-Einstellungen werden einmalig auf macOS oder Windows hinterlegt und verschlüsselt ans Mobilgerät synchronisiert.',
+    desktopTipLink: 'Sync-Anleitung lesen',
+    desktopTipSpace: true,
+    formatsTitle: 'Unterstützte Formate',
+    formatsDesc:
+      'Vollständig offline verarbeitet inklusive automatischer Cover-Extraktion. PDF bietet mobiles Reflow und Randzuschnitt; TXT erkennt Kapitel automatisch.',
+    languagesTitle: '8 integrierte Sprachen',
+    languagesDesc:
+      'Übernimmt automatisch deine Systemsprache oder lässt sich jederzeit wechseln – inklusive Live-Konvertierung zwischen vereinfachtem und traditionellem Chinesisch.',
+    sourceTitle: 'Aus dem Quellcode bauen',
+    sourceDesc:
+      'Entwickelt mit Tauri 2, React 19, Rust und Bun. Jede Zeile des Verschlüsselungs- und MCP-Codes ist auf GitHub öffentlich überprüfbar.',
+    allReleases: 'Alle Versionen →',
+    fontsComment: '# Gebündelte Leseschriften beim ersten Start abrufen',
+  },
+  es: {
+    breadcrumb: 'Descargar',
+    heading: 'Descargar Leeef Reader',
+    subtitle:
+      'Gratis y de código abierto en escritorio y móvil. Configura la sincronización y la IA una vez en Mac o Windows y vincula tu teléfono en segundos.',
+    detected: 'Tu dispositivo',
+    desktopTipTitle: 'Configuración primero en escritorio:',
+    desktopTipBody:
+      'El almacenamiento (S3 / R2 / WebDAV), las claves de IA y los ajustes de EdgeEver se introducen una sola vez en macOS o Windows y se sincronizan cifrados al móvil.',
+    desktopTipLink: 'Ver guía de sincronización',
+    desktopTipSpace: true,
+    formatsTitle: 'Formatos compatibles',
+    formatsDesc:
+      'Análisis totalmente sin conexión con extracción automática de portadas. PDF incluye reflujo móvil y recorte de márgenes; TXT detecta capítulos automáticamente.',
+    languagesTitle: '8 idiomas integrados',
+    languagesDesc:
+      'Se adapta al idioma del sistema o cambia en cualquier momento, junto con conversión en tiempo real entre chino simplificado y tradicional.',
+    sourceTitle: 'Compilar desde el código fuente',
+    sourceDesc:
+      'Desarrollado con Tauri 2, React 19, Rust y Bun. Audita cada línea del código de cifrado y MCP en GitHub.',
+    allReleases: 'Todas las versiones →',
+    fontsComment: '# Descargar las fuentes de lectura incluidas la primera vez',
+  },
+})
 
 const platforms = [
   {
     id: 'macos',
     name: 'macOS',
-    badge: isZh ? 'Apple Silicon & Intel 通用' : 'Universal (Apple Silicon & Intel)',
-    desc: isZh
-      ? '已签名公证的 Universal DMG 安装包，内置自动更新、本机 MCP Server 与完整同步配置入口。'
-      : 'Signed & notarized universal installer with automatic updates, local MCP server, and full sync setup.',
-    cta: isZh ? '前往 GitHub Releases 下载' : 'Download on GitHub Releases',
+    badge: pickLocale(locale, {
+      en: 'Universal (Apple Silicon & Intel)',
+      zh: 'Apple Silicon & Intel 通用',
+      ja: 'ユニバーサル（Apple Silicon & Intel）',
+      de: 'Universal (Apple Silicon & Intel)',
+      es: 'Universal (Apple Silicon e Intel)',
+    }),
+    desc: pickLocale(locale, {
+      en: 'Signed & notarized universal installer with automatic updates, local MCP server, and full sync setup.',
+      zh: '已签名公证的 Universal DMG 安装包，内置自动更新、本机 MCP Server 与完整同步配置入口。',
+      ja: '署名・公証済みのユニバーサル DMG インストーラー。自動アップデート、ローカル MCP サーバー、同期設定機能を内蔵。',
+      de: 'Signiertes und beglaubigtes Universal-Installationspaket mit automatischen Updates, lokalem MCP-Server und vollständiger Sync-Einrichtung.',
+      es: 'Instalador universal firmado y notarizado con actualizaciones automáticas, servidor MCP local y configuración completa de sincronización.',
+    }),
+    cta: pickLocale(locale, {
+      en: 'Download on GitHub Releases',
+      zh: '前往 GitHub Releases 下载',
+      ja: 'GitHub Releases でダウンロード',
+      de: 'Auf GitHub Releases herunterladen',
+      es: 'Descargar en GitHub Releases',
+    }),
     href: LINKS.releasesLatest,
     iconLight: '/platforms/macos.svg',
     iconDark: '/platforms/macos-dark.svg',
-    note: isZh ? '含 .dmg / .zip 与更新签名' : 'Includes .dmg, .zip & updater signature',
+    note: pickLocale(locale, {
+      en: 'Includes .dmg, .zip & updater signature',
+      zh: '含 .dmg / .zip 与更新签名',
+      ja: '.dmg・.zip と更新署名を同梱',
+      de: 'Enthält .dmg, .zip & Update-Signatur',
+      es: 'Incluye .dmg, .zip y firma de actualización',
+    }),
   },
   {
     id: 'windows',
     name: 'Windows',
     badge: 'Windows 10 / 11 (x64)',
-    desc: isZh
-      ? 'x64 NSIS 安装包，支持签名更新包校验与 SHA256SUMS，内置本机 MCP Server 与桌面端同步配置。'
-      : 'x64 NSIS installer with verified Tauri Updater signatures, SHA256SUMS, and local MCP server.',
-    cta: isZh ? '前往 GitHub Releases 下载' : 'Download on GitHub Releases',
+    desc: pickLocale(locale, {
+      en: 'x64 NSIS installer with verified Tauri Updater signatures, SHA256SUMS, and local MCP server.',
+      zh: 'x64 NSIS 安装包，支持签名更新包校验与 SHA256SUMS，内置本机 MCP Server 与桌面端同步配置。',
+      ja: '署名検証済みアップデートと SHA256SUMS に対応した x64 NSIS インストーラー。ローカル MCP サーバーと同期設定を内蔵。',
+      de: 'x64-NSIS-Installer mit verifizierten Tauri-Updater-Signaturen, SHA256SUMS und lokalem MCP-Server.',
+      es: 'Instalador NSIS x64 con firmas verificadas de Tauri Updater, SHA256SUMS y servidor MCP local.',
+    }),
+    cta: pickLocale(locale, {
+      en: 'Download on GitHub Releases',
+      zh: '前往 GitHub Releases 下载',
+      ja: 'GitHub Releases でダウンロード',
+      de: 'Auf GitHub Releases herunterladen',
+      es: 'Descargar en GitHub Releases',
+    }),
     href: LINKS.releasesLatest,
     iconLight: '/platforms/windows.svg',
     iconDark: '/platforms/windows.svg',
-    note: isZh ? 'x64 NSIS 安装器 · SHA256SUMS' : 'x64 NSIS installer · SHA256SUMS',
+    note: pickLocale(locale, {
+      en: 'x64 NSIS installer · SHA256SUMS',
+      zh: 'x64 NSIS 安装器 · SHA256SUMS',
+      ja: 'x64 NSIS インストーラー · SHA256SUMS',
+      de: 'x64-NSIS-Installer · SHA256SUMS',
+      es: 'Instalador NSIS x64 · SHA256SUMS',
+    }),
   },
   {
     id: 'android',
     name: 'Android',
     badge: 'Google Play',
-    desc: isZh
-      ? '通过 Google Play 安装并支持应用内更新。原生跟手滑动翻页、PDF 重排、扫码一次性接收桌面端加密配置。'
-      : 'Installed via Google Play with Flexible Updates. Native slide page turns, PDF reflow, and QR pairing.',
-    cta: isZh ? '在 Google Play 获取' : 'Get it on Google Play',
+    desc: pickLocale(locale, {
+      en: 'Installed via Google Play with Flexible Updates. Native slide page turns, PDF reflow, and QR pairing.',
+      zh: '通过 Google Play 安装并支持应用内更新。原生跟手滑动翻页、PDF 重排、扫码一次性接收桌面端加密配置。',
+      ja: 'Google Play からインストール可能でアプリ内更新に対応。指に追従するスライドめくり、PDF リフロー、QR ペアリングを搭載。',
+      de: 'Installation über Google Play mit In-App-Updates. Natives Gleit-Umblättern, PDF-Reflow und QR-Kopplung.',
+      es: 'Instalación mediante Google Play con actualizaciones integradas. Paso de página nativo, reflujo de PDF y vinculación por QR.',
+    }),
+    cta: pickLocale(locale, {
+      en: 'Get it on Google Play',
+      zh: '在 Google Play 获取',
+      ja: 'Google Play で入手',
+      de: 'Bei Google Play holen',
+      es: 'Obtener en Google Play',
+    }),
     href: LINKS.googlePlay,
     iconLight: '/platforms/google-play.svg',
     iconDark: '/platforms/google-play.svg',
@@ -73,10 +254,20 @@ const platforms = [
     id: 'ios',
     name: 'iOS / iPadOS',
     badge: 'App Store',
-    desc: isZh
-      ? '专为 iPhone 与 iPad 打造，支持跟手滑动翻页、PDF 重排与阅读统计。暂未上架中国大陆 App Store，需非国区 Apple ID。'
-      : 'Built for iPhone and iPad with slide turns, PDF reflow, and stats. Not yet on the China mainland App Store.',
-    cta: isZh ? '前往 App Store 下载' : 'Download on the App Store',
+    desc: pickLocale(locale, {
+      en: 'Built for iPhone and iPad with slide turns, PDF reflow, and stats. Not yet on the China mainland App Store.',
+      zh: '专为 iPhone 与 iPad 打造，支持跟手滑动翻页、PDF 重排与阅读统计。暂未上架中国大陆 App Store，需非国区 Apple ID。',
+      ja: 'iPhone・iPad 向けに設計。スライドめくり、PDF リフロー、読書統計に対応（中国本土の App Store では未配信）。',
+      de: 'Für iPhone und iPad entwickelt – mit Gleit-Umblättern, PDF-Reflow und Statistiken. Im chinesischen Festland-App-Store noch nicht verfügbar.',
+      es: 'Diseñado para iPhone y iPad con paso de página fluido, reflujo de PDF y estadísticas. Aún no disponible en la App Store de China continental.',
+    }),
+    cta: pickLocale(locale, {
+      en: 'Download on the App Store',
+      zh: '前往 App Store 下载',
+      ja: 'App Store でダウンロード',
+      de: 'Im App Store laden',
+      es: 'Descargar en el App Store',
+    }),
     href: LINKS.appStore,
     iconLight: '/platforms/app-store.svg',
     iconDark: '/platforms/app-store.svg',
@@ -87,12 +278,12 @@ const platforms = [
 const buildFromSource = `git clone https://github.com/tianma-if/leeef-reader.git
 cd leeef-reader/apps/reader
 bun install
-bun run fonts:fetch   # Fetch bundled reading fonts on first run
+bun run fonts:fetch   ${copy.fontsComment}
 bun run tauri dev`
 const downloadJsonLd = [
   ...buildOrganizationAndWebsite(),
   buildSoftwareApplication(locale),
-  buildBreadcrumbList(locale, isZh ? '下载' : 'Download', '/download'),
+  buildBreadcrumbList(locale, copy.breadcrumb, '/download'),
 ]
 ---
 
@@ -112,14 +303,10 @@ const downloadJsonLd = [
       <div class="mx-auto max-w-2xl text-center">
         <p class="font-mono text-xs font-medium text-accent-blue">v{APP_VERSION} · AGPL-3.0</p>
         <h1 class="mt-3 text-4xl font-semibold tracking-[-0.025em] text-foreground sm:text-5xl">
-          {isZh ? '下载 Leeef Reader' : 'Download Leeef Reader'}
+          {copy.heading}
         </h1>
         <p class="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">
-          {
-            isZh
-              ? '全平台免费开源。建议先在 Mac 或 Windows 桌面端完成私有云与 AI 一次性配置，再用手机扫码配对同步。'
-              : 'Free and open source across desktop and mobile. Configure sync and AI once on Mac or Windows, then pair your phone in seconds.'
-          }
+          {copy.subtitle}
         </p>
       </div>
 
@@ -160,7 +347,7 @@ const downloadJsonLd = [
                     data-recommended-pill
                     class="hidden rounded-full bg-surface-subtle px-2.5 py-1 text-[11px] font-semibold text-accent-blue"
                   >
-                    {isZh ? '当前设备' : 'Detected'}
+                    {copy.detected}
                   </span>
                 </div>
 
@@ -187,25 +374,12 @@ const downloadJsonLd = [
       <div class="mt-10 flex items-start gap-3 rounded-2xl bg-surface-subtle px-5 py-4 text-sm text-muted-foreground">
         <Info class="mt-0.5 h-4 w-4 shrink-0 text-accent-blue" />
         <p class="leading-relaxed">
-          {
-            isZh ? (
-              <>
-                <strong class="text-foreground">桌面优先配置提示：</strong>
-                对象存储（S3 / R2 / WebDAV）、AI 密钥与 EdgeEver 集成仅在 macOS / Windows 桌面端填写，配对后加密同步至移动端。
-                <a href={localePath(locale, '/sync')} class="ml-1 text-accent-blue underline underline-offset-3">
-                  查看同步说明
-                </a>
-              </>
-            ) : (
-              <>
-                <strong class="text-foreground">Desktop-first setup:</strong> Storage (S3 / R2 / WebDAV), AI keys, and
-                EdgeEver settings are entered once on macOS or Windows and synced encrypted to mobile.{' '}
-                <a href={localePath(locale, '/sync')} class="text-accent-blue underline underline-offset-3">
-                  Read the Sync guide
-                </a>
-              </>
-            )
-          }
+          <strong class="text-foreground">{copy.desktopTipTitle}</strong>{copy.desktopTipSpace ? ' ' : ''}{copy.desktopTipBody}{copy.desktopTipSpace ? ' ' : ''}<a
+            href={localePath(locale, '/sync')}
+            class:list={['text-accent-blue underline underline-offset-3', !copy.desktopTipSpace && 'ml-1']}
+          >
+            {copy.desktopTipLink}
+          </a>
         </p>
       </div>
     </div>
@@ -216,14 +390,10 @@ const downloadJsonLd = [
     <div class="grid gap-12 md:grid-cols-2">
       <div>
         <h2 class="text-2xl font-semibold text-accent-forest">
-          {isZh ? '支持的电子书格式' : 'Supported Formats'}
+          {copy.formatsTitle}
         </h2>
         <p class="mt-2.5 text-[15px] leading-7 text-muted-foreground">
-          {
-            isZh
-              ? '本地离线解析与封面提取，无需上传到任何第三方转码服务器。PDF 支持移动端重排与自动裁边，TXT 支持智能分章。'
-              : 'Parsed completely offline with automatic cover extraction. PDF includes mobile reflow and margin cropping; TXT auto-detects chapters.'
-          }
+          {copy.formatsDesc}
         </p>
         <div class="mt-5 flex flex-wrap gap-2.5">
           {
@@ -239,14 +409,10 @@ const downloadJsonLd = [
 
       <div>
         <h2 class="text-2xl font-semibold text-accent-plum">
-          {isZh ? '8 种内置界面语言' : '8 Built-in Languages'}
+          {copy.languagesTitle}
         </h2>
         <p class="mt-2.5 text-[15px] leading-7 text-muted-foreground">
-          {
-            isZh
-              ? '自动跟随系统语言或应用内自由切换，同时支持阅读正文简繁中文实时互转。'
-              : 'Matches your system language or switches anytime, alongside live Simplified/Traditional Chinese text conversion.'
-          }
+          {copy.languagesDesc}
         </p>
         <div class="mt-5 flex flex-wrap gap-2">
           {
@@ -266,14 +432,10 @@ const downloadJsonLd = [
     <div class="grid items-center gap-10 lg:grid-cols-12">
       <div class="lg:col-span-5">
         <h2 class="text-2xl font-semibold text-foreground">
-          {isZh ? '从源码编译运行' : 'Build from source'}
+          {copy.sourceTitle}
         </h2>
         <p class="mt-3 text-[15px] leading-7 text-muted-foreground">
-          {
-            isZh
-              ? '基于 Tauri 2、React 19、Rust 与 Bun 构建。所有加密同步与本机 MCP 源码均在 GitHub 公开可审计。'
-              : 'Crafted with Tauri 2, React 19, Rust, and Bun. Inspect every line of encryption and MCP code on GitHub.'
-          }
+          {copy.sourceDesc}
         </p>
         <div class="mt-5 flex flex-wrap gap-4 text-sm">
           <a
@@ -290,7 +452,7 @@ const downloadJsonLd = [
             rel="noopener noreferrer"
             class="font-medium text-muted-foreground hover:text-foreground"
           >
-            {isZh ? '所有历史版本 →' : 'All Releases →'}
+            {copy.allReleases}
           </a>
         </div>
       </div>

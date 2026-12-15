@@ -1,14 +1,138 @@
 ---
 import { APP_VERSION, LINKS } from '@/data/site'
-import { localePath, switchLocalePath, type Locale } from '@/i18n/utils'
+import {
+  LOCALES,
+  LOCALE_META,
+  localePath,
+  pickLocale,
+  switchLocalePath,
+  type Locale,
+} from '@/i18n/utils'
 
 interface Props {
   locale: Locale
 }
 
 const { locale } = Astro.props
-const isZh = locale === 'zh'
-const altHref = switchLocalePath(isZh ? 'en' : 'zh', Astro.url.pathname)
+const pathname = Astro.url.pathname
+
+const copy = pickLocale(locale, {
+  en: {
+    overview: 'Overview',
+    download: 'Download',
+    sync: 'Private-Cloud Sync',
+    mcp: 'Native MCP & AI',
+    guidesHeading: 'Guides',
+    syncGuide: 'R2 & WebDAV Sync Guide',
+    mcpGuide: 'MCP Ebook Library Guide',
+    alternatives: 'Reader Comparison',
+    platformsHeading: 'Platforms',
+    mac: 'Leeef for Mac',
+    windows: 'Leeef for Windows',
+    android: 'Leeef for Android',
+    ios: 'Leeef for iOS',
+    communityHeading: 'Community',
+    releases: 'Releases',
+    issues: 'Issues',
+    sponsor: 'Sponsor & WeChat',
+    moreHeading: 'More',
+    privacy: 'Privacy',
+    langAria: 'Languages',
+    disclaimer: 'Local ebook reader & sync tool only — no book sources hosted.',
+  },
+  zh: {
+    overview: '首页',
+    download: '全平台下载',
+    sync: '私有云同步',
+    mcp: '原生 MCP 与 AI',
+    guidesHeading: '专题指南',
+    syncGuide: 'R2 / WebDAV 同步指南',
+    mcpGuide: 'MCP 连接 AI 书库',
+    alternatives: '开源阅读器对比',
+    platformsHeading: '客户端',
+    mac: 'macOS 通用版',
+    windows: 'Windows x64',
+    android: 'Android (Google Play)',
+    ios: 'iOS / iPadOS',
+    communityHeading: '社区与开源',
+    releases: '更新日志',
+    issues: '问题反馈',
+    sponsor: '赞助与交流群',
+    moreHeading: '更多',
+    privacy: '隐私政策',
+    langAria: '语言切换',
+    disclaimer: '仅作为本地阅读与同步工具，不提供或托管任何书源内容。',
+  },
+  ja: {
+    overview: '概要',
+    download: 'ダウンロード',
+    sync: 'プライベートクラウド同期',
+    mcp: 'ネイティブ MCP と AI',
+    guidesHeading: 'ガイド',
+    syncGuide: 'R2 / WebDAV 同期ガイド',
+    mcpGuide: 'MCP AI 蔵書連携ガイド',
+    alternatives: 'オープンソースリーダー比較',
+    platformsHeading: 'プラットフォーム',
+    mac: 'macOS ユニバーサル版',
+    windows: 'Windows x64 版',
+    android: 'Android (Google Play)',
+    ios: 'iOS / iPadOS',
+    communityHeading: 'コミュニティ',
+    releases: 'リリース',
+    issues: '不具合報告・要望',
+    sponsor: 'スポンサー・支援',
+    moreHeading: 'その他',
+    privacy: 'プライバシーポリシー',
+    langAria: '言語',
+    disclaimer: 'ローカル専用の電子書籍リーダーおよび同期ツールです。書籍ソースの提供・ホスティングは行いません。',
+  },
+  de: {
+    overview: 'Übersicht',
+    download: 'Download',
+    sync: 'Private-Cloud-Sync',
+    mcp: 'Natives MCP & KI',
+    guidesHeading: 'Anleitungen',
+    syncGuide: 'R2- & WebDAV-Sync-Anleitung',
+    mcpGuide: 'MCP-Bibliotheksleitfaden',
+    alternatives: 'Open-Source-Reader im Vergleich',
+    platformsHeading: 'Plattformen',
+    mac: 'Leeef für Mac',
+    windows: 'Leeef für Windows',
+    android: 'Leeef für Android',
+    ios: 'Leeef für iOS',
+    communityHeading: 'Community',
+    releases: 'Releases',
+    issues: 'Issues & Feedback',
+    sponsor: 'Sponsor & Unterstützung',
+    moreHeading: 'Mehr',
+    privacy: 'Datenschutz',
+    langAria: 'Sprachen',
+    disclaimer: 'Reiner lokaler E-Book-Reader & Sync-Tool – keine Buchquellen gehostet.',
+  },
+  es: {
+    overview: 'Inicio',
+    download: 'Descargas',
+    sync: 'Sincronización privada',
+    mcp: 'MCP nativo e IA',
+    guidesHeading: 'Guías',
+    syncGuide: 'Guía de sincronización R2 y WebDAV',
+    mcpGuide: 'Guía de biblioteca MCP con IA',
+    alternatives: 'Comparativa de lectores',
+    platformsHeading: 'Plataformas',
+    mac: 'Leeef para Mac',
+    windows: 'Leeef para Windows',
+    android: 'Leeef para Android',
+    ios: 'Leeef para iOS',
+    communityHeading: 'Comunidad',
+    releases: 'Versiones',
+    issues: 'Incidencias',
+    sponsor: 'Patrocinar y apoyar',
+    moreHeading: 'Más',
+    privacy: 'Privacidad',
+    langAria: 'Idiomas',
+    disclaimer: 'Solo lector local de libros electrónicos y herramienta de sincronización: no aloja fuentes de libros.',
+  },
+})
 ---
 
 <footer class="relative mt-24 bg-background pb-16 pt-12">
@@ -19,22 +143,22 @@ const altHref = switchLocalePath(isZh ? 'en' : 'zh', Astro.url.pathname)
         <ul class="mt-3.5 space-y-2 text-[13.5px] text-muted-foreground">
           <li>
             <a class="transition-colors hover:text-foreground" href={localePath(locale, '/')}>
-              {isZh ? '首页' : 'Overview'}
+              {copy.overview}
             </a>
           </li>
           <li>
             <a class="transition-colors hover:text-foreground" href={localePath(locale, '/download')}>
-              {isZh ? '全平台下载' : 'Download'}
+              {copy.download}
             </a>
           </li>
           <li>
             <a class="transition-colors hover:text-foreground" href={localePath(locale, '/sync')}>
-              {isZh ? '私有云同步' : 'Private-Cloud Sync'}
+              {copy.sync}
             </a>
           </li>
           <li>
             <a class="transition-colors hover:text-foreground" href={localePath(locale, '/mcp')}>
-              {isZh ? '原生 MCP 与 AI' : 'Native MCP & AI'}
+              {copy.mcp}
             </a>
           </li>
         </ul>
@@ -42,22 +166,22 @@ const altHref = switchLocalePath(isZh ? 'en' : 'zh', Astro.url.pathname)
 
       <div>
         <h3 class="text-[13px] font-semibold text-foreground">
-          {isZh ? '专题指南' : 'Guides'}
+          {copy.guidesHeading}
         </h3>
         <ul class="mt-3.5 space-y-2 text-[13.5px] text-muted-foreground">
           <li>
             <a class="transition-colors hover:text-foreground" href={localePath(locale, '/self-hosted-ebook-sync')}>
-              {isZh ? 'R2 / WebDAV 同步指南' : 'R2 & WebDAV Sync Guide'}
+              {copy.syncGuide}
             </a>
           </li>
           <li>
             <a class="transition-colors hover:text-foreground" href={localePath(locale, '/mcp-ebook-library-guide')}>
-              {isZh ? 'MCP 连接 AI 书库' : 'MCP Ebook Library Guide'}
+              {copy.mcpGuide}
             </a>
           </li>
           <li>
             <a class="transition-colors hover:text-foreground" href={localePath(locale, '/alternatives')}>
-              {isZh ? '开源阅读器对比' : 'Reader Comparison'}
+              {copy.alternatives}
             </a>
           </li>
         </ul>
@@ -65,27 +189,27 @@ const altHref = switchLocalePath(isZh ? 'en' : 'zh', Astro.url.pathname)
 
       <div>
         <h3 class="text-[13px] font-semibold text-foreground">
-          {isZh ? '客户端' : 'Platforms'}
+          {copy.platformsHeading}
         </h3>
         <ul class="mt-3.5 space-y-2 text-[13.5px] text-muted-foreground">
           <li>
             <a class="transition-colors hover:text-foreground" href={LINKS.releasesLatest} target="_blank" rel="noopener noreferrer">
-              {isZh ? 'macOS 通用版' : 'Leeef for Mac'}
+              {copy.mac}
             </a>
           </li>
           <li>
             <a class="transition-colors hover:text-foreground" href={LINKS.releasesLatest} target="_blank" rel="noopener noreferrer">
-              {isZh ? 'Windows x64' : 'Leeef for Windows'}
+              {copy.windows}
             </a>
           </li>
           <li>
             <a class="transition-colors hover:text-foreground" href={LINKS.googlePlay} target="_blank" rel="noopener noreferrer">
-              {isZh ? 'Android (Google Play)' : 'Leeef for Android'}
+              {copy.android}
             </a>
           </li>
           <li>
             <a class="transition-colors hover:text-foreground" href={LINKS.appStore} target="_blank" rel="noopener noreferrer">
-              {isZh ? 'iOS / iPadOS' : 'Leeef for iOS'}
+              {copy.ios}
             </a>
           </li>
         </ul>
@@ -93,7 +217,7 @@ const altHref = switchLocalePath(isZh ? 'en' : 'zh', Astro.url.pathname)
 
       <div>
         <h3 class="text-[13px] font-semibold text-foreground">
-          {isZh ? '社区与开源' : 'Community'}
+          {copy.communityHeading}
         </h3>
         <ul class="mt-3.5 space-y-2 text-[13.5px] text-muted-foreground">
           <li>
@@ -103,17 +227,17 @@ const altHref = switchLocalePath(isZh ? 'en' : 'zh', Astro.url.pathname)
           </li>
           <li>
             <a class="transition-colors hover:text-foreground" href={LINKS.releases} target="_blank" rel="noopener noreferrer">
-              {isZh ? '更新日志' : 'Releases'}
+              {copy.releases}
             </a>
           </li>
           <li>
             <a class="transition-colors hover:text-foreground" href={LINKS.issues} target="_blank" rel="noopener noreferrer">
-              {isZh ? '问题反馈' : 'Issues'}
+              {copy.issues}
             </a>
           </li>
           <li>
             <a class="transition-colors hover:text-foreground" href={localePath(locale, '/sponsor')}>
-              {isZh ? '赞助与交流群' : 'Sponsor & WeChat'}
+              {copy.sponsor}
             </a>
           </li>
         </ul>
@@ -121,7 +245,7 @@ const altHref = switchLocalePath(isZh ? 'en' : 'zh', Astro.url.pathname)
 
       <div>
         <h3 class="text-[13px] font-semibold text-foreground">
-          {isZh ? '更多' : 'More'}
+          {copy.moreHeading}
         </h3>
         <ul class="mt-3.5 space-y-2 text-[13.5px] text-muted-foreground">
           <li>
@@ -136,30 +260,43 @@ const altHref = switchLocalePath(isZh ? 'en' : 'zh', Astro.url.pathname)
           </li>
           <li>
             <a class="transition-colors hover:text-foreground" href={localePath(locale, '/privacy')}>
-              {isZh ? '隐私政策' : 'Privacy'}
-            </a>
-          </li>
-          <li>
-            <a class="transition-colors hover:text-foreground" href={altHref}>
-              {isZh ? 'English' : '中文版'}
+              {copy.privacy}
             </a>
           </li>
         </ul>
       </div>
     </div>
 
-    <div class="mt-14 flex flex-col items-start justify-between gap-3 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center">
+    <div
+      class="mt-14 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border pt-6 text-xs text-muted-foreground"
+      aria-label={copy.langAria}
+    >
+      {
+        LOCALES.map((code) => {
+          const active = code === locale
+          return (
+            <a
+              href={switchLocalePath(code, pathname)}
+              hreflang={LOCALE_META[code].hreflang}
+              aria-current={active ? 'true' : undefined}
+              class:list={[
+                'transition-colors',
+                active ? 'font-semibold text-foreground' : 'hover:text-foreground',
+              ]}
+            >
+              {LOCALE_META[code].label}
+            </a>
+          )
+        })
+      }
+    </div>
+
+    <div class="mt-4 flex flex-col items-start justify-between gap-3 text-xs text-muted-foreground sm:flex-row sm:items-center">
       <div class="flex items-center gap-2">
         <img src="/brand/leeef-reader-logo.svg" alt="" width="18" height="18" class="h-4.5 w-4.5 rounded-xs" />
         <span>Leeef Reader v{APP_VERSION} · AGPL-3.0</span>
       </div>
-      <p>
-        {
-          isZh
-            ? '仅作为本地阅读与同步工具，不提供或托管任何书源内容。'
-            : 'Local ebook reader & sync tool only — no book sources hosted.'
-        }
-      </p>
+      <p>{copy.disclaimer}</p>
     </div>
   </div>
 </footer>

@@ -1,7 +1,15 @@
 ---
-import { Menu, Moon, Sun, X } from 'lucide-astro'
+import { Check, ChevronDown, Globe, Menu, Moon, Sun, X } from 'lucide-astro'
 import { LINKS } from '@/data/site'
-import { isActiveNav, localePath, switchLocalePath, type Locale } from '@/i18n/utils'
+import {
+  isActiveNav,
+  LOCALES,
+  LOCALE_META,
+  localePath,
+  pickLocale,
+  switchLocalePath,
+  type Locale,
+} from '@/i18n/utils'
 
 interface Props {
   locale: Locale
@@ -10,26 +18,70 @@ interface Props {
 const { locale } = Astro.props
 const pathname = Astro.url.pathname
 
-const navItems =
-  locale === 'zh'
-    ? [
-        { label: '私有云同步', route: '/sync' },
-        { label: 'MCP 与 AI', route: '/mcp' },
-        { label: '下载', route: '/download' },
-        { label: '赞助与社区', route: '/sponsor' },
-      ]
-    : [
-        { label: 'Cloud Sync', route: '/sync' },
-        { label: 'MCP & AI', route: '/mcp' },
-        { label: 'Download', route: '/download' },
-        { label: 'Community', route: '/sponsor' },
-      ]
+const navItems = pickLocale(locale, {
+  en: [
+    { label: 'Cloud Sync', route: '/sync' },
+    { label: 'MCP & AI', route: '/mcp' },
+    { label: 'Download', route: '/download' },
+    { label: 'Community', route: '/sponsor' },
+  ],
+  zh: [
+    { label: '私有云同步', route: '/sync' },
+    { label: 'MCP 与 AI', route: '/mcp' },
+    { label: '下载', route: '/download' },
+    { label: '赞助与社区', route: '/sponsor' },
+  ],
+  ja: [
+    { label: 'クラウド同期', route: '/sync' },
+    { label: 'MCP と AI', route: '/mcp' },
+    { label: 'ダウンロード', route: '/download' },
+    { label: 'コミュニティ', route: '/sponsor' },
+  ],
+  de: [
+    { label: 'Cloud-Sync', route: '/sync' },
+    { label: 'MCP & KI', route: '/mcp' },
+    { label: 'Download', route: '/download' },
+    { label: 'Community', route: '/sponsor' },
+  ],
+  es: [
+    { label: 'Sincronización', route: '/sync' },
+    { label: 'MCP e IA', route: '/mcp' },
+    { label: 'Descargas', route: '/download' },
+    { label: 'Comunidad', route: '/sponsor' },
+  ],
+})
 
-const alternateLocale: Locale = locale === 'zh' ? 'en' : 'zh'
-const alternateHref = switchLocalePath(alternateLocale, pathname)
-const alternateLabel = locale === 'zh' ? 'EN' : '中文'
-const themeAria = locale === 'zh' ? '切换亮色或深色主题' : 'Toggle light or dark theme'
-const menuAria = locale === 'zh' ? '打开导航菜单' : 'Open navigation menu'
+const primaryNavAria = pickLocale(locale, {
+  en: 'Primary',
+  zh: '主导航',
+  ja: 'メインナビゲーション',
+  de: 'Hauptnavigation',
+  es: 'Navegación principal',
+})
+
+const langAria = pickLocale(locale, {
+  en: 'Switch language',
+  zh: '切换语言',
+  ja: '言語を切り替え',
+  de: 'Sprache wechseln',
+  es: 'Cambiar idioma',
+})
+
+const themeAria = pickLocale(locale, {
+  en: 'Toggle light or dark theme',
+  zh: '切换亮色或深色主题',
+  ja: 'ライトテーマ・ダークテーマを切り替え',
+  de: 'Helles oder dunkles Design umschalten',
+  es: 'Cambiar tema claro u oscuro',
+})
+
+const menuAria = pickLocale(locale, {
+  en: 'Open navigation menu',
+  zh: '打开导航菜单',
+  ja: 'ナビゲーションメニューを開く',
+  de: 'Navigationsmenü öffnen',
+  es: 'Abrir menú de navegación',
+})
 ---
 
 <header class="sticky top-0 z-40 w-full bg-background/92 backdrop-blur-md transition-colors">
@@ -48,7 +100,7 @@ const menuAria = locale === 'zh' ? '打开导航菜单' : 'Open navigation menu'
       <span class="text-[17px] font-semibold tracking-tight text-foreground">Leeef Reader</span>
     </a>
 
-    <nav class="hidden items-center gap-7 md:flex" aria-label={locale === 'zh' ? '主导航' : 'Primary'}>
+    <nav class="hidden items-center gap-7 md:flex" aria-label={primaryNavAria}>
       {
         navItems.map((item) => {
           const active = isActiveNav(pathname, item.route)
@@ -78,15 +130,43 @@ const menuAria = locale === 'zh' ? '打开导航菜单' : 'Open navigation menu'
       </a>
     </nav>
 
-    <div class="flex items-center gap-3">
-      <a
-        href={alternateHref}
-        class="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-        title={locale === 'zh' ? 'Switch to English' : '切换为简体中文'}
-        hreflang={alternateLocale === 'zh' ? 'zh-CN' : 'en'}
-      >
-        {alternateLabel}
-      </a>
+    <div class="flex items-center gap-2">
+      <details class="group relative" data-lang-switcher>
+        <summary
+          aria-label={langAria}
+          class="inline-flex h-8 cursor-pointer list-none items-center gap-1 rounded-full px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground [&::-webkit-details-marker]:hidden"
+        >
+          <Globe class="h-3.5 w-3.5" />
+          <span>{LOCALE_META[locale].shortLabel}</span>
+          <ChevronDown class="h-3 w-3 transition-transform duration-150 group-open:rotate-180" />
+        </summary>
+        <div
+          class="absolute right-0 mt-2 w-36 rounded-xl border border-border bg-surface p-1 shadow-lg"
+          aria-label={langAria}
+        >
+          {
+            LOCALES.map((code) => {
+              const active = code === locale
+              return (
+                <a
+                  href={switchLocalePath(code, pathname)}
+                  hreflang={LOCALE_META[code].hreflang}
+                  aria-current={active ? 'true' : undefined}
+                  class:list={[
+                    'flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs transition-colors',
+                    active
+                      ? 'bg-surface-subtle font-semibold text-foreground'
+                      : 'text-muted-foreground hover:bg-surface-subtle hover:text-foreground',
+                  ]}
+                >
+                  <span>{LOCALE_META[code].label}</span>
+                  {active && <Check class="h-3.5 w-3.5 text-foreground" />}
+                </a>
+              )
+            })
+          }
+        </div>
+      </details>
 
       <button
         type="button"
@@ -116,7 +196,7 @@ const menuAria = locale === 'zh' ? '打开导航菜单' : 'Open navigation menu'
     id="mobile-nav-panel"
     class="hidden border-b border-border bg-background px-5 pb-5 pt-2 md:hidden"
   >
-    <nav class="flex flex-col gap-1">
+    <nav class="flex flex-col gap-1" aria-label={primaryNavAria}>
       {
         navItems.map((item) => {
           const active = isActiveNav(pathname, item.route)
@@ -127,6 +207,7 @@ const menuAria = locale === 'zh' ? '打开导航菜单' : 'Open navigation menu'
                 'rounded-lg px-3 py-2 text-sm transition-colors',
                 active ? 'bg-surface-subtle font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground',
               ]}
+              aria-current={active ? 'page' : undefined}
             >
               {item.label}
             </a>
@@ -142,6 +223,29 @@ const menuAria = locale === 'zh' ? '打开导航菜单' : 'Open navigation menu'
         GitHub
       </a>
     </nav>
+
+    <div class="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border pt-3" aria-label={langAria}>
+      {
+        LOCALES.map((code) => {
+          const active = code === locale
+          return (
+            <a
+              href={switchLocalePath(code, pathname)}
+              hreflang={LOCALE_META[code].hreflang}
+              aria-current={active ? 'true' : undefined}
+              class:list={[
+                'rounded-lg px-2.5 py-1 text-xs transition-colors',
+                active
+                  ? 'bg-surface-subtle font-semibold text-foreground'
+                  : 'text-muted-foreground hover:bg-surface-subtle hover:text-foreground',
+              ]}
+            >
+              {LOCALE_META[code].label}
+            </a>
+          )
+        })
+      }
+    </div>
   </div>
 </header>
 
@@ -149,14 +253,29 @@ const menuAria = locale === 'zh' ? '打开导航菜单' : 'Open navigation menu'
   (() => {
     const btn = document.getElementById('mobile-menu-toggle')
     const panel = document.getElementById('mobile-nav-panel')
-    if (!btn || !panel) return
-    const openIcon = btn.querySelector('[data-icon-open]')
-    const closeIcon = btn.querySelector('[data-icon-close]')
-    btn.addEventListener('click', () => {
-      const isHidden = panel.classList.toggle('hidden')
-      btn.setAttribute('aria-expanded', String(!isHidden))
-      openIcon?.classList.toggle('hidden', !isHidden)
-      closeIcon?.classList.toggle('hidden', isHidden)
+    if (btn && panel) {
+      const openIcon = btn.querySelector('[data-icon-open]')
+      const closeIcon = btn.querySelector('[data-icon-close]')
+      btn.addEventListener('click', () => {
+        const isHidden = panel.classList.toggle('hidden')
+        btn.setAttribute('aria-expanded', String(!isHidden))
+        openIcon?.classList.toggle('hidden', !isHidden)
+        closeIcon?.classList.toggle('hidden', isHidden)
+      })
+    }
+
+    document.querySelectorAll('[data-lang-switcher]').forEach((details) => {
+      document.addEventListener('click', (event) => {
+        if (details.hasAttribute('open') && !details.contains(event.target)) {
+          details.removeAttribute('open')
+        }
+      })
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && details.hasAttribute('open')) {
+          details.removeAttribute('open')
+          details.querySelector('summary')?.focus()
+        }
+      })
     })
   })()
 </script>

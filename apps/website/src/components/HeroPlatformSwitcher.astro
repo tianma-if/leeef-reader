@@ -1,55 +1,156 @@
 ---
 import { LINKS } from '@/data/site'
-import type { Locale } from '@/i18n/utils'
+import { pickLocale, type Locale } from '@/i18n/utils'
 
 interface Props {
   locale: Locale
 }
 
 const { locale } = Astro.props
-const isZh = locale === 'zh'
+
+const choosePlatformAria = pickLocale(locale, {
+  en: 'Choose platform',
+  zh: '选择平台',
+  ja: 'プラットフォームを選択',
+  de: 'Plattform wählen',
+  es: 'Elegir plataforma',
+})
 
 const platforms = [
   {
     id: 'macos',
     label: 'Mac',
-    sub: isZh ? 'Universal 通用安装包' : 'Download for',
-    title: isZh ? '下载 macOS 客户端' : 'macOS Universal',
     href: LINKS.releasesLatest,
-    note: isZh ? '支持 Apple Silicon 与 Intel · 内置自动更新' : 'Apple Silicon & Intel · Signed & Notarized',
+    ...pickLocale(locale, {
+      en: {
+        sub: 'Download for',
+        title: 'macOS Universal',
+        note: 'Apple Silicon & Intel · Signed & Notarized',
+      },
+      zh: {
+        sub: 'Universal 通用安装包',
+        title: '下载 macOS 客户端',
+        note: '支持 Apple Silicon 与 Intel · 内置自动更新',
+      },
+      ja: {
+        sub: 'ダウンロード',
+        title: 'macOS ユニバーサル版',
+        note: 'Apple Silicon・Intel 対応 · 署名・公証済み',
+      },
+      de: {
+        sub: 'Herunterladen für',
+        title: 'macOS Universal',
+        note: 'Apple Silicon & Intel · Signiert & notarisiert',
+      },
+      es: {
+        sub: 'Descargar para',
+        title: 'macOS Universal',
+        note: 'Apple Silicon e Intel · Firmado y notarizado',
+      },
+    }),
   },
   {
     id: 'windows',
     label: 'Windows',
-    sub: isZh ? 'Windows 10 / 11 (x64)' : 'Download for',
-    title: isZh ? '下载 Windows 客户端' : 'Windows x64',
     href: LINKS.releasesLatest,
-    note: isZh ? 'GitHub Releases 安装包 · 含校验和与自动更新' : 'NSIS installer on GitHub Releases · Verified updates',
+    ...pickLocale(locale, {
+      en: {
+        sub: 'Download for',
+        title: 'Windows x64',
+        note: 'NSIS installer on GitHub Releases · Verified updates',
+      },
+      zh: {
+        sub: 'Windows 10 / 11 (x64)',
+        title: '下载 Windows 客户端',
+        note: 'GitHub Releases 安装包 · 含校验和与自动更新',
+      },
+      ja: {
+        sub: 'ダウンロード',
+        title: 'Windows x64',
+        note: 'GitHub Releases の NSIS インストーラー · 検証済みアップデート',
+      },
+      de: {
+        sub: 'Herunterladen für',
+        title: 'Windows x64',
+        note: 'NSIS-Installer auf GitHub Releases · Verifizierte Updates',
+      },
+      es: {
+        sub: 'Descargar para',
+        title: 'Windows x64',
+        note: 'Instalador NSIS en GitHub Releases · Actualizaciones verificadas',
+      },
+    }),
   },
   {
     id: 'android',
     label: 'Android',
-    sub: isZh ? 'Google Play 官方商店' : 'Get it on',
-    title: 'Google Play',
     href: LINKS.googlePlay,
-    note: isZh ? '原生跟手滑动翻页 · 扫码配对同步桌面配置' : 'Native slide turns · One-time QR pairing',
+    ...pickLocale(locale, {
+      en: {
+        sub: 'Get it on',
+        title: 'Google Play',
+        note: 'Native slide turns · One-time QR pairing',
+      },
+      zh: {
+        sub: 'Google Play 官方商店',
+        title: 'Google Play',
+        note: '原生跟手滑动翻页 · 扫码配对同步桌面配置',
+      },
+      ja: {
+        sub: 'Google Play で入手',
+        title: 'Google Play',
+        note: 'ネイティブのスライドめくり · 初回のみの QR ペアリング',
+      },
+      de: {
+        sub: 'Jetzt bei',
+        title: 'Google Play',
+        note: 'Natives Gleit-Umblättern · Einmalige QR-Kopplung',
+      },
+      es: {
+        sub: 'Disponible en',
+        title: 'Google Play',
+        note: 'Paso de página deslizante nativo · Vinculación QR única',
+      },
+    }),
   },
   {
     id: 'ios',
     label: 'iOS',
-    sub: isZh ? 'iPhone & iPad' : 'Download on the',
-    title: 'App Store',
     href: LINKS.appStore,
-    note: isZh
-      ? '暂未上架中国大陆 App Store，需非国区 Apple ID'
-      : 'iPhone & iPad · Not yet on China mainland App Store',
+    ...pickLocale(locale, {
+      en: {
+        sub: 'Download on the',
+        title: 'App Store',
+        note: 'iPhone & iPad · Not yet on China mainland App Store',
+      },
+      zh: {
+        sub: 'iPhone & iPad',
+        title: 'App Store',
+        note: '暂未上架中国大陆 App Store，需非国区 Apple ID',
+      },
+      ja: {
+        sub: 'App Store からダウンロード',
+        title: 'App Store',
+        note: 'iPhone・iPad 対応 · 中国本土の App Store では未配信',
+      },
+      de: {
+        sub: 'Laden im',
+        title: 'App Store',
+        note: 'iPhone & iPad · Im chinesischen Festland-App-Store noch nicht verfügbar',
+      },
+      es: {
+        sub: 'Descárgalo en el',
+        title: 'App Store',
+        note: 'iPhone y iPad · Aún no disponible en la App Store de China continental',
+      },
+    }),
   },
 ]
 ---
 
 <div class="mt-8 flex flex-col items-center" data-hero-platforms>
   <!-- Bear-style horizontal platform switcher with playful hand-drawn underline & rays -->
-  <div class="flex flex-wrap items-center justify-center gap-6 sm:gap-9" role="tablist" aria-label={isZh ? '选择平台' : 'Choose platform'}>
+  <div class="flex flex-wrap items-center justify-center gap-6 sm:gap-9" role="tablist" aria-label={choosePlatformAria}>
     {
       platforms.map((p, idx) => (
         <button

@@ -11,8 +11,8 @@
 
 ## Official Pages
 
+### English
 - [Home (English)](https://leeefreader.org/)
-- [Home (简体中文)](https://leeefreader.org/zh/)
 - [Download (macOS, Windows, Android, iOS)](https://leeefreader.org/download/)
 - [Private-Cloud E2EE Sync (S3 / R2 / WebDAV)](https://leeefreader.org/sync/)
 - [Native MCP & AI Knowledge Base](https://leeefreader.org/mcp/)
@@ -21,9 +21,30 @@
 - [Self-Hosted Ebook Sync Guide (R2 / S3 / WebDAV)](https://leeefreader.org/self-hosted-ebook-sync/)
 - [MCP Ebook Library Guide (Claude Code / Codex)](https://leeefreader.org/mcp-ebook-library-guide/)
 - [Open-Source Ebook Reader Comparison (vs Readest, KOReader, Calibre, Kindle)](https://leeefreader.org/alternatives/)
+
+### 简体中文
+- [首页（简体中文）](https://leeefreader.org/zh/)
 - [私有云电子书同步指南（简体中文）](https://leeefreader.org/zh/self-hosted-ebook-sync/)
 - [MCP 连接 AI 管理电子书库指南（简体中文）](https://leeefreader.org/zh/mcp-ebook-library-guide/)
 - [开源跨平台电子书阅读器对比（简体中文）](https://leeefreader.org/zh/alternatives/)
+
+### 日本語
+- [ホーム（日本語）](https://leeefreader.org/ja/)
+- [セルフホスト電子書籍同期ガイド（R2 / S3 / WebDAV）](https://leeefreader.org/ja/self-hosted-ebook-sync/)
+- [MCP 電子書籍ライブラリ活用ガイド（Claude Code / Codex）](https://leeefreader.org/ja/mcp-ebook-library-guide/)
+- [オープンソース電子書籍リーダー比較](https://leeefreader.org/ja/alternatives/)
+
+### Deutsch
+- [Startseite (Deutsch)](https://leeefreader.org/de/)
+- [Self-Hosted E-Book-Sync-Anleitung (R2 / S3 / WebDAV)](https://leeefreader.org/de/self-hosted-ebook-sync/)
+- [MCP E-Book-Bibliotheks-Anleitung (Claude Code / Codex)](https://leeefreader.org/de/mcp-ebook-library-guide/)
+- [Open-Source-E-Book-Reader im Vergleich](https://leeefreader.org/de/alternatives/)
+
+### Español
+- [Inicio (Español)](https://leeefreader.org/es/)
+- [Guía de sincronización privada de e-books (R2 / S3 / WebDAV)](https://leeefreader.org/es/self-hosted-ebook-sync/)
+- [Guía de biblioteca de e-books con MCP (Claude Code / Codex)](https://leeefreader.org/es/mcp-ebook-library-guide/)
+- [Comparativa de lectores de e-books de código abierto](https://leeefreader.org/es/alternatives/)
 
 ## Links
 

@@ -2,255 +2,514 @@
 import BaseLayout from '@/layouts/BaseLayout.astro'
 import { LINKS } from '@/data/site'
 import { buildBreadcrumbList, buildOrganizationAndWebsite } from '@/data/seo'
-import type { Locale } from '@/i18n/utils'
+import { pickLocale, type Locale } from '@/i18n/utils'
 
 interface Props {
   locale: Locale
 }
 
 const { locale } = Astro.props
-const isZh = locale === 'zh'
 
-const meta = isZh
-  ? {
-      title: '隐私政策 — Leeef Reader',
-      description:
-        'Leeef Reader 隐私政策：不要求注册登录，不包含广告、行为分析或遥测 SDK，默认数据仅保存在您的设备本地。',
-    }
-  : {
-      title: 'Privacy Policy — Leeef Reader',
-      description:
-        'Leeef Reader Privacy Policy: no account required, no ads, analytics, or telemetry SDKs. Your books, progress, and notes stay on your device by default.',
-    }
+const meta = pickLocale(locale, {
+  en: {
+    title: 'Privacy Policy — Leeef Reader',
+    description:
+      'Leeef Reader Privacy Policy: no account required, no ads, analytics, or telemetry SDKs. Your books, progress, and notes stay on your device by default.',
+  },
+  zh: {
+    title: '隐私政策 — Leeef Reader',
+    description:
+      'Leeef Reader 隐私政策：不要求注册登录，不包含广告、行为分析或遥测 SDK，默认数据仅保存在您的设备本地。',
+  },
+  ja: {
+    title: 'プライバシーポリシー — Leeef Reader',
+    description:
+      'Leeef Reader プライバシーポリシー：アカウント登録不要、広告・行動分析・テレメトリ SDK は一切なし。書籍、読書進捗、メモはデフォルトで端末ローカルにのみ保存されます。',
+  },
+  de: {
+    title: 'Datenschutzrichtlinie — Leeef Reader',
+    description:
+      'Leeef Reader Datenschutzrichtlinie: kein Konto erforderlich, keine Werbung, keine Analyse- oder Telemetrie-SDKs. Deine Bücher, dein Lesefortschritt und deine Notizen bleiben standardmäßig lokal auf deinem Gerät.',
+  },
+  es: {
+    title: 'Política de privacidad — Leeef Reader',
+    description:
+      'Política de privacidad de Leeef Reader: sin cuenta obligatoria, sin anuncios ni SDKs de analítica o telemetría. Tus libros, tu progreso y tus notas permanecen en tu dispositivo por defecto.',
+  },
+})
+
+const breadcrumbTitle = pickLocale(locale, {
+  en: 'Privacy Policy',
+  zh: '隐私政策',
+  ja: 'プライバシーポリシー',
+  de: 'Datenschutzrichtlinie',
+  es: 'Política de privacidad',
+})
+
 const privacyJsonLd = [
   ...buildOrganizationAndWebsite(),
-  buildBreadcrumbList(locale, isZh ? '隐私政策' : 'Privacy Policy', '/privacy'),
+  buildBreadcrumbList(locale, breadcrumbTitle, '/privacy'),
 ]
+
+const policy = pickLocale(locale, {
+  en: {
+    eyebrow: 'Offline-First · Zero Telemetry',
+    heading: 'Privacy Policy',
+    dates: 'Last updated: August 26, 2026 · Effective date: August 26, 2026',
+    highlights: [
+      {
+        color: 'text-accent-forest',
+        title: 'No Account',
+        body: 'No sign-in required and no Leeef cloud collecting your books.',
+      },
+      {
+        color: 'text-accent-blue',
+        title: 'No Tracking',
+        body: 'Zero ads, behavioral analytics, cross-app tracking, or telemetry.',
+      },
+      {
+        color: 'text-accent-plum',
+        title: 'User-Controlled',
+        body: 'Data leaves your device only to services you explicitly configure.',
+      },
+    ],
+    intro:
+      'Leeef Reader (“Leeef”) is an offline-first ebook reader provided by Zhengzhou Binggui Network Technology Co., Ltd. This policy explains how Leeef handles information.',
+    s1Title: '1. Information We Do Not Collect',
+    s1Body1:
+      'Leeef does not require an account or sign-in and includes no advertising, behavioral analytics, cross-app tracking, or telemetry SDKs. We do not operate a Leeef cloud service that receives your books, reading activity, or notes, and we do not sell personal information.',
+    s1Body2:
+      'By default, imported books and covers, shelves, reading progress, bookmarks, highlights, notes, reading statistics, settings, and app logs remain on your device.',
+    s2Title: '2. Services You Choose to Enable',
+    s2Intro:
+      'Data leaves your device only when you configure or use one of these features, and it is sent directly to the service you choose:',
+    s2Items: [
+      {
+        lead: 'S3 or WebDAV sync:',
+        text: 'book files, covers, reading progress, shelves, tags, bookmarks, highlights, notes, statistics, sync metadata, and end-to-end encrypted portable settings and service credentials are uploaded to storage you provide.',
+      },
+      {
+        lead: 'AI assistant and translation:',
+        text: 'submitted text, questions, and selected book or chapter context are sent to the AI provider you configure. Leeef supports user-provided API endpoints and keys.',
+      },
+      {
+        lead: 'Cloud text-to-speech:',
+        text: 'text selected for narration is sent to the voice provider you configure. System text-to-speech is generally handled within operating-system capabilities.',
+      },
+      {
+        lead: 'OPDS catalogs in older versions:',
+        text: 'when you browse or download books from a catalog, requests go to the OPDS service you access.',
+      },
+      {
+        lead: 'External search, sharing, and export:',
+        text: 'data is handled by the destination app, website, or system sharing service only when you initiate the action.',
+      },
+    ],
+    s2Outro:
+      'Those services are independently operated. Their privacy policies and your account settings govern their use, retention, and protection of data. Configure only services you trust.',
+    s3Title: '3. Credentials and Security',
+    s3Body:
+      'API keys, storage credentials, and similar sensitive settings are kept in secure storage provided by the operating system. When trusted-device sync is enabled, these settings are end-to-end encrypted before leaving the device, only ciphertext is stored in S3/WebDAV, and a receiving device writes the decrypted values back to system secure storage. Books and reading data continue to rely on the protection offered by the configured sync backend. Network connections prefer HTTPS/TLS. Protect your devices, backups, and service credentials.',
+    s4Title: '4. Permissions',
+    s4Body:
+      'Leeef may use network access, background tasks, audio playback, and notifications for downloads, synchronization, narration, and completion alerts. Leeef does not request location, contacts, camera, microphone, or advertising identifier permissions.',
+    s5Title: '5. Retention and Deletion',
+    s5Body:
+      'Local data remains until you delete it in Leeef, clear app data, or uninstall the app. You can delete books and related records, clear logs and caches, or remove external service settings. Data already synchronized to a third-party service must be deleted under that service’s controls and policies.',
+    s6Title: '6. Children’s Privacy',
+    s6Body:
+      'Leeef is intended for general readers, is not directed to children, and does not knowingly collect children’s personal information.',
+    s7Title: '7. Changes to This Policy',
+    s7Body:
+      'We will update this policy and its date if features or data practices change. Material changes may also be announced in the app or store listing.',
+    s8Title: '8. Contact',
+    s8Intro: 'For questions about this policy or Leeef’s data practices, contact:',
+    s8Provider: 'Provider: Zhengzhou Binggui Network Technology Co., Ltd.',
+    s8EmailLabel: 'Email: ',
+    s8IssuesLabel: 'GitHub Issues: ',
+    s8SupportLabel: 'Support: ',
+  },
+  zh: {
+    eyebrow: '本地优先 · 零遥测',
+    heading: 'Leeef Reader 隐私政策',
+    dates: '更新日期：2026 年 8 月 26 日 · 生效日期：2026 年 8 月 26 日',
+    highlights: [
+      {
+        color: 'text-accent-forest',
+        title: '无账号体系',
+        body: '不要求注册或登录，不运营集中式官方书库云。',
+      },
+      {
+        color: 'text-accent-blue',
+        title: '零追踪广告',
+        body: '不含广告、行为分析、跨应用追踪或遥测 SDK。',
+      },
+      {
+        color: 'text-accent-plum',
+        title: '由你自主掌控',
+        body: '仅在你主动配置 S3 / WebDAV / AI 时直连你选择的服务。',
+      },
+    ],
+    intro:
+      'Leeef Reader（以下简称“Leeef”）是一款离线优先的电子书阅读器，由郑州冰桂网络科技有限公司提供。本政策说明 Leeef 如何处理您的信息。',
+    s1Title: '1. 我们不收集的信息',
+    s1Body1:
+      'Leeef 不要求注册或登录，不包含广告、用户行为分析、跨应用追踪或遥测 SDK。我们不运营用于接收您书籍、阅读记录或笔记的 Leeef 云服务器，也不会出售个人信息。',
+    s1Body2:
+      '在默认设置下，您导入的书籍、封面、书架、阅读进度、书签、书摘、笔记、阅读统计、应用设置与运行日志均保存在您的设备本地。',
+    s2Title: '2. 您主动启用的外部服务',
+    s2Intro: '只有当您主动配置或使用下列功能时，相关数据才会从设备直接发送至您选择的第三方服务：',
+    s2Items: [
+      {
+        lead: 'S3 或 WebDAV 同步：',
+        text: '书籍文件、封面、阅读进度、书架、标签、书签、书摘、笔记、统计、同步元数据，以及端到端加密后的可迁移应用配置与服务凭据会上传至您提供的存储空间。',
+      },
+      {
+        lead: 'AI 阅读助手与翻译：',
+        text: '您提交的文本、问题、所选书籍或章节上下文会发送至您配置的 AI 服务商。Leeef 支持由用户自行提供 API 地址与密钥。',
+      },
+      {
+        lead: '云端 TTS：',
+        text: '您选择朗读的文本会发送至您配置的语音服务商；使用系统 TTS 时通常在操作系统能力范围内处理。',
+      },
+      {
+        lead: '旧版本中的 OPDS 书源：',
+        text: '浏览目录或下载书籍时，请求会发送至您访问的 OPDS 服务。',
+      },
+      {
+        lead: '外部搜索、分享与导出：',
+        text: '仅在您主动操作时，由目标应用、网站或系统分享服务按其隐私规则处理。',
+      },
+    ],
+    s2Outro:
+      '这些服务由相应第三方独立运营，其数据使用、保留与安全措施受其自身隐私政策和您的账户配置约束。请只配置您信任的服务。',
+    s3Title: '3. 凭据与安全',
+    s3Body:
+      'API 密钥、存储凭据等敏感配置在设备上保存在操作系统提供的安全存储中。启用可信设备同步后，这些配置会在离开设备前端到端加密，S3/WebDAV 中只保存密文；接收设备解密后重新写入系统安全存储。书籍及阅读数据沿用同步后端的数据保护能力。网络连接优先使用 HTTPS/TLS；请妥善保管设备、备份和服务凭据。',
+    s4Title: '4. 权限',
+    s4Body:
+      'Leeef 可能使用网络访问、后台任务、音频播放和通知能力，用于下载、同步、朗读及任务完成提醒。Leeef 不请求位置、通讯录、相机、麦克风或广告标识符权限。',
+    s5Title: '5. 数据保存与删除',
+    s5Body:
+      '本地数据会保留至您在应用内删除、清除应用数据或卸载应用。您可以删除书籍和相关记录、清理日志与缓存，或移除外部服务配置。已同步至第三方服务的数据需在对应服务中按其规则删除。',
+    s6Title: '6. 儿童隐私',
+    s6Body: 'Leeef 面向一般读者，不以儿童为目标，也不会有意收集儿童个人信息。',
+    s7Title: '7. 政策更新',
+    s7Body: '如功能或数据处理方式发生变化，我们会更新本政策并调整更新日期。重大变化会通过应用内信息或商店页面提示。',
+    s8Title: '8. 联系我们',
+    s8Intro: '如对本政策或 Leeef 的数据处理有疑问，请联系：',
+    s8Provider: '运营主体：郑州冰桂网络科技有限公司',
+    s8EmailLabel: '电子邮箱：',
+    s8IssuesLabel: '问题反馈：',
+    s8SupportLabel: '支持页面：',
+  },
+  ja: {
+    eyebrow: 'オフライン優先 · テレメトリゼロ',
+    heading: 'Leeef Reader プライバシーポリシー',
+    dates: '最終更新日：2026 年 8 月 26 日 · 発効日：2026 年 8 月 26 日',
+    highlights: [
+      {
+        color: 'text-accent-forest',
+        title: 'アカウント不要',
+        body: 'サインインは不要で、蔵書を収集する公式クラウドも運営していません。',
+      },
+      {
+        color: 'text-accent-blue',
+        title: 'トラッキングなし',
+        body: '広告、行動分析、アプリ間トラッキング、テレメトリ SDK は一切含みません。',
+      },
+      {
+        color: 'text-accent-plum',
+        title: 'ユーザー主導の管理',
+        body: 'S3 / WebDAV / AI などをご自身で設定した場合にのみ選択先へ直接送信されます。',
+      },
+    ],
+    intro:
+      'Leeef Reader（以下「Leeef」）は、Zhengzhou Binggui Network Technology Co., Ltd.（鄭州氷桂網絡科技有限公司）が提供するオフライン優先の電子書籍リーダーです。本ポリシーは Leeef における情報の取り扱いを説明します。',
+    s1Title: '1. 当社が収集しない情報',
+    s1Body1:
+      'Leeef はアカウント登録やログインを必要とせず、広告、行動分析、クロスアプリトラッキング、テレメトリ SDK を一切含みません。当社はお客様の書籍、読書履歴、メモを受け取る Leeef クラウドサービスを運営しておらず、個人情報を販売することもありません。',
+    s1Body2:
+      '初期設定では、インポートした書籍、表紙、本棚、読書進捗、ブックマーク、ハイライト、メモ、読書統計、アプリ設定、動作ログはすべてお客様の端末ローカルに保存されます。',
+    s2Title: '2. お客様が任意で有効化する外部サービス',
+    s2Intro:
+      '以下の機能をお客様ご自身で設定または使用した場合に限り、関連データが端末から選択先のサードパーティサービスへ直接送信されます。',
+    s2Items: [
+      {
+        lead: 'S3 または WebDAV 同期：',
+        text: '書籍ファイル、表紙、読書進捗、本棚、タグ、ブックマーク、ハイライト、メモ、統計、同期メタデータ、ならびにエンドツーエンド暗号化された移行可能なアプリ設定およびサービス認証情報が、お客様が指定したストレージへアップロードされます。',
+      },
+      {
+        lead: 'AI アシスタントおよび翻訳：',
+        text: '送信したテキスト、質問、選択した書籍または章のコンテキストが、お客様が設定した AI プロバイダーへ送信されます。Leeef はユーザー自身による API エンドポイントおよびキーの指定に対応しています。',
+      },
+      {
+        lead: 'クラウド読み上げ（TTS）：',
+        text: '読み上げ対象として選択したテキストが、お客様が設定した音声プロバイダーへ送信されます。システム TTS を使用する場合は、通常 OS の機能範囲内で処理されます。',
+      },
+      {
+        lead: '旧バージョンの OPDS カタログ：',
+        text: 'カタログの閲覧や書籍のダウンロードを行う際、アクセス先の OPDS サービスへリクエストが送信されます。',
+      },
+      {
+        lead: '外部検索、共有、エクスポート：',
+        text: 'お客様が操作を開始した場合にのみ、送信先アプリ、ウェブサイト、または OS の共有サービスがそれぞれのプライバシーポリシーに従って処理します。',
+      },
+    ],
+    s2Outro:
+      'これらのサービスは各サードパーティにより独立して運営されており、データの利用・保持・保護は各社のプライバシーポリシーおよびお客様のアカウント設定に従います。信頼できるサービスのみを設定してください。',
+    s3Title: '3. 認証情報とセキュリティ',
+    s3Body:
+      'API キーやストレージ認証情報などの機密設定は、OS が提供する安全なストレージに端末内で保存されます。信頼済みデバイス同期を有効にした場合、これらの設定は端末から送信される前にエンドツーエンド暗号化され、S3/WebDAV には暗号文のみが保存されます。受信側端末では復号後に再びシステムの安全なストレージへ保存されます。書籍および読書データの保護は、設定された同期バックエンドの保護機能に準じます。ネットワーク通信では HTTPS/TLS を優先します。端末、バックアップ、各種サービス認証情報は適切に管理してください。',
+    s4Title: '4. 権限',
+    s4Body:
+      'Leeef はダウンロード、同期、音声読み上げ、完了通知のために、ネットワークアクセス、バックグラウンド処理、音声再生、通知の権限を使用する場合があります。位置情報、連絡先、カメラ、マイク、広告識別子の権限は要求しません。',
+    s5Title: '5. データの保持と削除',
+    s5Body:
+      'ローカルデータは、お客様が Leeef 内で削除するか、アプリデータを消去するか、アプリをアンインストールするまで保持されます。書籍や関連記録の削除、ログやキャッシュの消去、外部サービス設定の削除はいつでも行えます。すでにサードパーティサービスへ同期されたデータは、当該サービスの管理機能およびポリシーに従って削除する必要があります。',
+    s6Title: '6. お子様のプライバシー',
+    s6Body:
+      'Leeef は一般の読者を対象としており、児童を対象としたものではなく、児童の個人情報を意図的に収集することはありません。',
+    s7Title: '7. 本ポリシーの変更',
+    s7Body:
+      '機能やデータの取り扱いに変更が生じた場合、本ポリシーおよび更新日を改定します。重要な変更についてはアプリ内またはストアページでもお知らせする場合があります。',
+    s8Title: '8. お問い合わせ',
+    s8Intro: '本ポリシーまたは Leeef のデータ取り扱いに関するお問い合わせは、以下までご連絡ください。',
+    s8Provider: '運営事業者：Zhengzhou Binggui Network Technology Co., Ltd.（鄭州氷桂網絡科技有限公司）',
+    s8EmailLabel: 'メールアドレス：',
+    s8IssuesLabel: 'GitHub Issues：',
+    s8SupportLabel: 'サポートページ：',
+  },
+  de: {
+    eyebrow: 'Offline-First · Keine Telemetrie',
+    heading: 'Datenschutzrichtlinie',
+    dates: 'Zuletzt aktualisiert: 26. August 2026 · Gültig ab: 26. August 2026',
+    highlights: [
+      {
+        color: 'text-accent-forest',
+        title: 'Kein Konto',
+        body: 'Keine Anmeldung nötig und keine zentrale Leeef-Cloud, die deine Bücher sammelt.',
+      },
+      {
+        color: 'text-accent-blue',
+        title: 'Kein Tracking',
+        body: 'Keine Werbung, keine Verhaltensanalyse, kein App-übergreifendes Tracking und keine Telemetrie.',
+      },
+      {
+        color: 'text-accent-plum',
+        title: 'Volle Kontrolle',
+        body: 'Daten verlassen dein Gerät nur an Dienste, die du ausdrücklich selbst konfigurierst.',
+      },
+    ],
+    intro:
+      'Leeef Reader („Leeef“) ist ein Offline-First-E-Book-Reader von Zhengzhou Binggui Network Technology Co., Ltd. Diese Richtlinie erläutert, wie Leeef mit Informationen umgeht.',
+    s1Title: '1. Informationen, die wir nicht erheben',
+    s1Body1:
+      'Leeef erfordert weder Konto noch Anmeldung und enthält keine Werbung, keine Verhaltensanalyse, kein App-übergreifendes Tracking und keine Telemetrie-SDKs. Wir betreiben keinen Leeef-Cloud-Dienst, der deine Bücher, Leseaktivitäten oder Notizen empfängt, und verkaufen keine personenbezogenen Daten.',
+    s1Body2:
+      'Standardmäßig bleiben importierte Bücher und Cover, Regale, Lesefortschritt, Lesezeichen, Textauszüge, Notizen, Lesestatistiken, Einstellungen und App-Protokolle lokal auf deinem Gerät.',
+    s2Title: '2. Dienste, die du selbst aktivierst',
+    s2Intro:
+      'Daten verlassen dein Gerät nur dann, wenn du eine der folgenden Funktionen konfigurierst oder nutzt, und werden direkt an den von dir gewählten Dienst gesendet:',
+    s2Items: [
+      {
+        lead: 'S3- oder WebDAV-Synchronisierung:',
+        text: 'Buchdateien, Cover, Lesefortschritt, Regale, Tags, Lesezeichen, Auszüge, Notizen, Statistiken, Sync-Metadaten sowie Ende-zu-Ende-verschlüsselte übertragbare Einstellungen und Zugangsdaten werden in den von dir bereitgestellten Speicher hochgeladen.',
+      },
+      {
+        lead: 'KI-Assistent und Übersetzung:',
+        text: 'Eingegebene Texte, Fragen sowie ausgewählter Buch- oder Kapitelkontext werden an den von dir konfigurierten KI-Anbieter gesendet. Leeef unterstützt eigene API-Endpunkte und Schlüssel.',
+      },
+      {
+        lead: 'Cloud-Sprachausgabe (TTS):',
+        text: 'Zum Vorlesen ausgewählter Text wird an den von dir konfigurierten Sprachanbieter gesendet. Die System-Sprachausgabe wird in der Regel innerhalb der Betriebssystemfunktionen verarbeitet.',
+      },
+      {
+        lead: 'OPDS-Kataloge in älteren Versionen:',
+        text: 'Beim Durchsuchen oder Herunterladen von Büchern aus einem Katalog gehen Anfragen direkt an den aufgerufenen OPDS-Dienst.',
+      },
+      {
+        lead: 'Externe Suche, Teilen und Export:',
+        text: 'Daten werden nur dann von der Ziel-App, Website oder der System-Teilen-Funktion verarbeitet, wenn du die Aktion selbst auslöst.',
+      },
+    ],
+    s2Outro:
+      'Diese Dienste werden unabhängig betrieben. Für Nutzung, Speicherdauer und Schutz der Daten gelten deren jeweilige Datenschutzrichtlinien und deine Kontoeinstellungen. Konfiguriere nur Dienste, denen du vertraust.',
+    s3Title: '3. Zugangsdaten und Sicherheit',
+    s3Body:
+      'API-Schlüssel, Speicher-Zugangsdaten und ähnliche sensible Einstellungen werden im geschützten Speicher des Betriebssystems abgelegt. Bei aktivierter Synchronisierung vertrauenswürdiger Geräte werden diese Einstellungen vor dem Verlassen des Geräts Ende-zu-Ende verschlüsselt, sodass in S3/WebDAV ausschließlich Geheimtext liegt; empfangende Geräte schreiben die entschlüsselten Werte wieder in den sicheren Systemspeicher. Bücher und Lesedaten nutzen weiterhin die Schutzmechanismen des konfigurierten Sync-Backends. Netzwerkverbindungen bevorzugen HTTPS/TLS. Bitte schütze deine Geräte, Backups und Zugangsdaten sorgfältig.',
+    s4Title: '4. Berechtigungen',
+    s4Body:
+      'Leeef nutzt gegebenenfalls Netzwerkzugriff, Hintergrundaufgaben, Audiowiedergabe und Benachrichtigungen für Downloads, Synchronisierung, Vorlesefunktion und Abschlussmeldungen. Leeef fordert keine Berechtigungen für Standort, Kontakte, Kamera, Mikrofon oder Werbe-IDs an.',
+    s5Title: '5. Speicherung und Löschung',
+    s5Body:
+      'Lokale Daten bleiben erhalten, bis du sie in Leeef löschst, App-Daten zurücksetzt oder die App deinstallierst. Du kannst Bücher und zugehörige Einträge löschen, Protokolle und Caches leeren oder externe Diensteinstellungen entfernen. Bereits mit einem Drittanbieterdienst synchronisierte Daten müssen über die dortigen Steuerungen und Richtlinien gelöscht werden.',
+    s6Title: '6. Datenschutz für Kinder',
+    s6Body:
+      'Leeef richtet sich an allgemeine Leser, ist nicht speziell für Kinder bestimmt und erhebt wissentlich keine personenbezogenen Daten von Kindern.',
+    s7Title: '7. Änderungen dieser Richtlinie',
+    s7Body:
+      'Wenn sich Funktionen oder Datenpraktiken ändern, aktualisieren wir diese Richtlinie und das Aktualisierungsdatum. Wesentliche Änderungen können zusätzlich in der App oder im Store-Eintrag bekannt gegeben werden.',
+    s8Title: '8. Kontakt',
+    s8Intro: 'Bei Fragen zu dieser Richtlinie oder den Datenpraktiken von Leeef kontaktiere bitte:',
+    s8Provider: 'Anbieter: Zhengzhou Binggui Network Technology Co., Ltd.',
+    s8EmailLabel: 'E-Mail: ',
+    s8IssuesLabel: 'GitHub Issues: ',
+    s8SupportLabel: 'Support: ',
+  },
+  es: {
+    eyebrow: 'Sin conexión por defecto · Cero telemetría',
+    heading: 'Política de privacidad',
+    dates: 'Última actualización: 26 de agosto de 2026 · Fecha de entrada en vigor: 26 de agosto de 2026',
+    highlights: [
+      {
+        color: 'text-accent-forest',
+        title: 'Sin cuenta',
+        body: 'No exige registro ni inicio de sesión, y no existe una nube de Leeef que recopile tus libros.',
+      },
+      {
+        color: 'text-accent-blue',
+        title: 'Sin rastreo',
+        body: 'Cero anuncios, analítica de comportamiento, seguimiento entre aplicaciones ni telemetría.',
+      },
+      {
+        color: 'text-accent-plum',
+        title: 'Bajo tu control',
+        body: 'Los datos solo salen de tu dispositivo hacia los servicios que configures explícitamente.',
+      },
+    ],
+    intro:
+      'Leeef Reader («Leeef») es un lector de libros electrónicos diseñado para funcionar sin conexión por defecto, ofrecido por Zhengzhou Binggui Network Technology Co., Ltd. Esta política explica cómo trata Leeef la información.',
+    s1Title: '1. Información que no recopilamos',
+    s1Body1:
+      'Leeef no requiere cuenta ni inicio de sesión y no incluye publicidad, analítica de comportamiento, rastreo entre aplicaciones ni SDKs de telemetría. No operamos ningún servicio en la nube de Leeef que reciba tus libros, actividad de lectura o notas, y nunca vendemos información personal.',
+    s1Body2:
+      'De forma predeterminada, los libros y portadas importados, estanterías, progreso de lectura, marcadores, extractos, notas, estadísticas de lectura, ajustes y registros de la aplicación permanecen en tu dispositivo.',
+    s2Title: '2. Servicios que decides activar',
+    s2Intro:
+      'Los datos salen de tu dispositivo únicamente cuando configuras o utilizas alguna de estas funciones, y se envían directamente al servicio que elijas:',
+    s2Items: [
+      {
+        lead: 'Sincronización por S3 o WebDAV:',
+        text: 'los archivos de libros, portadas, progreso de lectura, estanterías, etiquetas, marcadores, extractos, notas, estadísticas, metadatos de sincronización y los ajustes portátiles y credenciales de servicio cifrados de extremo a extremo se suben al almacenamiento que tú proporciones.',
+      },
+      {
+        lead: 'Asistente de IA y traducción:',
+        text: 'el texto enviado, las preguntas y el contexto del libro o capítulo seleccionado se remiten al proveedor de IA que configures. Leeef permite usar endpoints y claves API propios del usuario.',
+      },
+      {
+        lead: 'Texto a voz (TTS) en la nube:',
+        text: 'el texto seleccionado para narración se envía al proveedor de voz que configures. El TTS del sistema suele procesarse dentro de las capacidades del sistema operativo.',
+      },
+      {
+        lead: 'Catálogos OPDS en versiones anteriores:',
+        text: 'al explorar o descargar libros desde un catálogo, las solicitudes se dirigen al servicio OPDS al que accedas.',
+      },
+      {
+        lead: 'Búsqueda externa, uso compartido y exportación:',
+        text: 'los datos son tratados por la aplicación de destino, el sitio web o el servicio de uso compartido del sistema únicamente cuando tú inicias la acción.',
+      },
+    ],
+    s2Outro:
+      'Estos servicios operan de forma independiente. Sus políticas de privacidad y la configuración de tu cuenta rigen el uso, conservación y protección de los datos. Configura únicamente servicios de tu confianza.',
+    s3Title: '3. Credenciales y seguridad',
+    s3Body:
+      'Las claves API, credenciales de almacenamiento y otros ajustes sensibles se guardan en el almacenamiento seguro proporcionado por el sistema operativo. Al activar la sincronización entre dispositivos de confianza, estos ajustes se cifran de extremo a extremo antes de salir del dispositivo, de modo que en S3/WebDAV solo se almacena texto cifrado; el dispositivo receptor vuelve a guardar los valores descifrados en el almacenamiento seguro del sistema. Los libros y datos de lectura se benefician de la protección ofrecida por el backend de sincronización configurado. Las conexiones de red priorizan HTTPS/TLS. Protege adecuadamente tus dispositivos, copias de seguridad y credenciales.',
+    s4Title: '4. Permisos',
+    s4Body:
+      'Leeef puede utilizar acceso a la red, tareas en segundo plano, reproducción de audio y notificaciones para descargas, sincronización, lectura en voz alta y avisos de finalización. Leeef no solicita permisos de ubicación, contactos, cámara, micrófono ni identificadores publicitarios.',
+    s5Title: '5. Conservación y eliminación',
+    s5Body:
+      'Los datos locales permanecen hasta que los elimines en Leeef, borres los datos de la aplicación o la desinstales. Puedes eliminar libros y registros asociados, vaciar registros y cachés o quitar la configuración de servicios externos. Los datos ya sincronizados con un servicio de terceros deben eliminarse conforme a los controles y políticas de dicho servicio.',
+    s6Title: '6. Privacidad de menores',
+    s6Body:
+      'Leeef está dirigido a lectores en general, no está orientado a menores y no recopila intencionadamente información personal de menores.',
+    s7Title: '7. Cambios en esta política',
+    s7Body:
+      'Actualizaremos esta política y su fecha si cambian las funciones o el tratamiento de datos. Los cambios relevantes también podrán anunciarse en la aplicación o en la ficha de la tienda.',
+    s8Title: '8. Contacto',
+    s8Intro: 'Si tienes preguntas sobre esta política o las prácticas de datos de Leeef, ponte en contacto con:',
+    s8Provider: 'Proveedor: Zhengzhou Binggui Network Technology Co., Ltd.',
+    s8EmailLabel: 'Correo electrónico: ',
+    s8IssuesLabel: 'GitHub Issues: ',
+    s8SupportLabel: 'Soporte: ',
+  },
+})
 ---
 
 <BaseLayout locale={locale} title={meta.title} description={meta.description} jsonLd={privacyJsonLd}>
   <section class="mx-auto max-w-3xl px-5 pb-4 pt-14 sm:px-8 sm:pt-20">
     <p class="font-mono text-xs font-medium text-accent-forest">
-      {isZh ? '本地优先 · 零遥测' : 'Offline-First · Zero Telemetry'}
+      {policy.eyebrow}
     </p>
     <h1 class="mt-3 text-4xl font-semibold tracking-[-0.025em] text-foreground sm:text-5xl">
-      {isZh ? 'Leeef Reader 隐私政策' : 'Privacy Policy'}
+      {policy.heading}
     </h1>
     <p class="mt-3 text-sm text-muted-foreground">
-      {
-        isZh
-          ? '更新日期：2026 年 8 月 26 日 · 生效日期：2026 年 8 月 26 日'
-          : 'Last updated: August 26, 2026 · Effective date: August 26, 2026'
-      }
+      {policy.dates}
     </p>
 
     <div class="mt-8 grid gap-5 rounded-2xl bg-surface-subtle p-6 sm:grid-cols-3">
-      <div>
-        <p class="text-xs font-semibold text-accent-forest">{isZh ? '无账号体系' : 'No Account'}</p>
-        <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
-          {isZh ? '不要求注册或登录，不运营集中式官方书库云。' : 'No sign-in required and no Leeef cloud collecting your books.'}
-        </p>
-      </div>
-      <div>
-        <p class="text-xs font-semibold text-accent-blue">{isZh ? '零追踪广告' : 'No Tracking'}</p>
-        <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
-          {isZh ? '不含广告、行为分析、跨应用追踪或遥测 SDK。' : 'Zero ads, behavioral analytics, cross-app tracking, or telemetry.'}
-        </p>
-      </div>
-      <div>
-        <p class="text-xs font-semibold text-accent-plum">{isZh ? '由你自主掌控' : 'User-Controlled'}</p>
-        <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
-          {isZh ? '仅在你主动配置 S3 / WebDAV / AI 时直连你选择的服务。' : 'Data leaves your device only to services you explicitly configure.'}
-        </p>
-      </div>
+      {
+        policy.highlights.map((item) => (
+          <div>
+            <p class:list={['text-xs font-semibold', item.color]}>{item.title}</p>
+            <p class="mt-1 text-xs leading-relaxed text-muted-foreground">{item.body}</p>
+          </div>
+        ))
+      }
     </div>
   </section>
 
   <article class="leeef-prose mx-auto max-w-3xl px-5 pb-12 pt-4 sm:px-8">
-    {
-      isZh ? (
-        <>
-          <p>
-            Leeef Reader（以下简称“Leeef”）是一款离线优先的电子书阅读器，由郑州冰桂网络科技有限公司提供。本政策说明 Leeef 如何处理您的信息。
-          </p>
+    <p>{policy.intro}</p>
 
-          <h2>1. 我们不收集的信息</h2>
-          <p>
-            Leeef 不要求注册或登录，不包含广告、用户行为分析、跨应用追踪或遥测 SDK。我们不运营用于接收您书籍、阅读记录或笔记的 Leeef 云服务器，也不会出售个人信息。
-          </p>
-          <p>
-            在默认设置下，您导入的书籍、封面、书架、阅读进度、书签、书摘、笔记、阅读统计、应用设置与运行日志均保存在您的设备本地。
-          </p>
+    <h2>{policy.s1Title}</h2>
+    <p>{policy.s1Body1}</p>
+    <p>{policy.s1Body2}</p>
 
-          <h2>2. 您主动启用的外部服务</h2>
-          <p>只有当您主动配置或使用下列功能时，相关数据才会从设备直接发送至您选择的第三方服务：</p>
-          <ul>
-            <li>
-              <strong>S3 或 WebDAV 同步：</strong>
-              书籍文件、封面、阅读进度、书架、标签、书签、书摘、笔记、统计、同步元数据，以及端到端加密后的可迁移应用配置与服务凭据会上传至您提供的存储空间。
-            </li>
-            <li>
-              <strong>AI 阅读助手与翻译：</strong>
-              您提交的文本、问题、所选书籍或章节上下文会发送至您配置的 AI 服务商。Leeef 支持由用户自行提供 API 地址与密钥。
-            </li>
-            <li>
-              <strong>云端 TTS：</strong>
-              您选择朗读的文本会发送至您配置的语音服务商；使用系统 TTS 时通常在操作系统能力范围内处理。
-            </li>
-            <li>
-              <strong>旧版本中的 OPDS 书源：</strong>
-              浏览目录或下载书籍时，请求会发送至您访问的 OPDS 服务。
-            </li>
-            <li>
-              <strong>外部搜索、分享与导出：</strong>
-              仅在您主动操作时，由目标应用、网站或系统分享服务按其隐私规则处理。
-            </li>
-          </ul>
-          <p>
-            这些服务由相应第三方独立运营，其数据使用、保留与安全措施受其自身隐私政策和您的账户配置约束。请只配置您信任的服务。
-          </p>
+    <h2>{policy.s2Title}</h2>
+    <p>{policy.s2Intro}</p>
+    <ul>
+      {
+        policy.s2Items.map((item) => (
+          <li>
+            <strong>{item.lead}</strong>{' '}
+            {item.text}
+          </li>
+        ))
+      }
+    </ul>
+    <p>{policy.s2Outro}</p>
 
-          <h2>3. 凭据与安全</h2>
-          <p>
-            API 密钥、存储凭据等敏感配置在设备上保存在操作系统提供的安全存储中。启用可信设备同步后，这些配置会在离开设备前端到端加密，S3/WebDAV 中只保存密文；接收设备解密后重新写入系统安全存储。书籍及阅读数据沿用同步后端的数据保护能力。网络连接优先使用 HTTPS/TLS；请妥善保管设备、备份和服务凭据。
-          </p>
+    <h2>{policy.s3Title}</h2>
+    <p>{policy.s3Body}</p>
 
-          <h2>4. 权限</h2>
-          <p>
-            Leeef 可能使用网络访问、后台任务、音频播放和通知能力，用于下载、同步、朗读及任务完成提醒。Leeef 不请求位置、通讯录、相机、麦克风或广告标识符权限。
-          </p>
+    <h2>{policy.s4Title}</h2>
+    <p>{policy.s4Body}</p>
 
-          <h2>5. 数据保存与删除</h2>
-          <p>
-            本地数据会保留至您在应用内删除、清除应用数据或卸载应用。您可以删除书籍和相关记录、清理日志与缓存，或移除外部服务配置。已同步至第三方服务的数据需在对应服务中按其规则删除。
-          </p>
+    <h2>{policy.s5Title}</h2>
+    <p>{policy.s5Body}</p>
 
-          <h2>6. 儿童隐私</h2>
-          <p>Leeef 面向一般读者，不以儿童为目标，也不会有意收集儿童个人信息。</p>
+    <h2>{policy.s6Title}</h2>
+    <p>{policy.s6Body}</p>
 
-          <h2>7. 政策更新</h2>
-          <p>
-            如功能或数据处理方式发生变化，我们会更新本政策并调整更新日期。重大变化会通过应用内信息或商店页面提示。
-          </p>
+    <h2>{policy.s7Title}</h2>
+    <p>{policy.s7Body}</p>
 
-          <h2>8. 联系我们</h2>
-          <p>如对本政策或 Leeef 的数据处理有疑问，请联系：</p>
-          <ul>
-            <li>运营主体：郑州冰桂网络科技有限公司</li>
-            <li>
-              电子邮箱：<a href={LINKS.email}>{LINKS.emailText}</a>
-            </li>
-            <li>
-              问题反馈：<a href={LINKS.issues} target="_blank" rel="noopener noreferrer">{LINKS.issues}</a>
-            </li>
-            <li>
-              支持页面：<a href="https://edgeever.org/contact" target="_blank" rel="noopener noreferrer">https://edgeever.org/contact</a>
-            </li>
-          </ul>
-        </>
-      ) : (
-        <>
-          <p>
-            Leeef Reader (&ldquo;Leeef&rdquo;) is an offline-first ebook reader provided by Zhengzhou Binggui Network
-            Technology Co., Ltd. This policy explains how Leeef handles information.
-          </p>
-
-          <h2>1. Information We Do Not Collect</h2>
-          <p>
-            Leeef does not require an account or sign-in and includes no advertising, behavioral analytics, cross-app
-            tracking, or telemetry SDKs. We do not operate a Leeef cloud service that receives your books, reading
-            activity, or notes, and we do not sell personal information.
-          </p>
-          <p>
-            By default, imported books and covers, shelves, reading progress, bookmarks, highlights, notes, reading
-            statistics, settings, and app logs remain on your device.
-          </p>
-
-          <h2>2. Services You Choose to Enable</h2>
-          <p>
-            Data leaves your device only when you configure or use one of these features, and it is sent directly to the
-            service you choose:
-          </p>
-          <ul>
-            <li>
-              <strong>S3 or WebDAV sync:</strong> book files, covers, reading progress, shelves, tags, bookmarks,
-              highlights, notes, statistics, sync metadata, and end-to-end encrypted portable settings and service
-              credentials are uploaded to storage you provide.
-            </li>
-            <li>
-              <strong>AI assistant and translation:</strong> submitted text, questions, and selected book or chapter
-              context are sent to the AI provider you configure. Leeef supports user-provided API endpoints and keys.
-            </li>
-            <li>
-              <strong>Cloud text-to-speech:</strong> text selected for narration is sent to the voice provider you
-              configure. System text-to-speech is generally handled within operating-system capabilities.
-            </li>
-            <li>
-              <strong>OPDS catalogs in older versions:</strong> when you browse or download books from a catalog,
-              requests go to the OPDS service you access.
-            </li>
-            <li>
-              <strong>External search, sharing, and export:</strong> data is handled by the destination app, website, or
-              system sharing service only when you initiate the action.
-            </li>
-          </ul>
-          <p>
-            Those services are independently operated. Their privacy policies and your account settings govern their
-            use, retention, and protection of data. Configure only services you trust.
-          </p>
-
-          <h2>3. Credentials and Security</h2>
-          <p>
-            API keys, storage credentials, and similar sensitive settings are kept in secure storage provided by the
-            operating system. When trusted-device sync is enabled, these settings are end-to-end encrypted before
-            leaving the device, only ciphertext is stored in S3/WebDAV, and a receiving device writes the decrypted
-            values back to system secure storage. Books and reading data continue to rely on the protection offered by
-            the configured sync backend. Network connections prefer HTTPS/TLS. Protect your devices, backups, and
-            service credentials.
-          </p>
-
-          <h2>4. Permissions</h2>
-          <p>
-            Leeef may use network access, background tasks, audio playback, and notifications for downloads,
-            synchronization, narration, and completion alerts. Leeef does not request location, contacts, camera,
-            microphone, or advertising identifier permissions.
-          </p>
-
-          <h2>5. Retention and Deletion</h2>
-          <p>
-            Local data remains until you delete it in Leeef, clear app data, or uninstall the app. You can delete books
-            and related records, clear logs and caches, or remove external service settings. Data already synchronized
-            to a third-party service must be deleted under that service&rsquo;s controls and policies.
-          </p>
-
-          <h2>6. Children&rsquo;s Privacy</h2>
-          <p>
-            Leeef is intended for general readers, is not directed to children, and does not knowingly collect
-            children&rsquo;s personal information.
-          </p>
-
-          <h2>7. Changes to This Policy</h2>
-          <p>
-            We will update this policy and its date if features or data practices change. Material changes may also be
-            announced in the app or store listing.
-          </p>
-
-          <h2>8. Contact</h2>
-          <p>For questions about this policy or Leeef&rsquo;s data practices, contact:</p>
-          <ul>
-            <li>Provider: Zhengzhou Binggui Network Technology Co., Ltd.</li>
-            <li>
-              Email: <a href={LINKS.email}>{LINKS.emailText}</a>
-            </li>
-            <li>
-              GitHub Issues: <a href={LINKS.issues} target="_blank" rel="noopener noreferrer">{LINKS.issues}</a>
-            </li>
-            <li>
-              Support: <a href="https://edgeever.org/contact" target="_blank" rel="noopener noreferrer">https://edgeever.org/contact</a>
-            </li>
-          </ul>
-        </>
-      )
-    }
+    <h2>{policy.s8Title}</h2>
+    <p>{policy.s8Intro}</p>
+    <ul>
+      <li>{policy.s8Provider}</li>
+      <li>
+        {policy.s8EmailLabel}<a href={LINKS.email}>{LINKS.emailText}</a>
+      </li>
+      <li>
+        {policy.s8IssuesLabel}<a href={LINKS.issues} target="_blank" rel="noopener noreferrer">{LINKS.issues}</a>
+      </li>
+      <li>
+        {policy.s8SupportLabel}<a href="https://edgeever.org/contact" target="_blank" rel="noopener noreferrer">https://edgeever.org/contact</a>
+      </li>
+    </ul>
   </article>
 </BaseLayout>

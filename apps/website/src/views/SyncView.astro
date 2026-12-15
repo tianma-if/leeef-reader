@@ -4,7 +4,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro'
 import ScreenshotFrame from '@/components/ScreenshotFrame.astro'
 import { LINKS } from '@/data/site'
 import { buildBreadcrumbList, buildOrganizationAndWebsite } from '@/data/seo'
-import { localePath, type Locale } from '@/i18n/utils'
+import { localePath, pickLocale, type Locale } from '@/i18n/utils'
 
 import settingSyncShot from '@/assets/images/setting/sync-multi-device.png'
 import edgeeverShot from '@/assets/images/sync-edgeever-notes.png'
@@ -14,126 +14,398 @@ interface Props {
 }
 
 const { locale } = Astro.props
-const isZh = locale === 'zh'
 
-const meta = isZh
-  ? {
-      title: '私有云端到端加密同步（S3 / R2 / WebDAV）— Leeef Reader',
-      description:
-        '零账号自有云电子书多端同步：支持 Cloudflare R2、AWS S3、MinIO、NAS 与 WebDAV。离开设备前 AES-256-GCM 加密，手机扫码配对直连云端，可选 EdgeEver 按书按章书摘同步。',
-    }
-  : {
-      title: 'Private-Cloud E2EE Ebook Sync (S3, R2 & WebDAV) — Leeef Reader',
-      description:
-        'Zero-account multi-device ebook sync using Cloudflare R2, AWS S3, MinIO, NAS, or WebDAV—encrypted on-device with AES-256-GCM before upload.',
-    }
+const meta = pickLocale(locale, {
+  en: {
+    title: 'Private-Cloud E2EE Ebook Sync (S3, R2 & WebDAV) — Leeef Reader',
+    description:
+      'Zero-account multi-device ebook sync using Cloudflare R2, AWS S3, MinIO, NAS, or WebDAV—encrypted on-device with AES-256-GCM before upload.',
+  },
+  zh: {
+    title: '私有云端到端加密同步（S3 / R2 / WebDAV）— Leeef Reader',
+    description:
+      '零账号自有云电子书多端同步：支持 Cloudflare R2、AWS S3、MinIO、NAS 与 WebDAV。离开设备前 AES-256-GCM 加密，手机扫码配对直连云端，可选 EdgeEver 按书按章书摘同步。',
+  },
+  ja: {
+    title: 'プライベートクラウド E2EE 電子書籍同期（S3 / R2 / WebDAV）— Leeef Reader',
+    description:
+      'アカウント不要の独自クラウド電子書籍マルチデバイス同期：Cloudflare R2、AWS S3、MinIO、NAS、WebDAV に対応。アップロード前に端末上で AES-256-GCM 暗号化し、QR ペアリングで直接同期。',
+  },
+  de: {
+    title: 'Private-Cloud-E2EE-E-Book-Sync (S3, R2 & WebDAV) — Leeef Reader',
+    description:
+      'Kontolose Multi-Geräte-Synchronisierung für E-Books über Cloudflare R2, AWS S3, MinIO, NAS oder WebDAV – vor dem Upload direkt auf dem Gerät mit AES-256-GCM verschlüsselt.',
+  },
+  es: {
+    title: 'Sincronización E2EE en nube privada (S3, R2 y WebDAV) — Leeef Reader',
+    description:
+      'Sincronización multidispositivo de e-books sin cuenta con Cloudflare R2, AWS S3, MinIO, NAS o WebDAV, cifrada en el dispositivo con AES-256-GCM antes de subir.',
+  },
+})
+
+const copy = pickLocale(locale, {
+  en: {
+    breadcrumb: 'Cloud Sync',
+    heroEyebrow: 'Zero Account · Zero Subscription · E2EE',
+    heroTitle: 'Your cloud. Your books. Always encrypted.',
+    heroDesc:
+      'Leeef Reader runs no proprietary cloud holding your books. Connect your own S3 bucket or WebDAV once on desktop, pair your phone once, and stay synced everywhere.',
+    ctaDownload: 'Download to Get Started',
+    ctaGuide: 'Step-by-step R2 / WebDAV Guide →',
+    ctaDoc: 'Technical Design Doc (zh-CN)',
+    syncImgAlt: 'Leeef Reader Multi-Device Sync settings',
+    syncImgCaption: 'Settings → Multi-Device Sync',
+    backendsTitle: 'Bring any S3-compatible bucket or WebDAV',
+    securityTitle: 'Security & resilience built to last',
+    edgeeverEyebrow: 'Completely Optional · Zero Lock-In',
+    edgeeverTitle: 'Structured outlines & stats sync to EdgeEver',
+    edgeeverDesc:
+      'When enabled, Leeef Reader maintains one chapter-outlined note per book in open-source EdgeEver without overwriting your own handwritten prose—plus optional daily reading-stats poster notes.',
+    edgeeverSpec: 'Sync Spec',
+    edgeeverImgAlt: 'Leeef Reader excerpts synced to EdgeEver by book and chapter',
+    edgeeverImgCaption: 'Highlights and notes grouped by book and chapter in EdgeEver with generated outlines',
+  },
+  zh: {
+    breadcrumb: '私有云同步',
+    heroEyebrow: '零账号 · 零订阅 · 端到端加密',
+    heroTitle: '你的云，你的书库，永远掌握在自己手中',
+    heroDesc:
+      'Leeef Reader 不运营集中式官方书库云。连接你的 S3 兼容存储或 WebDAV，在桌面端配置一次、手机扫码配对一次，即可跨 Mac、Windows、Android、iOS 独立直连同步。',
+    ctaDownload: '下载客户端开始配置',
+    ctaGuide: 'R2 / WebDAV 实操教程 →',
+    ctaDoc: '完整技术设计文档',
+    syncImgAlt: 'Leeef Reader 多端同步设置页',
+    syncImgCaption: '设置 → 多端同步：私有云存储与已配对设备',
+    backendsTitle: '支持任意 S3 兼容存储或 WebDAV',
+    securityTitle: '为长期藏书设计的安全与容灾细节',
+    edgeeverEyebrow: '完全可选 · 零捆绑',
+    edgeeverTitle: 'EdgeEver 书摘大纲与阅读统计同步',
+    edgeeverDesc:
+      '按需开启后，每本有书摘的书都会在开源笔记应用 EdgeEver 中自动按卷/章汇总生成目录大纲，只更新受管书摘区，绝不覆盖你的手写读后感；另可选按天更新「阅读统计」海报笔记。',
+    edgeeverSpec: '同步说明',
+    edgeeverImgAlt: 'Leeef Reader 书摘按书按章自动同步至 EdgeEver 示例',
+    edgeeverImgCaption: '示例：书摘与批注按书建档、按章节自动汇总至 EdgeEver 并生成大纲',
+  },
+  ja: {
+    breadcrumb: 'クラウド同期',
+    heroEyebrow: 'アカウント不要 · 月額ゼロ · エンドツーエンド暗号化',
+    heroTitle: 'あなたのクラウド、あなたの蔵書、つねに暗号化。',
+    heroDesc:
+      'Leeef Reader は書籍を預かる中央クラウドを運営しません。ご自身の S3 互換ストレージまたは WebDAV をデスクトップで一度設定し、スマホを一度ペアリングするだけで、Mac・Windows・Android・iOS 間で直接同期できます。',
+    ctaDownload: 'アプリをダウンロードして始める',
+    ctaGuide: 'R2 / WebDAV 実践ガイド →',
+    ctaDoc: '技術設計ドキュメント（zh-CN）',
+    syncImgAlt: 'Leeef Reader マルチデバイス同期設定画面',
+    syncImgCaption: '設定 → マルチデバイス同期：プライベートクラウドとペアリング済み端末',
+    backendsTitle: 'あらゆる S3 互換ストレージ・WebDAV に対応',
+    securityTitle: '長期蔵書のためのセキュリティと耐障害設計',
+    edgeeverEyebrow: '完全オプション · ロックインなし',
+    edgeeverTitle: 'EdgeEver への章別アウトライン＆読書統計同期',
+    edgeeverDesc:
+      '有効にすると、ハイライトのある書籍ごとにオープンソースノートアプリ EdgeEver へ章別アウトライン付きノートを自動更新。ご自身の感想メモは上書きされず、任意でデイリー読書統計ポスターノートも生成できます。',
+    edgeeverSpec: '同期仕様',
+    edgeeverImgAlt: 'Leeef Reader のハイライトを EdgeEver へ書籍・章ごとに自動同期した例',
+    edgeeverImgCaption: '例：ハイライトとメモを書籍・章ごとに EdgeEver へ集約しアウトラインを自動生成',
+  },
+  de: {
+    breadcrumb: 'Cloud-Sync',
+    heroEyebrow: 'Ohne Konto · Ohne Abo · E2EE',
+    heroTitle: 'Deine Cloud. Deine Bücher. Immer verschlüsselt.',
+    heroDesc:
+      'Leeef Reader betreibt keine proprietäre Cloud für deine Bücher. Verbinde deinen eigenen S3-Bucket oder WebDAV einmal am Desktop, kopple dein Smartphone einmal und synchronisiere überall direkt.',
+    ctaDownload: 'Zum Starten herunterladen',
+    ctaGuide: 'Schritt-für-Schritt R2-/WebDAV-Anleitung →',
+    ctaDoc: 'Technisches Designdokument (zh-CN)',
+    syncImgAlt: 'Leeef Reader Einstellungen für Multi-Geräte-Synchronisierung',
+    syncImgCaption: 'Einstellungen → Multi-Geräte-Sync',
+    backendsTitle: 'Beliebigen S3-kompatiblen Speicher oder WebDAV nutzen',
+    securityTitle: 'Sicherheit & Ausfallsicherheit für langlebige Bibliotheken',
+    edgeeverEyebrow: 'Völlig optional · Keine Bindung',
+    edgeeverTitle: 'Strukturierte Gliederungen & Statistiken in EdgeEver',
+    edgeeverDesc:
+      'Bei Aktivierung pflegt Leeef Reader im Open-Source-Notiztool EdgeEver pro Buch eine nach Kapiteln gegliederte Notiz, ohne deine eigenen Texte zu überschreiben – plus optionale tägliche Lesestatistik-Posternotizen.',
+    edgeeverSpec: 'Sync-Spezifikation',
+    edgeeverImgAlt: 'Von Leeef Reader nach Buch und Kapitel zu EdgeEver synchronisierte Auszüge',
+    edgeeverImgCaption: 'Auszüge und Notizen nach Buch und Kapitel gruppiert mit automatischer Gliederung in EdgeEver',
+  },
+  es: {
+    breadcrumb: 'Sincronización',
+    heroEyebrow: 'Sin cuenta · Sin suscripción · E2EE',
+    heroTitle: 'Tu nube. Tus libros. Siempre cifrados.',
+    heroDesc:
+      'Leeef Reader no opera una nube propietaria para almacenar tus libros. Conecta tu propio bucket S3 o WebDAV una vez en escritorio, vincula tu teléfono una vez y mantén todo sincronizado.',
+    ctaDownload: 'Descargar para empezar',
+    ctaGuide: 'Guía paso a paso de R2 / WebDAV →',
+    ctaDoc: 'Documento de diseño técnico (zh-CN)',
+    syncImgAlt: 'Ajustes de sincronización multidispositivo en Leeef Reader',
+    syncImgCaption: 'Ajustes → Sincronización multidispositivo',
+    backendsTitle: 'Conecta cualquier bucket compatible con S3 o WebDAV',
+    securityTitle: 'Seguridad y resiliencia diseñadas para perdurar',
+    edgeeverEyebrow: 'Totalmente opcional · Sin ataduras',
+    edgeeverTitle: 'Esquemas estructurados y estadísticas en EdgeEver',
+    edgeeverDesc:
+      'Al activarlo, Leeef Reader mantiene una nota con índice por capítulos para cada libro en la app abierta EdgeEver sin sobrescribir tus propios textos, además de notas póster opcionales con estadísticas diarias.',
+    edgeeverSpec: 'Especificación de sync',
+    edgeeverImgAlt: 'Extractos de Leeef Reader sincronizados con EdgeEver por libro y capítulo',
+    edgeeverImgCaption: 'Extractos y notas agrupados por libro y capítulo en EdgeEver con esquemas generados',
+  },
+})
 
 const syncJsonLd = [
   ...buildOrganizationAndWebsite(),
-  buildBreadcrumbList(locale, isZh ? '私有云同步' : 'Cloud Sync', '/sync'),
+  buildBreadcrumbList(locale, copy.breadcrumb, '/sync'),
 ]
 
-const backends = isZh
-  ? [
-      {
-        name: 'Cloudflare R2（推荐）',
-        tag: '零出口流量费',
-        detail: '10 GB 免费存储 + 免出口流量费。按每本书约 5 MB 估算，免费额度即可存放约 2,000 本书与全部封面和书摘。',
-      },
-      {
-        name: 'AWS S3 / 兼容对象存储',
-        tag: '标准 S3 API',
-        detail: '兼容 AWS S3、阿里云 OSS、腾讯云 COS、Backblaze B2、MinIO 等任意 S3 协议对象存储。',
-      },
-      {
-        name: 'WebDAV / 自有 NAS / VPS',
-        tag: '完全自托管',
-        detail: '支持群晖 / 飞牛 / Nextcloud / Alist / Caddy 等标准 WebDAV，把数据彻底留在自家硬盘里。',
-      },
-    ]
-  : [
-      {
-        name: 'Cloudflare R2 (Recommended)',
-        tag: 'Zero Egress Fees',
-        detail: '10 GB free storage with zero egress fees—roughly 2,000 ebooks (~5 MB each) plus covers and excerpts on the free tier.',
-      },
-      {
-        name: 'AWS S3 & S3-Compatible',
-        tag: 'Standard S3 API',
-        detail: 'Works seamlessly with AWS S3, Backblaze B2, MinIO, or any S3-compatible provider you already trust.',
-      },
-      {
-        name: 'WebDAV / Self-Hosted NAS',
-        tag: 'Self-Hosted',
-        detail: 'Connect your home NAS, Nextcloud, or VPS via standard WebDAV to keep every byte on your own hardware.',
-      },
-    ]
+const backends = pickLocale(locale, {
+  en: [
+    {
+      name: 'Cloudflare R2 (Recommended)',
+      tag: 'Zero Egress Fees',
+      detail: '10 GB free storage with zero egress fees—roughly 2,000 ebooks (~5 MB each) plus covers and excerpts on the free tier.',
+    },
+    {
+      name: 'AWS S3 & S3-Compatible',
+      tag: 'Standard S3 API',
+      detail: 'Works seamlessly with AWS S3, Backblaze B2, MinIO, or any S3-compatible provider you already trust.',
+    },
+    {
+      name: 'WebDAV / Self-Hosted NAS',
+      tag: 'Self-Hosted',
+      detail: 'Connect your home NAS, Nextcloud, or VPS via standard WebDAV to keep every byte on your own hardware.',
+    },
+  ],
+  zh: [
+    {
+      name: 'Cloudflare R2（推荐）',
+      tag: '零出口流量费',
+      detail: '10 GB 免费存储 + 免出口流量费。按每本书约 5 MB 估算，免费额度即可存放约 2,000 本书与全部封面和书摘。',
+    },
+    {
+      name: 'AWS S3 / 兼容对象存储',
+      tag: '标准 S3 API',
+      detail: '兼容 AWS S3、阿里云 OSS、腾讯云 COS、Backblaze B2、MinIO 等任意 S3 协议对象存储。',
+    },
+    {
+      name: 'WebDAV / 自有 NAS / VPS',
+      tag: '完全自托管',
+      detail: '支持群晖 / 飞牛 / Nextcloud / Alist / Caddy 等标准 WebDAV，把数据彻底留在自家硬盘里。',
+    },
+  ],
+  ja: [
+    {
+      name: 'Cloudflare R2（おすすめ）',
+      tag: '転送料無料',
+      detail: '10 GB 無料ストレージ＋下り転送料無料。1 冊約 5 MB 換算で、無料枠だけで約 2,000 冊とすべての表紙・ハイライトを保存できます。',
+    },
+    {
+      name: 'AWS S3 / S3 互換ストレージ',
+      tag: '標準 S3 API',
+      detail: 'AWS S3、Backblaze B2、MinIO など、信頼する任意の S3 互換プロバイダーとシームレスに連携します。',
+    },
+    {
+      name: 'WebDAV / 自宅 NAS / VPS',
+      tag: '完全セルフホスト',
+      detail: '自宅 NAS、Nextcloud、VPS を標準 WebDAV で接続し、すべてのデータを自分のハードウェア内に留められます。',
+    },
+  ],
+  de: [
+    {
+      name: 'Cloudflare R2 (Empfohlen)',
+      tag: 'Keine Egress-Gebühren',
+      detail: '10 GB kostenloser Speicher ohne Egress-Gebühren – rund 2.000 E-Books (~5 MB pro Buch) samt Covern und Auszügen im Gratistarif.',
+    },
+    {
+      name: 'AWS S3 & S3-kompatibel',
+      tag: 'Standard-S3-API',
+      detail: 'Funktioniert nahtlos mit AWS S3, Backblaze B2, MinIO oder jedem anderen S3-kompatiblen Anbieter deiner Wahl.',
+    },
+    {
+      name: 'WebDAV / Eigenes NAS',
+      tag: 'Selbst gehostet',
+      detail: 'Verbinde dein Heim-NAS, Nextcloud oder deinen VPS per Standard-WebDAV, damit jedes Byte auf deiner eigenen Hardware bleibt.',
+    },
+  ],
+  es: [
+    {
+      name: 'Cloudflare R2 (Recomendado)',
+      tag: 'Sin cargos de salida',
+      detail: '10 GB gratuitos sin cargos de tráfico de salida: unos 2.000 e-books (~5 MB cada uno) con portadas y extractos en el nivel gratuito.',
+    },
+    {
+      name: 'AWS S3 y compatibles con S3',
+      tag: 'API S3 estándar',
+      detail: 'Funciona sin fricciones con AWS S3, Backblaze B2, MinIO o cualquier proveedor compatible con S3 en el que ya confíes.',
+    },
+    {
+      name: 'WebDAV / NAS autoalojado',
+      tag: 'Autoalojado',
+      detail: 'Conecta tu NAS doméstico, Nextcloud o VPS mediante WebDAV estándar para conservar cada byte en tu propio hardware.',
+    },
+  ],
+})
 
-const securitySpecs = isZh
-  ? [
-      {
-        icon: 'lock',
-        title: '离开设备前即加密',
-        desc: '书籍按 SHA-256 内容寻址，书籍、封面、进度、书摘、书架与可迁移凭据上传前全部 AES-256-GCM 端到端加密。',
-      },
-      {
-        icon: 'qr',
-        title: 'X25519 一次性扫码配对',
-        desc: '每次配对生成临时 X25519 密钥与核对码，确认后加密发送配置快照并立即关闭发现会话。',
-      },
-      {
-        icon: 'key',
-        title: 'Argon2id 离线加密恢复包',
-        desc: '可导出 .leeef-recovery 离线加密恢复包，跨网络换机或极端情况下也能独立恢复整个同步空间。',
-      },
-      {
-        icon: 'history',
-        title: '本机历史版本与误删恢复',
-        desc: '合并冲突与本地修改/删除均在本机归档快照，随时可预览并找回旧版书摘或阅读位置。',
-      },
-      {
-        icon: 'refresh',
-        title: '电脑关机也能直连同步',
-        desc: '配对后手机与电脑各自直接连接私有云，无需电脑开机中转；桌面端更新模型或密钥会自动加密下发。',
-      },
-      {
-        icon: 'shield',
-        title: '设备撤销与密钥轮换',
-        desc: '支持撤销已配对设备并轮换新密钥 epoch，被撤销的设备无法解密后续配置更新。',
-      },
-    ]
-  : [
-      {
-        icon: 'lock',
-        title: 'Encrypted Before Upload',
-        desc: 'Books are SHA-256 content-addressed and encrypted with AES-256-GCM on-device alongside covers, progress, excerpts, and settings.',
-      },
-      {
-        icon: 'qr',
-        title: 'X25519 One-Time QR Pairing',
-        desc: 'Each pairing session uses an ephemeral X25519 keypair and verification code, shutting down discovery immediately after transfer.',
-      },
-      {
-        icon: 'key',
-        title: 'Argon2id Offline Recovery',
-        desc: 'Export a .leeef-recovery package protected by your own recovery passphrase for cross-network setup or disaster recovery.',
-      },
-      {
-        icon: 'history',
-        title: 'Local Version History',
-        desc: 'Replaced or deleted excerpts and positions are archived locally so you can inspect and restore previous versions anytime.',
-      },
-      {
-        icon: 'refresh',
-        title: 'Independent Direct Sync',
-        desc: 'Once paired, phone and desktop sync straight to your S3 or WebDAV backend—even when your computer is turned off.',
-      },
-      {
-        icon: 'shield',
-        title: 'Device Revocation & Epochs',
-        desc: 'Revoking a device rotates the group key epoch wrapped only for remaining trusted devices.',
-      },
-    ]
+const securitySpecs = pickLocale(locale, {
+  en: [
+    {
+      icon: 'lock',
+      title: 'Encrypted Before Upload',
+      desc: 'Books are SHA-256 content-addressed and encrypted with AES-256-GCM on-device alongside covers, progress, excerpts, and settings.',
+    },
+    {
+      icon: 'qr',
+      title: 'X25519 One-Time QR Pairing',
+      desc: 'Each pairing session uses an ephemeral X25519 keypair and verification code, shutting down discovery immediately after transfer.',
+    },
+    {
+      icon: 'key',
+      title: 'Argon2id Offline Recovery',
+      desc: 'Export a .leeef-recovery package protected by your own recovery passphrase for cross-network setup or disaster recovery.',
+    },
+    {
+      icon: 'history',
+      title: 'Local Version History',
+      desc: 'Replaced or deleted excerpts and positions are archived locally so you can inspect and restore previous versions anytime.',
+    },
+    {
+      icon: 'refresh',
+      title: 'Independent Direct Sync',
+      desc: 'Once paired, phone and desktop sync straight to your S3 or WebDAV backend—even when your computer is turned off.',
+    },
+    {
+      icon: 'shield',
+      title: 'Device Revocation & Epochs',
+      desc: 'Revoking a device rotates the group key epoch wrapped only for remaining trusted devices.',
+    },
+  ],
+  zh: [
+    {
+      icon: 'lock',
+      title: '离开设备前即加密',
+      desc: '书籍按 SHA-256 内容寻址，书籍、封面、进度、书摘、书架与可迁移凭据上传前全部 AES-256-GCM 端到端加密。',
+    },
+    {
+      icon: 'qr',
+      title: 'X25519 一次性扫码配对',
+      desc: '每次配对生成临时 X25519 密钥与核对码，确认后加密发送配置快照并立即关闭发现会话。',
+    },
+    {
+      icon: 'key',
+      title: 'Argon2id 离线加密恢复包',
+      desc: '可导出 .leeef-recovery 离线加密恢复包，跨网络换机或极端情况下也能独立恢复整个同步空间。',
+    },
+    {
+      icon: 'history',
+      title: '本机历史版本与误删恢复',
+      desc: '合并冲突与本地修改/删除均在本机归档快照，随时可预览并找回旧版书摘或阅读位置。',
+    },
+    {
+      icon: 'refresh',
+      title: '电脑关机也能直连同步',
+      desc: '配对后手机与电脑各自直接连接私有云，无需电脑开机中转；桌面端更新模型或密钥会自动加密下发。',
+    },
+    {
+      icon: 'shield',
+      title: '设备撤销与密钥轮换',
+      desc: '支持撤销已配对设备并轮换新密钥 epoch，被撤销的设备无法解密后续配置更新。',
+    },
+  ],
+  ja: [
+    {
+      icon: 'lock',
+      title: 'アップロード前に端末上で暗号化',
+      desc: '書籍は SHA-256 でコンテンツ識別され、表紙・読書位置・ハイライト・設定とともに AES-256-GCM で端末内暗号化してから送信します。',
+    },
+    {
+      icon: 'qr',
+      title: 'X25519 ワンタイム QR ペアリング',
+      desc: 'ペアリングごとに一時的な X25519 鍵ペアと確認コードを生成し、暗号化転送の完了直後に検出セッションを終了します。',
+    },
+    {
+      icon: 'key',
+      title: 'Argon2id オフライン復旧パッケージ',
+      desc: '独自のパスフレーズで保護された .leeef-recovery を書き出せば、別ネットワークでの移行や万一の障害時も自力で復元できます。',
+    },
+    {
+      icon: 'history',
+      title: 'ローカルバージョン履歴',
+      desc: '上書きや削除されたハイライト・読書位置を端末ローカルにアーカイブし、いつでも過去バージョンを確認・復元できます。',
+    },
+    {
+      icon: 'refresh',
+      title: 'PC オフでもクラウドへ直接同期',
+      desc: '一度ペアリングすればスマホも PC も直接 S3 / WebDAV に接続。PC の電源が切れていても同期でき、設定更新も自動で届きます。',
+    },
+    {
+      icon: 'shield',
+      title: '端末の失効と鍵ローテーション',
+      desc: 'ペアリング済み端末を失効させると鍵エポックが更新され、残りの信頼端末だけに新鍵が配布されます。',
+    },
+  ],
+  de: [
+    {
+      icon: 'lock',
+      title: 'Vor dem Upload verschlüsselt',
+      desc: 'Bücher werden per SHA-256 inhaltsadressiert und zusammen mit Covern, Fortschritt, Auszügen und Einstellungen lokal mit AES-256-GCM verschlüsselt.',
+    },
+    {
+      icon: 'qr',
+      title: 'Einmalige X25519-QR-Kopplung',
+      desc: 'Jede Kopplung erzeugt ein temporäres X25519-Schlüsselpaar samt Prüfcode und beendet die Erkennung sofort nach der Übertragung.',
+    },
+    {
+      icon: 'key',
+      title: 'Argon2id-Offline-Wiederherstellung',
+      desc: 'Exportiere ein durch dein eigenes Passwort geschütztes .leeef-recovery-Paket für netzwerkübergreifende Einrichtung oder den Ernstfall.',
+    },
+    {
+      icon: 'history',
+      title: 'Lokaler Versionsverlauf',
+      desc: 'Überschriebene oder gelöschte Auszüge und Lesepositionen werden lokal archiviert und lassen sich jederzeit einsehen und wiederherstellen.',
+    },
+    {
+      icon: 'refresh',
+      title: 'Unabhängiger Direkt-Sync',
+      desc: 'Nach der Kopplung synchronisieren Smartphone und Desktop jeweils direkt mit deinem S3- oder WebDAV-Speicher – auch bei ausgeschaltetem PC.',
+    },
+    {
+      icon: 'shield',
+      title: 'Gerätewiderruf & Schlüssel-Epochen',
+      desc: 'Beim Widerrufen eines Geräts rotiert die Gruppenschlüssel-Epoche und wird nur noch für verbleibende vertrauenswürdige Geräte verschlüsselt.',
+    },
+  ],
+  es: [
+    {
+      icon: 'lock',
+      title: 'Cifrado antes de subir',
+      desc: 'Los libros se direccionan por contenido con SHA-256 y se cifran en el dispositivo con AES-256-GCM junto a portadas, progreso, extractos y ajustes.',
+    },
+    {
+      icon: 'qr',
+      title: 'Vinculación QR única con X25519',
+      desc: 'Cada sesión genera un par de claves X25519 efímero y un código de verificación, cerrando el descubrimiento nada más terminar la transferencia.',
+    },
+    {
+      icon: 'key',
+      title: 'Recuperación sin conexión con Argon2id',
+      desc: 'Exporta un paquete .leeef-recovery protegido con tu propia frase de paso para configurar entre redes o recuperarte ante desastres.',
+    },
+    {
+      icon: 'history',
+      title: 'Historial local de versiones',
+      desc: 'Los extractos y posiciones reemplazados o eliminados se archivan localmente para revisarlos y restaurarlos en cualquier momento.',
+    },
+    {
+      icon: 'refresh',
+      title: 'Sincronización directa independiente',
+      desc: 'Una vez vinculados, móvil y escritorio sincronizan directamente con tu S3 o WebDAV, incluso con el ordenador apagado.',
+    },
+    {
+      icon: 'shield',
+      title: 'Revocación de dispositivos y épocas',
+      desc: 'Revocar un dispositivo rota la época de la clave de grupo, envolviéndola solo para los dispositivos de confianza restantes.',
+    },
+  ],
+})
 ---
 
 <BaseLayout locale={locale} title={meta.title} description={meta.description} jsonLd={syncJsonLd}>
@@ -151,30 +423,26 @@ const securitySpecs = isZh
     <div class="relative mx-auto grid max-w-5xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-12">
       <div class="lg:col-span-6">
         <p class="font-mono text-xs font-medium text-accent-plum">
-          {isZh ? '零账号 · 零订阅 · 端到端加密' : 'Zero Account · Zero Subscription · E2EE'}
+          {copy.heroEyebrow}
         </p>
         <h1 class="mt-3 text-4xl font-semibold tracking-[-0.025em] text-foreground sm:text-[2.85rem] sm:leading-[1.15]">
-          {isZh ? '你的云，你的书库，永远掌握在自己手中' : 'Your cloud. Your books. Always encrypted.'}
+          {copy.heroTitle}
         </h1>
         <p class="mt-4 text-[16px] leading-7 text-muted-foreground">
-          {
-            isZh
-              ? 'Leeef Reader 不运营集中式官方书库云。连接你的 S3 兼容存储或 WebDAV，在桌面端配置一次、手机扫码配对一次，即可跨 Mac、Windows、Android、iOS 独立直连同步。'
-              : 'Leeef Reader runs no proprietary cloud holding your books. Connect your own S3 bucket or WebDAV once on desktop, pair your phone once, and stay synced everywhere.'
-          }
+          {copy.heroDesc}
         </p>
         <div class="mt-7 flex flex-wrap items-center gap-4">
           <a
             href={localePath(locale, '/download')}
             class="bear-cta-outline rounded-lg px-5 py-2.5 text-sm font-semibold no-underline"
           >
-            {isZh ? '下载客户端开始配置' : 'Download to Get Started'}
+            {copy.ctaDownload}
           </a>
           <a
             href={localePath(locale, '/self-hosted-ebook-sync')}
             class="inline-flex items-center gap-1 text-sm font-medium text-accent-plum hover:underline"
           >
-            <span>{isZh ? 'R2 / WebDAV 实操教程 →' : 'Step-by-step R2 / WebDAV Guide →'}</span>
+            <span>{copy.ctaGuide}</span>
           </a>
           <a
             href={LINKS.trustedSyncDoc}
@@ -182,7 +450,7 @@ const securitySpecs = isZh
             rel="noopener noreferrer"
             class="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground"
           >
-            <span>{isZh ? '完整技术设计文档' : 'Technical Design Doc (zh-CN)'}</span>
+            <span>{copy.ctaDoc}</span>
             <ArrowUpRight class="h-4 w-4" />
           </a>
         </div>
@@ -191,8 +459,8 @@ const securitySpecs = isZh
       <div class="lg:col-span-6">
         <ScreenshotFrame
           src={settingSyncShot}
-          alt={isZh ? 'Leeef Reader 多端同步设置页' : 'Leeef Reader Multi-Device Sync settings'}
-          caption={isZh ? '设置 → 多端同步：私有云存储与已配对设备' : 'Settings → Multi-Device Sync'}
+          alt={copy.syncImgAlt}
+          caption={copy.syncImgCaption}
           widths={[560, 920]}
         />
       </div>
@@ -202,7 +470,7 @@ const securitySpecs = isZh
   <!-- Backends -->
   <section class="mx-auto max-w-5xl px-5 py-14 sm:px-8">
     <h2 class="text-2xl font-semibold text-foreground sm:text-3xl">
-      {isZh ? '支持任意 S3 兼容存储或 WebDAV' : 'Bring any S3-compatible bucket or WebDAV'}
+      {copy.backendsTitle}
     </h2>
     <div class="mt-8 grid gap-8 md:grid-cols-3">
       {
@@ -223,7 +491,7 @@ const securitySpecs = isZh
   <!-- Security Details (borderless grid) -->
   <section class="mx-auto max-w-5xl px-5 py-14 sm:px-8">
     <h2 class="text-2xl font-semibold text-accent-forest sm:text-3xl">
-      {isZh ? '为长期藏书设计的安全与容灾细节' : 'Security & resilience built to last'}
+      {copy.securityTitle}
     </h2>
     <div class="mt-10 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
       {
@@ -250,17 +518,13 @@ const securitySpecs = isZh
     <div class="flex flex-col justify-between gap-6 md:flex-row md:items-end">
       <div class="max-w-2xl">
         <p class="font-mono text-xs font-medium text-accent-forest">
-          {isZh ? '完全可选 · 零捆绑' : 'Completely Optional · Zero Lock-In'}
+          {copy.edgeeverEyebrow}
         </p>
         <h2 class="mt-2 text-2xl font-semibold text-foreground sm:text-3xl">
-          {isZh ? 'EdgeEver 书摘大纲与阅读统计同步' : 'Structured outlines & stats sync to EdgeEver'}
+          {copy.edgeeverTitle}
         </h2>
         <p class="mt-3 text-[15px] leading-7 text-muted-foreground">
-          {
-            isZh
-              ? '按需开启后，每本有书摘的书都会在开源笔记应用 EdgeEver 中自动按卷/章汇总生成目录大纲，只更新受管书摘区，绝不覆盖你的手写读后感；另可选按天更新「阅读统计」海报笔记。'
-              : 'When enabled, Leeef Reader maintains one chapter-outlined note per book in open-source EdgeEver without overwriting your own handwritten prose—plus optional daily reading-stats poster notes.'
-          }
+          {copy.edgeeverDesc}
         </p>
       </div>
       <div class="flex shrink-0 gap-4 text-sm">
@@ -279,7 +543,7 @@ const securitySpecs = isZh
           rel="noopener noreferrer"
           class="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
         >
-          <span>{isZh ? '同步说明' : 'Sync Spec'}</span>
+          <span>{copy.edgeeverSpec}</span>
           <ArrowUpRight class="h-4 w-4" />
         </a>
       </div>
@@ -288,16 +552,8 @@ const securitySpecs = isZh
     <div class="mt-10">
       <ScreenshotFrame
         src={edgeeverShot}
-        alt={
-          isZh
-            ? 'Leeef Reader 书摘按书按章自动同步至 EdgeEver 示例'
-            : 'Leeef Reader excerpts synced to EdgeEver by book and chapter'
-        }
-        caption={
-          isZh
-            ? '示例：书摘与批注按书建档、按章节自动汇总至 EdgeEver 并生成大纲'
-            : 'Highlights and notes grouped by book and chapter in EdgeEver with generated outlines'
-        }
+        alt={copy.edgeeverImgAlt}
+        caption={copy.edgeeverImgCaption}
         widths={[768, 1280, 1600]}
       />
     </div>

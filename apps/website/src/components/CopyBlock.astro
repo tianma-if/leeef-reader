@@ -1,6 +1,6 @@
 ---
 import { Copy } from 'lucide-astro'
-import type { Locale } from '@/i18n/utils'
+import { pickLocale, type Locale } from '@/i18n/utils'
 
 interface Props {
   code: string
@@ -10,8 +10,20 @@ interface Props {
 }
 
 const { code, title, locale, id } = Astro.props
-const copyLabel = locale === 'zh' ? '复制' : 'Copy'
-const copiedLabel = locale === 'zh' ? '已复制' : 'Copied'
+const copyLabel = pickLocale(locale, {
+  en: 'Copy',
+  zh: '复制',
+  ja: 'コピー',
+  de: 'Kopieren',
+  es: 'Copiar',
+})
+const copiedLabel = pickLocale(locale, {
+  en: 'Copied',
+  zh: '已复制',
+  ja: 'コピー済み',
+  de: 'Kopiert',
+  es: 'Copiado',
+})
 ---
 
 <div class="bear-window overflow-hidden rounded-2xl bg-surface">

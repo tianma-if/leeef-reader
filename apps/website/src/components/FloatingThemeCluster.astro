@@ -1,12 +1,119 @@
 ---
-import type { Locale } from '@/i18n/utils'
+import { pickLocale, type Locale } from '@/i18n/utils'
 
 interface Props {
   locale: Locale
 }
 
 const { locale } = Astro.props
-const isZh = locale === 'zh'
+
+const copy = pickLocale(locale, {
+  en: {
+    parchment: {
+      label: 'Warm Parchment',
+      title: 'Walden',
+      before: 'I went to the woods because I wished to ',
+      highlight: 'live deliberately',
+      after: ', to front only the essential facts of life.',
+    },
+    night: {
+      label: 'Night Library',
+      title: 'Chapter VI',
+      body: 'Capture highlights and notes effortlessly—soft contrast crafted for late-night reading.',
+    },
+    sage: {
+      label: 'Sage Paper',
+      title: 'Excerpts & Quote Cards',
+      before: 'Pull down to bookmark, search across books, and share ',
+      highlight: 'beautiful quote cards',
+      after: '.',
+    },
+  },
+  zh: {
+    parchment: {
+      label: '护眼宣纸',
+      title: '瓦尔登湖 · 清醒生活',
+      before: '我步入丛林，因为我希望',
+      highlight: '生活得有意义，只面对生活的基本事实',
+      after: '，看看我是否能学到生活所要教我的东西。',
+    },
+    night: {
+      label: '深邃夜读',
+      title: '第六章 · 前尘因果',
+      body: '书摘与批注随手记下，自动按书按章汇总，暗夜久读依然柔和清晰。',
+    },
+    sage: {
+      label: '护眼青笺',
+      title: '金句卡片与跨书检索',
+      before: '整页下拉即可加书签，支持简繁转换、语音朗读与 ',
+      highlight: 'Markdown 导出',
+      after: '。',
+    },
+  },
+  ja: {
+    parchment: {
+      label: '温かな和紙',
+      title: 'ウォールデン',
+      before: '私が森に入ったのは、',
+      highlight: '意識的に生き',
+      after: '、人生の本質的な事実だけに向き合いたかったからである。',
+    },
+    night: {
+      label: 'ナイトライブラリ',
+      title: '第六章',
+      body: 'ハイライトもメモも手軽に記録。目に優しいコントラストで、夜の読書もいつまでも快適に。',
+    },
+    sage: {
+      label: 'セージペーパー',
+      title: 'ハイライトと引用カード',
+      before: 'ページを引き下げてブックマーク、蔵書を横断検索し、',
+      highlight: '美しい引用カード',
+      after: 'を共有できます。',
+    },
+  },
+  de: {
+    parchment: {
+      label: 'Warmes Pergament',
+      title: 'Walden',
+      before: 'Ich zog in die Wälder, weil ich ',
+      highlight: 'bewusst leben',
+      after: ' und mich nur den wesentlichen Tatsachen des Lebens stellen wollte.',
+    },
+    night: {
+      label: 'Nachtbibliothek',
+      title: 'Kapitel VI',
+      body: 'Halte Auszüge und Notizen mühelos fest – sanfter Kontrast für entspanntes Lesen spät in der Nacht.',
+    },
+    sage: {
+      label: 'Salbeipapier',
+      title: 'Auszüge & Zitatkarten',
+      before: 'Zum Setzen eines Lesezeichens herunterziehen, buchübergreifend suchen und ',
+      highlight: 'schöne Zitatkarten',
+      after: ' teilen.',
+    },
+  },
+  es: {
+    parchment: {
+      label: 'Pergamino cálido',
+      title: 'Walden',
+      before: 'Fui a los bosques porque quería ',
+      highlight: 'vivir deliberadamente',
+      after: ', enfrentar solo los hechos esenciales de la vida.',
+    },
+    night: {
+      label: 'Lectura nocturna',
+      title: 'Capítulo VI',
+      body: 'Guarda extractos y notas sin esfuerzo: contraste suave diseñado para leer de noche.',
+    },
+    sage: {
+      label: 'Papel salvia',
+      title: 'Extractos y tarjetas de citas',
+      before: 'Desliza hacia abajo para marcar, busca entre libros y comparte ',
+      highlight: 'tarjetas de citas',
+      after: '.',
+    },
+  },
+})
 ---
 
 <div class="relative mx-auto flex min-h-[380px] max-w-[500px] items-center justify-center sm:min-h-[430px]" data-theme-cluster>
@@ -17,27 +124,14 @@ const isZh = locale === 'zh'
     class="bear-float-card absolute right-0 top-2 z-20 w-[235px] rotate-[3deg] cursor-pointer rounded-2xl bg-[#f7f1e3] p-5 text-left text-[#32291c] transition-all duration-300 hover:z-30 hover:scale-[1.03] sm:right-2 sm:w-[258px] sm:p-6"
   >
     <div class="flex items-center justify-between text-[11px] opacity-55">
-      <span>{isZh ? '护眼宣纸' : 'Warm Parchment'}</span>
+      <span>{copy.parchment.label}</span>
       <span class="font-mono">EPUB</span>
     </div>
     <h4 class="font-serif mt-2.5 text-lg font-semibold">
-      {isZh ? '瓦尔登湖 · 清醒生活' : 'Walden'}
+      {copy.parchment.title}
     </h4>
     <p class="font-serif mt-2 text-[13px] leading-6 opacity-85">
-      {
-        isZh ? (
-          <>
-            我步入丛林，因为我希望
-            <span class="rounded-xs bg-[#e7ca78]/55 px-1">生活得有意义，只面对生活的基本事实</span>
-            ，看看我是否能学到生活所要教我的东西。
-          </>
-        ) : (
-          <>
-            I went to the woods because I wished to{' '}
-            <span class="rounded-xs bg-[#e7ca78]/55 px-1">live deliberately</span>, to front only the essential facts of life.
-          </>
-        )
-      }
+      {copy.parchment.before}<span class="rounded-xs bg-[#e7ca78]/55 px-1">{copy.parchment.highlight}</span>{copy.parchment.after}
     </p>
   </button>
 
@@ -48,19 +142,15 @@ const isZh = locale === 'zh'
     class="bear-float-card absolute left-0 top-14 z-30 w-[235px] -rotate-[5deg] cursor-pointer rounded-2xl bg-[#1e1d29] p-5 text-left text-[#eeebe2] transition-all duration-300 hover:z-40 hover:scale-[1.03] sm:left-0 sm:top-16 sm:w-[258px] sm:p-6"
   >
     <div class="flex items-center justify-between text-[11px] text-[#9b99ad]">
-      <span>{isZh ? '深邃夜读' : 'Night Library'}</span>
+      <span>{copy.night.label}</span>
       <span class="font-mono">PDF Reflow</span>
     </div>
     <h4 class="font-serif mt-2.5 text-lg font-semibold text-[#f5efe2]">
-      {isZh ? '第六章 · 前尘因果' : 'Chapter VI'}
+      {copy.night.title}
     </h4>
     <div class="mt-2.5 border-l-2 border-[#d9a85b] pl-3">
       <p class="font-serif text-[13px] leading-6 text-[#d8d5cc]">
-        {
-          isZh
-            ? '书摘与批注随手记下，自动按书按章汇总，暗夜久读依然柔和清晰。'
-            : 'Capture highlights and notes effortlessly—soft contrast crafted for late-night reading.'
-        }
+        {copy.night.body}
       </p>
     </div>
   </button>
@@ -72,26 +162,14 @@ const isZh = locale === 'zh'
     class="bear-float-card absolute bottom-0 left-1/2 z-10 w-[250px] -translate-x-1/2 rotate-[1deg] cursor-pointer rounded-2xl bg-[#eaf1ea] p-5 text-left text-[#1f2e24] transition-all duration-300 hover:z-40 hover:scale-[1.03] sm:w-[275px] sm:p-6"
   >
     <div class="flex items-center justify-between text-[11px] opacity-55">
-      <span>{isZh ? '护眼青笺' : 'Sage Paper'}</span>
+      <span>{copy.sage.label}</span>
       <span class="font-mono">49 / 318</span>
     </div>
     <h4 class="font-serif mt-2 text-base font-semibold">
-      {isZh ? '金句卡片与跨书检索' : 'Excerpts & Quote Cards'}
+      {copy.sage.title}
     </h4>
     <p class="font-serif mt-2 text-[13px] leading-6 opacity-85">
-      {
-        isZh ? (
-          <>
-            整页下拉即可加书签，支持简繁转换、语音朗读与{' '}
-            <span class="rounded-xs bg-[#b5d9a8]/70 px-1">Markdown 导出</span>。
-          </>
-        ) : (
-          <>
-            Pull down to bookmark, search across books, and share{' '}
-            <span class="rounded-xs bg-[#b5d9a8]/70 px-1">beautiful quote cards</span>.
-          </>
-        )
-      }
+      {copy.sage.before}<span class="rounded-xs bg-[#b5d9a8]/70 px-1">{copy.sage.highlight}</span>{copy.sage.after}
     </p>
   </button>
 </div>

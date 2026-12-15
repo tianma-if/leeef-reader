@@ -2,7 +2,14 @@
 import '@/styles/global.css'
 import Header from '@/components/Header.astro'
 import Footer from '@/components/Footer.astro'
-import { switchLocalePath, withTrailingSlash, type Locale } from '@/i18n/utils'
+import {
+  LOCALE_META,
+  LOCALES,
+  pickLocale,
+  switchLocalePath,
+  withTrailingSlash,
+  type Locale,
+} from '@/i18n/utils'
 
 interface Props {
   locale: Locale
@@ -16,15 +23,31 @@ interface Props {
 const { locale, title, description, noIndex = false, ogImageAlt, jsonLd } = Astro.props
 const siteOrigin = Astro.site?.toString().replace(/\/$/, '') || 'https://leeefreader.org'
 const canonicalUrl = new URL(withTrailingSlash(Astro.url.pathname), siteOrigin).toString()
-const enUrl = new URL(switchLocalePath('en', Astro.url.pathname), siteOrigin).toString()
-const zhUrl = new URL(switchLocalePath('zh', Astro.url.pathname), siteOrigin).toString()
+const localeUrls = LOCALES.map((code) => ({
+  code,
+  hreflang: LOCALE_META[code].hreflang,
+  ogLocale: LOCALE_META[code].ogLocale,
+  url: new URL(switchLocalePath(code, Astro.url.pathname), siteOrigin).toString(),
+}))
+const defaultEnUrl = localeUrls.find((item) => item.code === 'en')!.url
 const ogImage = new URL('/og-image.jpg', siteOrigin).toString()
 const resolvedOgImageAlt =
   ogImageAlt ||
-  (locale === 'zh'
-    ? 'Leeef Reader 跨平台本地电子书阅读器桌面端与移动端预览'
-    : 'Leeef Reader cross-platform local ebook reader on desktop and mobile')
-const htmlLang = locale === 'zh' ? 'zh-CN' : 'en'
+  pickLocale(locale, {
+    en: 'Leeef Reader cross-platform local ebook reader on desktop and mobile',
+    zh: 'Leeef Reader 跨平台本地电子书阅读器桌面端与移动端预览',
+    ja: 'Leeef Reader クロスプラットフォーム電子書籍リーダーのデスクトップ・モバイルプレビュー',
+    de: 'Leeef Reader plattformübergreifender lokaler E-Book-Reader auf Desktop und Mobilgeräten',
+    es: 'Leeef Reader lector de libros electrónicos local multiplataforma en escritorio y móvil',
+  })
+const closePreviewLabel = pickLocale(locale, {
+  en: 'Close preview',
+  zh: '关闭预览',
+  ja: 'プレビューを閉じる',
+  de: 'Vorschau schließen',
+  es: 'Cerrar vista previa',
+})
+const currentMeta = LOCALE_META[locale]
 const structuredData =
   !noIndex && jsonLd
     ? Array.isArray(jsonLd)
@@ -34,7 +57,7 @@ const structuredData =
 ---
 
 <!doctype html>
-<html lang={htmlLang}>
+<html lang={currentMeta.htmlLang}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -58,9 +81,10 @@ const structuredData =
       !noIndex && (
         <>
           <link rel="canonical" href={canonicalUrl} />
-          <link rel="alternate" hreflang="en" href={enUrl} />
-          <link rel="alternate" hreflang="zh-CN" href={zhUrl} />
-          <link rel="alternate" hreflang="x-default" href={enUrl} />
+          {localeUrls.map((item) => (
+            <link rel="alternate" hreflang={item.hreflang} href={item.url} />
+          ))}
+          <link rel="alternate" hreflang="x-default" href={defaultEnUrl} />
         </>
       )
     }
@@ -75,8 +99,13 @@ const structuredData =
     <meta property="og:image:width" content="2400" />
     <meta property="og:image:height" content="1200" />
     <meta property="og:image:alt" content={resolvedOgImageAlt} />
-    <meta property="og:locale" content={locale === 'zh' ? 'zh_CN' : 'en_US'} />
-    <meta property="og:locale:alternate" content={locale === 'zh' ? 'en_US' : 'zh_CN'} />
+    <meta property="og:locale" content={currentMeta.ogLocale} />
+    {
+      !noIndex &&
+        localeUrls
+          .filter((item) => item.code !== locale)
+          .map((item) => <meta property="og:locale:alternate" content={item.ogLocale} />)
+    }
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
@@ -111,7 +140,7 @@ const structuredData =
         <button
           type="button"
           id="leeef-lightbox-close"
-          aria-label={locale === 'zh' ? '关闭预览' : 'Close preview'}
+          aria-label={closePreviewLabel}
           class="absolute right-2 top-2 z-10 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/65 text-sm font-semibold text-white transition hover:bg-black/85"
         >
           ✕

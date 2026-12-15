@@ -4,7 +4,7 @@ import { ArrowUpRight } from 'lucide-astro'
 import BaseLayout from '@/layouts/BaseLayout.astro'
 import { LINKS } from '@/data/site'
 import { buildBreadcrumbList, buildOrganizationAndWebsite } from '@/data/seo'
-import type { Locale } from '@/i18n/utils'
+import { pickLocale, type Locale } from '@/i18n/utils'
 
 import wechatPayQr from '@/assets/images/sponsor/wechat-pay.jpg'
 import alipayQr from '@/assets/images/sponsor/alipay.jpg'
@@ -15,23 +15,215 @@ interface Props {
 }
 
 const { locale } = Astro.props
-const isZh = locale === 'zh'
 
-const meta = isZh
-  ? {
-      title: '赞助与社区 — Leeef Reader',
-      description:
-        '支持 Leeef Reader 开源项目持续演进：通过微信支付或支付宝自愿赞助、加入天马 AI 交流群，或在 GitHub 提交 Star 与反馈。',
-    }
-  : {
-      title: 'Community & Sponsor — Leeef Reader',
-      description:
-        'Support Leeef Reader’s ongoing open-source development across Mac, Windows, Android, and iOS, join the community, or star the project on GitHub.',
-    }
+const meta = pickLocale(locale, {
+  en: {
+    title: 'Community & Sponsor — Leeef Reader',
+    description:
+      'Support Leeef Reader’s ongoing open-source development across Mac, Windows, Android, and iOS, join the community, or star the project on GitHub.',
+  },
+  zh: {
+    title: '赞助与社区 — Leeef Reader',
+    description:
+      '支持 Leeef Reader 开源项目持续演进：通过微信支付或支付宝自愿赞助、加入天马 AI 交流群，或在 GitHub 提交 Star 与反馈。',
+  },
+  ja: {
+    title: 'コミュニティとスポンサー — Leeef Reader',
+    description:
+      'macOS、Windows、Android、iOS 向けオープンソース電子書籍リーダー Leeef Reader の継続的な開発を応援。任意のご支援、コミュニティ参加、GitHub での Star やフィードバックをお待ちしています。',
+  },
+  de: {
+    title: 'Community & Unterstützung — Leeef Reader',
+    description:
+      'Unterstütze die laufende Open-Source-Entwicklung von Leeef Reader für macOS, Windows, Android und iOS, tritt der Community bei oder vergib einen Stern auf GitHub.',
+  },
+  es: {
+    title: 'Comunidad y patrocinio — Leeef Reader',
+    description:
+      'Apoya el desarrollo continuo de código abierto de Leeef Reader en macOS, Windows, Android e iOS, únete a la comunidad o dale una estrella en GitHub.',
+  },
+})
+
+const breadcrumbTitle = pickLocale(locale, {
+  en: 'Community & Sponsor',
+  zh: '赞助与社区',
+  ja: 'コミュニティとスポンサー',
+  de: 'Community & Sponsor',
+  es: 'Comunidad y patrocinio',
+})
+
 const sponsorJsonLd = [
   ...buildOrganizationAndWebsite(),
-  buildBreadcrumbList(locale, isZh ? '赞助与社区' : 'Community & Sponsor', '/sponsor'),
+  buildBreadcrumbList(locale, breadcrumbTitle, '/sponsor'),
 ]
+
+const copy = pickLocale(locale, {
+  en: {
+    eyebrow: 'Free & Open Source · Community Supported',
+    heading: 'Sponsor & Community',
+    intro:
+      'Leeef Reader is completely free and open source under AGPL-3.0. Sustaining cross-platform development, real-device testing, and code signing relies on ongoing community support.',
+    wechatPayTitle: 'WeChat Pay',
+    wechatPaySub: 'Voluntary donation via WeChat Pay',
+    wechatPayAlt: 'WeChat Pay QR code',
+    alipayTitle: 'Alipay',
+    alipaySub: 'Voluntary donation via Alipay',
+    alipayAlt: 'Alipay QR code',
+    groupEyebrow: 'WeChat Community',
+    groupTitle: 'Join the Tianma AI & Reading Group',
+    groupBody:
+      'Join AI builders and heavy readers sharing Leeef Reader, EdgeEver, and MCP knowledge workflows.',
+    wechatBefore: 'Scan the QR or add WeChat ',
+    wechatAfter: ' (note “Leeef”).',
+    starBtn: 'Star on GitHub',
+    issuesBtn: 'GitHub Issues',
+    wechatGroupAlt: 'WeChat contact QR code',
+    relatedTitle: 'Related Projects & Friends',
+    edgeeverDesc:
+      'Open-source AI-native note-taking app & personal knowledge base, natively supported for chapter-outlined excerpt sync.',
+    linuxDoDesc: 'A community for sharing technology and open-source projects.',
+    ackTitle: 'Acknowledgements',
+    ackFoliatePrefix: 'EPUB pagination powered by ',
+    ackFoliateSuffix: '',
+    ackRuntimePrefix: 'Desktop & mobile runtime built with ',
+    ackRuntimeMid: ' & ',
+    ackRuntimeSuffix: '',
+    ackUiPrefix: 'UI craftsmanship inspired by ',
+    ackUiSuffix: ' and iReader.',
+  },
+  zh: {
+    eyebrow: '免费开源 · 社区驱动',
+    heading: '赞助与社区交流',
+    intro:
+      'Leeef Reader 完全免费开源。持续维护 macOS、Windows、Android 与 iOS 四端开发、真机回归测试与签名公证，都离不开长期投入与社区支持。',
+    wechatPayTitle: '微信支付赞助',
+    wechatPaySub: '扫码自愿赞助，欢迎备注您的 GitHub ID',
+    wechatPayAlt: '微信支付赞助二维码',
+    alipayTitle: '支付宝赞助',
+    alipaySub: '扫码自愿赞助，感谢每一份温暖支持',
+    alipayAlt: '支付宝赞助二维码',
+    groupEyebrow: '微信交流群',
+    groupTitle: '加入天马 AI 交流群',
+    groupBody:
+      '聚集了大量 Vibe Coding、AI 生产力与个人知识管理玩家，一起交流 Leeef Reader、EdgeEver、MCP 工作流与内容创作实践。',
+    wechatBefore: '扫码或添加微信 ',
+    wechatAfter: '（备注「Leeef 进群」）。',
+    starBtn: 'GitHub 点 Star',
+    issuesBtn: '提交 Issue 与反馈',
+    wechatGroupAlt: '微信联系人二维码',
+    relatedTitle: '关联项目与友链',
+    edgeeverDesc:
+      '开源 AI 原生笔记与个人知识库（Cloudflare 免费托管或 Docker 自托管），Leeef Reader 原生支持按书按章同步书摘与阅读统计。',
+    linuxDoDesc: '技术交流与开源项目分享社区。',
+    ackTitle: '开源致谢',
+    ackFoliatePrefix: 'EPUB 分页与格式适配使用 ',
+    ackFoliateSuffix: '',
+    ackRuntimePrefix: '跨平台壳层与界面组件使用 ',
+    ackRuntimeMid: ' 与 ',
+    ackRuntimeSuffix: '',
+    ackUiPrefix: '界面布局与交互参考了 ',
+    ackUiSuffix: ' 与 iReader。',
+  },
+  ja: {
+    eyebrow: '無料オープンソース · コミュニティ支援',
+    heading: 'スポンサーとコミュニティ',
+    intro:
+      'Leeef Reader は AGPL-3.0 ライセンスの下で完全無料のオープンソースとして公開されています。macOS、Windows、Android、iOS の継続的な開発、実機テスト、コード署名インフラの維持はコミュニティの皆さまの支援に支えられています。',
+    wechatPayTitle: 'WeChat Pay で支援',
+    wechatPaySub: 'WeChat Pay による任意のご支援（GitHub ID の備考歓迎）',
+    wechatPayAlt: 'WeChat Pay 支援用 QR コード',
+    alipayTitle: 'Alipay で支援',
+    alipaySub: 'Alipay による任意のご支援、温かい応援に感謝します',
+    alipayAlt: 'Alipay 支援用 QR コード',
+    groupEyebrow: 'WeChat コミュニティ',
+    groupTitle: '天馬 AI ＆ 読書交流グループに参加',
+    groupBody:
+      'AI 活用やパーソナルナレッジ管理に関心の高い開発者・読書家が集まり、Leeef Reader、EdgeEver、MCP ワークフローの知見を共有しています。',
+    wechatBefore: 'QR コードをスキャンするか、WeChat で ',
+    wechatAfter: ' を追加してください（備考に「Leeef」と記載）。',
+    starBtn: 'GitHub で Star する',
+    issuesBtn: 'GitHub Issues でフィードバック',
+    wechatGroupAlt: 'WeChat 連絡先 QR コード',
+    relatedTitle: '関連プロジェクトとリンク',
+    edgeeverDesc:
+      'オープンソースの AI ネイティブノート＆パーソナルナレッジベース。Leeef Reader からの書籍・章別ハイライトと読書統計の自動同期をネイティブサポートしています。',
+    linuxDoDesc: '技術やオープンソースプロジェクトを共有するコミュニティ。',
+    ackTitle: 'オープンソース謝辞',
+    ackFoliatePrefix: 'EPUB のページネーションとフォーマット対応には ',
+    ackFoliateSuffix: ' を使用しています',
+    ackRuntimePrefix: 'デスクトップ・モバイルのアプリ基盤と UI には ',
+    ackRuntimeMid: ' と ',
+    ackRuntimeSuffix: ' を採用しています',
+    ackUiPrefix: 'インターフェースとインタラクションの設計にあたり、',
+    ackUiSuffix: ' および iReader からインスピレーションを得ています。',
+  },
+  de: {
+    eyebrow: 'Kostenlos & Open Source · Von der Community getragen',
+    heading: 'Sponsoring & Community',
+    intro:
+      'Leeef Reader ist unter AGPL-3.0 vollständig kostenlos und Open Source. Die laufende plattformübergreifende Entwicklung für macOS, Windows, Android und iOS, Tests auf echten Geräten sowie Code-Signing werden durch kontinuierliche Unterstützung aus der Community ermöglicht.',
+    wechatPayTitle: 'WeChat Pay',
+    wechatPaySub: 'Freiwillige Spende per WeChat Pay',
+    wechatPayAlt: 'WeChat-Pay-QR-Code',
+    alipayTitle: 'Alipay',
+    alipaySub: 'Freiwillige Spende per Alipay',
+    alipayAlt: 'Alipay-QR-Code',
+    groupEyebrow: 'WeChat-Community',
+    groupTitle: 'Tritt der Tianma AI- & Lesegruppe bei',
+    groupBody:
+      'Tausche dich mit KI-Entwicklern und Viellesern über Leeef Reader, EdgeEver und MCP-Wissensworkflows aus.',
+    wechatBefore: 'Scanne den QR-Code oder füge ',
+    wechatAfter: ' in WeChat hinzu (Hinweis „Leeef“).',
+    starBtn: 'Stern auf GitHub',
+    issuesBtn: 'GitHub Issues',
+    wechatGroupAlt: 'WeChat-Kontakt-QR-Code',
+    relatedTitle: 'Verwandte Projekte & Freunde',
+    edgeeverDesc:
+      'Open-Source, KI-native Notiz-App & persönliche Wissensdatenbank mit nativer Unterstützung für kapitelweise Auszugs- und Statistiksynchronisierung.',
+    linuxDoDesc: 'Eine Community zum Austausch über Technik und Open-Source-Projekte.',
+    ackTitle: 'Danksagungen',
+    ackFoliatePrefix: 'EPUB-Seitenumbruch und Formatadapter nutzen ',
+    ackFoliateSuffix: '',
+    ackRuntimePrefix: 'Desktop- und Mobile-Laufzeit sowie UI basieren auf ',
+    ackRuntimeMid: ' & ',
+    ackRuntimeSuffix: '',
+    ackUiPrefix: 'Oberfläche und Interaktion sind inspiriert von ',
+    ackUiSuffix: ' und iReader.',
+  },
+  es: {
+    eyebrow: 'Gratis y código abierto · Impulsado por la comunidad',
+    heading: 'Patrocinio y comunidad',
+    intro:
+      'Leeef Reader es completamente gratuito y de código abierto bajo licencia AGPL-3.0. Mantener el desarrollo multiplataforma en macOS, Windows, Android e iOS, las pruebas en dispositivos reales y la firma de código depende del apoyo continuo de la comunidad.',
+    wechatPayTitle: 'WeChat Pay',
+    wechatPaySub: 'Donación voluntaria mediante WeChat Pay',
+    wechatPayAlt: 'Código QR de WeChat Pay',
+    alipayTitle: 'Alipay',
+    alipaySub: 'Donación voluntaria mediante Alipay',
+    alipayAlt: 'Código QR de Alipay',
+    groupEyebrow: 'Comunidad en WeChat',
+    groupTitle: 'Únete al grupo de IA y lectura Tianma',
+    groupBody:
+      'Únete a creadores con IA y lectores intensivos que comparten flujos de conocimiento con Leeef Reader, EdgeEver y MCP.',
+    wechatBefore: 'Escanea el código QR o añade en WeChat ',
+    wechatAfter: ' (indica «Leeef»).',
+    starBtn: 'Dar estrella en GitHub',
+    issuesBtn: 'GitHub Issues',
+    wechatGroupAlt: 'Código QR de contacto de WeChat',
+    relatedTitle: 'Proyectos relacionados y amigos',
+    edgeeverDesc:
+      'Aplicación de notas nativa para IA y base de conocimiento personal de código abierto, con soporte nativo para sincronizar extractos organizados por capítulos.',
+    linuxDoDesc: 'Comunidad para compartir tecnología y proyectos de código abierto.',
+    ackTitle: 'Agradecimientos',
+    ackFoliatePrefix: 'La paginación de EPUB utiliza ',
+    ackFoliateSuffix: '',
+    ackRuntimePrefix: 'El entorno de escritorio y móvil está construido con ',
+    ackRuntimeMid: ' y ',
+    ackRuntimeSuffix: '',
+    ackUiPrefix: 'El diseño de la interfaz y las interacciones se inspiran en ',
+    ackUiSuffix: ' e iReader.',
+  },
+})
 ---
 
 <BaseLayout locale={locale} title={meta.title} description={meta.description} jsonLd={sponsorJsonLd}>
@@ -49,31 +241,27 @@ const sponsorJsonLd = [
     <div class="relative mx-auto max-w-4xl px-5 sm:px-8">
       <div class="mx-auto max-w-2xl text-center">
         <p class="font-mono text-xs font-medium text-accent-coral">
-          {isZh ? '免费开源 · 社区驱动' : 'Free & Open Source · Community Supported'}
+          {copy.eyebrow}
         </p>
         <h1 class="mt-3 text-4xl font-semibold tracking-[-0.025em] text-foreground sm:text-5xl">
-          {isZh ? '赞助与社区交流' : 'Sponsor & Community'}
+          {copy.heading}
         </h1>
         <p class="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">
-          {
-            isZh
-              ? 'Leeef Reader 完全免费开源。持续维护 macOS、Windows、Android 与 iOS 四端开发、真机回归测试与签名公证，都离不开长期投入与社区支持。'
-              : 'Leeef Reader is completely free and open source under AGPL-3.0. Sustaining cross-platform development, real-device testing, and code signing relies on ongoing community support.'
-          }
+          {copy.intro}
         </p>
       </div>
 
       <!-- Voluntary donation QR codes -->
       <div class="mt-14 grid gap-8 md:grid-cols-2">
         <div class="bear-window flex flex-col items-center rounded-2xl p-7 text-center">
-          <h2 class="text-xl font-semibold text-foreground">{isZh ? '微信支付赞助' : 'WeChat Pay'}</h2>
+          <h2 class="text-xl font-semibold text-foreground">{copy.wechatPayTitle}</h2>
           <p class="mt-1 text-xs text-muted-foreground">
-            {isZh ? '扫码自愿赞助，欢迎备注您的 GitHub ID' : 'Voluntary donation via WeChat Pay'}
+            {copy.wechatPaySub}
           </p>
           <div class="mt-5 overflow-hidden rounded-xl bg-white p-2">
             <Image
               src={wechatPayQr}
-              alt={isZh ? '微信支付赞助二维码' : 'WeChat Pay QR code'}
+              alt={copy.wechatPayAlt}
               widths={[320, 520]}
               format="webp"
               class="h-60 w-auto rounded-lg object-contain"
@@ -82,14 +270,14 @@ const sponsorJsonLd = [
         </div>
 
         <div class="bear-window flex flex-col items-center rounded-2xl p-7 text-center">
-          <h2 class="text-xl font-semibold text-foreground">{isZh ? '支付宝赞助' : 'Alipay'}</h2>
+          <h2 class="text-xl font-semibold text-foreground">{copy.alipayTitle}</h2>
           <p class="mt-1 text-xs text-muted-foreground">
-            {isZh ? '扫码自愿赞助，感谢每一份温暖支持' : 'Voluntary donation via Alipay'}
+            {copy.alipaySub}
           </p>
           <div class="mt-5 overflow-hidden rounded-xl bg-white p-2">
             <Image
               src={alipayQr}
-              alt={isZh ? '支付宝赞助二维码' : 'Alipay QR code'}
+              alt={copy.alipayAlt}
               widths={[320, 520]}
               format="webp"
               class="h-60 w-auto rounded-lg object-contain"
@@ -105,30 +293,16 @@ const sponsorJsonLd = [
     <div class="grid items-center gap-10 rounded-3xl bg-surface-subtle p-7 sm:p-10 md:grid-cols-12">
       <div class="md:col-span-7">
         <p class="font-mono text-xs font-medium text-accent-forest">
-          {isZh ? '微信交流群' : 'WeChat Community'}
+          {copy.groupEyebrow}
         </p>
         <h2 class="mt-2 text-2xl font-semibold text-foreground">
-          {isZh ? '加入天马 AI 交流群' : 'Join the Tianma AI & Reading Group'}
+          {copy.groupTitle}
         </h2>
         <p class="mt-3 text-[15px] leading-7 text-muted-foreground">
-          {
-            isZh
-              ? '聚集了大量 Vibe Coding、AI 生产力与个人知识管理玩家，一起交流 Leeef Reader、EdgeEver、MCP 工作流与内容创作实践。'
-              : 'Join AI builders and heavy readers sharing Leeef Reader, EdgeEver, and MCP knowledge workflows.'
-          }
+          {copy.groupBody}
         </p>
         <p class="mt-4 text-sm text-foreground">
-          {
-            isZh ? (
-              <>
-                扫码或添加微信 <code class="rounded-sm bg-background px-1.5 py-0.5 font-mono text-xs font-semibold">{LINKS.wechatId}</code>（备注「Leeef 进群」）。
-              </>
-            ) : (
-              <>
-                Scan the QR or add WeChat <code class="rounded-sm bg-background px-1.5 py-0.5 font-mono text-xs font-semibold">{LINKS.wechatId}</code> (note &ldquo;Leeef&rdquo;).
-              </>
-            )
-          }
+          {copy.wechatBefore}<code class="rounded-sm bg-background px-1.5 py-0.5 font-mono text-xs font-semibold">{LINKS.wechatId}</code>{copy.wechatAfter}
         </p>
         <div class="mt-6 flex flex-wrap gap-3">
           <a
@@ -137,7 +311,7 @@ const sponsorJsonLd = [
             rel="noopener noreferrer"
             class="bear-cta-solid rounded-lg px-4 py-2 text-xs font-semibold no-underline"
           >
-            {isZh ? 'GitHub 点 Star' : 'Star on GitHub'}
+            {copy.starBtn}
           </a>
           <a
             href={LINKS.issues}
@@ -145,7 +319,7 @@ const sponsorJsonLd = [
             rel="noopener noreferrer"
             class="bear-cta-outline rounded-lg px-4 py-2 text-xs font-semibold no-underline"
           >
-            {isZh ? '提交 Issue 与反馈' : 'GitHub Issues'}
+            {copy.issuesBtn}
           </a>
         </div>
       </div>
@@ -154,7 +328,7 @@ const sponsorJsonLd = [
         <div class="overflow-hidden rounded-2xl bg-white p-2.5 shadow-sm">
           <Image
             src={wechatGroupQr}
-            alt={isZh ? '微信联系人二维码' : 'WeChat contact QR code'}
+            alt={copy.wechatGroupAlt}
             widths={[320, 480]}
             format="webp"
             class="h-56 w-auto rounded-xl object-contain"
@@ -167,7 +341,7 @@ const sponsorJsonLd = [
     <div class="mt-14 grid gap-10 md:grid-cols-2">
       <div>
         <h3 class="text-lg font-semibold text-foreground">
-          {isZh ? '关联项目与友链' : 'Related Projects & Friends'}
+          {copy.relatedTitle}
         </h3>
         <ul class="mt-4 space-y-4 text-sm text-muted-foreground">
           <li>
@@ -181,11 +355,7 @@ const sponsorJsonLd = [
               <ArrowUpRight class="h-3.5 w-3.5" />
             </a>
             <p class="mt-1 text-xs leading-relaxed">
-              {
-                isZh
-                  ? '开源 AI 原生笔记与个人知识库（Cloudflare 免费托管或 Docker 自托管），Leeef Reader 原生支持按书按章同步书摘与阅读统计。'
-                  : 'Open-source AI-native note-taking app & personal knowledge base, natively supported for chapter-outlined excerpt sync.'
-              }
+              {copy.edgeeverDesc}
             </p>
           </li>
           <li>
@@ -199,7 +369,7 @@ const sponsorJsonLd = [
               <ArrowUpRight class="h-3.5 w-3.5" />
             </a>
             <p class="mt-1 text-xs leading-relaxed">
-              {isZh ? '技术交流与开源项目分享社区。' : 'A community for sharing technology and open-source projects.'}
+              {copy.linuxDoDesc}
             </p>
           </li>
         </ul>
@@ -207,23 +377,17 @@ const sponsorJsonLd = [
 
       <div>
         <h3 class="text-lg font-semibold text-foreground">
-          {isZh ? '开源致谢' : 'Acknowledgements'}
+          {copy.ackTitle}
         </h3>
         <ul class="mt-4 space-y-2.5 text-sm leading-6 text-muted-foreground">
           <li>
-            • {isZh ? 'EPUB 分页与格式适配使用 ' : 'EPUB pagination powered by '}
-            <a href={LINKS.foliateJs} target="_blank" rel="noopener noreferrer" class="text-accent-blue underline">foliate-js</a>
+            • {copy.ackFoliatePrefix}<a href={LINKS.foliateJs} target="_blank" rel="noopener noreferrer" class="text-accent-blue underline">foliate-js</a>{copy.ackFoliateSuffix}
           </li>
           <li>
-            • {isZh ? '跨平台壳层与界面组件使用 ' : 'Desktop & mobile runtime built with '}
-            <a href={LINKS.tauri} target="_blank" rel="noopener noreferrer" class="text-accent-blue underline">Tauri</a>
-            {isZh ? ' 与 ' : ' & '}
-            <a href={LINKS.shadcn} target="_blank" rel="noopener noreferrer" class="text-accent-blue underline">shadcn/ui</a>
+            • {copy.ackRuntimePrefix}<a href={LINKS.tauri} target="_blank" rel="noopener noreferrer" class="text-accent-blue underline">Tauri</a>{copy.ackRuntimeMid}<a href={LINKS.shadcn} target="_blank" rel="noopener noreferrer" class="text-accent-blue underline">shadcn/ui</a>{copy.ackRuntimeSuffix}
           </li>
           <li>
-            • {isZh ? '界面布局与交互参考了 ' : 'UI craftsmanship inspired by '}
-            <a href={LINKS.readest} target="_blank" rel="noopener noreferrer" class="text-accent-blue underline">Readest</a>
-            {isZh ? ' 与 iReader。' : ' and iReader.'}
+            • {copy.ackUiPrefix}<a href={LINKS.readest} target="_blank" rel="noopener noreferrer" class="text-accent-blue underline">Readest</a>{copy.ackUiSuffix}
           </li>
         </ul>
       </div>

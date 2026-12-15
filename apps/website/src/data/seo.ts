@@ -1,5 +1,5 @@
 import { APP_VERSION, LINKS, SUPPORTED_FORMATS } from '@/data/site'
-import { localePath, type Locale } from '@/i18n/utils'
+import { LOCALE_META, localePath, pickLocale, type Locale } from '@/i18n/utils'
 
 export const SITE_ORIGIN = 'https://leeefreader.org'
 
@@ -28,31 +28,81 @@ export function buildOrganizationAndWebsite(siteOrigin = SITE_ORIGIN) {
       '@type': 'WebSite',
       '@id': `${siteOrigin}/#website`,
       name: 'Leeef Reader',
-      alternateName: ['Leeef Reader 电子书阅读器', 'Leeef'],
+      alternateName: ['Leeef Reader 电子书阅读器', 'Leeef Reader 電子書籍リーダー', 'Leeef'],
       url: `${siteOrigin}/`,
-      inLanguage: ['en', 'zh-CN'],
+      inLanguage: ['en', 'zh-CN', 'ja', 'de', 'es'],
       publisher: { '@id': `${siteOrigin}/#organization` },
     },
   ]
 }
 
 export function buildSoftwareApplication(locale: Locale, siteOrigin = SITE_ORIGIN) {
-  const isZh = locale === 'zh'
+  const htmlLang = LOCALE_META[locale].htmlLang
+  const alternateName = pickLocale(locale, {
+    en: 'Leeef Ebook Reader',
+    zh: 'Leeef Reader 本地电子书阅读器',
+    ja: 'Leeef Reader ローカル電子書籍リーダー',
+    de: 'Leeef E-Book-Reader',
+    es: 'Leeef Reader Lector de E-Books',
+  })
+  const description = pickLocale(locale, {
+    en: 'Open-source, cross-platform local ebook reader for EPUB, PDF, TXT, MOBI, AZW3, and FB2 with private-cloud E2EE S3/WebDAV sync and a native local MCP server.',
+    zh: '开源跨平台本地电子书阅读器，支持 EPUB、PDF、TXT、MOBI、AZW3、FB2，内置 S3/WebDAV 端到端加密私有云同步与桌面端原生本机 MCP 服务。',
+    ja: 'EPUB・PDF・TXT・MOBI・AZW3・FB2 に対応したオープンソースのクロスプラットフォーム電子書籍リーダー。S3 / WebDAV によるエンドツーエンド暗号化プライベートクラウド同期とデスクトップ内蔵ネイティブ MCP サーバーを搭載。',
+    de: 'Open-Source, plattformübergreifender lokaler E-Book-Reader für EPUB, PDF, TXT, MOBI, AZW3 und FB2 mit Ende-zu-Ende-verschlüsselter Private-Cloud-Synchronisierung (S3/WebDAV) und nativem lokalem MCP-Server.',
+    es: 'Lector de libros electrónicos local, multiplataforma y de código abierto para EPUB, PDF, TXT, MOBI, AZW3 y FB2 con sincronización cifrada de extremo a extremo en nube privada (S3/WebDAV) y servidor MCP local nativo.',
+  })
+  const featureList = pickLocale(locale, {
+    en: [
+      `Offline reading for ${SUPPORTED_FORMATS.join(', ')} with mobile PDF reflow and margin cropping`,
+      'Zero-account end-to-end encrypted multi-device sync via Cloudflare R2, AWS S3, MinIO, NAS, or WebDAV',
+      'Built-in local desktop MCP server for Claude Code, Codex, Antigravity, and Cursor',
+      '8 UI languages, live Simplified/Traditional Chinese conversion, quote cards, and 16-week reading heatmap',
+      'Optional chapter-outlined excerpt and reading-stats sync to open-source EdgeEver',
+    ],
+    zh: [
+      `支持 ${SUPPORTED_FORMATS.join(' / ')} 本地离线阅读与 PDF 移动端重排`,
+      '零账号私有云端到端加密多端同步（Cloudflare R2、AWS S3、MinIO、NAS、WebDAV）',
+      '桌面端内置本机 MCP Server，一键接入 Claude Code、Codex、Antigravity',
+      '支持 8 种界面语言、简繁实时转换、书摘导出与 16 周阅读热力图',
+      '可选按书按章自动同步书摘至开源笔记 EdgeEver',
+    ],
+    ja: [
+      `${SUPPORTED_FORMATS.join(' / ')} のローカルオフライン読書とモバイル PDF リフロー・余白自動トリミング`,
+      'アカウント不要のエンドツーエンド暗号化マルチデバイス同期（Cloudflare R2・AWS S3・MinIO・NAS・WebDAV）',
+      'Claude Code・Codex・Antigravity・Cursor と連携できるデスクトップ内蔵ローカル MCP サーバー',
+      '8 言語 UI、簡体字・繁体字リアルタイム変換、引用カード出力、16 週間読書ヒートマップ',
+      'オープンソースノート EdgeEver への書籍・章別ハイライト自動同期（オプション）',
+    ],
+    de: [
+      `Offline-Lesen für ${SUPPORTED_FORMATS.join(', ')} mit mobilem PDF-Reflow und automatischem Randzuschnitt`,
+      'Kontolose, Ende-zu-Ende-verschlüsselte Multi-Geräte-Synchronisierung über Cloudflare R2, AWS S3, MinIO, NAS oder WebDAV',
+      'Integrierter lokaler Desktop-MCP-Server für Claude Code, Codex, Antigravity und Cursor',
+      '8 UI-Sprachen, Live-Konvertierung Chinesisch (Kurz-/Langzeichen), Zitatkarten und 16-Wochen-Lese-Heatmap',
+      'Optionale kapitelweise Synchronisierung von Auszügen und Lesestatistiken mit Open-Source EdgeEver',
+    ],
+    es: [
+      `Lectura sin conexión para ${SUPPORTED_FORMATS.join(', ')} con reflujo de PDF móvil y recorte automático de márgenes`,
+      'Sincronización multidispositivo cifrada de extremo a extremo sin cuenta mediante Cloudflare R2, AWS S3, MinIO, NAS o WebDAV',
+      'Servidor MCP local nativo en escritorio para Claude Code, Codex, Antigravity y Cursor',
+      '8 idiomas de interfaz, conversión instantánea de chino simplificado/tradicional, tarjetas de citas y mapa de calor de 16 semanas',
+      'Sincronización opcional de extractos por libro y capítulo con la app de notas de código abierto EdgeEver',
+    ],
+  })
+
   return {
     '@type': 'SoftwareApplication',
     '@id': `${siteOrigin}/#app`,
     name: 'Leeef Reader',
-    alternateName: isZh ? 'Leeef Reader 本地电子书阅读器' : 'Leeef Ebook Reader',
-    description: isZh
-      ? '开源跨平台本地电子书阅读器，支持 EPUB、PDF、TXT、MOBI、AZW3、FB2，内置 S3/WebDAV 端到端加密私有云同步与桌面端原生本机 MCP 服务。'
-      : 'Open-source, cross-platform local ebook reader for EPUB, PDF, TXT, MOBI, AZW3, and FB2 with private-cloud E2EE S3/WebDAV sync and a native local MCP server.',
+    alternateName,
+    description,
     applicationCategory: 'UtilitiesApplication',
     applicationSubCategory: 'Ebook Reader',
     operatingSystem: 'macOS, Windows, Android, iOS, iPadOS',
     softwareVersion: APP_VERSION,
     license: 'https://www.gnu.org/licenses/agpl-3.0.en.html',
     isAccessibleForFree: true,
-    inLanguage: isZh ? 'zh-CN' : 'en',
+    inLanguage: htmlLang,
     url: `${siteOrigin}${localePath(locale, '/')}`,
     downloadUrl: `${siteOrigin}${localePath(locale, '/download')}`,
     installUrl: LINKS.releasesLatest,
@@ -65,21 +115,7 @@ export function buildSoftwareApplication(locale: Locale, siteOrigin = SITE_ORIGI
       priceCurrency: 'USD',
     },
     sameAs: [LINKS.github, LINKS.googlePlay, LINKS.appStore],
-    featureList: isZh
-      ? [
-          `支持 ${SUPPORTED_FORMATS.join(' / ')} 本地离线阅读与 PDF 移动端重排`,
-          '零账号私有云端到端加密多端同步（Cloudflare R2、AWS S3、MinIO、NAS、WebDAV）',
-          '桌面端内置本机 MCP Server，一键接入 Claude Code、Codex、Antigravity',
-          '支持 8 种界面语言、简繁实时转换、书摘导出与 16 周阅读热力图',
-          '可选按书按章自动同步书摘至开源笔记 EdgeEver',
-        ]
-      : [
-          `Offline reading for ${SUPPORTED_FORMATS.join(', ')} with mobile PDF reflow and margin cropping`,
-          'Zero-account end-to-end encrypted multi-device sync via Cloudflare R2, AWS S3, MinIO, NAS, or WebDAV',
-          'Built-in local desktop MCP server for Claude Code, Codex, Antigravity, and Cursor',
-          '8 UI languages, live Simplified/Traditional Chinese conversion, quote cards, and 16-week reading heatmap',
-          'Optional chapter-outlined excerpt and reading-stats sync to open-source EdgeEver',
-        ],
+    featureList,
   }
 }
 
@@ -89,14 +125,20 @@ export function buildBreadcrumbList(
   route: string,
   siteOrigin = SITE_ORIGIN,
 ) {
-  const isZh = locale === 'zh'
+  const homeLabel = pickLocale(locale, {
+    en: 'Home',
+    zh: '首页',
+    ja: 'ホーム',
+    de: 'Startseite',
+    es: 'Inicio',
+  })
   return {
     '@type': 'BreadcrumbList',
     itemListElement: [
       {
         '@type': 'ListItem',
         position: 1,
-        name: isZh ? '首页' : 'Home',
+        name: homeLabel,
         item: `${siteOrigin}${localePath(locale, '/')}`,
       },
       {
@@ -145,7 +187,7 @@ export function buildArticle(options: {
     description: options.description,
     url,
     mainEntityOfPage: { '@type': 'WebPage', '@id': url },
-    inLanguage: options.locale === 'zh' ? 'zh-CN' : 'en',
+    inLanguage: LOCALE_META[options.locale].htmlLang,
     image: `${siteOrigin}/og-image.jpg`,
     datePublished: options.datePublished || '2026-12-14',
     dateModified: options.dateModified || '2026-12-14',
@@ -166,7 +208,7 @@ export function buildHowTo(options: {
     '@type': 'HowTo',
     name: options.name,
     description: options.description,
-    inLanguage: options.locale === 'zh' ? 'zh-CN' : 'en',
+    inLanguage: LOCALE_META[options.locale].htmlLang,
     image: `${siteOrigin}/og-image.jpg`,
     step: options.steps.map((s, idx) => ({
       '@type': 'HowToStep',
