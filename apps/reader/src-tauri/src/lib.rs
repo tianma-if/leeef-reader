@@ -3,6 +3,7 @@ mod cfi;
 mod db;
 mod edgeever;
 mod epub;
+mod export;
 mod file_associations;
 mod library_sync;
 mod mcp;
@@ -273,6 +274,121 @@ fn reveal_book(app: tauri::AppHandle, state: State<AppState>, id: String) -> Res
     {
         let _ = (app, state, id);
         Err("当前平台不支持在文件管理器中显示".to_string())
+    }
+}
+
+#[tauri::command]
+async fn export_book_file(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    dialog_title: Option<String>,
+    filter_label: Option<String>,
+) -> Result<export::BookFileExportResult, String> {
+    #[cfg(desktop)]
+    {
+        let state = state.inner().clone();
+        let source =
+            tauri::async_runtime::spawn_blocking(move || export::resolve_book_export_source(&state, &id))
+                .await
+                .map_err(|e| e.to_string())??;
+        let window = app.get_webview_window("main");
+        let title = dialog_title
+            .as_deref()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or("导出电子书文件");
+        let filter = filter_label
+            .as_deref()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or("电子书");
+        let mut dialog = rfd::AsyncFileDialog::new()
+            .set_title(title)
+            .set_file_name(&source.suggested_filename)
+            .add_filter(filter, &[source.extension.as_str()]);
+        if let Some(window) = window.as_ref() {
+            dialog = dialog.set_parent(window);
+        }
+        let Some(target) = dialog.save_file().await else {
+            return Ok(export::BookFileExportResult {
+                saved: false,
+                output_path: None,
+            });
+        };
+        let target_path = target.path().to_path_buf();
+        let source_path = source.source_path;
+        let output_path = target_path.to_string_lossy().into_owned();
+        tauri::async_runtime::spawn_blocking(move || {
+            std::fs::copy(&source_path, &target_path).map_err(|e| e.to_string())?;
+            Ok::<_, String>(())
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+        Ok(export::BookFileExportResult {
+            saved: true,
+            output_path: Some(output_path),
+        })
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = (app, state, id, dialog_title, filter_label);
+        Err("当前平台暂不支持导出电子书文件".to_string())
+    }
+}
+
+#[tauri::command]
+async fn export_portable_library(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    options: export::PortableExportOptions,
+    dialog_title: Option<String>,
+) -> Result<export::PortableExportResult, String> {
+    #[cfg(desktop)]
+    {
+        use tauri_plugin_opener::OpenerExt;
+
+        let count_state = state.inner().clone();
+        let count_options = options.clone();
+        let matching = tauri::async_runtime::spawn_blocking(move || {
+            export::count_matching_books(&count_state, &count_options)
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+        if matching == 0 {
+            return Err("书库中暂无可导出的书籍".to_string());
+        }
+
+        let window = app.get_webview_window("main");
+        let title = dialog_title
+            .as_deref()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or("选择可迁移书库导出目录");
+        let mut dialog = rfd::AsyncFileDialog::new().set_title(title);
+        if let Some(window) = window.as_ref() {
+            dialog = dialog.set_parent(window);
+        }
+        let Some(folder) = dialog.pick_folder().await else {
+            return Ok(export::PortableExportResult::cancelled());
+        };
+        let dest_parent = folder.path().to_path_buf();
+        let export_state = state.inner().clone();
+        let reveal_after = options.reveal_after;
+        let result = tauri::async_runtime::spawn_blocking(move || {
+            export::export_portable_library_to_dir(&export_state, &dest_parent, &options)
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+
+        if reveal_after {
+            if let Some(output_dir) = result.output_dir.as_deref() {
+                let _ = app.opener().reveal_item_in_dir(output_dir);
+            }
+        }
+        Ok(result)
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = (app, state, options, dialog_title);
+        Err("当前平台暂不支持导出可迁移书库".to_string())
     }
 }
 
@@ -886,6 +1002,8 @@ pub fn run() {
             close_epub,
             book_cover,
             reveal_book,
+            export_book_file,
+            export_portable_library,
             save_progress,
             list_excerpts,
             create_excerpt,

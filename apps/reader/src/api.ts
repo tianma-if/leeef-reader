@@ -205,6 +205,21 @@ export type LibraryHistoryEntry = {
 }
 
 export type BackupPreview = { books: number; excerpts: number; bookmarks: number; bytes: number; matchingBooks: number }
+export type BookFileExportResult = { saved: boolean; outputPath: string | null }
+export type PortableExportOptions = {
+  bookIds?: string[]
+  shelfIds?: string[]
+  preserveShelves?: boolean
+  includeMetadata?: boolean
+  revealAfter?: boolean
+}
+export type PortableExportResult = {
+  cancelled: boolean
+  exportedBooks: number
+  skippedUnavailable: number
+  exportedNotes: number
+  outputDir: string | null
+}
 
 export type PickedFolderFile = {
   name: string
@@ -329,6 +344,17 @@ export const api = {
   bookCover: async (id: string) =>
     asBytes(await call<ArrayBuffer | number[]>('book_cover', { id })),
   revealBook: (id: string) => call<void>('reveal_book', { id }),
+  exportBookFile: (id: string) =>
+    call<BookFileExportResult>('export_book_file', {
+      id,
+      dialogTitle: t('nativeDialog.exportBookFileTitle'),
+      filterLabel: t('nativeDialog.ebooksFilter'),
+    }),
+  exportPortableLibrary: (options: PortableExportOptions = {}) =>
+    call<PortableExportResult>('export_portable_library', {
+      options,
+      dialogTitle: t('nativeDialog.exportPortableLibraryTitle'),
+    }),
   bookFileUrl: (filePath: string) => convertFileSrc(filePath),
   saveProgress: (
     bookId: string,

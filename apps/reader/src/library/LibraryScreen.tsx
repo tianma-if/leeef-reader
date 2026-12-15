@@ -13,6 +13,7 @@ import {
   BookOpen,
   Check,
   CloudDownload,
+  Download,
   FilePlus,
   Folder,
   FolderInput,
@@ -244,6 +245,7 @@ export function LibraryScreen({
   )
   const [downloadingBookIds, setDownloadingBookIds] = useState<Set<string>>(() => new Set())
   const [triggeringSync, setTriggeringSync] = useState(false)
+  const [exportingBooks, setExportingBooks] = useState(false)
 
   // Shelf management dialogs
   const [newShelfOpen, setNewShelfOpen] = useState(false)
@@ -1588,6 +1590,61 @@ export function LibraryScreen({
     }
   }
 
+  const handleExportBookFile = async (book: Book) => {
+    try {
+      const result = await api.exportBookFile(book.id)
+      if (result.saved) toast.success(t('library.toast.bookFileExported'))
+    } catch (e) {
+      toast.error(t('library.toast.exportFailed', { error: String(e) }))
+    }
+  }
+
+  const handleBatchExportBooks = async () => {
+    if (exportingBooks) return
+    const bookIds = [...selected]
+    const shelfIds = [...selectedShelves]
+    if (bookIds.length === 0 && shelfIds.length === 0) return
+    setExportingBooks(true)
+    try {
+      const result = await api.exportPortableLibrary({
+        bookIds,
+        shelfIds,
+        preserveShelves: true,
+        includeMetadata: true,
+        revealAfter: true,
+      })
+      if (result.cancelled) return
+      if (result.exportedBooks === 0 && result.skippedUnavailable > 0) {
+        toast.info(
+          t('library.toast.portableExportAllCloudOnly', { skipped: result.skippedUnavailable }),
+        )
+      } else if (result.skippedUnavailable > 0) {
+        toast.success(
+          t('library.toast.portableExportPartial', {
+            books: result.exportedBooks,
+            skipped: result.skippedUnavailable,
+          }),
+        )
+      } else if (result.exportedNotes > 0) {
+        toast.success(
+          t('library.toast.portableExportDoneWithNotes', {
+            books: result.exportedBooks,
+            notes: result.exportedNotes,
+          }),
+        )
+      } else {
+        toast.success(t('library.toast.portableExportDone', { books: result.exportedBooks }))
+      }
+      setSelected(new Set())
+      setSelectedShelves(new Set())
+      setSelecting(false)
+    } catch (e) {
+      toast.error(t('library.toast.exportFailed', { error: String(e) }))
+    } finally {
+      setExportingBooks(false)
+    }
+  }
+
   const handleRevealFile = async (book: Book) => {
     try {
       await api.revealBook(book.id)
@@ -1613,6 +1670,7 @@ export function LibraryScreen({
       else onNavigate?.('notes')
     },
     onExportNotes: (target, format) => void handleExportBookNotes(target, format),
+    onExportBookFile: desktop ? (target) => void handleExportBookFile(target) : undefined,
     onRevealFile: (target) => void handleRevealFile(target),
     onEditDetails: (target) => setEditing(target),
     onDelete: (target) => setDeleteConfirmTarget(target),
@@ -2836,6 +2894,24 @@ export function LibraryScreen({
                   {t('library.menu.removeFromFolder')}
                 </Button>
               ) : null}
+              {desktop ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={exportingBooks}
+                  onClick={() => void handleBatchExportBooks()}
+                >
+                  {exportingBooks ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Download className="size-3.5" />
+                  )}
+                  {exportingBooks
+                    ? t('library.batch.exportingBooks')
+                    : t('library.batch.exportBooks')}
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 variant="destructive"
@@ -2930,6 +3006,24 @@ export function LibraryScreen({
               </div>
             </div>
             <DialogFooter className="flex items-center justify-between sm:justify-between">
+              {desktop ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={exportingBooks}
+                  onClick={() => void handleBatchExportBooks()}
+                >
+                  {exportingBooks ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Download className="size-3.5" />
+                  )}
+                  {exportingBooks
+                    ? t('library.batch.exportingBooks')
+                    : t('library.batch.exportBooks')}
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 variant="destructive"

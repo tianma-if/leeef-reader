@@ -110,6 +110,7 @@ import {
   resolveAppThemeMode,
 } from '../lib/appTheme'
 import { LibraryBackup } from './LibraryBackup'
+import { LibraryExport } from './LibraryExport'
 import { LibraryHistory } from './LibraryHistory'
 import { DefaultReaderSettings } from './DefaultReaderSettings'
 import { McpSettings } from './McpSettings'
@@ -1064,6 +1065,8 @@ export function SettingsScreen({
       case 'backup':
         return (
           <div className="grid gap-6">
+            {desktop && <LibraryExport />}
+
             <LibraryBackup />
 
             <SettingGroup title={t('settings.backup.historyGroup')}>

@@ -70,8 +70,12 @@ const EXACT_MESSAGE_MAP: ReadonlyArray<readonly [string, MessageKey]> = [
   ['EdgeEver 笔记在同步期间连续变动，请稍后重试', 'backend.edgeever.concurrentChangeRetry'],
   ['EdgeEver 同步尚未完整配置', 'backend.edgeever.notConfigured'],
 
-  // epub.rs / lib.rs / reading_links.rs
+  // epub.rs / export.rs / lib.rs / reading_links.rs
   ['EPUB 缓存不可用', 'backend.epub.cacheUnavailable'],
+  ['导出目标目录不存在', 'backend.export.destNotFound'],
+  ['书库中暂无可导出的书籍', 'backend.export.noBooks'],
+  ['当前平台暂不支持导出电子书文件', 'backend.export.bookFileUnsupported'],
+  ['当前平台暂不支持导出可迁移书库', 'backend.export.portableLibraryUnsupported'],
   ['当前平台不支持在文件管理器中显示', 'backend.platform.revealUnsupported'],
   ['请在手机或平板上扫描配对二维码。', 'backend.pairing.scanOnMobileOnly'],
   ['此链接对应的书籍不在书库中', 'backend.link.bookNotInLibrary'],

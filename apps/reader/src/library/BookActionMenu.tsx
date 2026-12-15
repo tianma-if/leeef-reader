@@ -5,6 +5,7 @@ import {
   ChevronRight,
   CloudDownload,
   Download,
+  FileDown,
   Folder,
   FolderOpen,
   FolderOutput,
@@ -79,6 +80,7 @@ export type BookMenuActions = {
   onMarkStatus: (book: Book, status: 'done' | 'unread') => void
   onOpenNotes: (book: Book) => void
   onExportNotes: (book: Book, format: ExcerptExportFormat) => void
+  onExportBookFile?: (book: Book) => void
   onRevealFile: (book: Book) => void
   onEditDetails: (book: Book) => void
   onDelete: (book: Book) => void
@@ -132,6 +134,7 @@ function BookMenuItems({
   onMarkStatus,
   onOpenNotes,
   onExportNotes,
+  onExportBookFile,
   onRevealFile,
   onEditDetails,
   onDelete,
@@ -311,6 +314,17 @@ function BookMenuItems({
             ) : null}
           </>
         )}
+
+        {desktop && onExportBookFile ? (
+          <M.Item
+            className="gap-2 px-2 py-1.5"
+            disabled={!book.isAvailableLocally}
+            onSelect={() => onExportBookFile(book)}
+          >
+            <FileDown className="size-4 text-muted-foreground" />
+            <span>{t('library.menu.exportBookFile')}</span>
+          </M.Item>
+        ) : null}
 
         {desktop ? (
           <M.Item
