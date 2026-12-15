@@ -22,7 +22,7 @@
     <a href="#ai">🔌 MCP 與 AI</a> &nbsp;|&nbsp;
     <a href="#setup">⚡ 快速設定</a> &nbsp;|&nbsp;
     <a href="#developer-guide">🛠️ 開發者指南</a> &nbsp;|&nbsp;
-    <a href="#community">💬 社群與回饋</a>
+    <a href="#wechat-group"><img src="../../assets/readme/community/wechat.svg" alt="WeChat" width="16" height="16" align="absmiddle" /> 微信交流群</a>
   </p>
   <p>
     <img src="../../assets/readme/leeef-reader-hero-zh-CN.webp" alt="Leeef Reader 手機端閱讀頁與桌面端書架實機預覽" width="900" />
@@ -209,6 +209,17 @@ assets/brand                Logo 與品牌識別
 - **問題回報與功能建議**：[GitHub Issues](https://github.com/tianma-if/leeef-reader/issues)
 - **發佈版本與更新日誌**：[GitHub Releases](https://github.com/tianma-if/leeef-reader/releases)
 - **隱私權政策**：[privacy-policy.zh-CN.md](../../store-assets/privacy-policy.zh-CN.md) / [privacy-policy.en-US.md](../../store-assets/privacy-policy.en-US.md)
+
+<a id="wechat-group"></a>
+### 微信交流群
+
+歡迎加入 **天馬 AI 交流群**，這裡聚集了大量 Vibe Coding 與 AI 玩家，一起交流前沿 AI 生產力、個人知識管理與內容創作實踐。
+
+> 掃描下方 QR Code 或加入微信 `m1245207870`（備註「Leeef 進群」），群主將手動邀請入群。
+
+<p align="center">
+  <img src="../../assets/readme/wechat-group-qr.jpg" alt="微信聯絡人 QR Code" width="260" />
+</p>
 
 ## 相關專案
 

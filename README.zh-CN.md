@@ -22,7 +22,7 @@
     <a href="#ai">🔌 MCP 与 AI</a> &nbsp;|&nbsp;
     <a href="#setup">⚡ 快速配置</a> &nbsp;|&nbsp;
     <a href="#developer-guide">🛠️ 开发者指南</a> &nbsp;|&nbsp;
-    <a href="#community">💬 社区与反馈</a>
+    <a href="#wechat-group"><img src="assets/readme/community/wechat.svg" alt="WeChat" width="16" height="16" align="absmiddle" /> 微信交流群</a>
   </p>
   <p>
     <img src="assets/readme/leeef-reader-hero-zh-CN.webp" alt="Leeef Reader 手机端阅读页与桌面端书架实机预览" width="900" />
@@ -210,6 +210,7 @@ assets/brand                Logo 与品牌标识
 - **发布包与更新日志**：[GitHub Releases](https://github.com/tianma-if/leeef-reader/releases)
 - **隐私政策**：[privacy-policy.zh-CN.md](store-assets/privacy-policy.zh-CN.md)
 
+<a id="wechat-group"></a>
 ### 微信交流群
 
 欢迎加入 **天马 AI 交流群**，这里聚集了大量 Vibe Coding 与 AI 玩家，一起交流前沿 AI 生产力、个人知识管理与内容创作实践。
