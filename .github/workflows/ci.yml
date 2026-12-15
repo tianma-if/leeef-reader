@@ -34,7 +34,7 @@ jobs:
         with:
           bun-version: 1.3.14
       - run: bun ci
-      - run: node --test scripts/release-assets.test.mjs scripts/store-metadata.test.mjs
+      - run: node --test scripts/release-assets.test.mjs scripts/store-metadata.test.mjs scripts/verify-linux-package.test.mjs
       - run: bun run test
       - run: bun run build
 
@@ -77,8 +77,65 @@ jobs:
         with:
           workspaces: apps/reader/src-tauri
       - run: bun ci
-      - run: node --test scripts/release-assets.test.mjs scripts/store-metadata.test.mjs
+      - run: node --test scripts/release-assets.test.mjs scripts/store-metadata.test.mjs scripts/verify-linux-package.test.mjs
       - run: bun run test
       - run: cargo test --lib --manifest-path src-tauri/Cargo.toml
       - name: Build NSIS installer without production signing keys
         run: bun run tauri build --target x86_64-pc-windows-msvc --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
+
+  linux:
+    name: Linux x64 AppImage build
+    # Pin Ubuntu 22.04 so the Rust binary keeps glibc <= 2.35 compatibility.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/reader
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/reader/src-tauri
+      - name: Install Linux Tauri and AppImage dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libgtk-3-dev \
+            patchelf \
+            libfuse2
+      - run: bun ci
+      - run: node --test scripts/release-assets.test.mjs scripts/store-metadata.test.mjs scripts/verify-linux-package.test.mjs
+      - run: bun run test
+      - run: cargo test --lib --manifest-path src-tauri/Cargo.toml
+      - name: Build AppImage without production signing keys
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          NO_STRIP: "true"
+          CI: true
+        run: bun run tauri build --target x86_64-unknown-linux-gnu --bundles appimage --config '{"bundle":{"createUpdaterArtifacts":false}}'
+      - name: Verify Linux x64 AppImage and glibc baseline
+        run: |
+          set -euo pipefail
+          mapfile -t appimages < <(find src-tauri/target/x86_64-unknown-linux-gnu/release/bundle/appimage -maxdepth 1 -type f -name '*.AppImage')
+          test "${#appimages[@]}" -eq 1
+          node scripts/verify-linux-package.mjs \
+            src-tauri/target/x86_64-unknown-linux-gnu/release/leeef_reader \
+            "${appimages[0]}"

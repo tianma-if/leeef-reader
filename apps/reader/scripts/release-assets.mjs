@@ -46,11 +46,11 @@ export function releaseVersion(tag, root = appRoot) {
 }
 
 // Build from the assets actually attached to this release. This also preserves
-// the other desktop platform when only one platform is rebuilt in a Draft.
+// the other desktop platforms when only one platform is rebuilt in a Draft.
 export function manifestForAssets({ directory, version, tag, repository, notes, required = 'all', publicKey = updaterPublicKey() }) {
   assert.equal(tag, `v${version}`)
   assert.match(repository, /^[\w.-]+\/[\w.-]+$/)
-  assert(['all', 'macos', 'windows'].includes(required))
+  assert(['all', 'macos', 'windows', 'linux'].includes(required))
   const platforms = {}
   const nonempty = (name) => {
     assert(statSync(join(directory, name)).size > 0, `Empty asset: ${name}`)
@@ -63,20 +63,29 @@ export function manifestForAssets({ directory, version, tag, repository, notes, 
     verifyUpdaterSignature(readFileSync(join(directory, name)), signature, publicKey)
     return { url: `https://github.com/${repository}/releases/download/${tag}/${name}`, signature }
   }
+  const verifyChecksum = (checksumFile, assetName, label) => {
+    const checksum = readFileSync(join(directory, checksumFile), 'utf8').trim()
+    const hash = createHash('sha256').update(readFileSync(join(directory, assetName))).digest('hex')
+    assert.equal(checksum, `${hash}  ${assetName}`, `${label} SHA-256 manifest does not match the installer`)
+  }
   const mac = `Leeef-Reader-${version}-macos-universal`
   const win = `Leeef-Reader-${version}-windows-x64-setup.exe`
+  const linux = `Leeef-Reader-${version}-linux-x64.AppImage`
   const hasMac = [`.dmg`, `.zip`, `.app.tar.gz`, `.app.tar.gz.sig`].some(ext => existsSync(join(directory, mac + ext)))
-  const hasWin = [win, `${win}.sig`].some(name => existsSync(join(directory, name)))
-  if (required !== 'windows' || hasMac) {
+  const hasWin = [win, `${win}.sig`, 'SHA256SUMS-windows.txt'].some(name => existsSync(join(directory, name)))
+  const hasLinux = [linux, `${linux}.sig`, 'SHA256SUMS-linux.txt'].some(name => existsSync(join(directory, name)))
+  if (required === 'all' || required === 'macos' || hasMac) {
     nonempty(`${mac}.dmg`)
     nonempty(`${mac}.zip`)
     platforms['darwin-aarch64'] = platforms['darwin-x86_64'] = asset(`${mac}.app.tar.gz`)
   }
-  if (required !== 'macos' || hasWin) {
+  if (required === 'all' || required === 'windows' || hasWin) {
     platforms['windows-x86_64'] = asset(win)
-    const checksum = readFileSync(join(directory, 'SHA256SUMS-windows.txt'), 'utf8').trim()
-    const hash = createHash('sha256').update(readFileSync(join(directory, win))).digest('hex')
-    assert.equal(checksum, `${hash}  ${win}`, 'Windows SHA-256 manifest does not match the installer')
+    verifyChecksum('SHA256SUMS-windows.txt', win, 'Windows')
+  }
+  if (required === 'all' || required === 'linux' || hasLinux) {
+    platforms['linux-x86_64'] = asset(linux)
+    verifyChecksum('SHA256SUMS-linux.txt', linux, 'Linux')
   }
   return { version, notes, pub_date: new Date().toISOString(), platforms }
 }

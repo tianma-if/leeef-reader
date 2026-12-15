@@ -30,59 +30,84 @@ function fixture(t, names) {
     const hash = createHash('sha256').update(readFileSync(join(directory, exe))).digest('hex')
     writeFileSync(join(directory, 'SHA256SUMS-windows.txt'), `${hash}  ${exe}\n`)
   }
+  const appImage = names.find(name => name.endsWith('linux-x64.AppImage'))
+  if (appImage) {
+    const hash = createHash('sha256').update(readFileSync(join(directory, appImage))).digest('hex')
+    writeFileSync(join(directory, 'SHA256SUMS-linux.txt'), `${hash}  ${appImage}\n`)
+  }
   return { directory, publicKey: encodedPublicKey, version: '2.7.0', tag: 'v2.7.0', repository: 'tianma-if/leeef-reader', notes: '主要更新\nKey Changes' }
 }
 const mac = ['.dmg', '.zip', '.app.tar.gz', '.app.tar.gz.sig'].map(ext => `Leeef-Reader-2.7.0-macos-universal${ext}`)
 const win = ['.exe', '.exe.sig'].map(ext => `Leeef-Reader-2.7.0-windows-x64-setup${ext}`)
+const linux = ['.AppImage', '.AppImage.sig'].map(ext => `Leeef-Reader-2.7.0-linux-x64${ext}`)
 
-test('combined manifest keeps both Mac architectures and Windows', t => {
-  const manifest = manifestForAssets(fixture(t, [...mac, ...win]))
-  assert.deepEqual(Object.keys(manifest.platforms).sort(), ['darwin-aarch64', 'darwin-x86_64', 'windows-x86_64'])
+test('combined manifest keeps Mac architectures, Windows, and Linux', t => {
+  const manifest = manifestForAssets(fixture(t, [...mac, ...win, ...linux]))
+  assert.deepEqual(Object.keys(manifest.platforms).sort(), ['darwin-aarch64', 'darwin-x86_64', 'linux-x86_64', 'windows-x86_64'])
   assert.deepEqual(manifest.platforms['darwin-aarch64'], manifest.platforms['darwin-x86_64'])
   assert.match(manifest.platforms['windows-x86_64'].url, /\/v2\.7\.0\/Leeef-Reader-2\.7\.0-windows-x64-setup\.exe$/)
   assert(manifest.platforms['windows-x86_64'].signature.length > 0)
+  assert.match(manifest.platforms['linux-x86_64'].url, /\/v2\.7\.0\/Leeef-Reader-2\.7\.0-linux-x64\.AppImage$/)
+  assert(manifest.platforms['linux-x86_64'].signature.length > 0)
   auditManifest(structuredClone(manifest), manifest)
 })
 
 test('single platform retry preserves other platform entries', t => {
-  const options = fixture(t, [...mac, ...win])
-  for (const required of ['macos', 'windows']) {
-    assert.equal(Object.keys(manifestForAssets({ ...options, required }).platforms).length, 3)
+  const options = fixture(t, [...mac, ...win, ...linux])
+  for (const required of ['macos', 'windows', 'linux']) {
+    assert.equal(Object.keys(manifestForAssets({ ...options, required }).platforms).length, 4)
   }
 })
 
-test('all requires Windows, and partial Windows assets fail even on a macOS retry', t => {
+test('all requires Windows and Linux, and partial assets fail even on another platform retry', t => {
   const options = fixture(t, mac)
   assert.throws(() => manifestForAssets(options))
   assert.equal(Object.keys(manifestForAssets({ ...options, required: 'macos' }).platforms).length, 2)
   writeFileSync(join(options.directory, win[0]), 'installer')
   assert.throws(() => manifestForAssets({ ...options, required: 'macos' }))
+
+  const macAndWin = fixture(t, [...mac, ...win])
+  assert.throws(() => manifestForAssets(macAndWin))
+  assert.equal(Object.keys(manifestForAssets({ ...macAndWin, required: 'windows' }).platforms).length, 3)
+  writeFileSync(join(macAndWin.directory, linux[0]), 'appimage')
+  assert.throws(() => manifestForAssets({ ...macAndWin, required: 'windows' }))
 })
 
-test('Windows-only Draft can be prepared without declaring macOS', t => {
-  const options = fixture(t, win)
-  assert.deepEqual(Object.keys(manifestForAssets({ ...options, required: 'windows' }).platforms), ['windows-x86_64'])
+test('single-platform Drafts can be prepared independently for Windows or Linux', t => {
+  const winOnly = fixture(t, win)
+  assert.deepEqual(Object.keys(manifestForAssets({ ...winOnly, required: 'windows' }).platforms), ['windows-x86_64'])
+  const linuxOnly = fixture(t, linux)
+  assert.deepEqual(Object.keys(manifestForAssets({ ...linuxOnly, required: 'linux' }).platforms), ['linux-x86_64'])
 })
 
 test('rejects empty installer, mismatched version, URL or signature, and dropped platform', t => {
-  const options = fixture(t, [...mac, ...win])
+  const options = fixture(t, [...mac, ...win, ...linux])
   const expected = manifestForAssets(options)
-  for (const field of ['url', 'signature']) {
-    const actual = structuredClone(expected)
-    actual.platforms['windows-x86_64'][field] = 'incorrect'
-    assert.throws(() => auditManifest(actual, expected))
+  for (const platformKey of ['windows-x86_64', 'linux-x86_64']) {
+    for (const field of ['url', 'signature']) {
+      const actual = structuredClone(expected)
+      actual.platforms[platformKey][field] = 'incorrect'
+      assert.throws(() => auditManifest(actual, expected))
+    }
   }
-  const dropped = structuredClone(expected)
-  delete dropped.platforms['darwin-aarch64']
-  assert.throws(() => auditManifest(dropped, expected))
+  for (const platformKey of ['darwin-aarch64', 'linux-x86_64']) {
+    const dropped = structuredClone(expected)
+    delete dropped.platforms[platformKey]
+    assert.throws(() => auditManifest(dropped, expected))
+  }
   assert.throws(() => auditManifest({ ...expected, version: '2.6.0' }, expected))
   assert.throws(() => manifestForAssets({ ...options, tag: 'v2.6.0' }))
-  const checksumPath = join(options.directory, 'SHA256SUMS-windows.txt')
-  writeFileSync(checksumPath, `deadbeef  ${win[0]}\n`)
+  const winChecksumPath = join(options.directory, 'SHA256SUMS-windows.txt')
+  writeFileSync(winChecksumPath, `deadbeef  ${win[0]}\n`)
   assert.throws(() => manifestForAssets(options))
-  const hash = createHash('sha256').update(readFileSync(join(options.directory, win[0]))).digest('hex')
-  writeFileSync(checksumPath, `${hash}  ${win[0]}\n`)
-  writeFileSync(join(options.directory, win[0]), '')
+  const winHash = createHash('sha256').update(readFileSync(join(options.directory, win[0]))).digest('hex')
+  writeFileSync(winChecksumPath, `${winHash}  ${win[0]}\n`)
+  const linuxChecksumPath = join(options.directory, 'SHA256SUMS-linux.txt')
+  writeFileSync(linuxChecksumPath, `deadbeef  ${linux[0]}\n`)
+  assert.throws(() => manifestForAssets(options))
+  const linuxHash = createHash('sha256').update(readFileSync(join(options.directory, linux[0]))).digest('hex')
+  writeFileSync(linuxChecksumPath, `${linuxHash}  ${linux[0]}\n`)
+  writeFileSync(join(options.directory, linux[0]), '')
   assert.throws(() => manifestForAssets(options))
 })
 
