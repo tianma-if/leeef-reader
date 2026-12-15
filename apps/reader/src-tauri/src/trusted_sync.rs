@@ -590,10 +590,21 @@ pub async fn download_book(
     runtime: &SyncRuntime,
     book_id: &str,
 ) -> Result<db::Book, String> {
+    download_book_optional_app(Some(app), state, runtime, book_id).await
+}
+
+pub async fn download_book_optional_app(
+    app: Option<&AppHandle>,
+    state: &AppState,
+    runtime: &SyncRuntime,
+    book_id: &str,
+) -> Result<db::Book, String> {
     match download_book_file(state, book_id).await {
         Ok((book, changed)) => {
             if changed {
-                let _ = app.emit("library-synced", ());
+                if let Some(app) = app {
+                    let _ = app.emit("library-synced", ());
+                }
             }
             Ok(book)
         }

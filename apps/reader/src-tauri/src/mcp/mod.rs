@@ -547,7 +547,9 @@ mod tests {
             "list_books",
             "search_books",
             "get_book",
+            "get_book_toc",
             "get_book_content",
+            "search_book_content",
             "import_book",
             "update_book_metadata",
             "move_book",
@@ -1906,6 +1908,276 @@ mod tests {
             result["message"].as_str().unwrap().contains("NoSuchBucket"),
             "{result:?}"
         );
+        cancel.cancel();
+    }
+
+    #[tokio::test]
+    async fn book_content_toc_pagination_search_and_resources() {
+        let (endpoint, cancel, state) = spawn_server().await;
+        let epub = db::import_book(
+            &state,
+            "structured.epub",
+            &super::content::test_fixtures::structured_epub_bytes(),
+            "Structured Guide",
+            Some("Leeef"),
+            "application/epub+zip",
+            None,
+        )
+        .unwrap();
+        db::save_progress(
+            &state,
+            &epub.id,
+            "epubcfi(/6/4!/4/2/1:0)",
+            0.42,
+            Some("第二章 深入"),
+            None,
+        )
+        .unwrap();
+
+        let pdf = db::import_book(
+            &state,
+            "systems.pdf",
+            &super::content::test_fixtures::sample_pdf_bytes(),
+            "Systems PDF",
+            Some("Author"),
+            "application/pdf",
+            None,
+        )
+        .unwrap();
+
+        // Insert a cloud-only placeholder book (not available locally) to verify skippedBooks in cross-book search.
+        {
+            let conn = state.db.lock().unwrap();
+            conn.execute(
+                "INSERT INTO books(id, sha256, title, author, media_type, file_path, is_available_locally, is_deleted, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, NULL, 0, 0, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+                rusqlite::params!["cloud-only", "deadbeef", "Cloud Only Book", "Remote", "application/epub+zip"],
+            )
+            .unwrap();
+        }
+
+        let session = initialize(&endpoint).await;
+        let call = |id: u64, name: &str, arguments: Value| {
+            post(
+                &endpoint,
+                Some("secret"),
+                &session,
+                json!({
+                    "jsonrpc": "2.0",
+                    "id": id,
+                    "method": "tools/call",
+                    "params": {"name": name, "arguments": arguments}
+                }),
+            )
+        };
+
+        // 1. get_book_toc on EPUB returns spine-ordered chapters, anchor offset, and current chapter.
+        let (_, toc_resp) = call(1, "get_book_toc", json!({"bookId": epub.id})).await;
+        let toc = structured(&toc_resp);
+        assert_eq!(toc["totalChapters"], 3);
+        assert_eq!(toc["chapters"][0]["title"], "第一章 起点");
+        assert_eq!(toc["chapters"][1]["title"], "第二章 深入");
+        assert_eq!(toc["chapters"][2]["title"], "第十章 尾声");
+        assert_eq!(toc["currentChapterIndex"], 1);
+        let anchor_offset = toc["toc"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["title"] == "2.1 熵增原理")
+            .unwrap()["charOffset"]
+            .as_u64()
+            .unwrap();
+
+        // 2. get_book_content supports chapterIndex + anchor offset + limit pagination.
+        let (_, ch_resp) = call(
+            2,
+            "get_book_content",
+            json!({"bookId": epub.id, "chapterIndex": 1, "offset": anchor_offset, "limit": 20}),
+        )
+        .await;
+        let ch = structured(&ch_resp);
+        assert!(
+            ch["content"].as_str().unwrap().starts_with("2.1 熵增原理"),
+            "{ch:?}"
+        );
+        assert_eq!(ch["hasMore"], true);
+        assert_eq!(ch["prevChapterIndex"], 0);
+        assert_eq!(ch["nextChapterIndex"], 2);
+        let next_offset = ch["nextOffset"].as_u64().unwrap();
+        let (_, ch_next_resp) = call(
+            3,
+            "get_book_content",
+            json!({"bookId": epub.id, "chapterIndex": 1, "offset": next_offset, "limit": 200}),
+        )
+        .await;
+        let ch_next = structured(&ch_next_resp);
+        assert_eq!(ch_next["hasMore"], false);
+        assert!(ch_next["content"].as_str().unwrap().contains("Entropy"));
+
+        // 3. PDF reading via startPage/endPage works over MCP.
+        let (_, pdf_page_resp) = call(
+            4,
+            "get_book_content",
+            json!({"bookId": pdf.id, "startPage": 2, "endPage": 2}),
+        )
+        .await;
+        let pdf_page = structured(&pdf_page_resp);
+        assert_eq!(pdf_page["totalPages"], 2);
+        assert!(pdf_page["content"]
+            .as_str()
+            .unwrap()
+            .contains("feedback loops"));
+
+        // 4. Cross-book search_book_content finds matches in BOTH the EPUB and PDF and reports skippedBooks=1.
+        let (_, search_resp) = call(
+            5,
+            "search_book_content",
+            json!({"queries": ["entropy", "熵增"], "contextChars": 50}),
+        )
+        .await;
+        let search = structured(&search_resp);
+        assert_eq!(search["searchedBooks"], 2, "{search:?}");
+        assert_eq!(search["skippedBooks"], 1, "{search:?}");
+        let matches = search["matches"].as_array().unwrap();
+        assert!(matches.iter().any(|m| m["bookId"] == epub.id));
+        assert!(matches
+            .iter()
+            .any(|m| m["bookId"] == pdf.id && m["page"] == 1));
+
+        // 5. New MCP resources leeef://books/{id}/toc and leeef://books/{id}/chapters/{idx}.
+        let (_, toc_res) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 6,
+                "method": "resources/read",
+                "params": {"uri": format!("leeef://books/{}/toc", epub.id)}
+            }),
+        )
+        .await;
+        let toc_text = toc_res["result"]["contents"][0]["text"].as_str().unwrap();
+        assert!(toc_text.contains("第十章 尾声"), "{toc_text}");
+
+        let (_, chap_res) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 7,
+                "method": "resources/read",
+                "params": {"uri": format!("leeef://books/{}/chapters/2", epub.id)}
+            }),
+        )
+        .await;
+        let chap_text = chap_res["result"]["contents"][0]["text"].as_str().unwrap();
+        assert!(chap_text.contains("最后一章的内容"), "{chap_text}");
+
+        cancel.cancel();
+    }
+
+    #[tokio::test]
+    async fn cloud_placeholder_book_downloads_on_demand_for_mcp_reading() {
+        let (storage_url, objects, _) = spawn_mock_storage(true).await;
+        let (endpoint, cancel, state) = spawn_server().await;
+
+        // Configure S3 sync + paired E2EE space and upload an EPUB from this device.
+        let sync_cfg = json!({
+            "syncBackend": "s3",
+            "syncEndpoint": storage_url,
+            "syncBucket": "books-bucket",
+            "syncRegion": "auto",
+            "syncAccessKey": "AKIA-TEST",
+            "syncSecretKey": "SECRET-TEST",
+            "syncPrefix": "leeef-ondemand",
+            "syncLibrary": true,
+            "autoSync": false
+        });
+        crate::trusted_sync::save_settings(&state, sync_cfg).unwrap();
+        crate::trusted_sync::ensure_space_for_test(&state).unwrap();
+
+        let epub_bytes = super::content::test_fixtures::structured_epub_bytes();
+        let book = db::import_book(
+            &state,
+            "cloud.epub",
+            &epub_bytes,
+            "Cloud Synced Book",
+            Some("Leeef"),
+            "application/epub+zip",
+            None,
+        )
+        .unwrap();
+
+        let runtime = crate::trusted_sync::SyncRuntime::default();
+        crate::trusted_sync::sync_now_optional_app(None, &state, &runtime)
+            .await
+            .unwrap();
+        assert!(
+            !objects.lock().unwrap().is_empty(),
+            "expected encrypted book object in mock S3"
+        );
+
+        // Turn the local book into a cloud-only placeholder by removing its local file & asset cache.
+        if let Some(local_path) = book.file_path.as_deref() {
+            let _ = std::fs::remove_file(local_path);
+        }
+        if let Ok(asset) = crate::library_sync::asset_path(&state, &book.sha256) {
+            let _ = std::fs::remove_file(asset);
+        }
+        {
+            let conn = state.db.lock().unwrap();
+            conn.execute(
+                "UPDATE books SET file_path = NULL, is_available_locally = 0 WHERE id = ?1",
+                rusqlite::params![book.id],
+            )
+            .unwrap();
+        }
+        assert!(
+            !db::list_books(&state)
+                .unwrap()
+                .into_iter()
+                .find(|b| b.id == book.id)
+                .unwrap()
+                .is_available_locally
+        );
+
+        // Calling get_book_toc and get_book_content over MCP transparently downloads the book on demand.
+        let session = initialize(&endpoint).await;
+        let (_, toc_resp) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 30,
+                "method": "tools/call",
+                "params": {"name": "get_book_toc", "arguments": {"bookId": book.id}}
+            }),
+        )
+        .await;
+        let toc = structured(&toc_resp);
+        assert_eq!(toc["totalChapters"], 3, "{toc_resp:?}");
+
+        let (_, content_resp) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 31,
+                "method": "tools/call",
+                "params": {"name": "get_book_content", "arguments": {"bookId": book.id, "chapterIndex": 0}}
+            }),
+        )
+        .await;
+        let content = structured(&content_resp);
+        assert!(
+            content["content"].as_str().unwrap().contains("这是重点内容"),
+            "{content_resp:?}"
+        );
+
         cancel.cancel();
     }
 }

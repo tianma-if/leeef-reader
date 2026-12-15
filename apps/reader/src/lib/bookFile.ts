@@ -15,7 +15,9 @@ export const prepareBookFile = (file: Pick<File, 'name'>, source: Uint8Array) =>
       ? 'application/pdf'
       : ext === 'epub'
         ? 'application/epub+zip'
-        : `application/${ext}`
+        : ext === 'fb2'
+          ? 'application/x-fictionbook+xml'
+          : `application/${ext}`
   const title = ext === 'epub' ? undefined : file.name.replace(/\.[^.]+$/, '')
   return { name: file.name, bytes: source, title, mediaType }
 }

@@ -29,7 +29,10 @@ use uuid::Uuid;
 use crate::db::{self, AppState};
 use crate::trusted_sync::{self, SyncRuntime};
 
-use super::content::extract_book_text;
+use super::content::{
+    self, BookContentCache, BookContentInput, BookContentOutput, BookTocOutput,
+    SearchBookContentInput, SearchBookContentOutput,
+};
 use super::import::{BookImport, ImportBookInput};
 use super::reading::{
     self, ExcerptSearchInput, ExcerptSearchOutput, ExcerptSummary, ReadingActivityInput,
@@ -59,6 +62,7 @@ pub struct LeeefMcp {
     state: AppState,
     app: Option<AppHandle>,
     sync_runtime: SyncRuntime,
+    content_cache: BookContentCache,
     plans: Arc<Mutex<HashMap<String, WritePlan>>>,
     #[allow(dead_code)]
     tool_router: ToolRouter<Self>,
@@ -126,14 +130,6 @@ struct BookOutput {
 #[derive(Serialize, schemars::JsonSchema)]
 struct SearchBooksOutput {
     books: Vec<BookDetails>,
-}
-
-#[derive(Serialize, schemars::JsonSchema)]
-#[serde(rename_all = "camelCase")]
-struct BookContentOutput {
-    book_id: String,
-    media_type: String,
-    content: String,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -351,9 +347,44 @@ impl LeeefMcp {
             state,
             app,
             sync_runtime,
+            content_cache: BookContentCache::default(),
             plans: Arc::new(Mutex::new(HashMap::new())),
             tool_router: Self::tool_router(),
         }
+    }
+
+    async fn resolve_local_book(&self, book_id: &str) -> Result<(db::Book, String), McpError> {
+        let book = self.require_book(book_id)?;
+        if book.is_available_locally {
+            if let Some(path) = book
+                .file_path
+                .as_deref()
+                .filter(|p| std::path::Path::new(p).is_file())
+            {
+                let path = path.to_owned();
+                return Ok((book, path));
+            }
+        }
+        let sync_status = self.sync_runtime.status(&self.state);
+        if sync_status.configured && sync_status.paired {
+            let downloaded = trusted_sync::download_book_optional_app(
+                self.app.as_ref(),
+                &self.state,
+                &self.sync_runtime,
+                &book.id,
+            )
+            .await
+            .map_err(|reason| err(format!("book file is not available locally: {reason}")))?;
+            if let Some(path) = downloaded
+                .file_path
+                .as_deref()
+                .filter(|p| std::path::Path::new(p).is_file())
+            {
+                let path = path.to_owned();
+                return Ok((downloaded, path));
+            }
+        }
+        Err(err("book file is not available locally"))
     }
 
     fn book_details(book: &db::Book) -> BookDetails {
@@ -707,21 +738,64 @@ impl LeeefMcp {
         }))
     }
 
-    #[tool(description = "Extract readable text from a locally available TXT, EPUB, or FB2 book.")]
-    fn get_book_content(
+    #[tool(
+        description = "Get the table of contents, chapter/section list (with character counts and PDF page ranges), total length, and current reading chapter for a book. Supports EPUB, TXT, FB2, PDF, MOBI, AZW3/AZW and downloads cloud-synced books on demand. Call this before get_book_content to navigate long books."
+    )]
+    async fn get_book_toc(
         &self,
         Parameters(input): Parameters<BookIdInput>,
+    ) -> Result<Json<BookTocOutput>, McpError> {
+        let (book, path) = self.resolve_local_book(&input.book_id).await?;
+        let progress = db::find_reading_progress(&self.state, &book.id).map_err(err)?;
+        let cache = self.content_cache.clone();
+        tokio::task::spawn_blocking(move || {
+            let parsed = cache.load(&path, &book.media_type)?;
+            Ok::<BookTocOutput, String>(parsed.toc_output(&book, progress.as_ref()))
+        })
+        .await
+        .map_err(|e| err(e.to_string()))?
+        .map(Json)
+        .map_err(err)
+    }
+
+    #[tool(
+        description = "Read readable text from a book (supports EPUB, TXT, FB2, PDF, MOBI, AZW3/AZW; downloads cloud-synced books on demand). For long books, call get_book_toc first and pass chapterIndex (or startPage/endPage for PDF) plus offset/limit to paginate cleanly without exceeding context limits."
+    )]
+    async fn get_book_content(
+        &self,
+        Parameters(input): Parameters<BookContentInput>,
     ) -> Result<Json<BookContentOutput>, McpError> {
-        let book = self.require_book(&input.book_id)?;
-        let path = book
-            .file_path
-            .ok_or_else(|| err("book file is not available locally"))?;
-        let content = extract_book_text(&path, &book.media_type).map_err(err)?;
-        Ok(Json(BookContentOutput {
-            book_id: book.id,
-            media_type: book.media_type,
-            content,
-        }))
+        let (book, path) = self.resolve_local_book(&input.book_id).await?;
+        let cache = self.content_cache.clone();
+        tokio::task::spawn_blocking(move || {
+            let parsed = cache.load(&path, &book.media_type)?;
+            parsed.read_content(&book, &input)
+        })
+        .await
+        .map_err(|e| err(e.to_string()))?
+        .map(Json)
+        .map_err(err)
+    }
+
+    #[tool(
+        description = "Search inside the full text of one book (or across all locally available books when bookId is omitted) for one or more keywords. Returns matching chapters, PDF page numbers, character offsets, and surrounding context snippets so you can jump directly to passages with get_book_content. Paginated."
+    )]
+    async fn search_book_content(
+        &self,
+        Parameters(input): Parameters<SearchBookContentInput>,
+    ) -> Result<Json<SearchBookContentOutput>, McpError> {
+        let books = if let Some(book_id) = input.book_id.as_deref() {
+            let (book, _) = self.resolve_local_book(book_id).await?;
+            vec![book]
+        } else {
+            db::list_books(&self.state).map_err(err)?
+        };
+        let cache = self.content_cache.clone();
+        tokio::task::spawn_blocking(move || content::search_books(&cache, &books, &input))
+            .await
+            .map_err(|e| err(e.to_string()))?
+            .map(Json)
+            .map_err(err)
     }
 
     #[tool(description = "List visible excerpts, optionally for one book.")]
@@ -1377,7 +1451,7 @@ impl ServerHandler for LeeefMcp {
         .with_server_info(Implementation::new("leeef", env!("CARGO_PKG_VERSION")))
         .with_protocol_version(ProtocolVersion::V_2024_11_05)
         .with_instructions(
-            "Leeef library MCP. Read tools query the same SQLite database as the reader. Cite the book, chapter when known, and openUrl when quoting highlights. Use get_reading_recap for the latest saved position, get_reading_stats for overall reading statistics, streaks, habits, and daily trends, get_reading_activity for date-scoped reviews with excerpts, and list_reading_sessions for raw session history. Use get_sync_status, test_sync_connection, update_sync_config, and trigger_sync to inspect, test, configure, and run multi-device S3/WebDAV sync (credentials are write-only and never returned). Write tools return a plan that must be confirmed and applied.",
+            "Leeef library MCP. Read tools query the same SQLite database as the reader. For reading book content, call get_book_toc first to inspect chapters, character counts, PDF page ranges, and current reading position, then use get_book_content with chapterIndex (or startPage/endPage for PDF) and offset/limit to paginate, or use search_book_content to locate passages in one book or across the library. Cite the book, chapter when known, and openUrl when quoting highlights. Use get_reading_recap for the latest saved position, get_reading_stats for overall reading statistics, streaks, habits, and daily trends, get_reading_activity for date-scoped reviews with excerpts, and list_reading_sessions for raw session history. Use get_sync_status, test_sync_connection, update_sync_config, and trigger_sync to inspect, test, configure, and run multi-device S3/WebDAV sync (credentials are write-only and never returned). Write tools return a plan that must be confirmed and applied.",
         )
     }
 
@@ -1403,6 +1477,8 @@ impl ServerHandler for LeeefMcp {
     ) -> Result<ListResourceTemplatesResult, McpError> {
         let templates = [
             ("Book metadata", "leeef://books/{bookId}"),
+            ("Book table of contents", "leeef://books/{bookId}/toc"),
+            ("Book chapter content", "leeef://books/{bookId}/chapters/{chapterIndex}"),
             ("Book content", "leeef://books/{bookId}/content"),
             ("Book excerpts", "leeef://books/{bookId}/excerpts"),
             ("Book bookmarks", "leeef://books/{bookId}/bookmarks"),
@@ -1449,12 +1525,44 @@ impl ServerHandler for LeeefMcp {
                 let book = self.require_book(book_id)?;
                 Self::json_resource(&uri, Self::book_details(&book))
             }
+            ["books", book_id, "toc"] => {
+                let (book, path) = self.resolve_local_book(book_id).await?;
+                let progress = db::find_reading_progress(&self.state, &book.id).map_err(err)?;
+                let cache = self.content_cache.clone();
+                let toc = tokio::task::spawn_blocking(move || {
+                    let parsed = cache.load(&path, &book.media_type)?;
+                    Ok::<BookTocOutput, String>(parsed.toc_output(&book, progress.as_ref()))
+                })
+                .await
+                .map_err(|e| err(e.to_string()))?
+                .map_err(err)?;
+                Self::json_resource(&uri, toc)
+            }
+            ["books", book_id, "chapters", chapter_index] => {
+                let index: usize = chapter_index
+                    .parse()
+                    .map_err(|_| err("chapterIndex must be a non-negative integer"))?;
+                let (book, path) = self.resolve_local_book(book_id).await?;
+                let cache = self.content_cache.clone();
+                let content = tokio::task::spawn_blocking(move || {
+                    let parsed = cache.load(&path, &book.media_type)?;
+                    parsed.read_chapter_full(index)
+                })
+                .await
+                .map_err(|e| err(e.to_string()))?
+                .map_err(err)?;
+                Ok(ReadResourceResult::new(vec![ResourceContents::text(content, uri)]).into())
+            }
             ["books", book_id, "content"] => {
-                let book = self.require_book(book_id)?;
-                let path = book
-                    .file_path
-                    .ok_or_else(|| err("book file is not available locally"))?;
-                let content = extract_book_text(&path, &book.media_type).map_err(err)?;
+                let (book, path) = self.resolve_local_book(book_id).await?;
+                let cache = self.content_cache.clone();
+                let content = tokio::task::spawn_blocking(move || {
+                    let parsed = cache.load(&path, &book.media_type)?;
+                    parsed.full_text()
+                })
+                .await
+                .map_err(|e| err(e.to_string()))?
+                .map_err(err)?;
                 Ok(ReadResourceResult::new(vec![ResourceContents::text(content, uri)]).into())
             }
             ["books", book_id, "excerpts"] => Self::json_resource(
