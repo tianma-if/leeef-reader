@@ -3429,6 +3429,70 @@ mod tests {
     }
 
     #[test]
+    fn network_libraries_sync_across_trusted_devices() {
+        let state = state("network-libraries-sync");
+        save_settings(
+            &state,
+            serde_json::json!({
+                "networkLibraries": [{
+                    "id": "src-1",
+                    "name": "Home Calibre",
+                    "kind": "opds",
+                    "url": "https://books.example.com/opds",
+                    "authType": "basic",
+                    "username": "alice",
+                    "password": "secret"
+                }]
+            }),
+        )
+        .unwrap();
+        let local = capture_configuration(&state).unwrap();
+        assert!(local.contains_key("networkLibraries"));
+
+        let timestamp = local["networkLibraries"].modified_at + 10;
+        let remote = ConfigurationDocument {
+            version: 1,
+            space_id: "space".into(),
+            device_id: "desktop".into(),
+            device_names: BTreeMap::new(),
+            device_profiles: BTreeMap::new(),
+            entries: BTreeMap::from([(
+                "networkLibraries".into(),
+                ConfigurationEntry {
+                    value: serde_json::json!([
+                        {
+                            "id": "src-1",
+                            "name": "Home Calibre",
+                            "kind": "opds",
+                            "url": "https://books.example.com/opds",
+                            "authType": "basic",
+                            "username": "alice",
+                            "password": "rotated"
+                        },
+                        {
+                            "id": "src-2",
+                            "name": "NAS WebDAV",
+                            "kind": "webdav",
+                            "url": "https://nas.example.com/dav/books/",
+                            "authType": "basic",
+                            "username": "bob",
+                            "password": "dav-secret"
+                        }
+                    ]),
+                    modified_at: timestamp,
+                    modified_by: "desktop".into(),
+                },
+            )]),
+        };
+        assert_eq!(merge_configuration(&state, [remote]).unwrap(), 1);
+        let settings = settings_object(&state).unwrap();
+        let libs = settings["networkLibraries"].as_array().unwrap();
+        assert_eq!(libs.len(), 2);
+        assert_eq!(libs[0]["password"], "rotated");
+        assert_eq!(libs[1]["kind"], "webdav");
+    }
+
+    #[test]
     fn encrypted_configuration_rejects_wrong_key() {
         let document = ConfigurationDocument {
             version: 1,

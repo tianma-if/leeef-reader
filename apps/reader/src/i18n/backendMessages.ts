@@ -99,6 +99,47 @@ const EXACT_MESSAGE_MAP: ReadonlyArray<readonly [string, MessageKey]> = [
   ['Notion 页面中有多个 Leeef Reader 书摘区', 'backend.notion.multipleExcerptSections'],
   ['Notion 页面中有多个 Leeef Reader 阅读统计区', 'backend.notion.multipleStatsSections'],
 
+  // network_library
+  ['请填写网络书库地址', 'backend.networkLibrary.urlRequired'],
+  ['网络书库地址无效', 'backend.networkLibrary.invalidUrl'],
+  ['网络书库地址仅支持 HTTP 或 HTTPS 协议', 'backend.networkLibrary.httpSchemeOnly'],
+  ['请填写认证用户名', 'backend.networkLibrary.usernameRequired'],
+  ['请填写 Bearer Token', 'backend.networkLibrary.tokenRequired'],
+  ['请填写自定义请求头名称与值', 'backend.networkLibrary.headerRequired'],
+  ['自定义请求头名称无效', 'backend.networkLibrary.invalidHeaderName'],
+  ['自定义请求头值包含无效字符', 'backend.networkLibrary.invalidHeaderValue'],
+  ['认证令牌包含无效字符', 'backend.networkLibrary.invalidToken'],
+  ['未找到对应的网络书库配置', 'backend.networkLibrary.sourceNotFound'],
+  ['网络书库搜索描述格式无效', 'backend.networkLibrary.invalidOpensearch'],
+  ['搜索地址格式无效', 'backend.networkLibrary.invalidSearchUrl'],
+  ['无法解析 OPDS 目录（XML 格式无效）', 'backend.networkLibrary.invalidOpdsXml'],
+  ['目标地址不是有效的 OPDS 目录', 'backend.networkLibrary.notOpdsCatalog'],
+  ['无法解析 OPDS 2.0 目录（JSON 格式无效）', 'backend.networkLibrary.invalidOpds2Json'],
+  ['目标地址不是有效的 OPDS 2.0 目录', 'backend.networkLibrary.notOpds2Catalog'],
+  ['无法解析 WebDAV 目录响应（XML 格式无效）', 'backend.networkLibrary.invalidWebdavXml'],
+  ['目标地址未返回有效的 WebDAV 目录列表', 'backend.networkLibrary.notWebdavMultistatus'],
+  ['目标服务器不支持 WebDAV 目录浏览（PROPFIND）', 'backend.networkLibrary.webdavUnsupported'],
+  ['电子书文件超过 256 MiB 限制', 'backend.networkLibrary.bookTooLarge'],
+  ['下载的文件为空', 'backend.networkLibrary.emptyDownload'],
+  [
+    '下载返回了网页而非电子书文件，请检查认证或直链地址',
+    'backend.networkLibrary.htmlInsteadOfBook',
+  ],
+  [
+    '暂不支持该电子书格式，仅支持 EPUB / PDF / TXT / MOBI / AZW3 / FB2',
+    'backend.networkLibrary.unsupportedFormat',
+  ],
+  ['服务器响应内容过大', 'backend.networkLibrary.responseTooLarge'],
+  ['重定向地址无效', 'backend.networkLibrary.invalidRedirect'],
+  ['不支持的重定向协议', 'backend.networkLibrary.unsupportedRedirect'],
+  ['重定向次数过多', 'backend.networkLibrary.tooManyRedirects'],
+  ['网络书库地址不存在（HTTP 404）', 'backend.networkLibrary.notFound'],
+  ['连接网络书库超时，请检查网络或服务器地址', 'backend.networkLibrary.timeout'],
+  [
+    'HTTPS 证书校验失败；如使用自签名证书，可在书源设置中开启「允许自签名证书」',
+    'backend.networkLibrary.tlsFailed',
+  ],
+
   // epub.rs / export.rs / lib.rs / reading_links.rs
   ['EPUB 缓存不可用', 'backend.epub.cacheUnavailable'],
   ['导出目标目录不存在', 'backend.export.destNotFound'],
@@ -361,6 +402,40 @@ export function translateBackendMessage(
     return t('backend.fileAssoc.launchServicesFailed', { code: match[1] }, locale)
   }
 
+  match = unwrapped.match(/^连接成功（(OPDS 1\.2|OPDS 2\.0|WebDAV)），读取到 (\d+) 条记录$/)
+  if (match) {
+    return t(
+      'backend.networkLibrary.connectSuccessProtocol',
+      { protocol: match[1], count: match[2] },
+      locale,
+    )
+  }
+
+  match = unwrapped.match(/^连接成功，读取到 (\d+) 条记录$/)
+  if (match) {
+    return t('backend.networkLibrary.connectSuccess', { count: match[1] }, locale)
+  }
+
+  match = unwrapped.match(/^网络书库认证失败（HTTP (\d+)），请检查账号或令牌$/)
+  if (match) {
+    return t('backend.networkLibrary.authFailed', { status: match[1] }, locale)
+  }
+
+  match = unwrapped.match(/^加载网络书库失败（HTTP (\d+)）$/)
+  if (match) {
+    return t('backend.networkLibrary.browseHttpFailed', { status: match[1] }, locale)
+  }
+
+  match = unwrapped.match(/^加载 WebDAV 目录失败（HTTP (\d+)）$/)
+  if (match) {
+    return t('backend.networkLibrary.webdavHttpFailed', { status: match[1] }, locale)
+  }
+
+  match = unwrapped.match(/^下载电子书失败（HTTP (\d+)）$/)
+  if (match) {
+    return t('backend.networkLibrary.downloadHttpFailed', { status: match[1] }, locale)
+  }
+
   const prefixPatterns: ReadonlyArray<readonly [string, MessageKey, string]> = [
     ['EdgeEver 连接失败：', 'backend.edgeever.connectFailed', 'error'],
     ['EdgeEver 响应无效：', 'backend.edgeever.invalidResponse', 'error'],
@@ -371,6 +446,7 @@ export function translateBackendMessage(
     ['读取 Obsidian 阅读统计失败：', 'backend.obsidian.readStatsFailed', 'error'],
     ['Notion 连接失败：', 'backend.notion.connectFailed', 'error'],
     ['Notion 响应无效：', 'backend.notion.invalidResponse', 'error'],
+    ['连接网络书库失败：', 'backend.networkLibrary.connectFailed', 'error'],
     ['EPUB 条目不存在或过大: ', 'backend.epub.entryMissingOrTooLarge', 'name'],
     ['WebDAV 读取失败：', 'backend.sync.webdavReadFailed', 'status'],
     ['WebDAV 写入失败：', 'backend.sync.webdavWriteFailed', 'status'],

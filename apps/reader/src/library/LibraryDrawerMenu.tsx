@@ -8,6 +8,7 @@ import {
   Folder,
   FolderInput,
   FolderPlus,
+  Globe,
   Info,
   Languages,
   LayoutGrid,
@@ -61,7 +62,7 @@ import type { SettingsSection } from '../settings/SettingsScreen'
 export const OPEN_LAST_BOOK_STORAGE_KEY = 'leeef_open_last_book'
 export const LAST_OPENED_BOOK_STORAGE_KEY = 'leeef_last_opened_book_id'
 
-export type LibraryNavTarget = 'notes' | 'stats' | 'ai' | 'settings'
+export type LibraryNavTarget = 'network' | 'notes' | 'stats' | 'ai' | 'settings'
 export type LibraryViewMode = 'grid' | 'list'
 export type LibraryFolderMenuActions = {
   onRename: () => void
@@ -391,6 +392,14 @@ export function LibraryDrawerMenu({
         ) : null}
 
         <DropdownMenuGroup>
+          <DropdownMenuItem
+            className="gap-2.5 px-2.5 py-1.5"
+            onSelect={() => onNavigate?.('network')}
+          >
+            <Globe className="size-4 text-muted-foreground" />
+            <span className="flex-1">{t('drawer.networkLibrary')}</span>
+            <ChevronRight className="size-3.5 text-muted-foreground" />
+          </DropdownMenuItem>
           <DropdownMenuItem
             className="gap-2.5 px-2.5 py-1.5"
             onSelect={() => onNavigate?.('notes')}

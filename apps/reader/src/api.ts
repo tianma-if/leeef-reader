@@ -131,6 +131,116 @@ export type Settings = {
   chinese?: 'original' | 'simplified' | 'traditional'
   noteConnectors?: NoteConnectorConfig[]
   localNoteConnectors?: NoteConnectorConfig[]
+  networkLibraries?: NetworkLibraryConfig[]
+}
+
+export type NetworkLibraryKind = 'opds' | 'webdav'
+export type NetworkLibraryAuthType = 'none' | 'basic' | 'bearer' | 'header'
+
+export type NetworkLibraryConfig = {
+  id: string
+  name: string
+  kind: NetworkLibraryKind
+  url: string
+  authType: NetworkLibraryAuthType
+  username?: string
+  password?: string
+  token?: string
+  headerName?: string
+  headerValue?: string
+  allowInsecureTls?: boolean
+}
+
+export type CatalogEntryKind = 'navigation' | 'book'
+
+export type CatalogSearchInfo = {
+  templateUrl: string
+  title?: string | null
+}
+
+export type CatalogFacetLink = {
+  title: string
+  href: string
+  active: boolean
+  count?: number | null
+}
+
+export type CatalogFacetGroup = {
+  title: string
+  links: CatalogFacetLink[]
+}
+
+export type CatalogAcquisition = {
+  href: string
+  mediaType: string
+  formatLabel: string
+  title?: string | null
+  sizeBytes?: number | null
+  supported: boolean
+}
+
+export type CatalogEntry = {
+  id: string
+  kind: CatalogEntryKind
+  title: string
+  subtitle?: string | null
+  authors: string[]
+  summary?: string | null
+  updated?: string | null
+  language?: string | null
+  publisher?: string | null
+  subjects: string[]
+  navigationUrl?: string | null
+  coverUrl?: string | null
+  thumbnailUrl?: string | null
+  acquisitions: CatalogAcquisition[]
+  sizeBytes?: number | null
+  localBookId?: string | null
+}
+
+export type CatalogPage = {
+  sourceId: string
+  kind: NetworkLibraryKind
+  title: string
+  currentUrl: string
+  protocolVersion?: string | null
+  search?: CatalogSearchInfo | null
+  nextUrl?: string | null
+  prevUrl?: string | null
+  facets: CatalogFacetGroup[]
+  entries: CatalogEntry[]
+}
+
+export type NetworkLibraryTestResult = {
+  ok: boolean
+  protocolVersion?: string | null
+  title?: string | null
+  entryCount: number
+  message: string
+}
+
+export type DownloadNetworkBookRequest = {
+  sourceId: string
+  remoteKey: string
+  url: string
+  title: string
+  author?: string | null
+  description?: string | null
+  mediaType?: string | null
+  coverUrl?: string | null
+  targetShelfId?: string | null
+}
+
+export type NetworkBookDownloadOutcome = {
+  book: Book
+  imported: boolean
+}
+
+export type NetworkBookDownloadProgress = {
+  sourceId: string
+  remoteKey: string
+  receivedBytes: number
+  totalBytes?: number | null
 }
 
 export type ConnectorProvider = 'edgeever' | 'obsidian' | 'notion'
@@ -516,6 +626,20 @@ export const api = {
   mcpStart: () => call<McpStatus>('mcp_start'),
   mcpStop: () => call<McpStatus>('mcp_stop'),
   mcpStatus: () => call<McpStatus>('mcp_status'),
+  networkLibraryTest: async (draft: NetworkLibraryConfig) => {
+    const res = await call<NetworkLibraryTestResult>('network_library_test', { draft })
+    return { ...res, message: translateBackendMessage(res.message) }
+  },
+  networkLibraryBrowse: (sourceId: string, url?: string | null, query?: string | null) =>
+    call<CatalogPage>('network_library_browse', {
+      sourceId,
+      url: url ?? null,
+      query: query ?? null,
+    }),
+  networkLibraryCover: async (sourceId: string, url: string) =>
+    asBytes(await call<ArrayBuffer | number[]>('network_library_cover', { sourceId, url })),
+  networkLibraryDownloadBook: (request: DownloadNetworkBookRequest) =>
+    call<NetworkBookDownloadOutcome>('network_library_download_book', { request }),
   defaultReaderStatus: () => call<DefaultReaderStatus>('default_reader_status'),
   setDefaultReader: () => call<DefaultReaderStatus>('set_default_reader'),
   openSystemDefaultApps: () => call<void>('open_system_default_apps'),

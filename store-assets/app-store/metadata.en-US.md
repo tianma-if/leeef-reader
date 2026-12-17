@@ -34,4 +34,4 @@ Some online features require a network connection. S3/WebDAV uses storage you pr
 
 ## Review Notes
 
-No account is required. Tap the + button on the bookshelf and select an EPUB, PDF, TXT, MOBI, AZW3, or FB2 file from Files. iOS does not present object-storage, AI, or cloud TTS API-key or provider configuration. Those settings are made on a computer and reach the device after scanning a pairing QR code or through trusted-device / cloud sync. Reviewers do not need to configure third-party AI or cloud storage. S3/WebDAV sync is optional.
+No account is required. Tap the + button on the bookshelf and select an EPUB, PDF, TXT, MOBI, AZW3, or FB2 file from Files. iOS does not present object-storage, AI, cloud TTS, or OPDS/WebDAV network-library endpoint or credential configuration. Those settings are made on a computer and reach the device after scanning a pairing QR code or through trusted-device / cloud sync. Reviewers do not need to configure third-party AI, cloud storage, or network libraries. S3/WebDAV sync and network library browsing are optional.

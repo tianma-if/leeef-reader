@@ -15,6 +15,7 @@ import {
   OPEN_LAST_BOOK_STORAGE_KEY,
 } from './library/LibraryDrawerMenu'
 import { NotesScreen } from './notes/NotesScreen'
+import { NetworkLibraryScreen } from './network/NetworkLibraryScreen'
 import { ReaderView } from './reader/ReaderView'
 import { SettingsScreen, type SettingsSection } from './settings/SettingsScreen'
 import { StatsScreen } from './stats/StatsScreen'
@@ -41,7 +42,7 @@ const AiAssistantSheet = lazy(() =>
   import('./ai/AiScreen').then((module) => ({ default: module.AiAssistantSheet })),
 )
 
-type View = 'library' | 'notes' | 'stats' | 'settings'
+type View = 'library' | 'network' | 'notes' | 'stats' | 'settings'
 
 function AndroidBackBoundary({
   enabled,
@@ -338,7 +339,9 @@ function App() {
               ? t('app.backToNotes')
               : view === 'stats'
                 ? t('app.backToStats')
-                : t('app.backToLibrary')
+                : view === 'network'
+                  ? t('app.backToNetworkLibrary')
+                  : t('app.backToLibrary')
           }
           onClose={closeReader}
         />
@@ -375,6 +378,17 @@ function App() {
                 }}
               />
             ) : null}
+            {view === 'network' ? (
+              <NetworkLibraryScreen
+                initialTargetShelfId={libraryShelfId}
+                onBack={() => setView('library')}
+                onOpenBook={(book) => openBook(book)}
+                onOpenSyncSettings={() => {
+                  setSettingsSection('sync')
+                  setView('settings')
+                }}
+              />
+            ) : null}
             {view === 'notes' ? (
               <NotesScreen
                 initialBookId={notesBookId}
@@ -404,6 +418,7 @@ function App() {
               <SettingsScreen
                 initialSection={settingsSection}
                 onBack={() => setView('library')}
+                onOpenNetworkLibrary={() => setView('network')}
               />
             ) : null}
           </div>

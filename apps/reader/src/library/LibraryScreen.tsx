@@ -21,6 +21,7 @@ import {
   FolderOutput,
   FolderPlus,
   FolderUp,
+  Globe,
   Loader2,
   Plus,
   RefreshCw,
@@ -60,6 +61,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
@@ -1768,6 +1770,18 @@ export function LibraryScreen({
           <FolderUp className="size-4 text-muted-foreground" />
           <span>{t('library.import.entireFolderMenu')}</span>
         </DropdownMenuItem>
+        {onNavigate ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="gap-2 px-2 py-1.5"
+              onSelect={() => onNavigate('network')}
+            >
+              <Globe className="size-4 text-muted-foreground" />
+              <span>{t('library.import.networkLibraryMenu')}</span>
+            </DropdownMenuItem>
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )

@@ -41,6 +41,7 @@ import {
   api,
   isMacOS,
   isMobile,
+  type NetworkLibraryConfig,
   type NoteConnectorConfig,
   type Settings,
   type SettingsSyncStatus,
@@ -127,6 +128,10 @@ import {
 } from './SettingControls'
 import { ConnectorsSettings } from './ConnectorsSettings'
 import { ConnectorsStatusCard } from './ConnectorsStatusCard'
+import {
+  NetworkLibrarySettings,
+  NetworkLibraryStatusCard,
+} from './NetworkLibrarySettings'
 import { DevicePairing } from './DevicePairing'
 import { PairedDevicesList } from './PairedDevicesList'
 import { AboutCard } from './AboutCard'
@@ -239,9 +244,11 @@ function ThemeSwatchDot({ themeKey }: { themeKey: ThemeName }) {
 export function SettingsScreen({
   initialSection,
   onBack,
+  onOpenNetworkLibrary,
 }: {
   initialSection?: SettingsSection
   onBack?: () => void
+  onOpenNetworkLibrary?: () => void
 } = {}) {
   const { t, locale, preference, setPreference } = useI18n()
   const desktop = !isMobile()
@@ -415,6 +422,24 @@ export function SettingsScreen({
         ...current,
         noteConnectors: nextPortable,
         localNoteConnectors: nextLocal,
+      }))
+    },
+    [],
+  )
+
+  const handleSaveNetworkLibraries = useCallback(
+    async (nextSources: NetworkLibraryConfig[]) => {
+      const base = settingsLoadedRef.current ? persistedRef.current : await fetchSettings()
+      settingsLoadedRef.current = true
+      const nextPersisted: Settings = {
+        ...base,
+        networkLibraries: nextSources,
+      }
+      await saveSettingsCached(nextPersisted)
+      persistedRef.current = nextPersisted
+      setValue((current) => ({
+        ...current,
+        networkLibraries: nextSources,
       }))
     },
     [],
@@ -1183,6 +1208,19 @@ export function SettingsScreen({
                   </p>
                 </div>
               </SettingGroup>
+            )}
+
+            {desktop ? (
+              <NetworkLibrarySettings
+                sources={value.networkLibraries ?? []}
+                onSaveSources={handleSaveNetworkLibraries}
+                onOpenNetworkLibrary={onOpenNetworkLibrary}
+              />
+            ) : (
+              <NetworkLibraryStatusCard
+                sources={value.networkLibraries ?? []}
+                onOpenNetworkLibrary={onOpenNetworkLibrary}
+              />
             )}
 
             {desktop ? (

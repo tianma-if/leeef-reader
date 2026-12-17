@@ -5,7 +5,7 @@
   <key>ITSAppUsesNonExemptEncryption</key>
   <false/>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>Leeef 使用局域网安全配对你的阅读设备。</string>
+  <string>Leeef 使用局域网安全配对你的阅读设备，或连接你自行配置的局域网网络书库。</string>
   <key>NSBonjourServices</key>
   <array>
     <string>_leeef-pair._tcp</string>

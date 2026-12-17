@@ -7,6 +7,7 @@ mod export;
 mod file_associations;
 mod library_sync;
 mod mcp;
+mod network_library;
 mod opened_files;
 mod reading_links;
 mod trusted_sync;
@@ -702,6 +703,48 @@ fn mcp_status(
 }
 
 #[tauri::command]
+async fn network_library_test(
+    draft: network_library::NetworkLibraryConfig,
+) -> Result<network_library::NetworkLibraryTestResult, String> {
+    network_library::test_connection(draft).await
+}
+
+#[tauri::command]
+async fn network_library_browse(
+    state: State<'_, AppState>,
+    source_id: String,
+    url: Option<String>,
+    query: Option<String>,
+) -> Result<network_library::CatalogPage, String> {
+    network_library::browse(&state, &source_id, url.as_deref(), query.as_deref()).await
+}
+
+#[tauri::command]
+async fn network_library_cover(
+    state: State<'_, AppState>,
+    source_id: String,
+    url: String,
+) -> Result<Response, String> {
+    let bytes = network_library::fetch_cover(&state, &source_id, &url).await?;
+    Ok(Response::new(bytes))
+}
+
+#[tauri::command]
+async fn network_library_download_book(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    runtime: State<'_, trusted_sync::SyncRuntime>,
+    request: network_library::DownloadNetworkBookRequest,
+) -> Result<network_library::NetworkBookDownloadOutcome, String> {
+    let outcome = network_library::download_book(&app, &state, request).await?;
+    if outcome.imported {
+        let _ = app.emit("library-synced", ());
+        runtime.trigger();
+    }
+    Ok(outcome)
+}
+
+#[tauri::command]
 async fn pairing_start(
     state: State<'_, AppState>,
     runtime: State<'_, trusted_sync::SyncRuntime>,
@@ -1076,6 +1119,10 @@ pub fn run() {
             mcp_start,
             mcp_stop,
             mcp_status,
+            network_library_test,
+            network_library_browse,
+            network_library_cover,
+            network_library_download_book,
             file_associations::default_reader_status,
             file_associations::set_default_reader,
             file_associations::open_system_default_apps,

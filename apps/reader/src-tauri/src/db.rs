@@ -315,6 +315,14 @@ pub fn open(root: PathBuf) -> Result<AppState, String> {
           generation INTEGER NOT NULL,
           PRIMARY KEY(connector_id, entity_type, entity_id)
         );
+        CREATE TABLE IF NOT EXISTS network_library_downloads (
+          source_id TEXT NOT NULL,
+          remote_key TEXT NOT NULL,
+          book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+          remote_url TEXT NOT NULL,
+          downloaded_at TEXT NOT NULL,
+          PRIMARY KEY(source_id, remote_key)
+        );
         CREATE TABLE IF NOT EXISTS audit_events (
           id TEXT PRIMARY KEY,
           caller TEXT NOT NULL,
