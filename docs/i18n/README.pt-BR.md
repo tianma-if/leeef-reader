@@ -51,7 +51,7 @@
 <a id="why"></a>
 ## Por que o Leeef Reader
 
-O Leeef Reader foi feito para leitores assíduos e ecléticos que mantêm uma **biblioteca local própria** — não é uma loja online nem um agregador de fontes web — e resolve três dores recorrentes:
+O Leeef Reader foi feito para leitores assíduos e ecléticos que mantêm uma **biblioteca local própria** e resolve três dores recorrentes:
 
 - **Sem aprisionamento de plataforma para sua biblioteca**: Assinaturas comerciais sincronizam livros, mas prendem anos de e-books, histórico de leitura e trechos dentro de um ecossistema fechado. Sua biblioteca pertence à sua própria nuvem privada — sem mensalidades e sem dependência de fornecedor.
 - **Um ciclo bidirecional de conhecimento com IA**: Seus livros e trechos formam uma base de conhecimento pessoal. Com MCP nativo, agentes de IA externos podem tanto organizar e limpar uma biblioteca extensa quanto consultar seus livros e trechos como **conhecimento externo** para escrita e tomada de decisão.

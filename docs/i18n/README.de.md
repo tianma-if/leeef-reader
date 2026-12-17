@@ -51,7 +51,7 @@
 <a id="why"></a>
 ## Warum Leeef Reader?
 
-Leeef Reader richtet sich an vielseitig interessierte Vielleser mit einer **eigenen lokalen E-Book-Bibliothek** – es ist kein Online-Buchshop und kein Quellen-Aggregator, sondern löst drei hartnäckige Probleme:
+Leeef Reader richtet sich an vielseitig interessierte Vielleser mit einer **eigenen lokalen E-Book-Bibliothek** und löst drei hartnäckige Probleme:
 
 - **Kein Plattform-Lock-in für deine Bibliothek**: Kommerzielle Abos synchronisieren zwar Bücher, sperren jedoch jahrelang gesammelte E-Books, Leseverlauf und Textauszüge in ein geschlossenes Ökosystem ein. Deine Bibliothek gehört in deine eigene private Cloud – ohne Abo und ohne Anbieterbindung.
 - **Zweiseitiger KI-Wissenskreislauf**: Deine Bücher und Auszüge bilden dein persönliches Wissenssystem. Über natives MCP können externe KI-Agenten sowohl eine gewachsene Bibliothek strukturieren und bereinigen als auch deine Bücher und Auszüge als **externe Wissensquelle** für Texte und Entscheidungen heranziehen.

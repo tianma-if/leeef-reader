@@ -51,7 +51,7 @@
 <a id="why"></a>
 ## Why Leeef Reader
 
-Leeef Reader is built for heavy, wide-ranging readers who own a **local ebook library**—not an online bookstore or web-scraper aggregator—focusing on three persistent pain points:
+Leeef Reader is built for heavy, wide-ranging readers who own a **local ebook library**, focusing on three persistent pain points:
 
 - **No platform lock-in for your library**: Commercial subscriptions can sync books, but lock years of ebooks, reading history, and highlights inside a single closed ecosystem. Your library belongs in your own private cloud—zero subscription fees, zero vendor lock-in.
 - **A two-way AI knowledge loop**: Your books and highlights form a personal knowledge base. With native MCP, external AI agents can both organize and clean up a sprawling library and draw from your books and excerpts as **external knowledge** for writing and decision-making.

@@ -51,7 +51,7 @@
 <a id="why"></a>
 ## Pourquoi Leeef Reader
 
-Leeef Reader est conçu pour les grands lecteurs aux goûts variés disposant d'une **bibliothèque numérique locale** — ce n'est ni une librairie en ligne ni un agrégateur de sources web — et répond à trois problèmes récurrents :
+Leeef Reader est conçu pour les grands lecteurs aux goûts variés disposant d'une **bibliothèque numérique locale** et répond à trois problèmes récurrents :
 
 - **Aucun enfermement propriétaire pour votre bibliothèque** : Les abonnements commerciaux synchronisent vos livres, mais verrouillent des années d'e-books, d'historique de lecture et d'extraits dans un écosystème fermé. Votre bibliothèque appartient à votre propre cloud privé — sans abonnement ni verrouillage.
 - **Une boucle de connaissances IA bidirectionnelle** : Vos livres et extraits forment votre base de connaissances personnelle. Grâce au MCP natif, vos agents IA externes peuvent à la fois organiser et nettoyer une bibliothèque foisonnante et puiser dans vos livres et extraits comme **source de connaissances externe** pour écrire et décider.
