@@ -1,23 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Cloud, FileText, FolderOpen, MonitorSmartphone } from 'lucide-react'
+import { MonitorSmartphone } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { type ConnectorProvider, type ConnectorStatus } from '../api'
+import { type ConnectorStatus } from '../api'
 import { fetchConnectorStatus, readCachedConnectorStatus } from '../lib/runtimeCache'
 import { SettingGroup } from './SettingControls'
+import { ConnectorProviderIcon } from './ConnectorProviderIcon'
 import { providerDisplayName } from './ConnectorsSettings'
 import { useI18n } from '../i18n'
 import { translateBackendMessage } from '../i18n/backendMessages'
-
-function ProviderIcon({ provider }: { provider: ConnectorProvider }) {
-  switch (provider) {
-    case 'edgeever':
-      return <Cloud className="size-3.5 text-muted-foreground" />
-    case 'obsidian':
-      return <FolderOpen className="size-3.5 text-muted-foreground" />
-    case 'notion':
-      return <FileText className="size-3.5 text-muted-foreground" />
-  }
-}
 
 export function ConnectorsStatusCard() {
   const { t, formatDateTime } = useI18n()
@@ -120,7 +110,7 @@ export function ConnectorsStatusCard() {
               <dl className="divide-y divide-border/45 text-[13px]">
                 <div className="flex items-center justify-between gap-3 px-4 py-3">
                   <dt className="flex shrink-0 items-center gap-1.5 text-muted-foreground">
-                    <ProviderIcon provider={status.provider} />
+                    <ConnectorProviderIcon provider={status.provider} className="size-4" />
                     {t('settings.edgeeverCard.excerptSyncLabel')}
                   </dt>
                   <dd className="text-right font-normal text-foreground">{excerptsLabel}</dd>

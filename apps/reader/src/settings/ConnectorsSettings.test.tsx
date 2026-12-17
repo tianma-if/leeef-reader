@@ -116,6 +116,9 @@ describe('ConnectorsSettings', () => {
     expect(listHtml).toContain('Mac Vault')
     expect(listHtml).toContain('Knowledge / Books')
     expect(listHtml).toContain('Sync All')
+    expect(listHtml).toContain('edgeever.svg')
+    expect(listHtml).toContain('obsidian.svg')
+    expect(listHtml).toContain('notion.png')
   })
 
   it('translates Obsidian and Notion backend messages accurately', () => {

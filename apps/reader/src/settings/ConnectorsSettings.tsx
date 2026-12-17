@@ -61,6 +61,7 @@ import {
 } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { PasswordInput, SettingGroup, SettingSwitchRow } from './SettingControls'
+import { ConnectorProviderIcon } from './ConnectorProviderIcon'
 import { useI18n } from '../i18n'
 import { translateBackendMessage } from '../i18n/backendMessages'
 
@@ -167,17 +168,6 @@ export function createDefaultConnector(
         targetType: 'database',
         targetId: '',
       }
-  }
-}
-
-function ProviderIcon({ provider, className }: { provider: ConnectorProvider; className?: string }) {
-  switch (provider) {
-    case 'edgeever':
-      return <Cloud className={className} />
-    case 'obsidian':
-      return <FolderOpen className={className} />
-    case 'notion':
-      return <FileText className={className} />
   }
 }
 
@@ -441,10 +431,7 @@ export function ConnectorsSettings({
                     className="flex items-start gap-2.5 py-2"
                     onClick={() => openCreateDialog(provider)}
                   >
-                    <ProviderIcon
-                      provider={provider}
-                      className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                    />
+                    <ConnectorProviderIcon provider={provider} className="mt-0.5 size-4" />
                     <span className="min-w-0">
                       <span className="block text-[13px] font-medium leading-tight text-foreground">
                         {providerDisplayName(provider)}
@@ -478,7 +465,7 @@ export function ConnectorsSettings({
                   size="sm"
                   onClick={() => openCreateDialog(provider)}
                 >
-                  <ProviderIcon provider={provider} className="size-3.5 text-muted-foreground" />
+                  <ConnectorProviderIcon provider={provider} className="size-4" />
                   {t('settings.connectors.addProviderButton', {
                     provider: providerDisplayName(provider),
                   })}
@@ -514,9 +501,9 @@ export function ConnectorsSettings({
                 <div className="flex min-w-0 items-start gap-3">
                   <span
                     aria-hidden="true"
-                    className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/50 text-foreground"
+                    className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-background/80 dark:bg-muted/40"
                   >
-                    <ProviderIcon provider={connector.provider} className="size-4" />
+                    <ConnectorProviderIcon provider={connector.provider} className="size-5" />
                   </span>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -622,7 +609,7 @@ export function ConnectorsSettings({
           <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-base font-medium">
-                <ProviderIcon provider={editing.draft.provider} className="size-4 text-muted-foreground" />
+                <ConnectorProviderIcon provider={editing.draft.provider} className="size-5" />
                 {editing.isNew
                   ? t('settings.connectors.dialogAddTitle', {
                       provider: providerDisplayName(editing.draft.provider),
