@@ -1,7 +1,7 @@
 mod backup;
 mod cfi;
+mod connectors;
 mod db;
-mod edgeever;
 mod epub;
 mod export;
 mod file_associations;
@@ -437,7 +437,7 @@ fn create_excerpt(
         db::save_excerpt_chapters(&state, &book_id, &[(locator.clone(), chapter)])?;
     }
     let id = db::upsert_excerpt(&state, &book_id, &locator, &quote, note.as_deref(), &color)?;
-    edgeever::schedule(state.inner().clone(), book_id);
+    connectors::schedule_book(state.inner().clone(), book_id);
     Ok(id)
 }
 
@@ -451,7 +451,7 @@ fn cache_excerpt_chapters(
     if db::save_excerpt_chapters(&state, &book_id, &chapters)?
         && schedule_sync.unwrap_or(true)
     {
-        edgeever::schedule(state.inner().clone(), book_id);
+        connectors::schedule_book(state.inner().clone(), book_id);
     }
     Ok(())
 }
@@ -466,7 +466,7 @@ fn update_excerpt(
 ) -> Result<(), String> {
     let book_id = db::excerpt_book_id(&state, &id)?;
     db::update_excerpt(&state, &id, Some(&quote), note.as_deref(), &color)?;
-    edgeever::schedule(state.inner().clone(), book_id);
+    connectors::schedule_book(state.inner().clone(), book_id);
     Ok(())
 }
 
@@ -474,35 +474,71 @@ fn update_excerpt(
 fn delete_excerpt(state: State<AppState>, id: String) -> Result<(), String> {
     let book_id = db::excerpt_book_id(&state, &id)?;
     db::delete_excerpt(&state, &id)?;
-    edgeever::schedule(state.inner().clone(), book_id);
+    connectors::schedule_book(state.inner().clone(), book_id);
     Ok(())
 }
 
 #[tauri::command]
-async fn edgeever_test(
-    state: State<'_, AppState>,
-    draft: Option<edgeever::EdgeEverSettings>,
+fn connector_providers() -> Vec<connectors::types::ProviderCapabilities> {
+    connectors::providers()
+}
+
+#[tauri::command]
+fn connector_status(state: State<AppState>) -> Result<Vec<connectors::types::ConnectorStatus>, String> {
+    connectors::ensure_migrated(&state)?;
+    connectors::status_all(&state)
+}
+
+#[tauri::command]
+async fn connector_test(
+    draft: connectors::types::ConnectorConfig,
 ) -> Result<serde_json::Value, String> {
-    let message = edgeever::test(&state, draft).await?;
+    let message = connectors::test_connector(draft).await?;
     Ok(serde_json::json!({ "ok": true, "message": message }))
 }
 
 #[tauri::command]
-async fn edgeever_sync_all(state: State<'_, AppState>) -> Result<edgeever::SyncResult, String> {
-    Ok(edgeever::sync_all(&state).await)
+async fn connector_discover_targets(
+    draft: connectors::types::ConnectorConfig,
+) -> Result<Vec<connectors::types::ConnectorTarget>, String> {
+    connectors::discover_targets(draft).await
 }
 
 #[tauri::command]
-fn edgeever_status(state: State<AppState>) -> Result<edgeever::SyncStatus, String> {
-    edgeever::status(&state)
-}
-
-#[tauri::command]
-async fn edgeever_notebooks(
+async fn connector_sync_all(
     state: State<'_, AppState>,
-    draft: Option<edgeever::EdgeEverSettings>,
-) -> Result<Vec<edgeever::Notebook>, String> {
-    edgeever::notebooks(&state, draft).await
+    connector_id: Option<String>,
+) -> Result<connectors::types::ConnectorSyncResult, String> {
+    connectors::ensure_migrated(&state)?;
+    Ok(connectors::sync_all(&state, connector_id.as_deref()).await)
+}
+
+#[tauri::command]
+async fn connector_pick_directory(
+    app: tauri::AppHandle,
+    dialog_title: Option<String>,
+) -> Result<Option<String>, String> {
+    #[cfg(desktop)]
+    {
+        let window = app.get_webview_window("main");
+        let title = dialog_title
+            .as_deref()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or("选择 Obsidian Vault 目录");
+        let mut dialog = rfd::AsyncFileDialog::new().set_title(title);
+        if let Some(window) = window.as_ref() {
+            dialog = dialog.set_parent(window);
+        }
+        Ok(dialog
+            .pick_folder()
+            .await
+            .map(|handle| handle.path().to_string_lossy().into_owned()))
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = (app, dialog_title);
+        Err("当前平台不支持本地目录选择".into())
+    }
 }
 
 #[tauri::command]
@@ -627,10 +663,12 @@ fn list_sessions(state: State<AppState>) -> Result<Vec<db::Session>, String> {
 
 #[tauri::command]
 fn get_settings(state: State<AppState>) -> Result<serde_json::Value, String> {
+    connectors::ensure_migrated(&state)?;
     let raw = db::kv_get(&state, "settings")?;
-    Ok(raw
+    let value = raw
         .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_else(|| serde_json::json!({})))
+        .unwrap_or_else(|| serde_json::json!({}));
+    Ok(connectors::normalize_settings_value(value))
 }
 
 #[tauri::command]
@@ -937,7 +975,7 @@ pub fn run() {
             let state = db::open(root)?;
             let runtime = trusted_sync::SyncRuntime::default();
             trusted_sync::start_background(app.handle().clone(), state.clone(), runtime.clone());
-            edgeever::start_background(state.clone());
+            connectors::start_background(state.clone());
             app.manage(mcp::McpHandle::restore(
                 &state,
                 Some(app.handle().clone()),
@@ -1029,10 +1067,12 @@ pub fn run() {
             list_sessions,
             get_settings,
             save_settings,
-            edgeever_test,
-            edgeever_sync_all,
-            edgeever_status,
-            edgeever_notebooks,
+            connector_providers,
+            connector_status,
+            connector_test,
+            connector_discover_targets,
+            connector_sync_all,
+            connector_pick_directory,
             mcp_start,
             mcp_stop,
             mcp_status,

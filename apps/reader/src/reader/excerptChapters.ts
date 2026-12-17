@@ -331,7 +331,7 @@ export async function cacheExcerptChapters(
   return true
 }
 
-export async function prepareEdgeEverExcerptChapters() {
+export async function prepareExcerptChaptersForSync() {
   const [books, excerpts] = await Promise.all([api.listBooks(), api.listExcerpts()])
   const upgradedBooks = readUpgradedBookIds()
   const excerptsByBook = new Map<string, Excerpt[]>()

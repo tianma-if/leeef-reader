@@ -69,6 +69,35 @@ const EXACT_MESSAGE_MAP: ReadonlyArray<readonly [string, MessageKey]> = [
   ['EdgeEver 未返回可编辑的笔记正文', 'backend.edgeever.noEditableBody'],
   ['EdgeEver 笔记在同步期间连续变动，请稍后重试', 'backend.edgeever.concurrentChangeRetry'],
   ['EdgeEver 同步尚未完整配置', 'backend.edgeever.notConfigured'],
+  ['连接器同步尚未完整配置', 'backend.connectors.notConfigured'],
+  ['当前平台不支持本地目录选择', 'backend.connectors.directoryPickerUnsupported'],
+
+  // obsidian connector
+  ['Obsidian Vault 路径未填写', 'backend.obsidian.vaultPathRequired'],
+  ['Obsidian Vault 目录不存在', 'backend.obsidian.vaultNotFound'],
+  ['Obsidian Vault 路径不是文件夹', 'backend.obsidian.vaultNotDirectory'],
+  ['相对路径不能为空', 'backend.obsidian.relativePathEmpty'],
+  ['路径不能包含上级目录跳转（..）', 'backend.obsidian.pathTraversal'],
+  ['路径包含非法目录片段', 'backend.obsidian.invalidPathSegment'],
+  ['连接成功，已检测到 Obsidian Vault 且目录可写', 'backend.obsidian.connectSuccessVault'],
+  ['连接成功，本地 Markdown 目录可写', 'backend.obsidian.connectSuccessFolder'],
+  ['Obsidian 笔记中有多个 Leeef Reader 书摘区', 'backend.obsidian.multipleExcerptSections'],
+  ['Obsidian 笔记中有多个 Leeef Reader 阅读统计区', 'backend.obsidian.multipleStatsSections'],
+
+  // notion connector
+  ['Notion Integration Token 未填写', 'backend.notion.tokenRequired'],
+  ['Notion 目标数据库或页面尚未选择', 'backend.notion.targetRequired'],
+  ['Notion 目标 ID 未填写', 'backend.notion.targetIdRequired'],
+  ['Notion 目标 ID 格式无效', 'backend.notion.invalidTargetId'],
+  ['Notion API 地址无效', 'backend.notion.invalidApiBase'],
+  ['Notion 请求频次受限，请稍后重试', 'backend.notion.rateLimited'],
+  ['Notion 数据库缺少属性定义', 'backend.notion.missingDbProperties'],
+  ['Notion 数据库缺少标题（Title）列', 'backend.notion.missingDbTitle'],
+  ['Notion 未返回新建页面 ID', 'backend.notion.missingCreatedPageId'],
+  ['Notion 中的书摘页面已移到废纸篓', 'backend.notion.noteTrashed'],
+  ['Notion 中的阅读统计页面已移到废纸篓', 'backend.notion.statsNoteTrashed'],
+  ['Notion 页面中有多个 Leeef Reader 书摘区', 'backend.notion.multipleExcerptSections'],
+  ['Notion 页面中有多个 Leeef Reader 阅读统计区', 'backend.notion.multipleStatsSections'],
 
   // epub.rs / export.rs / lib.rs / reading_links.rs
   ['EPUB 缓存不可用', 'backend.epub.cacheUnavailable'],
@@ -312,6 +341,21 @@ export function translateBackendMessage(
     return t('backend.edgeever.requestFailed', { status: match[1], detail: match[2] }, locale)
   }
 
+  match = unwrapped.match(/^Notion 请求失败（(\d+)）：([\s\S]+)$/)
+  if (match) {
+    return t('backend.notion.requestFailed', { status: match[1], detail: match[2] }, locale)
+  }
+
+  match = unwrapped.match(/^连接成功（([^）]+)），已验证目标「([^」]+)」$/)
+  if (match) {
+    return t('backend.notion.connectSuccessTarget', { bot: match[1], target: match[2] }, locale)
+  }
+
+  match = unwrapped.match(/^连接成功，已验证 Notion 机器人「([^」]+)」$/)
+  if (match) {
+    return t('backend.notion.connectSuccessBot', { bot: match[1] }, locale)
+  }
+
   match = unwrapped.match(/^设置默认阅读器失败（LaunchServices 错误码 (-?\d+)）$/)
   if (match) {
     return t('backend.fileAssoc.launchServicesFailed', { code: match[1] }, locale)
@@ -320,6 +364,13 @@ export function translateBackendMessage(
   const prefixPatterns: ReadonlyArray<readonly [string, MessageKey, string]> = [
     ['EdgeEver 连接失败：', 'backend.edgeever.connectFailed', 'error'],
     ['EdgeEver 响应无效：', 'backend.edgeever.invalidResponse', 'error'],
+    ['Obsidian 目录不可写：', 'backend.obsidian.notWritable', 'error'],
+    ['创建 Obsidian 目录失败：', 'backend.obsidian.mkdirFailed', 'error'],
+    ['写入 Obsidian 笔记失败：', 'backend.obsidian.writeFailed', 'error'],
+    ['读取 Obsidian 笔记失败：', 'backend.obsidian.readFailed', 'error'],
+    ['读取 Obsidian 阅读统计失败：', 'backend.obsidian.readStatsFailed', 'error'],
+    ['Notion 连接失败：', 'backend.notion.connectFailed', 'error'],
+    ['Notion 响应无效：', 'backend.notion.invalidResponse', 'error'],
     ['EPUB 条目不存在或过大: ', 'backend.epub.entryMissingOrTooLarge', 'name'],
     ['WebDAV 读取失败：', 'backend.sync.webdavReadFailed', 'status'],
     ['WebDAV 写入失败：', 'backend.sync.webdavWriteFailed', 'status'],

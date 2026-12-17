@@ -5,8 +5,6 @@ import {
   AlignVerticalSpaceAround,
   ArrowLeft,
   AudioLines,
-  BarChart3,
-  BookMarked,
   BookOpen,
   BookOpenText,
   ChevronLeft,
@@ -39,7 +37,14 @@ import {
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
-import { api, isMacOS, isMobile, type EdgeEverNotebook, type Settings, type SettingsSyncStatus } from '../api'
+import {
+  api,
+  isMacOS,
+  isMobile,
+  type NoteConnectorConfig,
+  type Settings,
+  type SettingsSyncStatus,
+} from '../api'
 import { useAndroidBackHandler } from '../lib/androidBack'
 import { hasAiCredentials } from '../ai/provider'
 import {
@@ -49,13 +54,10 @@ import {
   saveSettingsCached,
 } from '../lib/settingsCache'
 import {
-  fetchEdgeEverNotebooks,
   fetchSyncStatus,
-  readCachedEdgeEverNotebooks,
   readCachedSyncStatus,
   writeCachedSyncStatus,
 } from '../lib/runtimeCache'
-import { prepareEdgeEverExcerptChapters } from '../reader/excerptChapters'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -123,7 +125,8 @@ import {
   SettingSliderRow,
   SettingSwitchRow,
 } from './SettingControls'
-import { EdgeEverStatusCard } from './EdgeEverStatusCard'
+import { ConnectorsSettings } from './ConnectorsSettings'
+import { ConnectorsStatusCard } from './ConnectorsStatusCard'
 import { DevicePairing } from './DevicePairing'
 import { PairedDevicesList } from './PairedDevicesList'
 import { AboutCard } from './AboutCard'
@@ -262,10 +265,6 @@ export function SettingsScreen({
   const [syncStatus, setSyncStatusState] = useState<SettingsSyncStatus | null>(() =>
     readCachedSyncStatus(),
   )
-  const [edgeEverBusy, setEdgeEverBusy] = useState(false)
-  const [edgeEverNotebooks, setEdgeEverNotebooks] = useState<EdgeEverNotebook[]>(
-    () => readCachedEdgeEverNotebooks() ?? [],
-  )
   const [ttsVoices, setTtsVoices] = useState<TtsVoice[]>([])
   const [ttsVoiceId, setTtsVoiceId] = useState<string>(() => readPreferredTtsVoice() ?? '__auto__')
   const autoSaveTimer = useRef<number | undefined>(undefined)
@@ -327,13 +326,6 @@ export function SettingsScreen({
         settingsLoadedRef.current = true
         persistedRef.current = settings
         setValue(settings)
-        if (desktop && (settings.edgeEverEnabled || settings.edgeEverSyncStats)) {
-          void fetchEdgeEverNotebooks()
-            .then((notebooks) => {
-              if (!disposed) setEdgeEverNotebooks(notebooks)
-            })
-            .catch(() => undefined)
-        }
       })
       .catch(() => undefined)
     let statusEvents = 0
@@ -408,6 +400,26 @@ export function SettingsScreen({
     }, 350)
   }
 
+  const handleSaveConnectors = useCallback(
+    async (nextPortable: NoteConnectorConfig[], nextLocal: NoteConnectorConfig[]) => {
+      const base = settingsLoadedRef.current ? persistedRef.current : await fetchSettings()
+      settingsLoadedRef.current = true
+      const nextPersisted: Settings = {
+        ...base,
+        noteConnectors: nextPortable,
+        localNoteConnectors: nextLocal,
+      }
+      await saveSettingsCached(nextPersisted)
+      persistedRef.current = nextPersisted
+      setValue((current) => ({
+        ...current,
+        noteConnectors: nextPortable,
+        localNoteConnectors: nextLocal,
+      }))
+    },
+    [],
+  )
+
   const handleSave = () => {
     window.clearTimeout(autoSaveTimer.current)
     setSaving(true)
@@ -463,10 +475,6 @@ export function SettingsScreen({
       : value.syncBackend === 'webdav'
         ? 'WebDAV'
         : null
-  const edgeEverAnyEnabled = Boolean(value.edgeEverEnabled || value.edgeEverSyncStats)
-  const edgeEverConfigured = Boolean(
-    edgeEverAnyEnabled && value.edgeEverEndpoint?.trim() && value.edgeEverToken?.trim(),
-  )
 
   const syncDot = syncStatus?.lastError
     ? 'bg-destructive'
@@ -1178,171 +1186,13 @@ export function SettingsScreen({
             )}
 
             {desktop ? (
-              <SettingGroup
-                title={t('settings.integrations.edgeEverGroup')}
-                action={
-                  <Badge
-                    variant={edgeEverConfigured ? 'default' : 'secondary'}
-                    className="text-[11px] font-normal"
-                  >
-                    {edgeEverAnyEnabled
-                      ? edgeEverConfigured
-                        ? t('settings.integrations.edgeEverEnabledBadge')
-                        : t('settings.integrations.edgeEverIncompleteBadge')
-                      : t('settings.integrations.edgeEverDisabledBadge')}
-                  </Badge>
-                }
-              >
-                <SettingSwitchRow
-                  title={t('settings.integrations.edgeEverAutoSyncSwitch')}
-                  icon={<BookMarked />}
-                  checked={value.edgeEverEnabled === true}
-                  onChange={(edgeEverEnabled) => patch({ edgeEverEnabled })}
-                />
-                <SettingSwitchRow
-                  title={t('settings.integrations.edgeEverStatsSyncSwitch')}
-                  description={t('settings.integrations.edgeEverStatsSyncDescription')}
-                  icon={<BarChart3 />}
-                  checked={value.edgeEverSyncStats === true}
-                  onChange={(edgeEverSyncStats) => patch({ edgeEverSyncStats })}
-                />
-                <div className="space-y-3.5 px-4 py-4">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="grid gap-1.5">
-                      <Label htmlFor="edgeever-endpoint" className="text-xs font-normal text-muted-foreground">
-                        {t('settings.integrations.edgeEverEndpointLabel')}
-                      </Label>
-                      <Input
-                        id="edgeever-endpoint"
-                        type="url"
-                        className={FIELD_INPUT_CLASSNAME}
-                        value={value.edgeEverEndpoint ?? ''}
-                        onChange={(event) =>
-                          patch({
-                            edgeEverEndpoint: event.target.value,
-                            edgeEverNotebookLabel: undefined,
-                          })
-                        }
-                        placeholder="https://notes.example.com"
-                      />
-                    </div>
-                    <div className="grid gap-1.5">
-                      <Label htmlFor="edgeever-token" className="text-xs font-normal text-muted-foreground">
-                        API Token
-                      </Label>
-                      <PasswordInput
-                        id="edgeever-token"
-                        value={value.edgeEverToken ?? ''}
-                        onChange={(event) => patch({ edgeEverToken: event.target.value })}
-                      />
-                    </div>
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    {t('settings.integrations.edgeEverTokenScopesPrefix')}
-                    <code className="font-mono">read:notebooks</code>
-                    {t('settings.integrations.edgeEverTokenScopesSep')}
-                    <code className="font-mono">read:memos</code>
-                    {t('settings.integrations.edgeEverTokenScopesAnd')}
-                    <code className="font-mono">write:memos</code>
-                    {t('settings.integrations.edgeEverTokenScopesSuffix')}
-                  </p>
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="edgeever-notebook" className="text-xs font-normal text-muted-foreground">
-                      {t('settings.integrations.targetNotebookLabel')}
-                    </Label>
-                    <Select
-                      value={value.edgeEverNotebookId?.trim() || 'inbox-default'}
-                      onValueChange={(id) =>
-                        patch({
-                          edgeEverNotebookId: id === 'inbox-default' ? '' : id,
-                          edgeEverNotebookLabel: edgeEverNotebooks.find(
-                            (notebook) => notebook.id === id,
-                          ),
-                        })
-                      }
-                    >
-                      <SelectTrigger id="edgeever-notebook" className={SELECT_TRIGGER_CLASSNAME}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent position="popper">
-                        <SelectItem value="inbox-default" className="text-[13px]">
-                          {t('settings.integrations.defaultInboxOption')}
-                        </SelectItem>
-                        {edgeEverNotebooks.map((nb) => (
-                          <SelectItem key={nb.id} value={nb.id} className="text-[13px]">
-                            {nb.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 bg-muted/30 px-4 py-3">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={edgeEverBusy}
-                    onClick={() => {
-                      setEdgeEverBusy(true)
-                      void fetchEdgeEverNotebooks({ draft: value })
-                        .then(setEdgeEverNotebooks)
-                        .then(() => api.edgeEverTest(value))
-                        .then((result) => toast.success(result.message))
-                        .catch((cause) => toast.error(String(cause)))
-                        .finally(() => setEdgeEverBusy(false))
-                    }}
-                  >
-                    {t('settings.integrations.testAndLoadNotebooks')}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={
-                      edgeEverBusy ||
-                      !edgeEverAnyEnabled ||
-                      !value.edgeEverEndpoint?.trim() ||
-                      !value.edgeEverToken?.trim()
-                    }
-                    onClick={() => {
-                      setEdgeEverBusy(true)
-                      const nextValue = value
-                      void (
-                        nextValue.edgeEverEnabled
-                          ? prepareEdgeEverExcerptChapters()
-                          : Promise.resolve()
-                      )
-                        .then(() => saveSettingsCached(nextValue))
-                        .then(() => {
-                          settingsLoadedRef.current = true
-                          persistedRef.current = nextValue
-                          setDirty(false)
-                          return api.edgeEverSyncAll()
-                        })
-                        .then((result) => {
-                          if (result.errors.length) toast.error(result.errors.join('\n'))
-                          else
-                            toast.success(
-                              t('settings.integrations.edgeEverSyncedResult', {
-                                synced: result.synced,
-                                skipped: result.skipped,
-                              }),
-                            )
-                        })
-                        .catch((cause) => toast.error(String(cause)))
-                        .finally(() => setEdgeEverBusy(false))
-                    }}
-                  >
-                    <RefreshCw className={cn('size-3.5', edgeEverBusy && 'animate-spin')} />
-                    {value.edgeEverEnabled && value.edgeEverSyncStats
-                      ? t('settings.integrations.syncExcerptsAndStatsNow')
-                      : value.edgeEverSyncStats
-                        ? t('settings.integrations.syncStatsNow')
-                        : t('settings.integrations.syncAllExcerptsNow')}
-                  </Button>
-                </div>
-              </SettingGroup>
+              <ConnectorsSettings
+                portableConnectors={value.noteConnectors ?? []}
+                localConnectors={value.localNoteConnectors ?? []}
+                onSaveConnectors={handleSaveConnectors}
+              />
             ) : (
-              <EdgeEverStatusCard />
+              <ConnectorsStatusCard />
             )}
           </div>
         )

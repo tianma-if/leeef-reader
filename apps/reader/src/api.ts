@@ -129,28 +129,98 @@ export type Settings = {
   syncLibrary?: boolean
   autoSync?: boolean
   chinese?: 'original' | 'simplified' | 'traditional'
-  edgeEverEnabled?: boolean
-  edgeEverSyncStats?: boolean
-  edgeEverEndpoint?: string
-  edgeEverToken?: string
-  edgeEverNotebookId?: string
-  edgeEverNotebookLabel?: EdgeEverNotebook
+  noteConnectors?: NoteConnectorConfig[]
+  localNoteConnectors?: NoteConnectorConfig[]
 }
 
-export type EdgeEverNotebook = { id: string; name: string }
+export type ConnectorProvider = 'edgeever' | 'obsidian' | 'notion'
 
-export type EdgeEverStatus = {
+export type ObsidianFilenameTemplate = 'title' | 'title-author'
+
+export type NotionTargetType = 'database' | 'page'
+
+export type EdgeEverConnectorConfig = {
+  id: string
+  provider: 'edgeever'
+  name: string
+  syncExcerpts: boolean
+  syncStats: boolean
+  endpoint: string
+  token: string
+  notebookId: string
+  notebookName?: string
+}
+
+export type ObsidianConnectorConfig = {
+  id: string
+  provider: 'obsidian'
+  name: string
+  syncExcerpts: boolean
+  syncStats: boolean
+  vaultPath: string
+  excerptsFolder: string
+  statsFilePath: string
+  filenameTemplate: ObsidianFilenameTemplate
+  includeFrontmatter: boolean
+}
+
+export type NotionConnectorConfig = {
+  id: string
+  provider: 'notion'
+  name: string
+  syncExcerpts: boolean
+  syncStats: boolean
+  token: string
+  targetType: NotionTargetType
+  targetId: string
+  targetName?: string
+  statsParentPageId?: string
+}
+
+export type NoteConnectorConfig =
+  | EdgeEverConnectorConfig
+  | ObsidianConnectorConfig
+  | NotionConnectorConfig
+
+export type ProviderCapabilities = {
+  provider: ConnectorProvider
+  supportsExcerpts: boolean
+  supportsStats: boolean
+  supportsTargetDiscovery: boolean
+  portable: boolean
+  desktopOnly: boolean
+}
+
+export type ConnectorTarget = {
+  id: string
+  name: string
+  kind?: string
+  description?: string
+}
+
+export type ConnectorSyncAttempt = {
+  finishedAt: number
+  succeeded: boolean
+  error?: string
+}
+
+export type ConnectorStatus = {
+  id: string
+  provider: ConnectorProvider
+  name: string
+  portable: boolean
+  desktopOnly: boolean
   enabled: boolean
   excerptsEnabled: boolean
   statsEnabled: boolean
   configured: boolean
-  notebookSelected: boolean
-  notebookName: string | null
-  targetKey: string | null
-  lastAttempt: { finishedAt: number; succeeded: boolean } | null
+  targetSummary: string | null
+  pendingBooks: number
+  errorCount: number
+  lastAttempt: ConnectorSyncAttempt | null
 }
 
-export type EdgeEverSyncResult = {
+export type ConnectorSyncResult = {
   configured: boolean
   synced: number
   skipped: number
@@ -429,16 +499,20 @@ export const api = {
   getAppInfo: () => call<AppInfo>('get_app_info'),
   getSettings: () => call<Settings>('get_settings'),
   saveSettings: (value: Settings) => call('save_settings', { value }),
-  edgeEverTest: async (draft?: Settings) => {
-    const res = await call<{ ok: boolean; message: string }>('edgeever_test', { draft })
+  connectorProviders: () => call<ProviderCapabilities[]>('connector_providers'),
+  connectorStatus: () => call<ConnectorStatus[]>('connector_status'),
+  connectorTest: async (draft: NoteConnectorConfig) => {
+    const res = await call<{ ok: boolean; message: string }>('connector_test', { draft })
     return { ...res, message: translateBackendMessage(res.message) }
   },
-  edgeEverNotebooks: (draft?: Settings) => call<EdgeEverNotebook[]>('edgeever_notebooks', { draft }),
-  edgeEverStatus: () => call<EdgeEverStatus>('edgeever_status'),
-  edgeEverSyncAll: async () => {
-    const res = await call<EdgeEverSyncResult>('edgeever_sync_all')
+  connectorDiscoverTargets: (draft: NoteConnectorConfig) =>
+    call<ConnectorTarget[]>('connector_discover_targets', { draft }),
+  connectorSyncAll: async (connectorId?: string) => {
+    const res = await call<ConnectorSyncResult>('connector_sync_all', { connectorId })
     return { ...res, errors: res.errors.map((item) => translateBackendMessage(item)) }
   },
+  connectorPickDirectory: (dialogTitle?: string) =>
+    call<string | null>('connector_pick_directory', { dialogTitle }),
   mcpStart: () => call<McpStatus>('mcp_start'),
   mcpStop: () => call<McpStatus>('mcp_stop'),
   mcpStatus: () => call<McpStatus>('mcp_status'),

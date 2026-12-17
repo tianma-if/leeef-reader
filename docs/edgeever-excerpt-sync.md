@@ -1,5 +1,7 @@
 # EdgeEver 书摘与阅读统计同步
 
+> 说明：EdgeEver 现已接入 Leeef Reader 统一的「笔记连接器」机制（同时支持 EdgeEver、Obsidian 与 Notion，并支持多实例配置）。完整连接器架构与多平台同步说明请参见 [note-connectors.md](./note-connectors.md)。
+
 启用对应开关后，Leeef Reader 会在指定的 EdgeEver 笔记本里维护两类受管笔记（书摘同步与阅读统计同步可独立开关，阅读统计同步默认关闭）：
 
 1. **按书建档的书摘笔记**：开启「自动同步书摘到 EdgeEver」后，为每本有书摘的书建立一篇笔记。首次同步使用当前书名和作者，后续沿用同一条笔记。新建时以书籍文件的 SHA-256 作为 EdgeEver 导入标识，同一工作区收到重复请求时会返回已有笔记。

@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api, type AppInfo, type EdgeEverNotebook, type Excerpt, type Session, type SettingsSyncStatus } from '../api'
+import { api, type AppInfo, type ConnectorStatus, type Excerpt, type Session, type SettingsSyncStatus } from '../api'
 import {
   fetchAppInfo,
-  fetchEdgeEverNotebooks,
+  fetchConnectorStatus,
   fetchExcerpts,
   fetchSessions,
   fetchSyncStatus,
   readCachedAiMessages,
   readCachedAppInfo,
-  readCachedEdgeEverNotebooks,
+  readCachedConnectorStatus,
   readCachedExcerpts,
   readCachedSessions,
   readCachedSyncStatus,
@@ -105,13 +105,29 @@ describe('runtimeCache', () => {
     expect(readCachedSyncStatus()?.configured).toBe(true)
   })
 
-  it('caches EdgeEver notebooks across screens and persists AI messages in memory', async () => {
-    const notebooks: EdgeEverNotebook[] = [{ id: 'nb-1', name: '读书笔记' }]
-    const nbSpy = vi.spyOn(api, 'edgeEverNotebooks').mockResolvedValue(notebooks)
+  it('caches connector statuses across screens and persists AI messages in memory', async () => {
+    const statuses: ConnectorStatus[] = [
+      {
+        id: 'ee-1',
+        provider: 'edgeever',
+        name: 'EdgeEver',
+        portable: true,
+        desktopOnly: false,
+        enabled: true,
+        excerptsEnabled: true,
+        statsEnabled: false,
+        configured: true,
+        targetSummary: '读书笔记',
+        pendingBooks: 0,
+        errorCount: 0,
+        lastAttempt: null,
+      },
+    ]
+    const statusSpy = vi.spyOn(api, 'connectorStatus').mockResolvedValue(statuses)
 
-    await Promise.all([fetchEdgeEverNotebooks(), fetchEdgeEverNotebooks()])
-    expect(nbSpy).toHaveBeenCalledTimes(1)
-    expect(readCachedEdgeEverNotebooks()).toEqual(notebooks)
+    await Promise.all([fetchConnectorStatus(), fetchConnectorStatus()])
+    expect(statusSpy).toHaveBeenCalledTimes(1)
+    expect(readCachedConnectorStatus()).toEqual(statuses)
 
     expect(readCachedAiMessages()).toEqual([])
     const messages = [{ id: 'm1', role: 'user', parts: [{ type: 'text', text: 'hello' }] }] as never

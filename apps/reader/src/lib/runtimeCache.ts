@@ -1,12 +1,10 @@
 import {
   api,
   type AppInfo,
-  type EdgeEverNotebook,
-  type EdgeEverStatus,
+  type ConnectorStatus,
   type Excerpt,
   type McpStatus,
   type Session,
-  type Settings,
   type SettingsSyncStatus,
 } from '../api'
 import type { LeeefUIMessage } from '../ai/agent'
@@ -56,8 +54,7 @@ const excerptsEntry = createSwrEntry<Excerpt[]>()
 const sessionsEntry = createSwrEntry<Session[]>()
 const syncStatusEntry = createSwrEntry<SettingsSyncStatus>()
 const mcpStatusEntry = createSwrEntry<McpStatus>()
-const edgeEverStatusEntry = createSwrEntry<EdgeEverStatus>()
-const edgeEverNotebooksEntry = createSwrEntry<EdgeEverNotebook[]>()
+const connectorStatusEntry = createSwrEntry<ConnectorStatus[]>()
 
 let cachedAppInfo: AppInfo | null = null
 let inflightAppInfo: Promise<AppInfo> | null = null
@@ -134,33 +131,16 @@ export function fetchMcpStatus(options?: { force?: boolean }): Promise<McpStatus
   return fetchSwr(mcpStatusEntry, () => api.mcpStatus(), options?.force ?? false)
 }
 
-export function readCachedEdgeEverStatus(): EdgeEverStatus | null {
-  return edgeEverStatusEntry.value
+export function readCachedConnectorStatus(): ConnectorStatus[] | null {
+  return connectorStatusEntry.value
 }
 
-export function fetchEdgeEverStatus(options?: { force?: boolean }): Promise<EdgeEverStatus> {
-  return fetchSwr(edgeEverStatusEntry, () => api.edgeEverStatus(), options?.force ?? false)
+export function writeCachedConnectorStatus(statuses: ConnectorStatus[]): void {
+  writeSwr(connectorStatusEntry, statuses)
 }
 
-export function readCachedEdgeEverNotebooks(): EdgeEverNotebook[] | null {
-  return edgeEverNotebooksEntry.value
-}
-
-export function writeCachedEdgeEverNotebooks(notebooks: EdgeEverNotebook[]): void {
-  writeSwr(edgeEverNotebooksEntry, notebooks)
-}
-
-export function fetchEdgeEverNotebooks(options?: {
-  force?: boolean
-  draft?: Settings
-}): Promise<EdgeEverNotebook[]> {
-  if (options?.draft !== undefined) {
-    return api.edgeEverNotebooks(options.draft).then((notebooks) => {
-      writeCachedEdgeEverNotebooks(notebooks)
-      return notebooks
-    })
-  }
-  return fetchSwr(edgeEverNotebooksEntry, () => api.edgeEverNotebooks(), options?.force ?? false)
+export function fetchConnectorStatus(options?: { force?: boolean }): Promise<ConnectorStatus[]> {
+  return fetchSwr(connectorStatusEntry, () => api.connectorStatus(), options?.force ?? false)
 }
 
 export function readCachedAiMessages(): LeeefUIMessage[] {
@@ -177,8 +157,7 @@ export function resetRuntimeCacheForTest(): void {
     sessionsEntry,
     syncStatusEntry,
     mcpStatusEntry,
-    edgeEverStatusEntry,
-    edgeEverNotebooksEntry,
+    connectorStatusEntry,
   ]) {
     entry.value = null
     entry.inflight = null

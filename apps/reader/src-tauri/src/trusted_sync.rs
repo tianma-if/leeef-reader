@@ -790,7 +790,7 @@ pub fn save_settings_and_should_sync(state: &AppState, value: Value) -> Result<b
             &Value::Object(previous).to_string(),
         )?;
     }
-    crate::edgeever::persist_settings(state, &value)?;
+    crate::connectors::persist_settings(state, &value)?;
     let _ = capture_configuration(state)?;
     Ok(should_sync)
 }
@@ -805,6 +805,7 @@ fn portable_key(key: &str) -> bool {
             | "uiLocale"
             | "locale"
             | "theme"
+            | "localNoteConnectors"
     )
 }
 
@@ -939,6 +940,9 @@ fn merge_configuration(
     }
     db::kv_set(state, "settings", &Value::Object(settings).to_string())?;
     save_versions(state, &versions)?;
+    if changed > 0 {
+        state.connector_sync_trigger.notify_one();
+    }
     Ok(changed)
 }
 
@@ -981,6 +985,9 @@ fn apply_pairing_configuration(
     let (settings, versions, changed) = pairing_configuration(settings_object(state)?, document);
     db::kv_set(state, "settings", &Value::Object(settings).to_string())?;
     save_versions(state, &versions)?;
+    if changed > 0 {
+        state.connector_sync_trigger.notify_one();
+    }
     Ok(changed)
 }
 

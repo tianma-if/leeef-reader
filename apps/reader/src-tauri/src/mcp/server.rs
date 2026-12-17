@@ -486,7 +486,7 @@ impl LeeefMcp {
                     &color,
                 )
                 .map_err(err)?;
-                crate::edgeever::schedule(self.state.clone(), input.book_id);
+                crate::connectors::schedule_book(self.state.clone(), input.book_id);
                 Ok((id, Uuid::new_v4().to_string()))
             }
             "update_excerpt" => {
@@ -501,7 +501,7 @@ impl LeeefMcp {
                     &input.color,
                 )
                 .map_err(err)?;
-                crate::edgeever::schedule(self.state.clone(), book_id);
+                crate::connectors::schedule_book(self.state.clone(), book_id);
                 Ok((input.excerpt_id, Uuid::new_v4().to_string()))
             }
             "delete_excerpt" => {
@@ -509,7 +509,7 @@ impl LeeefMcp {
                     serde_json::from_value(payload.clone()).map_err(|e| err(e.to_string()))?;
                 let book_id = db::excerpt_book_id(&self.state, &input.id).map_err(err)?;
                 db::delete_excerpt(&self.state, &input.id).map_err(err)?;
-                crate::edgeever::schedule(self.state.clone(), book_id);
+                crate::connectors::schedule_book(self.state.clone(), book_id);
                 Ok((input.id, Uuid::new_v4().to_string()))
             }
             "create_bookmark" => {

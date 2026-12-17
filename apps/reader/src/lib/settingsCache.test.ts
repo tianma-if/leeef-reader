@@ -50,7 +50,42 @@ describe('settingsCache persistence safety', () => {
       aiModel: 'gpt-5',
       syncPassword: 'secret-password',
       syncSecretKey: 'secret-s3-key',
-      edgeEverToken: 'secret-edgeever-token',
+      noteConnectors: [
+        {
+          id: 'ee-1',
+          provider: 'edgeever',
+          name: 'EdgeEver',
+          syncExcerpts: true,
+          syncStats: false,
+          endpoint: 'https://notes.example.com',
+          token: 'secret-edgeever-token',
+          notebookId: '',
+        },
+        {
+          id: 'nt-1',
+          provider: 'notion',
+          name: 'Notion',
+          syncExcerpts: true,
+          syncStats: false,
+          token: 'ntn_secret_token',
+          targetType: 'database',
+          targetId: '11111111-2222-3333-4444-555555555555',
+        },
+      ],
+      localNoteConnectors: [
+        {
+          id: 'ob-1',
+          provider: 'obsidian',
+          name: 'Obsidian',
+          syncExcerpts: true,
+          syncStats: false,
+          vaultPath: '/Users/alice/PrivateVault',
+          excerptsFolder: 'Leeef Reader',
+          statsFilePath: 'Leeef Reader/阅读统计.md',
+          filenameTemplate: 'title',
+          includeFrontmatter: true,
+        },
+      ],
     }
 
     writeCachedSettings(fullSettings, storage)
@@ -61,6 +96,8 @@ describe('settingsCache persistence safety', () => {
     expect(raw).not.toContain('secret-password')
     expect(raw).not.toContain('secret-s3-key')
     expect(raw).not.toContain('secret-edgeever-token')
+    expect(raw).not.toContain('ntn_secret_token')
+    expect(raw).not.toContain('PrivateVault')
     expect(raw).not.toContain('openai.com')
 
     const restored = readCachedReadingSettings(storage)

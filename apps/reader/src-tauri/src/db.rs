@@ -12,10 +12,10 @@ pub struct AppState {
     pub db: Arc<Mutex<Connection>>,
     pub root: PathBuf,
     pub device_id: String,
-    pub edgeever_sync_trigger: Arc<tokio::sync::Notify>,
+    pub connector_sync_trigger: Arc<tokio::sync::Notify>,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Book {
     pub id: String,
@@ -77,26 +77,19 @@ pub struct ExcerptChapter {
     pub path: Vec<String>,
 }
 
-#[derive(Clone)]
-pub struct EdgeEverExcerptNote {
-    pub book_id: String,
-    pub instance_url: String,
-    pub memo_id: String,
-    pub revision: i64,
+#[derive(Clone, Debug)]
+pub struct ConnectorSyncLink {
+    pub connector_id: String,
+    pub entity_type: String,
+    pub entity_id: String,
+    pub target_fingerprint: String,
+    pub remote_id: String,
+    pub remote_revision: i64,
     pub remote_content_hash: String,
     pub local_content_hash: String,
-}
-
-#[derive(Clone)]
-pub struct EdgeEverStatsNote {
-    pub instance_url: String,
-    pub memo_id: String,
-    pub revision: i64,
-    pub remote_content_hash: String,
-    pub local_content_hash: String,
-    pub data_fingerprint: String,
-    pub synced_day: String,
-    pub synced_at: i64,
+    pub metadata_json: String,
+    #[allow(dead_code)]
+    pub last_error: Option<String>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -301,6 +294,27 @@ pub fn open(root: PathBuf) -> Result<AppState, String> {
           book_id TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
           generation INTEGER NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS connector_sync_links (
+          connector_id TEXT NOT NULL,
+          entity_type TEXT NOT NULL,
+          entity_id TEXT NOT NULL,
+          target_fingerprint TEXT NOT NULL,
+          remote_id TEXT NOT NULL,
+          remote_revision INTEGER NOT NULL DEFAULT 0,
+          remote_content_hash TEXT NOT NULL DEFAULT '',
+          local_content_hash TEXT NOT NULL DEFAULT '',
+          metadata_json TEXT NOT NULL DEFAULT '{}',
+          synced_at TEXT NOT NULL,
+          last_error TEXT,
+          PRIMARY KEY(connector_id, entity_type, entity_id)
+        );
+        CREATE TABLE IF NOT EXISTS connector_pending_jobs (
+          connector_id TEXT NOT NULL,
+          entity_type TEXT NOT NULL,
+          entity_id TEXT NOT NULL,
+          generation INTEGER NOT NULL,
+          PRIMARY KEY(connector_id, entity_type, entity_id)
+        );
         CREATE TABLE IF NOT EXISTS audit_events (
           id TEXT PRIMARY KEY,
           caller TEXT NOT NULL,
@@ -344,7 +358,7 @@ pub fn open(root: PathBuf) -> Result<AppState, String> {
         db: Arc::new(Mutex::new(db)),
         root,
         device_id,
-        edgeever_sync_trigger: Arc::default(),
+        connector_sync_trigger: Arc::default(),
     })
 }
 
@@ -1053,24 +1067,31 @@ pub fn excerpt_book_id(state: &AppState, id: &str) -> Result<String, String> {
     .ok_or_else(|| "excerpt does not exist".into())
 }
 
-pub fn edgeever_excerpt_note(
+pub fn connector_sync_link(
     state: &AppState,
-    book_id: &str,
-    instance_url: &str,
-) -> Result<Option<EdgeEverExcerptNote>, String> {
+    connector_id: &str,
+    entity_type: &str,
+    entity_id: &str,
+) -> Result<Option<ConnectorSyncLink>, String> {
     let db = state.db.lock().map_err(|e| e.to_string())?;
     db.query_row(
-        "SELECT book_id, instance_url, memo_id, revision, remote_content_hash, local_content_hash
-         FROM edgeever_excerpt_notes WHERE book_id = ?1 AND instance_url = ?2",
-        params![book_id, instance_url],
+        "SELECT connector_id, entity_type, entity_id, target_fingerprint, remote_id,
+                remote_revision, remote_content_hash, local_content_hash, metadata_json, last_error
+         FROM connector_sync_links
+         WHERE connector_id = ?1 AND entity_type = ?2 AND entity_id = ?3",
+        params![connector_id, entity_type, entity_id],
         |row| {
-            Ok(EdgeEverExcerptNote {
-                book_id: row.get(0)?,
-                instance_url: row.get(1)?,
-                memo_id: row.get(2)?,
-                revision: row.get(3)?,
-                remote_content_hash: row.get(4)?,
-                local_content_hash: row.get(5)?,
+            Ok(ConnectorSyncLink {
+                connector_id: row.get(0)?,
+                entity_type: row.get(1)?,
+                entity_id: row.get(2)?,
+                target_fingerprint: row.get(3)?,
+                remote_id: row.get(4)?,
+                remote_revision: row.get(5)?,
+                remote_content_hash: row.get(6)?,
+                local_content_hash: row.get(7)?,
+                metadata_json: row.get(8)?,
+                last_error: row.get(9)?,
             })
         },
     )
@@ -1078,31 +1099,33 @@ pub fn edgeever_excerpt_note(
     .map_err(|e| e.to_string())
 }
 
-pub fn save_edgeever_excerpt_note(
-    state: &AppState,
-    link: &EdgeEverExcerptNote,
-) -> Result<(), String> {
+pub fn save_connector_sync_link(state: &AppState, link: &ConnectorSyncLink) -> Result<(), String> {
     let db = state.db.lock().map_err(|e| e.to_string())?;
     db.execute(
-        "INSERT INTO edgeever_excerpt_notes(
-           book_id, instance_url, memo_id, revision, remote_content_hash, local_content_hash,
+        "INSERT INTO connector_sync_links(
+           connector_id, entity_type, entity_id, target_fingerprint, remote_id,
+           remote_revision, remote_content_hash, local_content_hash, metadata_json,
            synced_at, last_error
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL)
-         ON CONFLICT(book_id) DO UPDATE SET
-           instance_url = excluded.instance_url,
-           memo_id = excluded.memo_id,
-           revision = excluded.revision,
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, NULL)
+         ON CONFLICT(connector_id, entity_type, entity_id) DO UPDATE SET
+           target_fingerprint = excluded.target_fingerprint,
+           remote_id = excluded.remote_id,
+           remote_revision = excluded.remote_revision,
            remote_content_hash = excluded.remote_content_hash,
            local_content_hash = excluded.local_content_hash,
+           metadata_json = excluded.metadata_json,
            synced_at = excluded.synced_at,
            last_error = NULL",
         params![
-            link.book_id,
-            link.instance_url,
-            link.memo_id,
-            link.revision,
+            link.connector_id,
+            link.entity_type,
+            link.entity_id,
+            link.target_fingerprint,
+            link.remote_id,
+            link.remote_revision,
             link.remote_content_hash,
             link.local_content_hash,
+            link.metadata_json,
             now()
         ],
     )
@@ -1110,149 +1133,236 @@ pub fn save_edgeever_excerpt_note(
     Ok(())
 }
 
-pub fn save_edgeever_sync_error(
+pub fn save_connector_sync_error(
     state: &AppState,
-    book_id: &str,
+    connector_id: &str,
+    entity_type: &str,
+    entity_id: &str,
     error: &str,
 ) -> Result<(), String> {
     let db = state.db.lock().map_err(|e| e.to_string())?;
     db.execute(
-        "UPDATE edgeever_excerpt_notes SET last_error = ?2 WHERE book_id = ?1",
-        params![book_id, error],
+        "UPDATE connector_sync_links
+         SET last_error = ?4
+         WHERE connector_id = ?1 AND entity_type = ?2 AND entity_id = ?3",
+        params![connector_id, entity_type, entity_id, error],
     )
     .map_err(|e| e.to_string())?;
     Ok(())
 }
 
-pub fn edgeever_stats_note(
-    state: &AppState,
-    instance_url: &str,
-) -> Result<Option<EdgeEverStatsNote>, String> {
-    let db = state.db.lock().map_err(|e| e.to_string())?;
-    db.query_row(
-        "SELECT instance_url, memo_id, revision, remote_content_hash, local_content_hash,
-                data_fingerprint, synced_day, synced_at
-         FROM edgeever_stats_notes WHERE instance_url = ?1",
-        params![instance_url],
-        |row| {
-            Ok(EdgeEverStatsNote {
-                instance_url: row.get(0)?,
-                memo_id: row.get(1)?,
-                revision: row.get(2)?,
-                remote_content_hash: row.get(3)?,
-                local_content_hash: row.get(4)?,
-                data_fingerprint: row.get(5)?,
-                synced_day: row.get(6)?,
-                synced_at: row.get(7)?,
-            })
-        },
-    )
-    .optional()
-    .map_err(|e| e.to_string())
-}
-
-pub fn save_edgeever_stats_note(state: &AppState, link: &EdgeEverStatsNote) -> Result<(), String> {
-    let db = state.db.lock().map_err(|e| e.to_string())?;
+pub fn delete_connector_state_on(db: &Connection, connector_id: &str) -> Result<(), String> {
     db.execute(
-        "INSERT INTO edgeever_stats_notes(
-           instance_url, memo_id, revision, remote_content_hash, local_content_hash,
-           data_fingerprint, synced_day, synced_at, last_error
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, NULL)
-         ON CONFLICT(instance_url) DO UPDATE SET
-           memo_id = excluded.memo_id,
-           revision = excluded.revision,
-           remote_content_hash = excluded.remote_content_hash,
-           local_content_hash = excluded.local_content_hash,
-           data_fingerprint = excluded.data_fingerprint,
-           synced_day = excluded.synced_day,
-           synced_at = excluded.synced_at,
-           last_error = NULL",
-        params![
-            link.instance_url,
-            link.memo_id,
-            link.revision,
-            link.remote_content_hash,
-            link.local_content_hash,
-            link.data_fingerprint,
-            link.synced_day,
-            link.synced_at,
-        ],
+        "DELETE FROM connector_pending_jobs WHERE connector_id = ?1",
+        [connector_id],
+    )
+    .map_err(|e| e.to_string())?;
+    db.execute(
+        "DELETE FROM connector_sync_links WHERE connector_id = ?1",
+        [connector_id],
     )
     .map_err(|e| e.to_string())?;
     Ok(())
 }
 
-pub fn save_edgeever_stats_error(
+pub fn queue_connector_job(
     state: &AppState,
-    instance_url: &str,
-    error: &str,
+    connector_id: &str,
+    entity_type: &str,
+    entity_id: &str,
 ) -> Result<(), String> {
     let db = state.db.lock().map_err(|e| e.to_string())?;
     db.execute(
-        "UPDATE edgeever_stats_notes SET last_error = ?2 WHERE instance_url = ?1",
-        params![instance_url, error],
+        "INSERT INTO connector_pending_jobs(connector_id, entity_type, entity_id, generation)
+         VALUES (?1, ?2, ?3, 1)
+         ON CONFLICT(connector_id, entity_type, entity_id)
+         DO UPDATE SET generation = generation + 1",
+        params![connector_id, entity_type, entity_id],
     )
     .map_err(|e| e.to_string())?;
     Ok(())
 }
 
-pub fn queue_edgeever_book(state: &AppState, book_id: &str) -> Result<(), String> {
-    let db = state.db.lock().map_err(|e| e.to_string())?;
+pub(crate) fn queue_existing_books_for_connector(
+    db: &Connection,
+    connector_id: &str,
+) -> Result<(), String> {
     db.execute(
-        "INSERT INTO edgeever_pending_books VALUES (?1, 1)
-         ON CONFLICT(book_id) DO UPDATE SET generation = generation + 1",
-        [book_id],
-    )
-    .map_err(|e| e.to_string())?;
-    Ok(())
-}
-
-pub(crate) fn queue_existing_edgeever_books(db: &Connection) -> Result<(), String> {
-    db.execute(
-        "INSERT INTO edgeever_pending_books (book_id, generation)
-         SELECT DISTINCT e.book_id, 1 FROM excerpts e JOIN books b ON b.id = e.book_id
+        "INSERT INTO connector_pending_jobs (connector_id, entity_type, entity_id, generation)
+         SELECT DISTINCT ?1, 'book_excerpts', e.book_id, 1
+         FROM excerpts e JOIN books b ON b.id = e.book_id
          WHERE e.is_deleted = 0 AND b.is_deleted = 0
-         ON CONFLICT(book_id) DO NOTHING",
-        [],
+         ON CONFLICT(connector_id, entity_type, entity_id) DO NOTHING",
+        [connector_id],
     )
     .map_err(|e| e.to_string())?;
     Ok(())
 }
 
-pub fn pending_edgeever_books(state: &AppState) -> Result<Vec<String>, String> {
+pub fn pending_connector_books(
+    state: &AppState,
+    connector_id: &str,
+) -> Result<Vec<String>, String> {
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let mut statement = db
         .prepare(
-            "SELECT p.book_id FROM edgeever_pending_books p JOIN books b ON b.id = p.book_id
-         WHERE b.is_deleted = 0 ORDER BY p.book_id",
+            "SELECT p.entity_id
+             FROM connector_pending_jobs p
+             JOIN books b ON b.id = p.entity_id
+             WHERE p.connector_id = ?1 AND p.entity_type = 'book_excerpts' AND b.is_deleted = 0
+             ORDER BY p.entity_id",
         )
         .map_err(|e| e.to_string())?;
     let rows = statement
-        .query_map([], |row| row.get(0))
+        .query_map([connector_id], |row| row.get(0))
         .map_err(|e| e.to_string())?;
     rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
 }
 
-pub fn edgeever_pending_generation(state: &AppState, book_id: &str) -> Result<Option<i64>, String> {
+pub fn connector_pending_generation(
+    state: &AppState,
+    connector_id: &str,
+    entity_type: &str,
+    entity_id: &str,
+) -> Result<Option<i64>, String> {
     let db = state.db.lock().map_err(|e| e.to_string())?;
     db.query_row(
-        "SELECT generation FROM edgeever_pending_books WHERE book_id = ?1",
-        [book_id],
+        "SELECT generation FROM connector_pending_jobs
+         WHERE connector_id = ?1 AND entity_type = ?2 AND entity_id = ?3",
+        params![connector_id, entity_type, entity_id],
         |row| row.get(0),
     )
     .optional()
     .map_err(|e| e.to_string())
 }
 
-pub fn finish_edgeever_book(
+pub fn finish_connector_job(
     state: &AppState,
-    book_id: &str,
+    connector_id: &str,
+    entity_type: &str,
+    entity_id: &str,
     generation: i64,
 ) -> Result<(), String> {
     let db = state.db.lock().map_err(|e| e.to_string())?;
     db.execute(
-        "DELETE FROM edgeever_pending_books WHERE book_id = ?1 AND generation = ?2",
-        params![book_id, generation],
+        "DELETE FROM connector_pending_jobs
+         WHERE connector_id = ?1 AND entity_type = ?2 AND entity_id = ?3 AND generation = ?4",
+        params![connector_id, entity_type, entity_id, generation],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub fn connector_pending_count(state: &AppState, connector_id: &str) -> Result<usize, String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    let count: i64 = db
+        .query_row(
+            "SELECT COUNT(*) FROM connector_pending_jobs p
+             JOIN books b ON b.id = p.entity_id
+             WHERE p.connector_id = ?1 AND p.entity_type = 'book_excerpts' AND b.is_deleted = 0",
+            [connector_id],
+            |row| row.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+    Ok(count.max(0) as usize)
+}
+
+pub fn connector_error_count(state: &AppState, connector_id: &str) -> Result<usize, String> {
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    let count: i64 = db
+        .query_row(
+            "SELECT COUNT(*) FROM connector_sync_links
+             WHERE connector_id = ?1 AND last_error IS NOT NULL AND TRIM(last_error) != ''",
+            [connector_id],
+            |row| row.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+    Ok(count.max(0) as usize)
+}
+
+pub(crate) fn migrate_legacy_edgeever_tables(
+    db: &Connection,
+    connector_id: &str,
+) -> Result<(), String> {
+    db.execute(
+        "INSERT OR IGNORE INTO connector_sync_links(
+           connector_id, entity_type, entity_id, target_fingerprint, remote_id,
+           remote_revision, remote_content_hash, local_content_hash, metadata_json,
+           synced_at, last_error
+         )
+         SELECT ?1, 'book_excerpts', book_id, instance_url, memo_id,
+                revision, remote_content_hash, local_content_hash, '{}',
+                synced_at, last_error
+         FROM edgeever_excerpt_notes",
+        [connector_id],
+    )
+    .map_err(|e| e.to_string())?;
+
+    let mut stmt = db
+        .prepare(
+            "SELECT instance_url, memo_id, revision, remote_content_hash, local_content_hash,
+                    data_fingerprint, synced_day, synced_at, last_error
+             FROM edgeever_stats_notes",
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, i64>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, String>(4)?,
+                row.get::<_, String>(5)?,
+                row.get::<_, String>(6)?,
+                row.get::<_, i64>(7)?,
+                row.get::<_, Option<String>>(8)?,
+            ))
+        })
+        .map_err(|e| e.to_string())?;
+    for row in rows {
+        let (
+            instance_url,
+            memo_id,
+            revision,
+            remote_hash,
+            local_hash,
+            data_fingerprint,
+            synced_day,
+            synced_at,
+            last_error,
+        ) = row.map_err(|e| e.to_string())?;
+        let metadata = serde_json::json!({
+            "dataFingerprint": data_fingerprint,
+            "syncedDay": synced_day,
+            "syncedAtUnix": synced_at,
+        })
+        .to_string();
+        db.execute(
+            "INSERT OR IGNORE INTO connector_sync_links(
+               connector_id, entity_type, entity_id, target_fingerprint, remote_id,
+               remote_revision, remote_content_hash, local_content_hash, metadata_json,
+               synced_at, last_error
+             ) VALUES (?1, 'reading_stats', 'global', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                connector_id,
+                instance_url,
+                memo_id,
+                revision,
+                remote_hash,
+                local_hash,
+                metadata,
+                synced_at.to_string(),
+                last_error,
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+
+    db.execute(
+        "INSERT OR IGNORE INTO connector_pending_jobs(connector_id, entity_type, entity_id, generation)
+         SELECT ?1, 'book_excerpts', book_id, generation FROM edgeever_pending_books",
+        [connector_id],
     )
     .map_err(|e| e.to_string())?;
     Ok(())
