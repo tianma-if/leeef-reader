@@ -114,6 +114,11 @@ class NativeBridgePlugin: Plugin {
 
   @objc public override func load(webview: WKWebView) {
     self.webView = webview
+    // Let CSS own safe-area padding via viewport-fit=cover + env(safe-area-inset-*).
+    // With UIScrollView's default .automatic adjustment, WKWebView shrinks viewport
+    // height by the top + bottom safe-area insets and leaves an empty bottom band.
+    webview.scrollView.contentInsetAdjustmentBehavior = .never
+    webview.scrollView.automaticallyAdjustsScrollIndicatorInsets = false
     webview.scrollView.pinchGestureRecognizer?.isEnabled = false
     registerBrightnessLifecycleObservers()
   }

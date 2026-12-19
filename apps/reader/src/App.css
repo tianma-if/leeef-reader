@@ -27,11 +27,11 @@
 }
 
 .reader-shell:has(.reader-footer.is-hidden) .reader-search-nav {
-  bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+  bottom: 1rem;
 }
 
 .reader-shell:not(:has(.reader-footer.is-hidden)) .reader-search-nav {
-  bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px));
+  bottom: 9.5rem;
 }
 
 .reader-nav-sheet {

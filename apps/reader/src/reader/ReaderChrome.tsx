@@ -148,7 +148,7 @@ export const ReaderPageBands = memo(function ReaderPageBands({
                     ? 'top-1.5 left-4 h-4 text-[0.7rem] leading-4'
                     : 'top-3 left-5 text-[0.7rem]',
             )}
-            style={mobile ? { left: `max(env(safe-area-inset-left, 0px), ${horizontalMargin}%)` } : undefined}
+            style={mobile ? { left: `${horizontalMargin}%` } : undefined}
           >
             {chapter || title}
           </p>
@@ -161,7 +161,7 @@ export const ReaderPageBands = memo(function ReaderPageBands({
                   ? 'right-4 bottom-1 h-4 text-[0.7rem] leading-4'
                   : 'right-5 bottom-3 text-[0.7rem]',
             )}
-            style={mobile ? { right: `max(env(safe-area-inset-right, 0px), ${horizontalMargin}%)` } : undefined}
+            style={mobile ? { right: `${horizontalMargin}%` } : undefined}
           >
             {locationCurrent && locationTotal
               ? `${locationCurrent} / ${locationTotal}`
@@ -225,7 +225,7 @@ const ReaderHeaderBar = memo(function ReaderHeaderBar({
     <header
       data-tauri-drag-region={macDesktop ? '' : undefined}
       className={cn(
-        'reader-chrome-surface absolute inset-x-0 top-0 z-12 flex items-center gap-1.5 border-b px-3 pt-[max(env(safe-area-inset-top,0px),0.45rem)] pb-2 shadow-[0_4px_18px_-10px_rgba(20,16,10,0.16)] transition-[opacity,transform] duration-200 ease-out',
+        'reader-chrome-surface absolute inset-x-0 top-0 z-12 flex items-center gap-1.5 border-b px-3 pt-[0.45rem] pb-2 shadow-[0_4px_18px_-10px_rgba(20,16,10,0.16)] transition-[opacity,transform] duration-200 ease-out',
         narrowWidth && 'gap-1 px-2',
         macDesktop && 'pl-[4.75rem]',
         !visible && 'is-hidden pointer-events-none -translate-y-2 opacity-0',
