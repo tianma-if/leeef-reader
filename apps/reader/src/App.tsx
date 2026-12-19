@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { toast } from 'sonner'
-import { api, isMobile, isTauriRuntime, type Book, type ReadingDestination } from './api'
+import { api, type Book, type ReadingDestination } from './api'
 import { prepareBookFile } from './lib/bookFile'
+import { subscribeExternalFilesOpened } from './lib/externalOpen'
 import { isTxtFilename } from './lib/txtToEpub'
 import { cn } from '@/lib/utils'
 import { preloadReadingFont } from './reader/fontLoader'
@@ -191,7 +192,6 @@ function App() {
   openBookRef.current = openBook
 
   useEffect(() => {
-    if (!isTauriRuntime() || isMobile()) return
     let disposed = false
     const consumeOpenedFiles = async () => {
       if (disposed) return
@@ -228,6 +228,7 @@ function App() {
         })
         .catch(() => undefined)
       if (disposed) return
+      setAiOpen(false)
       setPreview(null)
       openBookRef.current(resolvedBooks[0])
       setReaderVersion((version) => version + 1)
@@ -236,11 +237,10 @@ function App() {
     const schedule = () => {
       queue = queue.then(consumeOpenedFiles)
     }
-    const subscription = listen('external-files-opened', schedule)
-    void subscription.then(schedule).catch(() => undefined)
+    const unsubscribe = subscribeExternalFilesOpened(schedule)
     return () => {
       disposed = true
-      void subscription.then((unlisten) => unlisten()).catch(() => undefined)
+      unsubscribe()
     }
   }, [])
 

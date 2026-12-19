@@ -159,7 +159,31 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
     override fun load(webView: WebView) {
         webViewRef = webView
         appUpdateManager.registerListener(updateListener)
+        ExternalOpenFiles.setReadyListener {
+            trigger("externalFilesOpened", JSObject())
+        }
+        ExternalOpenFiles.handleIntent(activity, activity.intent)
         super.load(webView)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        ExternalOpenFiles.handleIntent(activity, intent)
+    }
+
+    @Command
+    fun take_opened_files(invoke: Invoke) {
+        ExternalOpenFiles.takePendingFiles { pending ->
+            val files = JSArray()
+            for (item in pending) {
+                files.put(
+                    JSObject()
+                        .put("name", item.name)
+                        .put("token", item.token),
+                )
+            }
+            invoke.resolve(JSObject().put("files", files))
+        }
     }
 
     @Command
@@ -426,6 +450,21 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun read_staged_import_file(invoke: Invoke) {
         val args = invoke.parseArgs(ReadStagedFileArgs::class.java)
+        val stagedFile = ExternalOpenFiles.takeStagedFile(args.token)
+        if (stagedFile != null) {
+            Thread {
+                try {
+                    val bytes = stagedFile.readBytes()
+                    val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    invoke.resolve(JSObject().put("data", encoded))
+                } catch (error: Exception) {
+                    invoke.reject("读取导入文件失败：${error.message}")
+                } finally {
+                    stagedFile.delete()
+                }
+            }.start()
+            return
+        }
         val uri = stagedImportUris[args.token]
         if (uri == null) {
             invoke.reject("导入文件已失效，请重新选择")
@@ -626,10 +665,8 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
         return null
     }
 
-    private fun isSupportedBookFilename(name: String): Boolean {
-        val ext = name.substringAfterLast('.', "").lowercase()
-        return ext == "epub" || ext == "txt" || ext == "mobi" || ext == "azw3" || ext == "fb2" || ext == "pdf"
-    }
+    private fun isSupportedBookFilename(name: String): Boolean =
+        ExternalOpenFiles.isSupportedBookFilename(name)
 
     @Command
     fun save_text_file(invoke: Invoke) {

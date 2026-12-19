@@ -10,11 +10,28 @@ use tauri_plugin_native_bridge::PickedFolderFile;
 pub struct PendingOpenedFiles(Mutex<Vec<PickedFolderFile>>);
 
 #[tauri::command]
-pub fn take_opened_files(
-    pending: tauri::State<PendingOpenedFiles>,
+pub async fn take_opened_files(
+    app: tauri::AppHandle,
+    pending: tauri::State<'_, PendingOpenedFiles>,
 ) -> Result<Vec<PickedFolderFile>, String> {
-    let mut guard = pending.0.lock().map_err(|error| error.to_string())?;
-    Ok(std::mem::take(&mut *guard))
+    #[cfg_attr(not(target_os = "android"), allow(unused_mut))]
+    let mut files = {
+        let mut guard = pending.0.lock().map_err(|error| error.to_string())?;
+        std::mem::take(&mut *guard)
+    };
+    #[cfg(target_os = "android")]
+    {
+        use tauri_plugin_native_bridge::NativeBridgeExt;
+        let android_files = app
+            .native_bridge()
+            .take_opened_files()
+            .await
+            .map_err(|error| error.to_string())?;
+        files.extend(android_files);
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = app;
+    Ok(files)
 }
 
 #[cfg(desktop)]

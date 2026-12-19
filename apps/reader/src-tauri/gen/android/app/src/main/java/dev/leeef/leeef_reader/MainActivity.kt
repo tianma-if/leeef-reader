@@ -1,5 +1,6 @@
 package dev.leeef.leeef_reader
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -24,6 +25,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import dev.leeef.native_bridge.ExternalOpenFiles
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
@@ -53,11 +55,18 @@ class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    ExternalOpenFiles.handleIntent(this, intent)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
       @Suppress("DEPRECATION")
       window.isStatusBarContrastEnforced = false
       window.isNavigationBarContrastEnforced = false
     }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    setIntent(intent)
+    ExternalOpenFiles.handleIntent(this, intent)
+    super.onNewIntent(intent)
   }
 
   override fun onUserLeaveHint() {

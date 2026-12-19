@@ -132,6 +132,15 @@ impl<R: Runtime> NativeBridge<R> {
         Ok(self.0.run_mobile_plugin_async("pick_book_folder", ()).await?)
     }
 
+    #[cfg(target_os = "android")]
+    pub async fn take_opened_files(&self) -> crate::Result<Vec<crate::models::PickedFolderFile>> {
+        let response: crate::models::PickBooksResponse = self
+            .0
+            .run_mobile_plugin_async("take_opened_files", ())
+            .await?;
+        Ok(response.files)
+    }
+
     pub async fn read_staged_import_file(&self, token: &str) -> crate::Result<Vec<u8>> {
         use base64::Engine as _;
         let response: crate::models::ReadStagedFileResponse = self

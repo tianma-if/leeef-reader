@@ -27,4 +27,5 @@ dependencies {
     implementation("com.google.android.play:app-update:2.1.0")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     implementation(project(":tauri-android"))
+    testImplementation("junit:junit:4.13.2")
 }
