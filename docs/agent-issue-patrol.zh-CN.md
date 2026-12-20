@@ -1,0 +1,26 @@
+# Issue 巡检执行细则
+
+通用规则见 [AGENTS.md](../AGENTS.md)（变更风险评估、GitHub 协作、巡检共用约定）。
+
+## 授权与范围
+
+- **默认授权**：发表 Issue 评论、拆分子 Issue（含挂载 Sub-issues 与分类标签）、维护 `awaiting-implementation` / `awaiting-plan-confirmation` 标签、在写入专用 worktree 完成低风险缺陷修复或已批准实现并验证后非强制直推 `origin/main`（`HEAD:refs/heads/main`）。
+- **巡检范围**：首次扫最近 24 小时，之后续扫并复查未结项，同时每轮列出所有打开且带 `awaiting-implementation` / `awaiting-plan-confirmation` 的 Issue；有可执行下一步即当轮推进。已有开放 PR 覆盖的问题不重复实现，整条带上述巡检标签的 Issue 均被 PR 覆盖时移除标签并在状态与汇报中记录关联 PR，同单其他问题继续跟进。
+
+## 分类、拆分与标签流转
+
+- **多问题拆分**：打开的 Issue 含 2–6 项彼此独立问题或需求时自动拆分为子 Issue（超过 6 项不自动建单，评论请维护者确认；纯咨询及与现有 Issue/PR 重复项不拆）。子 Issue 查重后创建，注明来源与 `@原作者` 并尝试挂载 Sub-issues，不自动添加或继承巡检标签；原单发汇总评论（若带巡检标签则移除并请按子单重贴），已拆项转子单跟进。
+- **低风险缺陷**：已确认则当轮自动修复，无需确认。
+- **高风险缺陷 / 无法充分验证**：给待确认方案并贴 `awaiting-plan-confirmation`（含需要真机复现/验证的移动端原生问题，或涉及安装器、自动升级、数据迁移、同步与加解密的改动）；获确认进入修复或明确暂缓/拒绝后移除该标签。
+- **功能建议**：值得做的给方案，常规功能与日常低风险 Issue **不贴** `awaiting-plan-confirmation`；维护者贴 `awaiting-implementation` 后纳入自动实现。
+- **`awaiting-implementation` 阻塞回退**：仅因 worktree 只读或临时环境问题暂停时保留该标签；若因信息不足、方案未决、未获确认的高风险改动或无法充分验证不能推进，停止写代码，评论说明阻塞点与方案，移除 `awaiting-implementation` 并贴 `awaiting-plan-confirmation`（维护者重贴但阻塞未解时同理）。若同带两标签且阻塞已获确认解决，先移除 `awaiting-plan-confirmation` 再推进。
+
+## 实现、队列与提交
+
+- **写入与提交**：在写入专用 worktree 基于 `origin/main` 分离头指针修改；改代码前先在 `issues.json` 登记本次归属（Issue、基线 SHA、计划文件）供中断续做识别。推送前按 [AGENTS.md](../AGENTS.md#变更风险评估) 完成对应本地验证（`apps/reader` 的 `bun run test`、`bun run build` 及受影响脚本测试；涉及 Rust/Tauri 后端或 SQLite/MCP 时补跑 `apps/reader/src-tauri` 的 `cargo test --lib`）。提交说明写 `Refs #<编号>`（**避开自动关闭关键词**），验证通过直推 `origin/main` 后回复提交链接、验证结果与发布状态，并移除 `awaiting-implementation`。不主动同步主工作区。
+- **队列连续推进**：多个 `awaiting-implementation` 排队时**当轮连续逐个推进**——每完成 1 个（提交、推送、回复、去标签）即继续下一个，禁止做完 1 个就提前收尾；遇阻塞项转 `awaiting-plan-confirmation` 后继续下一项。仅在上下文将满、临近下轮排程或队列清空时收尾，未轮到的保留标签并在汇报中说明停止原因。
+- **收尾与中断**：推送完成，或仅作诊断/因阻塞中止时，须还原本次未提交改动与构建副产物，保持写入 worktree 干净；未完成的写入、推送、标签或回复记入状态，下轮核对 worktree 与远端后续做。标签变更、建子单/发评论（须校验远端返回 `body` 非空且非 `@-` 等字面占位符）与推送须核对远端结果后再记完成。
+
+## 状态记录
+
+`issues.json` 记录扫描水位、写入 worktree 归属与未完成进度，以及各 Issue 的已读更新时间/评论 ID、中文简要说明 ID、分类、巡检标签状态、关联 PR、拆分映射与汇总评论 ID、提交/验证结果、已发回复 ID 与待办（未拆分混合单按子项记录）。
