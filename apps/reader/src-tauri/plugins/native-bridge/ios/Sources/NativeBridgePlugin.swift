@@ -436,10 +436,6 @@ class NativeBridgePlugin: Plugin {
         }
         let config = WKSnapshotConfiguration()
         config.rect = captureRect
-        let scale = webView.window?.screen.scale ?? UIScreen.main.scale
-        if scale > 2 {
-          config.snapshotWidth = NSNumber(value: args.width * 2.0 / scale)
-        }
         webView.takeSnapshot(with: config) { [weak self] image, error in
           guard let self, let image else {
             return invoke.reject(error?.localizedDescription ?? "Snapshot failed")
@@ -486,15 +482,21 @@ class NativeBridgePlugin: Plugin {
         return invoke.resolve()
       }
       let width = self.coverWidth
+      let scale = max(1.0, self.currentScreen().scale)
+      let snap: (CGFloat) -> CGFloat = { value in
+        (value * scale).rounded() / scale
+      }
       let progress = CGFloat(max(0.0, min(1.0, args.progress)))
-      let shift = (args.forward ? -progress : progress) * width
+      let rawShift = (args.forward ? -progress : progress) * width
+      let durationMs = args.duration ?? 0
+      let shift = durationMs <= 0 ? snap(rawShift) : rawShift
       self.updateCoverShadow(forward: args.forward)
       sheet.layer.removeAllAnimations()
       if let rawFrom = args.fromProgress {
         let from = CGFloat(max(0.0, min(1.0, rawFrom)))
-        sheet.transform = CGAffineTransform(translationX: (args.forward ? -from : from) * width, y: 0)
+        let fromShift = snap((args.forward ? -from : from) * width)
+        sheet.transform = CGAffineTransform(translationX: fromShift, y: 0)
       }
-      let durationMs = args.duration ?? 0
       if durationMs <= 0 {
         sheet.transform = CGAffineTransform(translationX: shift, y: 0)
         invoke.resolve()

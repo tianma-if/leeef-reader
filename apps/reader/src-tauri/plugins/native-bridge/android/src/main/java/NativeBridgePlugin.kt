@@ -717,18 +717,31 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
             val density = webView.resources.displayMetrics.density
             val location = IntArray(2)
             webView.getLocationInWindow(location)
-            val left = location[0] + (args.x * density).toInt()
-            val top = location[1] + (args.y * density).toInt()
-            val width = (args.width * density).toInt()
-            val height = (args.height * density).toInt()
-            if (width <= 0 || height <= 0) {
+            val decor = window.decorView
+            val layout = WebviewCaptureGeometry.resolve(
+                webViewLeft = location[0],
+                webViewTop = location[1],
+                cssX = args.x,
+                cssY = args.y,
+                cssWidth = args.width,
+                cssHeight = args.height,
+                density = density,
+                decorWidth = decor.width,
+                decorHeight = decor.height,
+                cover = args.cover,
+            )
+            if (layout == null) {
                 invoke.reject("Empty capture region")
                 return@runOnUiThread
             }
-            val captureScale = minOf(density, 2f)
-            val destWidth = (args.width * captureScale).toInt().coerceAtLeast(1)
-            val destHeight = (args.height * captureScale).toInt().coerceAtLeast(1)
-            val windowRect = Rect(left, top, left + width, top + height)
+            val windowRect = Rect(
+                layout.windowRect.left,
+                layout.windowRect.top,
+                layout.windowRect.right,
+                layout.windowRect.bottom,
+            )
+            val destWidth = layout.destWidth
+            val destHeight = layout.destHeight
             if (args.cover && !args.prepare) {
                 val warm = takePreparedBitmap(windowRect)
                 if (warm != null) {
@@ -774,14 +787,23 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
                 invoke.resolve()
                 return@runOnUiThread
             }
-            val width = coverWidth.toFloat()
-            val progress = args.progress.toFloat().coerceIn(0f, 1f)
-            val shift = (if (args.forward) -progress else progress) * width
+            val snapToPixel = args.duration <= 0
+            val shift = WebviewCaptureGeometry.coverTranslationX(
+                width = coverWidth,
+                progress = args.progress,
+                forward = args.forward,
+                snapToPixel = snapToPixel,
+            )
             updateCoverShadow(args.forward)
             sheet.animate().cancel()
-            val from = args.fromProgress?.toFloat()?.coerceIn(0f, 1f)
+            val from = args.fromProgress
             if (from != null) {
-                sheet.translationX = (if (args.forward) -from else from) * width
+                sheet.translationX = WebviewCaptureGeometry.coverTranslationX(
+                    width = coverWidth,
+                    progress = from,
+                    forward = args.forward,
+                    snapToPixel = true,
+                )
             }
             if (args.duration <= 0) {
                 sheet.translationX = shift
@@ -1001,32 +1023,56 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
             val full = texture.bitmap
             if (full != null) {
                 val cropped = cropAndScale(full, texture, windowRect, destWidth, destHeight)
+                if (cropped !== full && !full.isRecycled) full.recycle()
                 if (cropped != null && !isMostlyFlat(cropped)) {
                     Log.i(CAPTURE_TAG, "texture-view ${cropped.width}x${cropped.height}")
                     done(cropped)
                     return
                 }
+                if (cropped != null && !cropped.isRecycled) cropped.recycle()
             }
         }
         val surfaceView = findSurfaceView(webView)
         if (surfaceView != null && surfaceView.holder.surface.isValid) {
             val src = rectOnView(surfaceView, windowRect)
-            val bitmap = Bitmap.createBitmap(destWidth, destHeight, Bitmap.Config.ARGB_8888)
-            try {
-                PixelCopy.request(surfaceView, src, bitmap, { result ->
-                    if (result == PixelCopy.SUCCESS && !isMostlyFlat(bitmap)) {
-                        Log.i(CAPTURE_TAG, "surface-view ${bitmap.width}x${bitmap.height}")
-                        done(bitmap)
-                    } else {
-                        copyWindow(window, windowRect, destWidth, destHeight, handler, done)
-                    }
-                }, handler)
-                return
-            } catch (_: IllegalArgumentException) {
-                // Fall through to the window copy.
+            val bitmap = if (src.width() > 0 && src.height() > 0) {
+                createCaptureBitmap(destWidth, destHeight)
+            } else {
+                null
+            }
+            if (bitmap != null) {
+                try {
+                    PixelCopy.request(surfaceView, src, bitmap, { result ->
+                        if (result == PixelCopy.SUCCESS && !isMostlyFlat(bitmap)) {
+                            Log.i(CAPTURE_TAG, "surface-view ${bitmap.width}x${bitmap.height}")
+                            done(bitmap)
+                        } else {
+                            if (!bitmap.isRecycled) bitmap.recycle()
+                            copyWindow(window, windowRect, destWidth, destHeight, handler, done)
+                        }
+                    }, handler)
+                    return
+                } catch (_: IllegalArgumentException) {
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                    // Fall through to the window copy.
+                }
             }
         }
         copyWindow(window, windowRect, destWidth, destHeight, handler, done)
+    }
+
+    private fun createCaptureBitmap(destWidth: Int, destHeight: Int): Bitmap? {
+        val w = destWidth.coerceAtLeast(1)
+        val h = destHeight.coerceAtLeast(1)
+        return try {
+            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        } catch (_: OutOfMemoryError) {
+            try {
+                Bitmap.createBitmap((w / 2).coerceAtLeast(1), (h / 2).coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            } catch (_: OutOfMemoryError) {
+                null
+            }
+        }
     }
 
     private fun copyWindow(
@@ -1048,7 +1094,11 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
             done(null)
             return
         }
-        val bitmap = Bitmap.createBitmap(destWidth, destHeight, Bitmap.Config.ARGB_8888)
+        val bitmap = createCaptureBitmap(destWidth, destHeight)
+        if (bitmap == null) {
+            done(null)
+            return
+        }
         try {
             PixelCopy.request(window, src, bitmap, { result ->
                 if (result == PixelCopy.SUCCESS && !isMostlyFlat(bitmap)) {
@@ -1058,14 +1108,22 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
                 }
                 val drawn = drawWebView(webViewRef, windowRect, destWidth, destHeight)
                 if (drawn != null && !isMostlyFlat(drawn)) {
+                    if (!bitmap.isRecycled) bitmap.recycle()
                     Log.i(CAPTURE_TAG, "webview-draw ${drawn.width}x${drawn.height}")
                     done(drawn)
                 } else {
                     Log.w(CAPTURE_TAG, "flat capture result=$result")
-                    done(if (result == PixelCopy.SUCCESS) bitmap else drawn)
+                    if (result == PixelCopy.SUCCESS) {
+                        if (drawn != null && !drawn.isRecycled) drawn.recycle()
+                        done(bitmap)
+                    } else {
+                        if (!bitmap.isRecycled) bitmap.recycle()
+                        done(drawn)
+                    }
                 }
             }, handler)
         } catch (e: IllegalArgumentException) {
+            if (!bitmap.isRecycled) bitmap.recycle()
             val drawn = drawWebView(webViewRef, windowRect, destWidth, destHeight)
             done(drawn)
         }
@@ -1080,10 +1138,10 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
         if (webView == null || webView.width <= 0 || webView.height <= 0) return null
         val location = IntArray(2)
         webView.getLocationInWindow(location)
-        val bitmap = Bitmap.createBitmap(destWidth, destHeight, Bitmap.Config.ARGB_8888)
+        val bitmap = createCaptureBitmap(destWidth, destHeight) ?: return null
         val canvas = Canvas(bitmap)
-        val scaleX = destWidth.toFloat() / windowRect.width().coerceAtLeast(1)
-        val scaleY = destHeight.toFloat() / windowRect.height().coerceAtLeast(1)
+        val scaleX = bitmap.width.toFloat() / windowRect.width().coerceAtLeast(1)
+        val scaleY = bitmap.height.toFloat() / windowRect.height().coerceAtLeast(1)
         canvas.scale(scaleX, scaleY)
         canvas.translate(
             (location[0] - windowRect.left).toFloat(),
@@ -1108,7 +1166,12 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
         val height = windowRect.height().coerceAtMost(full.height - top).coerceAtLeast(1)
         if (left + width > full.width || top + height > full.height) return null
         val cropped = Bitmap.createBitmap(full, left, top, width, height)
-        return Bitmap.createScaledBitmap(cropped, destWidth, destHeight, true)
+        if (width == destWidth && height == destHeight) {
+            return cropped
+        }
+        val scaled = Bitmap.createScaledBitmap(cropped, destWidth, destHeight, true)
+        if (scaled !== cropped && !cropped.isRecycled) cropped.recycle()
+        return scaled
     }
 
     private fun rectOnView(view: View, windowRect: Rect): Rect {
