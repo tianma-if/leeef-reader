@@ -52,6 +52,7 @@ import {
 } from './bookStyles'
 import { FontColorControl } from './FontColorControl'
 import { FontPicker } from './FontPicker'
+import { useCustomFonts } from './customFonts'
 import { resolveFont } from './fonts'
 import {
   clampFraction,
@@ -515,6 +516,7 @@ function ReaderSettingsPanel({
   const pageTurn = settings.pageTurn ?? 'push'
   const pdfZoom = resolvePdfZoom(settings.pdfZoom)
   const pdfCropMargins = resolvePdfCropMargins(settings.pdfCropMargins)
+  useCustomFonts()
   const currentFont = resolveFont(settings.fontFamily)
   const activeSpacingPreset = matchSpacingPreset(lineHeight, paragraphSpacing, pageMargin)
 

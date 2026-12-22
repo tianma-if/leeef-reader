@@ -1250,6 +1250,15 @@ export const zhCN = {
   'settings.reading.bundledFontsGroup': '内置阅读字体',
   'settings.reading.systemFontsGroup': '系统字体',
   'settings.reading.publisherFontGroup': '书籍原始',
+  'settings.reading.customFontsGroup': '自定义字体',
+  'settings.reading.customFontsDesc': '支持导入 .ttf、.otf、.woff2 字体，仅保存在当前设备',
+  'settings.reading.customFontsEmptyHint': '支持导入 .ttf、.otf、.woff2 字体文件',
+  'settings.reading.importFontButton': '导入字体',
+  'settings.reading.importingFontButton': '导入中…',
+  'settings.reading.customFontImported': '已导入字体「{name}」',
+  'settings.reading.customFontDeleted': '已移除字体「{name}」',
+  'settings.reading.deleteCustomFontAria': '删除字体 {name}',
+  'settings.reading.customFontDesktopOrAppOnly': '请在 Leeef Reader 客户端中导入自定义字体',
   'settings.reading.fontWeight': '字重',
   'settings.reading.fontSize': '字号',
   'settings.reading.lineHeight': '行距',
@@ -1496,6 +1505,15 @@ export const zhCN = {
   'backend.fileAssoc.xdgMimeFailed': '调用 xdg-mime 设置默认阅读器失败',
   'backend.fileAssoc.xdgMimeFailedDetail': '调用 xdg-mime 设置默认阅读器失败：{error}',
   'backend.fileAssoc.launchServicesFailed': '设置默认阅读器失败（LaunchServices 错误码 {code}）',
+
+  // custom_fonts.rs
+  'backend.customFont.invalidId': '自定义字体标识无效',
+  'backend.customFont.invalidFile': '字体文件无效或已损坏',
+  'backend.customFont.fileTooLarge': '字体文件超过 64 MiB 限制',
+  'backend.customFont.ttcUnsupported': '暂不支持 TTC 字体合集，请使用 TTF、OTF 或 WOFF2 字体文件',
+  'backend.customFont.invalidFormat': '字体文件格式无效，仅支持 TTF、OTF、WOFF2 字体',
+  'backend.customFont.unsupportedFormat': '暂不支持该字体格式，仅支持 TTF、OTF、WOFF2',
+  'backend.customFont.notFound': '未找到该自定义字体',
 
   // Connectors Settings & Status
   'settings.connectors.groupTitle': '笔记连接器',

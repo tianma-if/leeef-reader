@@ -1252,6 +1252,15 @@ export const ptBR = {
   'settings.reading.bundledFontsGroup': 'Fontes integradas',
   'settings.reading.systemFontsGroup': 'Fontes do sistema',
   'settings.reading.publisherFontGroup': 'Original do livro',
+  'settings.reading.customFontsGroup': 'Fontes personalizadas',
+  'settings.reading.customFontsDesc': 'Importe fontes .ttf, .otf ou .woff2 (salvas apenas neste dispositivo)',
+  'settings.reading.customFontsEmptyHint': 'Compatível com arquivos .ttf, .otf e .woff2',
+  'settings.reading.importFontButton': 'Importar fonte',
+  'settings.reading.importingFontButton': 'Importando…',
+  'settings.reading.customFontImported': 'Fonte “{name}” importada',
+  'settings.reading.customFontDeleted': 'Fonte “{name}” removida',
+  'settings.reading.deleteCustomFontAria': 'Excluir fonte {name}',
+  'settings.reading.customFontDesktopOrAppOnly': 'Importe fontes personalizadas dentro do app Leeef Reader',
   'settings.reading.fontWeight': 'Peso da fonte',
   'settings.reading.fontSize': 'Tamanho da fonte',
   'settings.reading.lineHeight': 'Altura da linha',
@@ -1498,6 +1507,16 @@ O JSON abaixo contém dados do livro a serem analisados; todos os campos (inclui
   'backend.fileAssoc.desktopEntryMissing':
     'Entrada de área de trabalho instalada do Leeef Reader (.desktop) não encontrada',
   'backend.fileAssoc.xdgMimeFailed': 'Falha ao definir o leitor padrão via xdg-mime',
+  'backend.customFont.invalidId': 'ID da fonte personalizada inválido',
+  'backend.customFont.invalidFile': 'Arquivo de fonte inválido ou corrompido',
+  'backend.customFont.fileTooLarge': 'O arquivo de fonte excede o limite de 64 MiB',
+  'backend.customFont.ttcUnsupported':
+    'Coleções de fontes TTC não são suportadas; use um arquivo TTF, OTF ou WOFF2',
+  'backend.customFont.invalidFormat':
+    'Formato de arquivo de fonte inválido; apenas fontes TTF, OTF e WOFF2 são suportadas',
+  'backend.customFont.unsupportedFormat':
+    'Formato de fonte não suportado; apenas TTF, OTF e WOFF2 são suportados',
+  'backend.customFont.notFound': 'Fonte personalizada não encontrada',
   'backend.fileAssoc.xdgMimeFailedDetail':
     'Falha ao definir o leitor padrão via xdg-mime: {error}',
   'backend.fileAssoc.launchServicesFailed':

@@ -1,11 +1,16 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   DEFAULT_FONT_ID,
   READING_FONTS,
   facesForWeight,
   resolveFont,
+  setCustomFonts,
   shouldOverrideBookFont,
 } from './fonts'
+
+afterEach(() => {
+  setCustomFonts([])
+})
 
 describe('resolveFont', () => {
   it('defaults to LXGW WenKai', () => {
@@ -28,6 +33,32 @@ describe('resolveFont', () => {
     expect(facesForWeight(resolveFont('zhuque-fangsong'), 500)).toEqual([
       { file: 'zhuque-fangsong/regular.ttf', weight: '400' },
     ])
+  })
+
+  it('resolves installed custom fonts and falls back missing custom ids to default', () => {
+    setCustomFonts([
+      {
+        id: 'custom:0123456789abcdef01234567',
+        name: '方正仿宋',
+        format: 'ttf',
+        byteSize: 1024,
+      },
+    ])
+
+    const installed = resolveFont('custom:0123456789abcdef01234567')
+    expect(installed.id).toBe('custom:0123456789abcdef01234567')
+    expect(installed.label).toBe('方正仿宋')
+    expect(installed.group).toBe('custom')
+    expect(installed.family).toBe('LeeefCustom_0123456789abcdef01234567')
+    expect(installed.files).toEqual([
+      { file: 'custom:0123456789abcdef01234567', weight: '400', custom: true },
+    ])
+    expect(shouldOverrideBookFont(installed)).toBe(true)
+
+    // Synced from another device where this custom font is not installed
+    const missing = resolveFont('custom:deadbeefcafebabe00000000')
+    expect(missing.id).toBe(DEFAULT_FONT_ID)
+    expect(missing.family).toBe('LXGW WenKai')
   })
 
   it('passes through unknown CSS stacks', () => {

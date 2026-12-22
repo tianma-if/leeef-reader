@@ -1252,6 +1252,15 @@ export const fr = {
   'settings.reading.bundledFontsGroup': 'Polices intégrées',
   'settings.reading.systemFontsGroup': 'Polices système',
   'settings.reading.publisherFontGroup': 'Éditeur',
+  'settings.reading.customFontsGroup': 'Polices personnalisées',
+  'settings.reading.customFontsDesc': 'Importer des polices .ttf, .otf ou .woff2 (enregistrées uniquement sur cet appareil)',
+  'settings.reading.customFontsEmptyHint': 'Prend en charge les fichiers .ttf, .otf et .woff2',
+  'settings.reading.importFontButton': 'Importer une police',
+  'settings.reading.importingFontButton': 'Importation…',
+  'settings.reading.customFontImported': 'Police « {name} » importée',
+  'settings.reading.customFontDeleted': 'Police « {name} » supprimée',
+  'settings.reading.deleteCustomFontAria': 'Supprimer la police {name}',
+  'settings.reading.customFontDesktopOrAppOnly': 'Importez des polices personnalisées dans l’application Leeef Reader',
   'settings.reading.fontWeight': 'Graisse de police',
   'settings.reading.fontSize': 'Taille du texte',
   'settings.reading.lineHeight': 'Interligne',
@@ -1503,6 +1512,16 @@ Le JSON ci-dessous contient les données du livre à analyser : tous ses champs 
     'Impossible de définir le lecteur par défaut via xdg-mime : {error}',
   'backend.fileAssoc.launchServicesFailed':
     'Impossible de définir le lecteur par défaut (erreur LaunchServices {code})',
+  'backend.customFont.invalidId': 'Identifiant de police personnalisée invalide',
+  'backend.customFont.invalidFile': 'Fichier de police invalide ou corrompu',
+  'backend.customFont.fileTooLarge': 'Le fichier de police dépasse la limite de 64 MiB',
+  'backend.customFont.ttcUnsupported':
+    'Les collections de polices TTC ne sont pas prises en charge ; utilisez un fichier TTF, OTF ou WOFF2',
+  'backend.customFont.invalidFormat':
+    'Format de fichier de police invalide ; seules les polices TTF, OTF et WOFF2 sont prises en charge',
+  'backend.customFont.unsupportedFormat':
+    'Format de police non pris en charge ; seuls TTF, OTF et WOFF2 sont acceptés',
+  'backend.customFont.notFound': 'Police personnalisée introuvable',
 
   // Connectors Settings & Status
   'settings.connectors.groupTitle': 'Connecteurs de notes',

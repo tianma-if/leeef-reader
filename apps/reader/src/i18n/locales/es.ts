@@ -1252,6 +1252,15 @@ export const es = {
   'settings.reading.bundledFontsGroup': 'Fuentes integradas',
   'settings.reading.systemFontsGroup': 'Fuentes del sistema',
   'settings.reading.publisherFontGroup': 'Editorial',
+  'settings.reading.customFontsGroup': 'Fuentes personalizadas',
+  'settings.reading.customFontsDesc': 'Importa fuentes .ttf, .otf o .woff2 (guardadas solo en este dispositivo)',
+  'settings.reading.customFontsEmptyHint': 'Compatible con archivos .ttf, .otf y .woff2',
+  'settings.reading.importFontButton': 'Importar fuente',
+  'settings.reading.importingFontButton': 'Importando…',
+  'settings.reading.customFontImported': 'Fuente «{name}» importada',
+  'settings.reading.customFontDeleted': 'Fuente «{name}» eliminada',
+  'settings.reading.deleteCustomFontAria': 'Eliminar fuente {name}',
+  'settings.reading.customFontDesktopOrAppOnly': 'Importa fuentes personalizadas dentro de la app Leeef Reader',
   'settings.reading.fontWeight': 'Grosor de letra',
   'settings.reading.fontSize': 'Tamaño de letra',
   'settings.reading.lineHeight': 'Interlineado',
@@ -1503,6 +1512,16 @@ El JSON que aparece a continuación contiene datos del libro por analizar; todos
     'No se pudo establecer el lector predeterminado mediante xdg-mime: {error}',
   'backend.fileAssoc.launchServicesFailed':
     'No se pudo establecer el lector predeterminado (error de LaunchServices {code})',
+  'backend.customFont.invalidId': 'ID de fuente personalizada no válido',
+  'backend.customFont.invalidFile': 'Archivo de fuente no válido o dañado',
+  'backend.customFont.fileTooLarge': 'El archivo de fuente supera el límite de 64 MiB',
+  'backend.customFont.ttcUnsupported':
+    'No se admiten colecciones de fuentes TTC; usa un archivo TTF, OTF o WOFF2',
+  'backend.customFont.invalidFormat':
+    'Formato de fuente no válido; solo se admiten fuentes TTF, OTF y WOFF2',
+  'backend.customFont.unsupportedFormat':
+    'Formato de fuente no compatible; solo se admiten TTF, OTF y WOFF2',
+  'backend.customFont.notFound': 'No se encontró la fuente personalizada',
 
   // Connectors Settings & Status
   'settings.connectors.groupTitle': 'Conectores de notas',

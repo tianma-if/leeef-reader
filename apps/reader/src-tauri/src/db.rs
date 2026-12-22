@@ -142,6 +142,7 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 pub fn open(root: PathBuf) -> Result<AppState, String> {
     fs::create_dir_all(root.join("books")).map_err(|e| e.to_string())?;
     fs::create_dir_all(root.join("covers")).map_err(|e| e.to_string())?;
+    fs::create_dir_all(root.join("fonts")).map_err(|e| e.to_string())?;
     let db_path = root.join("leeef.sqlite");
     let mut db = Connection::open(&db_path).map_err(|e| e.to_string())?;
     db.execute_batch(

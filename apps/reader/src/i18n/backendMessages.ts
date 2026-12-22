@@ -280,6 +280,18 @@ const EXACT_MESSAGE_MAP: ReadonlyArray<readonly [string, MessageKey]> = [
     'backend.fileAssoc.desktopEntryMissing',
   ],
   ['调用 xdg-mime 设置默认阅读器失败', 'backend.fileAssoc.xdgMimeFailed'],
+
+  // custom_fonts.rs
+  ['自定义字体标识无效', 'backend.customFont.invalidId'],
+  ['字体文件无效或已损坏', 'backend.customFont.invalidFile'],
+  ['字体文件超过 64 MiB 限制', 'backend.customFont.fileTooLarge'],
+  [
+    '暂不支持 TTC 字体合集，请使用 TTF、OTF 或 WOFF2 字体文件',
+    'backend.customFont.ttcUnsupported',
+  ],
+  ['字体文件格式无效，仅支持 TTF、OTF、WOFF2 字体', 'backend.customFont.invalidFormat'],
+  ['暂不支持该字体格式，仅支持 TTF、OTF、WOFF2', 'backend.customFont.unsupportedFormat'],
+  ['未找到该自定义字体', 'backend.customFont.notFound'],
 ]
 
 const EXACT_LOOKUP = new Map<string, MessageKey>(EXACT_MESSAGE_MAP)

@@ -7,6 +7,7 @@ import {
   AudioLines,
   BookOpen,
   BookOpenText,
+  Check,
   ChevronLeft,
   ChevronRight,
   Cloud,
@@ -18,6 +19,7 @@ import {
   History,
   Info,
   Languages,
+  Loader2,
   Monitor,
   MonitorSmartphone,
   Moon,
@@ -31,8 +33,10 @@ import {
   Sparkles,
   Sun,
   SunMoon,
+  Trash2,
   Type,
   Undo2,
+  Upload,
   Volume2,
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
@@ -94,6 +98,7 @@ import {
   type ThemeName,
 } from '../reader/bookStyles'
 import { FontColorControl } from '../reader/FontColorControl'
+import { formatFontByteSize, useCustomFontActions } from '../reader/customFonts'
 import { mountReadingFont } from '../reader/fontLoader'
 import { READING_FONTS, resolveFont } from '../reader/fonts'
 import { listSystemTtsVoices } from '../reader/ttsEngine'
@@ -295,13 +300,26 @@ export function SettingsScreen({
   const activeSection = desktopViewport ? section : mobileSection
   const resolvedFont = resolveFont(value.fontFamily)
   const resolvedWeight = resolveFontWeight(value.fontWeight)
+  const {
+    entries: customFontEntries,
+    readingFonts: customReadingFonts,
+    busy: customFontBusy,
+    accept: customFontAccept,
+    fileInputRef: customFontInputRef,
+    openFilePicker: openCustomFontPicker,
+    onFileInputChange: onCustomFontFileChange,
+    removeFont: removeCustomFont,
+  } = useCustomFontActions({
+    currentFontId: resolvedFont.id,
+    onSelectFont: (fontFamily) => patchInstant({ fontFamily }),
+  })
 
   useEffect(() => {
     if (activeSection !== 'reading') return
     let cancelled = false
     const load = async () => {
       await mountReadingFont(document, resolvedFont.id, resolvedWeight).catch(() => undefined)
-      for (const font of BUNDLED_READING_FONTS) {
+      for (const font of [...BUNDLED_READING_FONTS, ...customReadingFonts]) {
         if (cancelled || font.id === resolvedFont.id) continue
         await mountReadingFont(document, font.id, resolvedWeight).catch(() => undefined)
       }
@@ -310,7 +328,7 @@ export function SettingsScreen({
     return () => {
       cancelled = true
     }
-  }, [activeSection, resolvedFont.id, resolvedWeight])
+  }, [activeSection, customReadingFonts, resolvedFont.id, resolvedWeight])
 
   useEffect(() => {
     if (activeSection !== 'reading') return
@@ -747,8 +765,117 @@ export function SettingsScreen({
                           </SelectItem>
                         ))}
                       </SelectGroup>
+                      {customReadingFonts.length > 0 && (
+                        <SelectGroup>
+                          <SelectLabel>{t('settings.reading.customFontsGroup')}</SelectLabel>
+                          {customReadingFonts.map((font) => (
+                            <SelectItem
+                              key={font.id}
+                              value={font.id}
+                              className="text-[13px]"
+                              style={{ fontFamily: `"${font.family}", ${font.stack}` }}
+                            >
+                              {font.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      )}
                     </SelectContent>
                   </Select>
+                </div>
+              </SettingRow>
+
+              <SettingRow
+                title={t('settings.reading.customFontsGroup')}
+                description={t('settings.reading.customFontsDesc')}
+                icon={<Upload />}
+                vertical={customFontEntries.length > 0}
+              >
+                <Input
+                  ref={customFontInputRef}
+                  type="file"
+                  accept={customFontAccept}
+                  disabled={customFontBusy}
+                  className="hidden"
+                  aria-label={t('settings.reading.importFontButton')}
+                  onChange={onCustomFontFileChange}
+                />
+                <div className={cn('grid gap-2.5', customFontEntries.length === 0 && 'sm:flex sm:justify-end')}>
+                  <div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={customFontBusy}
+                      onClick={openCustomFontPicker}
+                    >
+                      {customFontBusy ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="size-3.5" />
+                      )}
+                      {customFontBusy
+                        ? t('settings.reading.importingFontButton')
+                        : t('settings.reading.importFontButton')}
+                    </Button>
+                  </div>
+
+                  {customFontEntries.length > 0 && (
+                    <div className="grid gap-1.5">
+                      {customFontEntries.map((entry, idx) => {
+                        const readingFont = customReadingFonts[idx]
+                        const selected = resolvedFont.id === entry.id
+                        return (
+                          <div
+                            key={entry.id}
+                            className={cn(
+                              'flex items-center justify-between gap-2 rounded-lg border px-3 py-2 transition-colors',
+                              selected
+                                ? 'border-primary/45 bg-primary/6'
+                                : 'border-border/70 bg-muted/20',
+                            )}
+                          >
+                            <button
+                              type="button"
+                              className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                              onClick={() => patchInstant({ fontFamily: entry.id })}
+                            >
+                              <span
+                                className="truncate text-[13px] font-medium text-foreground"
+                                style={
+                                  readingFont
+                                    ? { fontFamily: `"${readingFont.family}", ${readingFont.stack}` }
+                                    : undefined
+                                }
+                              >
+                                {entry.name}
+                              </span>
+                              <Badge variant="outline" className="shrink-0 font-mono text-[10px] uppercase">
+                                {entry.format}
+                              </Badge>
+                              <span className="shrink-0 text-[11px] text-muted-foreground">
+                                {formatFontByteSize(entry.byteSize)}
+                              </span>
+                              {selected && (
+                                <Check className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                              )}
+                            </button>
+                            <Button
+                              type="button"
+                              size="icon-xs"
+                              variant="ghost"
+                              disabled={customFontBusy}
+                              className="shrink-0 text-muted-foreground hover:text-destructive"
+                              aria-label={t('settings.reading.deleteCustomFontAria', { name: entry.name })}
+                              onClick={() => removeCustomFont(entry)}
+                            >
+                              <Trash2 className="size-3.5" />
+                            </Button>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
               </SettingRow>
 

@@ -41,6 +41,15 @@ export type Book = {
   shelfIds: string[]
 }
 
+export type CustomFont = {
+  id: string
+  name: string
+  format: 'ttf' | 'otf' | 'woff2'
+  fileName: string
+  byteSize: number
+  createdAt: string
+}
+
 export type ReadingDestination = { book: Book; previewLocator: string | null }
 
 export type OpenOrImportOutcome = { book: Book; imported: boolean }
@@ -609,6 +618,18 @@ export const api = {
   getAppInfo: () => call<AppInfo>('get_app_info'),
   getSettings: () => call<Settings>('get_settings'),
   saveSettings: (value: Settings) => call('save_settings', { value }),
+  listCustomFonts: () => call<CustomFont[]>('list_custom_fonts'),
+  importCustomFont: (input: { fileName: string; data: Uint8Array; name?: string }) =>
+    call<CustomFont>('import_custom_font', {
+      payload: {
+        fileName: input.fileName,
+        data: toB64(input.data),
+        name: input.name ?? null,
+      },
+    }),
+  readCustomFontBytes: async (id: string) =>
+    asBytes(await call<ArrayBuffer | number[]>('read_custom_font_bytes', { id })),
+  deleteCustomFont: (id: string) => call<boolean>('delete_custom_font', { id }),
   connectorProviders: () => call<ProviderCapabilities[]>('connector_providers'),
   connectorStatus: () => call<ConnectorStatus[]>('connector_status'),
   connectorTest: async (draft: NoteConnectorConfig) => {

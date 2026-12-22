@@ -111,6 +111,12 @@ describe('bookCss', () => {
     expect(css).toContain('font-family: inherit !important')
   })
 
+  it('falls back to default font when a synced custom font is not installed locally', () => {
+    const css = bookCss({ fontFamily: 'custom:missing000000000000000000' })
+    expect(css).toContain('LXGW WenKai')
+    expect(css).not.toContain('missing000000000000000000')
+  })
+
   it('uses night palette and dark color-scheme and overrides book text and element backgrounds', () => {
     const css = bookCss({ theme: 'night', fontSize: 22, lineHeight: 1.8 })
     expect(css).toContain('#d6d6d6')

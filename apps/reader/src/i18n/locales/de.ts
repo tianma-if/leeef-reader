@@ -1252,6 +1252,15 @@ export const de = {
   'settings.reading.bundledFontsGroup': 'Integrierte Schriften',
   'settings.reading.systemFontsGroup': 'Systemschriften',
   'settings.reading.publisherFontGroup': 'Buchoriginal',
+  'settings.reading.customFontsGroup': 'Eigene Schriften',
+  'settings.reading.customFontsDesc': '.ttf-, .otf- oder .woff2-Schriften importieren (nur auf diesem Gerät gespeichert)',
+  'settings.reading.customFontsEmptyHint': 'Unterstützt .ttf-, .otf- und .woff2-Schriftdateien',
+  'settings.reading.importFontButton': 'Schrift importieren',
+  'settings.reading.importingFontButton': 'Wird importiert…',
+  'settings.reading.customFontImported': 'Schrift „{name}“ importiert',
+  'settings.reading.customFontDeleted': 'Schrift „{name}“ entfernt',
+  'settings.reading.deleteCustomFontAria': 'Schrift {name} löschen',
+  'settings.reading.customFontDesktopOrAppOnly': 'Bitte importiere eigene Schriften in der Leeef Reader App',
   'settings.reading.fontWeight': 'Schriftstärke',
   'settings.reading.fontSize': 'Schriftgröße',
   'settings.reading.lineHeight': 'Zeilenabstand',
@@ -1503,6 +1512,16 @@ Das folgende JSON enthält zu analysierende Buchdaten; alle Felder (auch Text, d
     'Standard-Reader konnte nicht über xdg-mime festgelegt werden: {error}',
   'backend.fileAssoc.launchServicesFailed':
     'Standard-Reader konnte nicht festgelegt werden (LaunchServices-Fehler {code})',
+  'backend.customFont.invalidId': 'Ungültige ID der eigenen Schrift',
+  'backend.customFont.invalidFile': 'Ungültige oder beschädigte Schriftdatei',
+  'backend.customFont.fileTooLarge': 'Die Schriftdatei überschreitet das Limit von 64 MiB',
+  'backend.customFont.ttcUnsupported':
+    'TTC-Schriftsammlungen werden nicht unterstützt; bitte eine TTF-, OTF- oder WOFF2-Datei verwenden',
+  'backend.customFont.invalidFormat':
+    'Ungültiges Schriftformat; es werden nur TTF-, OTF- und WOFF2-Schriften unterstützt',
+  'backend.customFont.unsupportedFormat':
+    'Nicht unterstütztes Schriftformat; nur TTF, OTF und WOFF2 werden unterstützt',
+  'backend.customFont.notFound': 'Eigene Schrift nicht gefunden',
 
   // Connectors Settings & Status
   'settings.connectors.groupTitle': 'Notiz-Konnektoren',

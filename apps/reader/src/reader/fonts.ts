@@ -1,10 +1,11 @@
 import { t } from '../i18n'
 
-export type ReadingFontGroup = 'publisher' | 'reading' | 'system'
+export type ReadingFontGroup = 'publisher' | 'reading' | 'system' | 'custom'
 
 export type ReadingFontFace = {
   file: string
   weight: '400' | '500'
+  custom?: boolean
 }
 
 export type ReadingFont = {
@@ -17,6 +18,15 @@ export type ReadingFont = {
   readonly sample: string
 }
 
+export type CustomFontMeta = {
+  id: string
+  name: string
+  format: 'ttf' | 'otf' | 'woff2' | string
+  byteSize: number
+  createdAt?: string
+}
+
+export const CUSTOM_FONT_ID_PREFIX = 'custom:'
 export const DEFAULT_FONT_ID = 'lxgw-wenkai'
 
 export const READING_FONTS: ReadingFont[] = [
@@ -127,9 +137,66 @@ export const READING_FONTS: ReadingFont[] = [
 
 const byId = new Map(READING_FONTS.map((font) => [font.id, font]))
 
+type CustomFontEntry = CustomFontMeta & { font: ReadingFont }
+
+let customFontEntries: CustomFontEntry[] = []
+const customFontById = new Map<string, ReadingFont>()
+const customFontListeners = new Set<() => void>()
+
+export const isCustomFontId = (value?: string | null): value is string =>
+  typeof value === 'string' && value.trim().startsWith(CUSTOM_FONT_ID_PREFIX)
+
+export const customFontCssFamily = (id: string) =>
+  `LeeefCustom_${id.slice(CUSTOM_FONT_ID_PREFIX.length).replace(/[^a-zA-Z0-9_]/g, '_')}`
+
+const toCustomReadingFont = (entry: CustomFontMeta): ReadingFont => {
+  const family = customFontCssFamily(entry.id)
+  return {
+    id: entry.id,
+    label: entry.name,
+    group: 'custom',
+    family,
+    stack: `"${family}", "LXGW WenKai", "Songti SC", serif`,
+    files: [{ file: entry.id, weight: '400', custom: true }],
+    get sample() { return t('font.sample.cjk') },
+  }
+}
+
+export const setCustomFonts = (entries: CustomFontMeta[]) => {
+  customFontEntries = entries.map((entry) => ({
+    ...entry,
+    font: toCustomReadingFont(entry),
+  }))
+  customFontById.clear()
+  for (const item of customFontEntries) {
+    customFontById.set(item.id, item.font)
+  }
+  for (const listener of customFontListeners) listener()
+}
+
+export const getCustomFontEntries = (): CustomFontMeta[] =>
+  customFontEntries.map(({ font: _font, ...meta }) => meta)
+
+export const getCustomReadingFonts = (): ReadingFont[] =>
+  customFontEntries.map((item) => item.font)
+
+export const subscribeCustomFonts = (listener: () => void) => {
+  customFontListeners.add(listener)
+  return () => {
+    customFontListeners.delete(listener)
+  }
+}
+
 export const resolveFont = (value?: string): ReadingFont => {
   const trimmed = value?.trim()
   if (!trimmed) return byId.get(DEFAULT_FONT_ID)!
+  const customMatch =
+    customFontById.get(trimmed) ??
+    customFontEntries.find((entry) => entry.font.family === trimmed)?.font
+  if (customMatch) return customMatch
+  if (trimmed.startsWith(CUSTOM_FONT_ID_PREFIX)) {
+    return byId.get(DEFAULT_FONT_ID)!
+  }
   const match = byId.get(trimmed) ?? READING_FONTS.find((font) => font.family === trimmed)
   if (match) return match
   return {

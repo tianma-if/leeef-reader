@@ -45,6 +45,8 @@ import { resolveReaderBackAction } from './readerBack'
 import { normalizeSelectionRange } from './selectionRange'
 import { normalizeSelectedText } from './selectionText'
 import { preloadReadingFont } from './fontLoader'
+import { ensureCustomFontsLoaded } from './customFonts'
+import { subscribeCustomFonts } from './fonts'
 import { CapturedPageTurn } from './capturedTurn'
 import { ProgressSaver } from './progressSaver'
 import { TurnQueue } from './turnQueue'
@@ -873,6 +875,7 @@ export function ReaderView({
       }
       settingsRef.current = loaded
       setSettings(loaded)
+      await ensureCustomFontsLoaded().catch(() => [])
       preloadReadingFont(loaded.fontFamily, loaded.fontWeight)
       await waitForSize(host)
       if (cancelled) return
@@ -1255,6 +1258,13 @@ export function ReaderView({
 
   useEffect(() => {
     let stop: (() => void) | undefined
+    const unsubscribeCustomFonts = subscribeCustomFonts(() => {
+      const view = viewRef.current
+      if (!view) return
+      applyViewLayout(view, settingsRef.current, mobile, viewportRef.current)
+      void applyReadingFont(view, settingsRef.current, { mobile })
+      turner.current?.invalidate()
+    })
     void listen('settings-synced', () => {
       void fetchSettings({ force: true }).then((next) => {
         settingsRef.current = next
@@ -1267,7 +1277,10 @@ export function ReaderView({
         }
       })
     }).then((unlisten) => { stop = unlisten })
-    return () => stop?.()
+    return () => {
+      unsubscribeCustomFonts()
+      stop?.()
+    }
   }, [mobile])
 
   const pickExcerpt = (picked: Excerpt[], index: number) => {

@@ -2,6 +2,7 @@ mod backup;
 mod book_paths;
 mod cfi;
 mod connectors;
+mod custom_fonts;
 mod db;
 mod epub;
 mod export;
@@ -704,6 +705,66 @@ fn list_sessions(state: State<AppState>) -> Result<Vec<db::Session>, String> {
     db::list_sessions(&state)
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ImportCustomFontPayload {
+    file_name: String,
+    data: String,
+    name: Option<String>,
+}
+
+#[tauri::command]
+async fn list_custom_fonts(state: State<'_, AppState>) -> Result<Vec<custom_fonts::CustomFont>, String> {
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || custom_fonts::list_custom_fonts(&state))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn import_custom_font(
+    state: State<'_, AppState>,
+    payload: ImportCustomFontPayload,
+) -> Result<custom_fonts::CustomFont, String> {
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        use base64::Engine as _;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(payload.data)
+            .map_err(|e| format!("字体数据解码失败：{e}"))?;
+        custom_fonts::import_custom_font(
+            &state,
+            &payload.file_name,
+            &bytes,
+            payload.name.as_deref(),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn read_custom_font_bytes(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<Response, String> {
+    let state = state.inner().clone();
+    let bytes = tauri::async_runtime::spawn_blocking(move || {
+        custom_fonts::read_custom_font_bytes(&state, &id)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    Ok(Response::new(bytes))
+}
+
+#[tauri::command]
+async fn delete_custom_font(state: State<'_, AppState>, id: String) -> Result<bool, String> {
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || custom_fonts::delete_custom_font(&state, &id))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 fn get_settings(state: State<AppState>) -> Result<serde_json::Value, String> {
     connectors::ensure_migrated(&state)?;
@@ -1152,6 +1213,10 @@ pub fn run() {
             list_sessions,
             get_settings,
             save_settings,
+            list_custom_fonts,
+            import_custom_font,
+            read_custom_font_bytes,
+            delete_custom_font,
             connector_providers,
             connector_status,
             connector_test,

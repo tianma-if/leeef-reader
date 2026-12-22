@@ -7,6 +7,7 @@ import { subscribeExternalFilesOpened } from './lib/externalOpen'
 import { isTxtFilename } from './lib/txtToEpub'
 import { cn } from '@/lib/utils'
 import { preloadReadingFont } from './reader/fontLoader'
+import { ensureCustomFontsLoaded } from './reader/customFonts'
 import { DEFAULT_FONT_ID } from './reader/fonts'
 import type { ExcerptNavState } from './reader/excerptNav'
 import { LibraryScreen } from './library/LibraryScreen'
@@ -81,8 +82,8 @@ function App() {
     const unsubscribe = subscribeSettingsCache((settings) => {
       setAiConfigured(hasAiCredentials(settings))
     })
-    void fetchSettings()
-      .then((settings) => {
+    void Promise.all([fetchSettings(), ensureCustomFontsLoaded()])
+      .then(([settings]) => {
         setAiConfigured(hasAiCredentials(settings))
         preloadReadingFont(settings.fontFamily, settings.fontWeight)
       })
