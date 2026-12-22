@@ -15,7 +15,52 @@ type EpubModule = {
 }
 
 type PdfModule = {
-  makePDF: (file: File, options?: { reflow?: boolean }) => Promise<FoliateBook>
+  makePDF: (source: PdfInputSource, options?: { reflow?: boolean }) => Promise<FoliateBook>
+}
+
+export type PdfRangeSource = {
+  kind: 'pdf-range'
+  size: number
+  readRange: (begin: number, end: number) => Promise<Uint8Array>
+}
+
+export type PdfInputSource = File | PdfRangeSource
+
+const MAX_PDF_RANGE_BYTES = 4 * 1024 * 1024
+
+export const isPdfRangeSource = (value: unknown): value is PdfRangeSource =>
+  typeof value === 'object'
+  && value !== null
+  && (value as { kind?: unknown }).kind === 'pdf-range'
+  && typeof (value as { size?: unknown }).size === 'number'
+  && typeof (value as { readRange?: unknown }).readRange === 'function'
+
+export function createNativePdfRangeSource(bookId: string, size: number): PdfRangeSource {
+  return {
+    kind: 'pdf-range',
+    size,
+    readRange: async (begin: number, end: number) => {
+      const start = Math.max(0, Math.min(size, begin))
+      const stop = Math.max(start, Math.min(size, end))
+      const total = stop - start
+      if (total <= 0) return new Uint8Array(0)
+      if (total <= MAX_PDF_RANGE_BYTES) {
+        return api.readPdfRange(bookId, start, stop)
+      }
+      const combined = new Uint8Array(total)
+      let offset = 0
+      while (offset < total) {
+        const chunkEnd = Math.min(stop, start + offset + MAX_PDF_RANGE_BYTES)
+        const chunk = await api.readPdfRange(bookId, start + offset, chunkEnd)
+        if (chunk.byteLength === 0) {
+          return combined.subarray(0, offset)
+        }
+        combined.set(chunk, offset)
+        offset += chunk.byteLength
+      }
+      return combined
+    },
+  }
 }
 
 const EPUB_MODULE_URL = '/vendor/foliate-js/epub.js'
@@ -34,9 +79,12 @@ const loadEpubModule = () =>
 const loadPdfModule = () =>
   (pdfModuleLoaded ??= import(/* @vite-ignore */ resolveVendorModuleUrl(PDF_MODULE_URL)) as Promise<PdfModule>)
 
-export async function openPdfFile(file: File, options?: { reflow?: boolean }): Promise<FoliateBook> {
+export async function openPdfFile(
+  source: PdfInputSource,
+  options?: { reflow?: boolean },
+): Promise<FoliateBook> {
   const pdfMod = await loadPdfModule()
-  return pdfMod.makePDF(file, options)
+  return pdfMod.makePDF(source, options)
 }
 
 export function loadFoliate() {
@@ -82,7 +130,10 @@ export async function createNativeEpubLoader(
   }
 }
 
-export async function openBookSource(book: Book, locator?: string | null): Promise<File | FoliateBook> {
+export async function openBookSource(
+  book: Book,
+  locator?: string | null,
+): Promise<File | PdfRangeSource | FoliateBook> {
   const type = book.mediaType || 'application/epub+zip'
   if (type === 'application/epub+zip' && typeof DOMParser !== 'undefined') {
     try {
@@ -94,6 +145,16 @@ export async function openBookSource(book: Book, locator?: string | null): Promi
       return await new epubMod.EPUB(loader).init()
     } catch {
       // Fall back to reading the full file if the native EPUB cache path fails.
+    }
+  }
+  if (type === 'application/pdf') {
+    try {
+      const bootstrap = await api.openPdf(book.id)
+      if (typeof bootstrap?.size === 'number' && Number.isFinite(bootstrap.size) && bootstrap.size > 0) {
+        return createNativePdfRangeSource(book.id, bootstrap.size)
+      }
+    } catch {
+      // Fall back to reading the full file if the native PDF range path is unavailable.
     }
   }
   return loadBookSource(book)

@@ -448,6 +448,39 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     @Command
+    fun resolve_staged_import_file(invoke: Invoke) {
+        val args = invoke.parseArgs(ReadStagedFileArgs::class.java)
+        val stagedFile = ExternalOpenFiles.takeStagedFile(args.token)
+        if (stagedFile != null) {
+            invoke.resolve(
+                JSObject()
+                    .put("path", stagedFile.absolutePath)
+                    .put("deleteAfterImport", true),
+            )
+            return
+        }
+        val uri = stagedImportUris[args.token]
+        if (uri == null) {
+            invoke.reject("导入文件已失效，请重新选择")
+            return
+        }
+        val appContext = activity.applicationContext
+        val resolver = activity.contentResolver
+        Thread {
+            try {
+                val destFile = StagedImportFiles.copyUriToCache(appContext, resolver, uri)
+                invoke.resolve(
+                    JSObject()
+                        .put("path", destFile.absolutePath)
+                        .put("deleteAfterImport", true),
+                )
+            } catch (error: Throwable) {
+                invoke.reject("读取导入文件失败：${error.message ?: error.javaClass.simpleName}")
+            }
+        }.start()
+    }
+
+    @Command
     fun read_staged_import_file(invoke: Invoke) {
         val args = invoke.parseArgs(ReadStagedFileArgs::class.java)
         val stagedFile = ExternalOpenFiles.takeStagedFile(args.token)
@@ -457,8 +490,8 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
                     val bytes = stagedFile.readBytes()
                     val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
                     invoke.resolve(JSObject().put("data", encoded))
-                } catch (error: Exception) {
-                    invoke.reject("读取导入文件失败：${error.message}")
+                } catch (error: Throwable) {
+                    invoke.reject("读取导入文件失败：${error.message ?: error.javaClass.simpleName}")
                 } finally {
                     stagedFile.delete()
                 }
@@ -480,8 +513,8 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
                 val bytes = stream.use { input -> input.readBytes() }
                 val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
                 invoke.resolve(JSObject().put("data", encoded))
-            } catch (error: Exception) {
-                invoke.reject("读取导入文件失败：${error.message}")
+            } catch (error: Throwable) {
+                invoke.reject("读取导入文件失败：${error.message ?: error.javaClass.simpleName}")
             }
         }.start()
     }

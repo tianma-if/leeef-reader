@@ -246,6 +246,62 @@ class NativeBridgePlugin: Plugin {
     }
   }
 
+  @objc public func resolve_staged_import_file(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(ReadStagedFileArgs.self) else {
+      return invoke.reject("Failed to parse arguments")
+    }
+    stagedImportLock.lock()
+    let url = stagedImportURLs[args.token]
+    stagedImportLock.unlock()
+    guard let url else {
+      return invoke.reject("导入文件已失效，请重新选择")
+    }
+    DispatchQueue.global(qos: .userInitiated).async {
+      let fm = FileManager.default
+      let tempDir = fm.temporaryDirectory.appendingPathComponent("leeef-staged-imports", isDirectory: true)
+      do {
+        try fm.createDirectory(at: tempDir, withIntermediateDirectories: true)
+      } catch {
+        return invoke.reject("读取导入文件失败：\(error.localizedDescription)")
+      }
+      let cutoff = Date().addingTimeInterval(-24 * 60 * 60)
+      if let items = try? fm.contentsOfDirectory(
+        at: tempDir,
+        includingPropertiesForKeys: [.contentModificationDateKey],
+        options: []
+      ) {
+        for item in items {
+          if let modified = (try? item.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+             modified < cutoff
+          {
+            try? fm.removeItem(at: item)
+          }
+        }
+      }
+      let destURL = tempDir.appendingPathComponent("\(UUID().uuidString).tmp")
+      var coordinatorError: NSError?
+      var copyError: Error?
+      let coordinator = NSFileCoordinator()
+      coordinator.coordinate(readingItemAt: url, options: [], error: &coordinatorError) { actualURL in
+        do {
+          try fm.copyItem(at: actualURL, to: destURL)
+        } catch {
+          copyError = error
+        }
+      }
+      if copyError == nil && coordinatorError == nil && fm.fileExists(atPath: destURL.path) {
+        invoke.resolve([
+          "path": destURL.path,
+          "deleteAfterImport": true,
+        ])
+      } else {
+        try? fm.removeItem(at: destURL)
+        let message = copyError?.localizedDescription ?? coordinatorError?.localizedDescription ?? "无法读取文件"
+        invoke.reject("读取导入文件失败：\(message)")
+      }
+    }
+  }
+
   @objc public func read_staged_import_file(_ invoke: Invoke) {
     guard let args = try? invoke.parseArgs(ReadStagedFileArgs.self) else {
       return invoke.reject("Failed to parse arguments")

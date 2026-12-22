@@ -141,6 +141,21 @@ impl<R: Runtime> NativeBridge<R> {
         Ok(response.files)
     }
 
+    pub async fn resolve_staged_import_file(
+        &self,
+        token: &str,
+    ) -> crate::Result<crate::models::StagedImportFilePath> {
+        Ok(self
+            .0
+            .run_mobile_plugin_async(
+                "resolve_staged_import_file",
+                crate::models::ReadStagedFileRequest {
+                    token: token.to_string(),
+                },
+            )
+            .await?)
+    }
+
     pub async fn read_staged_import_file(&self, token: &str) -> crate::Result<Vec<u8>> {
         use base64::Engine as _;
         let response: crate::models::ReadStagedFileResponse = self

@@ -11,6 +11,7 @@ mod library_sync;
 mod mcp;
 mod network_library;
 mod opened_files;
+mod pdf;
 mod reading_links;
 mod trusted_sync;
 
@@ -40,6 +41,29 @@ struct OpenOrImportPayload {
     author: Option<String>,
     media_type: String,
     cover: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StagedImportPayload {
+    token: String,
+    name: String,
+    title: Option<String>,
+    author: Option<String>,
+    media_type: String,
+}
+
+struct TempImportFileGuard {
+    path: std::path::PathBuf,
+    delete_after_import: bool,
+}
+
+impl Drop for TempImportFileGuard {
+    fn drop(&mut self) {
+        if self.delete_after_import {
+            let _ = std::fs::remove_file(&self.path);
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -87,37 +111,132 @@ async fn list_books(state: State<'_, AppState>) -> Result<Vec<db::Book>, String>
 }
 
 #[tauri::command]
-fn import_book(state: State<AppState>, payload: ImportPayload) -> Result<db::Book, String> {
-    use base64::Engine as _;
-    let bytes = base64::engine::general_purpose::STANDARD
-        .decode(payload.data)
+async fn import_book(
+    state: State<'_, AppState>,
+    payload: ImportPayload,
+) -> Result<db::Book, String> {
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        use base64::Engine as _;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(payload.data)
+            .map_err(|e| e.to_string())?;
+        let cover = payload
+            .cover
+            .as_ref()
+            .map(|c| {
+                base64::engine::general_purpose::STANDARD
+                    .decode(c)
+                    .map_err(|e| e.to_string())
+            })
+            .transpose()?;
+        let mut package = epub::Package::open(&bytes, &payload.media_type);
+        let (title, author) = epub::import_metadata(
+            package.as_ref(),
+            &payload.name,
+            payload.title,
+            payload.author,
+        );
+        let cover = cover.or_else(|| package.as_mut()?.cover());
+        db::import_book(
+            &state,
+            &payload.name,
+            &bytes,
+            &title,
+            author.as_deref(),
+            &payload.media_type,
+            cover.as_deref(),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn import_staged_book(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    payload: StagedImportPayload,
+) -> Result<db::Book, String> {
+    use tauri_plugin_native_bridge::NativeBridgeExt;
+    let staged = app
+        .native_bridge()
+        .resolve_staged_import_file(&payload.token)
+        .await
         .map_err(|e| e.to_string())?;
-    let cover = payload
-        .cover
-        .as_ref()
-        .map(|c| {
-            base64::engine::general_purpose::STANDARD
-                .decode(c)
-                .map_err(|e| e.to_string())
-        })
-        .transpose()?;
-    let mut package = epub::Package::open(&bytes, &payload.media_type);
-    let (title, author) = epub::import_metadata(
-        package.as_ref(),
-        &payload.name,
-        payload.title,
-        payload.author,
-    );
-    let cover = cover.or_else(|| package.as_mut()?.cover());
-    db::import_book(
-        &state,
-        &payload.name,
-        &bytes,
-        &title,
-        author.as_deref(),
-        &payload.media_type,
-        cover.as_deref(),
-    )
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let guard = TempImportFileGuard {
+            path: std::path::PathBuf::from(staged.path),
+            delete_after_import: staged.delete_after_import,
+        };
+        let mut package = epub::Package::open_file(&guard.path, &payload.media_type);
+        let (title, author) = epub::import_metadata(
+            package.as_ref(),
+            &payload.name,
+            payload.title,
+            payload.author,
+        );
+        let cover = package.as_mut().and_then(|pkg| pkg.cover());
+        db::import_book_from_path(
+            &state,
+            &payload.name,
+            &guard.path,
+            &title,
+            author.as_deref(),
+            &payload.media_type,
+            cover.as_deref(),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn open_or_import_staged_book(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    runtime: State<'_, trusted_sync::SyncRuntime>,
+    payload: StagedImportPayload,
+) -> Result<db::OpenOrImportOutcome, String> {
+    use tauri_plugin_native_bridge::NativeBridgeExt;
+    let staged = app
+        .native_bridge()
+        .resolve_staged_import_file(&payload.token)
+        .await
+        .map_err(|e| e.to_string())?;
+    let state = state.inner().clone();
+    let runtime = runtime.inner().clone();
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
+        let guard = TempImportFileGuard {
+            path: std::path::PathBuf::from(staged.path),
+            delete_after_import: staged.delete_after_import,
+        };
+        let mut package = epub::Package::open_file(&guard.path, &payload.media_type);
+        let (title, author) = epub::import_metadata(
+            package.as_ref(),
+            &payload.name,
+            payload.title,
+            payload.author,
+        );
+        let cover = package.as_mut().and_then(|pkg| pkg.cover());
+        db::open_or_import_book_from_path(
+            &state,
+            &payload.name,
+            &guard.path,
+            &title,
+            author.as_deref(),
+            &payload.media_type,
+            cover.as_deref(),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    if outcome.imported {
+        let _ = app.emit("library-synced", ());
+        runtime.trigger();
+    }
+    Ok(outcome)
 }
 
 #[tauri::command]
@@ -184,9 +303,11 @@ async fn open_or_import_book(
 fn delete_book(
     state: State<AppState>,
     epub_cache: State<epub::EpubCache>,
+    pdf_cache: State<pdf::PdfCache>,
     id: String,
 ) -> Result<(), String> {
     epub_cache.close(&id);
+    pdf_cache.close(&id);
     db::delete_book(&state, &id)
 }
 
@@ -293,6 +414,44 @@ async fn read_epub_entry(
 #[tauri::command]
 fn close_epub(epub_cache: State<epub::EpubCache>, id: String) {
     epub_cache.close(&id);
+}
+
+#[tauri::command]
+async fn open_pdf(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    runtime: State<'_, trusted_sync::SyncRuntime>,
+    pdf_cache: State<'_, pdf::PdfCache>,
+    id: String,
+) -> Result<pdf::PdfBootstrap, String> {
+    let path = resolve_book_file_for_reading(&app, state.inner(), runtime.inner(), &id).await?;
+    let pdf_cache = pdf_cache.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || pdf_cache.open(&id, &path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn read_pdf_range(
+    state: State<'_, AppState>,
+    pdf_cache: State<'_, pdf::PdfCache>,
+    id: String,
+    begin: u64,
+    end: u64,
+) -> Result<Response, String> {
+    let state = state.inner().clone();
+    let pdf_cache = pdf_cache.inner().clone();
+    let bytes = tauri::async_runtime::spawn_blocking(move || {
+        pdf_cache.read_range(&id, || db::book_file_path(&state, &id), begin, end)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    Ok(Response::new(bytes))
+}
+
+#[tauri::command]
+fn close_pdf(pdf_cache: State<pdf::PdfCache>, id: String) {
+    pdf_cache.close(&id);
 }
 
 #[tauri::command]
@@ -1132,6 +1291,7 @@ pub fn run() {
             app.manage(state);
             app.manage(runtime);
             app.manage(epub::EpubCache::default());
+            app.manage(pdf::PdfCache::default());
             app.manage(opened_files::PendingOpenedFiles::default());
             app.manage(reading_links::PendingReadingLink::default());
             #[cfg(desktop)]
@@ -1178,13 +1338,18 @@ pub fn run() {
             get_app_info,
             list_books,
             import_book,
+            import_staged_book,
             open_or_import_book,
+            open_or_import_staged_book,
             delete_book,
             update_book,
             book_bytes,
             open_epub,
             read_epub_entry,
             close_epub,
+            open_pdf,
+            read_pdf_range,
+            close_pdf,
             book_cover,
             reveal_book,
             export_book_file,

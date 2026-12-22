@@ -36,7 +36,13 @@ import {
   usesCapturedSlide,
   type ViewportSize,
 } from './bookStyles'
-import { loadFoliate, openBookSource, openPdfFile } from './bookSource'
+import {
+  isPdfRangeSource,
+  loadFoliate,
+  openBookSource,
+  openPdfFile,
+  type PdfInputSource,
+} from './bookSource'
 import { cacheExcerptChapters, excerptChapter } from './excerptChapters'
 import { createExcerptNav, reconcileExcerptNav, stepExcerptNav, type ExcerptNavState } from './excerptNav'
 import { sortExcerptsByBookOrder } from '../lib/excerptOrder'
@@ -270,7 +276,7 @@ export function ReaderView({
   )
   const [pdfReloadKey, setPdfReloadKey] = useState(0)
   const pdfReflowOverrideRef = useRef<boolean | null>(null)
-  const pdfFileRef = useRef<File | null>(null)
+  const pdfFileRef = useRef<PdfInputSource | null>(null)
   const pendingPdfPageRef = useRef<number | null>(null)
   const [pdfScale, setPdfScale] = useState(1)
   const pdfScaleRef = useRef(1)
@@ -634,6 +640,13 @@ export function ReaderView({
   }, [book.id, initialLocator])
 
   useEffect(() => {
+    if (!isPdf) return
+    return () => {
+      void api.closePdf(book.id).catch(() => undefined)
+    }
+  }, [book.id, isPdf])
+
+  useEffect(() => {
     let disposed = false
     const marksSub = listen('library-marks-synced', () => {
       if (!disposed) void reloadMarksRef.current().catch(() => undefined)
@@ -863,8 +876,8 @@ export function ReaderView({
         loadFoliate(),
       ])
       if (cancelled) return
-      let source: File | FoliateBook = rawSource
-      if (isPdf && rawSource instanceof File) {
+      let source: File | FoliateBook
+      if (isPdf && (rawSource instanceof File || isPdfRangeSource(rawSource))) {
         pdfFileRef.current = rawSource
         const wantReflow = pdfReflowOverrideRef.current ?? resolvePdfReflow(loaded.pdfReflow, mobile)
         source = await openPdfFile(rawSource, { reflow: wantReflow })
@@ -872,6 +885,10 @@ export function ReaderView({
           void source.destroy?.()
           return
         }
+      } else if (isPdfRangeSource(rawSource)) {
+        source = await openPdfFile(rawSource)
+      } else {
+        source = rawSource
       }
       settingsRef.current = loaded
       setSettings(loaded)
@@ -1220,7 +1237,7 @@ export function ReaderView({
       void view?.book?.destroy?.()
       view?.close()
       view?.remove()
-      void api.closeEpub(book.id).catch(() => undefined)
+      if (!isPdf) void api.closeEpub(book.id).catch(() => undefined)
     }
   }, [book.id, initialLocator, preview, pdfReloadKey, applyBookmarkPullOffset, clearSelection, updateSelection])
 

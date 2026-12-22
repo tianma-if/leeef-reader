@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { prepareBookFile } from './bookFile'
+import { prepareBookFile, prepareBookMetadata } from './bookFile'
 
 describe('prepareBookFile', () => {
   it('assigns standard MIME types for EPUB, PDF, and FB2 imports', () => {
@@ -9,5 +9,18 @@ describe('prepareBookFile', () => {
     expect(prepareBookFile({ name: 'novel.fb2' }, sample).mediaType).toBe(
       'application/x-fictionbook+xml',
     )
+  })
+
+  it('derives metadata without loading bytes for staged imports', () => {
+    expect(prepareBookMetadata('苦痛和疾病的社会根源.pdf')).toEqual({
+      name: '苦痛和疾病的社会根源.pdf',
+      title: '苦痛和疾病的社会根源',
+      mediaType: 'application/pdf',
+    })
+    expect(prepareBookMetadata('Walden.epub')).toEqual({
+      name: 'Walden.epub',
+      title: undefined,
+      mediaType: 'application/epub+zip',
+    })
   })
 })

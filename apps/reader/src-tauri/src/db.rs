@@ -2,6 +2,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use time::{format_description::well_known::Rfc3339, OffsetDateTime};
@@ -137,6 +138,59 @@ fn chrono_like() -> String {
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
+}
+
+pub fn sha256_file(path: &Path) -> Result<String, String> {
+    let mut file = fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut hasher = Sha256::new();
+    let mut buf = [0u8; 64 * 1024];
+    loop {
+        let read = file.read(&mut buf).map_err(|e| e.to_string())?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buf[..read]);
+    }
+    Ok(hex::encode(hasher.finalize()))
+}
+
+#[derive(Copy, Clone)]
+enum BookDataSource<'a> {
+    Bytes(&'a [u8]),
+    File(&'a Path),
+}
+
+impl<'a> BookDataSource<'a> {
+    fn sha256(self) -> Result<String, String> {
+        match self {
+            Self::Bytes(bytes) => Ok(sha256_hex(bytes)),
+            Self::File(path) => sha256_file(path),
+        }
+    }
+
+    fn write_to(self, dest: &Path) -> Result<(), String> {
+        match self {
+            Self::Bytes(bytes) => fs::write(dest, bytes).map_err(|e| e.to_string()),
+            Self::File(src) => copy_file_atomic(src, dest),
+        }
+    }
+}
+
+fn copy_file_atomic(src: &Path, dest: &Path) -> Result<(), String> {
+    if src == dest {
+        return Ok(());
+    }
+    let parent = dest.parent().ok_or_else(|| "无效的目标书籍路径".to_string())?;
+    let temp = parent.join(format!(".importing-{}.tmp", Uuid::new_v4()));
+    if let Err(error) = fs::copy(src, &temp) {
+        let _ = fs::remove_file(&temp);
+        return Err(error.to_string());
+    }
+    if let Err(error) = fs::rename(&temp, dest) {
+        let _ = fs::remove_file(&temp);
+        return Err(error.to_string());
+    }
+    Ok(())
 }
 
 pub fn open(root: PathBuf) -> Result<AppState, String> {
@@ -536,7 +590,47 @@ pub fn import_book(
     media_type: &str,
     cover: Option<&[u8]>,
 ) -> Result<Book, String> {
-    let hash = sha256_hex(bytes);
+    import_book_with_source(
+        state,
+        name,
+        BookDataSource::Bytes(bytes),
+        title,
+        author,
+        media_type,
+        cover,
+    )
+}
+
+pub fn import_book_from_path(
+    state: &AppState,
+    name: &str,
+    source_path: &Path,
+    title: &str,
+    author: Option<&str>,
+    media_type: &str,
+    cover: Option<&[u8]>,
+) -> Result<Book, String> {
+    import_book_with_source(
+        state,
+        name,
+        BookDataSource::File(source_path),
+        title,
+        author,
+        media_type,
+        cover,
+    )
+}
+
+fn import_book_with_source(
+    state: &AppState,
+    name: &str,
+    source: BookDataSource<'_>,
+    title: &str,
+    author: Option<&str>,
+    media_type: &str,
+    cover: Option<&[u8]>,
+) -> Result<Book, String> {
+    let hash = source.sha256()?;
     let mut db = state.db.lock().map_err(|e| e.to_string())?;
     if let Some((existing_id, is_deleted, existing_file_path, existing_cover_path, available)) = db
         .query_row(
@@ -572,7 +666,7 @@ pub fn import_book(
                 return Err(format!("已存在相同文件：{existing_id}"));
             }
             let file_path = state.root.join("books").join(format!("{existing_id}.{ext}"));
-            fs::write(&file_path, bytes).map_err(|e| e.to_string())?;
+            source.write_to(&file_path)?;
             let has_existing_cover = existing_cover_path
                 .as_deref()
                 .map(str::trim)
@@ -603,7 +697,7 @@ pub fn import_book(
                 .ok_or_else(|| "导入后未找到书籍".into());
         }
         let file_path = state.root.join("books").join(format!("{existing_id}.{ext}"));
-        fs::write(&file_path, bytes).map_err(|e| e.to_string())?;
+        source.write_to(&file_path)?;
         let cover_path = if let Some(cover_bytes) = cover {
             let path = state.root.join("covers").join(format!("{existing_id}.img"));
             fs::write(&path, cover_bytes).map_err(|e| e.to_string())?;
@@ -647,7 +741,7 @@ pub fn import_book(
         .and_then(|s| s.to_str())
         .unwrap_or("epub");
     let file_path = state.root.join("books").join(format!("{id}.{ext}"));
-    fs::write(&file_path, bytes).map_err(|e| e.to_string())?;
+    source.write_to(&file_path)?;
     let cover_path = if let Some(cover_bytes) = cover {
         let path = state.root.join("covers").join(format!("{id}.img"));
         fs::write(&path, cover_bytes).map_err(|e| e.to_string())?;
@@ -690,7 +784,50 @@ pub fn open_or_import_book(
     media_type: &str,
     cover: Option<&[u8]>,
 ) -> Result<OpenOrImportOutcome, String> {
-    let hash = sha256_hex(bytes);
+    open_or_import_book_with_source(
+        state,
+        name,
+        BookDataSource::Bytes(bytes),
+        source_bytes,
+        title,
+        author,
+        media_type,
+        cover,
+    )
+}
+
+pub fn open_or_import_book_from_path(
+    state: &AppState,
+    name: &str,
+    source_path: &Path,
+    title: &str,
+    author: Option<&str>,
+    media_type: &str,
+    cover: Option<&[u8]>,
+) -> Result<OpenOrImportOutcome, String> {
+    open_or_import_book_with_source(
+        state,
+        name,
+        BookDataSource::File(source_path),
+        None,
+        title,
+        author,
+        media_type,
+        cover,
+    )
+}
+
+fn open_or_import_book_with_source(
+    state: &AppState,
+    name: &str,
+    source: BookDataSource<'_>,
+    source_bytes: Option<&[u8]>,
+    title: &str,
+    author: Option<&str>,
+    media_type: &str,
+    cover: Option<&[u8]>,
+) -> Result<OpenOrImportOutcome, String> {
+    let hash = source.sha256()?;
     let alt_hash = source_bytes.map(sha256_hex);
     let existing = {
         let db = state.db.lock().map_err(|e| e.to_string())?;
@@ -724,12 +861,12 @@ pub fn open_or_import_book(
             .map(|value| !Path::new(value).is_file())
             .unwrap_or(true);
         if !available || file_missing {
-            let (hydrate_bytes, hydrate_ext) = if matched_sha != hash {
+            let (hydrate_source, hydrate_ext) = if matched_sha != hash {
                 if let Some(raw) = source_bytes {
-                    (raw, "txt")
+                    (BookDataSource::Bytes(raw), "txt")
                 } else {
                     (
-                        bytes,
+                        source,
                         Path::new(name)
                             .extension()
                             .and_then(|s| s.to_str())
@@ -738,7 +875,7 @@ pub fn open_or_import_book(
                 }
             } else {
                 (
-                    bytes,
+                    source,
                     Path::new(name)
                         .extension()
                         .and_then(|s| s.to_str())
@@ -749,7 +886,7 @@ pub fn open_or_import_book(
                 .root
                 .join("books")
                 .join(format!("{existing_id}.{hydrate_ext}"));
-            fs::write(&file_path, hydrate_bytes).map_err(|e| e.to_string())?;
+            hydrate_source.write_to(&file_path)?;
             let has_existing_cover = existing_cover_path
                 .as_deref()
                 .map(str::trim)
@@ -786,7 +923,7 @@ pub fn open_or_import_book(
         });
     }
 
-    let book = import_book(state, name, bytes, title, author, media_type, cover)?;
+    let book = import_book_with_source(state, name, source, title, author, media_type, cover)?;
     Ok(OpenOrImportOutcome {
         book,
         imported: true,
@@ -2504,5 +2641,59 @@ mod tests {
         assert!(revived.imported);
         assert_eq!(revived.book.id, first.book.id);
         assert_eq!(list_books(&state).expect("list books").len(), 2);
+    }
+
+    #[test]
+    fn streaming_path_import_and_open_deduplicate_without_buffering() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let state = open(dir.path().to_path_buf()).expect("open db");
+
+        let source_dir = tempfile::tempdir().expect("source tempdir");
+        let pdf_path = source_dir.path().join("large-sample.pdf");
+        let mut payload = b"%PDF-1.7\n".to_vec();
+        payload.extend(std::iter::repeat_n(b'A', 200 * 1024));
+        fs::write(&pdf_path, &payload).expect("write pdf");
+
+        assert_eq!(
+            sha256_file(&pdf_path).expect("sha256_file"),
+            sha256_hex(&payload)
+        );
+
+        let imported = import_book_from_path(
+            &state,
+            "large-sample.pdf",
+            &pdf_path,
+            "Large Sample",
+            None,
+            "application/pdf",
+            None,
+        )
+        .expect("import from path");
+        assert_eq!(imported.sha256, sha256_hex(&payload));
+        assert_eq!(book_bytes(&state, &imported.id).expect("read book"), payload);
+
+        let dup = import_book_from_path(
+            &state,
+            "large-sample-dup.pdf",
+            &pdf_path,
+            "Large Sample",
+            None,
+            "application/pdf",
+            None,
+        );
+        assert!(dup.is_err());
+
+        let reopened = open_or_import_book_from_path(
+            &state,
+            "large-sample-copy.pdf",
+            &pdf_path,
+            "Large Sample Copy",
+            None,
+            "application/pdf",
+            None,
+        )
+        .expect("reopen from path");
+        assert!(!reopened.imported);
+        assert_eq!(reopened.book.id, imported.id);
     }
 }

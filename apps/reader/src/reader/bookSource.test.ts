@@ -1,7 +1,12 @@
 import { strFromU8, unzipSync } from 'fflate'
 import { afterEach, expect, it, vi } from 'vitest'
 import { api, type Book } from '../api'
-import { createNativeEpubLoader, loadBookSource } from './bookSource'
+import {
+  createNativeEpubLoader,
+  isPdfRangeSource,
+  loadBookSource,
+  openBookSource,
+} from './bookSource'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -52,4 +57,38 @@ it('preserves the .pdf filename and media type when loading a PDF book', async (
   expect(bookBytes).toHaveBeenCalledWith(book.id)
   expect(file.name).toBe('Design Systems.pdf')
   expect(file.type).toBe('application/pdf')
+})
+
+it('opens PDFs through native range reads without downloading the full file', async () => {
+  const book = { id: 'pdf-large', title: 'Big Scan', mediaType: 'application/pdf' } as Book
+  const openPdf = vi.spyOn(api, 'openPdf').mockResolvedValue({ size: 69_688_000 })
+  const readPdfRange = vi
+    .spyOn(api, 'readPdfRange')
+    .mockResolvedValue(new TextEncoder().encode('%PDF-1.7'))
+  const bookBytes = vi.spyOn(api, 'bookBytes')
+
+  const source = await openBookSource(book)
+
+  expect(openPdf).toHaveBeenCalledWith('pdf-large')
+  expect(bookBytes).not.toHaveBeenCalled()
+  expect(isPdfRangeSource(source)).toBe(true)
+  if (isPdfRangeSource(source)) {
+    expect(source.size).toBe(69_688_000)
+    const slice = await source.readRange(0, 8)
+    expect(readPdfRange).toHaveBeenCalledWith('pdf-large', 0, 8)
+    expect(new TextDecoder().decode(slice)).toBe('%PDF-1.7')
+  }
+})
+
+it('falls back to loadBookSource if native PDF range open is unavailable', async () => {
+  const book = { id: 'pdf-fallback', title: 'Fallback', mediaType: 'application/pdf' } as Book
+  vi.spyOn(api, 'openPdf').mockRejectedValue(new Error('not in tauri'))
+  const bookBytes = vi
+    .spyOn(api, 'bookBytes')
+    .mockResolvedValue(new TextEncoder().encode('%PDF-1.7\n'))
+
+  const source = await openBookSource(book)
+
+  expect(bookBytes).toHaveBeenCalledWith('pdf-fallback')
+  expect(source).toBeInstanceOf(File)
 })

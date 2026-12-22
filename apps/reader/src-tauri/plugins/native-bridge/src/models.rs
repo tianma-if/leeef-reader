@@ -65,6 +65,14 @@ pub struct ReadStagedFileResponse {
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct StagedImportFilePath {
+    pub path: String,
+    #[serde(default)]
+    pub delete_after_import: bool,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PickedBookFolder {
     pub folder_name: Option<String>,
     pub files: Vec<PickedFolderFile>,

@@ -194,6 +194,24 @@ impl<R: Runtime> NativeBridge<R> {
         self.stage_paths(valid)
     }
 
+    pub async fn resolve_staged_import_file(
+        &self,
+        token: &str,
+    ) -> crate::Result<crate::models::StagedImportFilePath> {
+        let path = {
+            let staged = self.staged_files.lock().map_err(|error| {
+                crate::Error::NativeBridgeError(format!("无法访问导入缓存：{error}"))
+            })?;
+            staged.get(token).cloned()
+        }
+        .ok_or_else(|| crate::Error::NativeBridgeError("导入文件已失效，请重新选择".into()))?;
+
+        Ok(crate::models::StagedImportFilePath {
+            path: path.to_string_lossy().into_owned(),
+            delete_after_import: false,
+        })
+    }
+
     pub async fn read_staged_import_file(&self, token: &str) -> crate::Result<Vec<u8>> {
         let path = {
             let staged = self.staged_files.lock().map_err(|error| {

@@ -292,19 +292,36 @@ fn spine_index_from_locator(locator: &str) -> Option<usize> {
     }
 }
 
-pub(crate) struct Package<'a> {
-    archive: ZipArchive<Cursor<&'a [u8]>>,
+pub(crate) struct Package<R> {
+    archive: ZipArchive<R>,
     title: Option<String>,
     author: Option<String>,
     cover_path: Option<String>,
 }
 
-impl<'a> Package<'a> {
+impl<'a> Package<Cursor<&'a [u8]>> {
     pub(crate) fn open(bytes: &'a [u8], media_type: &str) -> Option<Self> {
         if media_type != MEDIA_TYPE {
             return None;
         }
-        let mut archive = ZipArchive::new(Cursor::new(bytes)).ok()?;
+        let archive = ZipArchive::new(Cursor::new(bytes)).ok()?;
+        Self::from_archive(archive)
+    }
+}
+
+impl Package<BufReader<File>> {
+    pub(crate) fn open_file(path: &Path, media_type: &str) -> Option<Self> {
+        if media_type != MEDIA_TYPE {
+            return None;
+        }
+        let file = File::open(path).ok()?;
+        let archive = ZipArchive::new(BufReader::new(file)).ok()?;
+        Self::from_archive(archive)
+    }
+}
+
+impl<R: Read + Seek> Package<R> {
+    fn from_archive(mut archive: ZipArchive<R>) -> Option<Self> {
         let container = read_xml(&mut archive, "META-INF/container.xml")?;
         let container = Document::parse(&container).ok()?;
         let rootfiles = || {
@@ -375,8 +392,8 @@ impl<'a> Package<'a> {
     }
 }
 
-pub(crate) fn import_metadata(
-    package: Option<&Package<'_>>,
+pub(crate) fn import_metadata<R>(
+    package: Option<&Package<R>>,
     name: &str,
     title: Option<String>,
     author: Option<String>,
@@ -511,5 +528,42 @@ mod tests {
             .read_entry("book-1", || Ok(file.path().to_path_buf()), "OEBPS/text/c1.xhtml")
             .unwrap();
         assert_eq!(c1_reopened, b"<html><body>Chapter 1</body></html>");
+    }
+
+    #[test]
+    fn package_open_file_reads_epub_metadata_from_disk() {
+        let mut file = NamedTempFile::new().unwrap();
+        {
+            let mut zip = ZipWriter::new(&mut file);
+            let opts = SimpleFileOptions::default();
+            zip.start_file("META-INF/container.xml", opts).unwrap();
+            zip.write_all(
+                br#"<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>"#,
+            )
+            .unwrap();
+            zip.start_file("OEBPS/content.opf", opts).unwrap();
+            zip.write_all(
+                br#"<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="2.0">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>Disk Book</dc:title>
+    <dc:creator>Ada</dc:creator>
+  </metadata>
+  <manifest/>
+  <spine/>
+</package>"#,
+            )
+            .unwrap();
+            zip.finish().unwrap();
+        }
+        let pkg = Package::open_file(file.path(), MEDIA_TYPE).expect("open epub from path");
+        let (title, author) = import_metadata(Some(&pkg), "fallback.epub", None, None);
+        assert_eq!(title, "Disk Book");
+        assert_eq!(author.as_deref(), Some("Ada"));
     }
 }

@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { toast } from 'sonner'
 import { api, type Book, type ReadingDestination } from './api'
-import { prepareBookFile } from './lib/bookFile'
+import { prepareBookFile, prepareBookMetadata } from './lib/bookFile'
 import { subscribeExternalFilesOpened } from './lib/externalOpen'
 import { isTxtFilename } from './lib/txtToEpub'
 import { cn } from '@/lib/utils'
@@ -208,15 +208,26 @@ function App() {
       for (const file of files) {
         if (!file.token) continue
         try {
-          const source = await api.readStagedImportFile(file.token)
-          const prepared = prepareBookFile({ name: file.name }, source)
-          const outcome = await api.openOrImportBook({
-            name: prepared.name,
-            data: prepared.bytes,
-            sourceData: isTxtFilename(file.name) ? source : undefined,
-            title: prepared.title,
-            mediaType: prepared.mediaType,
-          })
+          let outcome
+          if (isTxtFilename(file.name)) {
+            const source = await api.readStagedImportFile(file.token)
+            const prepared = prepareBookFile({ name: file.name }, source)
+            outcome = await api.openOrImportBook({
+              name: prepared.name,
+              data: prepared.bytes,
+              sourceData: source,
+              title: prepared.title,
+              mediaType: prepared.mediaType,
+            })
+          } else {
+            const prepared = prepareBookMetadata(file.name)
+            outcome = await api.openOrImportStagedBook({
+              token: file.token,
+              name: prepared.name,
+              title: prepared.title,
+              mediaType: prepared.mediaType,
+            })
+          }
           resolvedBooks.push(outcome.book)
         } catch (cause) {
           if (!disposed) toast.error(String(cause))

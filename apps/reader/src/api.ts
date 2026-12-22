@@ -492,6 +492,22 @@ export const api = {
         cover: input.cover ? toB64(input.cover) : null,
       },
     }),
+  importStagedBook: (input: {
+    token: string
+    name: string
+    title?: string
+    author?: string
+    mediaType: string
+  }) =>
+    call<Book>('import_staged_book', {
+      payload: {
+        token: input.token,
+        name: input.name,
+        title: input.title ?? null,
+        author: input.author ?? null,
+        mediaType: input.mediaType,
+      },
+    }),
   openOrImportBook: (input: {
     name: string
     data: Uint8Array
@@ -512,6 +528,22 @@ export const api = {
         cover: input.cover ? toB64(input.cover) : null,
       },
     }),
+  openOrImportStagedBook: (input: {
+    token: string
+    name: string
+    title?: string
+    author?: string
+    mediaType: string
+  }) =>
+    call<OpenOrImportOutcome>('open_or_import_staged_book', {
+      payload: {
+        token: input.token,
+        name: input.name,
+        title: input.title ?? null,
+        author: input.author ?? null,
+        mediaType: input.mediaType,
+      },
+    }),
   deleteBook: (id: string) => call('delete_book', { id }),
   updateBook: (id: string, title?: string, author?: string, rating?: number) =>
     call('update_book', { id, title: title ?? null, author: author ?? null, rating: rating ?? null }),
@@ -530,6 +562,10 @@ export const api = {
   readEpubEntry: async (id: string, name: string) =>
     asBytes(await call<ArrayBuffer | number[]>('read_epub_entry', { id, name })),
   closeEpub: (id: string) => call<void>('close_epub', { id }),
+  openPdf: (id: string) => call<{ size: number }>('open_pdf', { id }),
+  readPdfRange: async (id: string, begin: number, end: number) =>
+    asBytes(await call<ArrayBuffer | number[]>('read_pdf_range', { id, begin, end })),
+  closePdf: (id: string) => call<void>('close_pdf', { id }),
   bookCover: async (id: string) =>
     asBytes(await call<ArrayBuffer | number[]>('book_cover', { id })),
   revealBook: (id: string) => call<void>('reveal_book', { id }),

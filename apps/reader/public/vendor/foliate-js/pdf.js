@@ -371,15 +371,32 @@ const renderFallbackPageImage = async page => {
     return blob ? URL.createObjectURL(blob) : null
 }
 
+const readPdfSourceRange = async (source, begin, end) => {
+    if (typeof source?.readRange === 'function') {
+        return await source.readRange(begin, end)
+    }
+    return await source.slice(begin, end).arrayBuffer()
+}
+
 export const makePDF = async (file, options = {}) => {
     const transport = new pdfjsLib.PDFDataRangeTransport(file.size, [])
+    let aborted = false
+    transport.abort = () => {
+        aborted = true
+    }
     transport.requestDataRange = (begin, end) => {
-        file.slice(begin, end).arrayBuffer().then(chunk => {
-            transport.onDataRange(begin, chunk)
-        })
+        readPdfSourceRange(file, begin, end)
+            .then(chunk => {
+                if (!aborted) transport.onDataRange(begin, chunk)
+            })
+            .catch(error => {
+                console.error('PDF range read failed', { begin, end, error })
+                if (!aborted) transport.onDataRange(begin, new ArrayBuffer(0))
+            })
     }
     const pdf = await pdfjsLib.getDocument({
         range: transport,
+        rangeChunkSize: 65536,
         cMapUrl: pdfjsPath('cmaps/'),
         standardFontDataUrl: pdfjsPath('standard_fonts/'),
         isEvalSupported: false,

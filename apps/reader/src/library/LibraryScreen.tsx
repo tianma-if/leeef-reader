@@ -45,7 +45,8 @@ import {
   type SettingsSyncStatus,
   type Shelf,
 } from '../api'
-import { prepareBookFile } from '../lib/bookFile'
+import { prepareBookFile, prepareBookMetadata } from '../lib/bookFile'
+import { isTxtFilename } from '../lib/txtToEpub'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -154,6 +155,7 @@ type ImportSourceItem = {
   name: string
   targetShelfId: string | null
   targetFolderName: string | null
+  token?: string
   readBytes: () => Promise<Uint8Array>
 }
 
@@ -671,14 +673,25 @@ export function LibraryScreen({
       const result = await importBatch(
         items,
         async (item) => {
-          const source = await item.readBytes()
-          const prepared = prepareBookFile({ name: item.name }, source)
-          const imported = await api.importBook({
-            name: prepared.name,
-            data: prepared.bytes,
-            title: prepared.title,
-            mediaType: prepared.mediaType,
-          })
+          let imported: Book
+          if (item.token && !isTxtFilename(item.name)) {
+            const prepared = prepareBookMetadata(item.name)
+            imported = await api.importStagedBook({
+              token: item.token,
+              name: prepared.name,
+              title: prepared.title,
+              mediaType: prepared.mediaType,
+            })
+          } else {
+            const source = await item.readBytes()
+            const prepared = prepareBookFile({ name: item.name }, source)
+            imported = await api.importBook({
+              name: prepared.name,
+              data: prepared.bytes,
+              title: prepared.title,
+              mediaType: prepared.mediaType,
+            })
+          }
           if (item.targetShelfId) {
             await api.moveBookToShelf(imported.id, item.targetShelfId)
           }
@@ -802,6 +815,7 @@ export function LibraryScreen({
             name: file.name,
             targetShelfId,
             targetFolderName,
+            token: file.token,
             readBytes: readFolderFileBytes(file),
           })
         }
@@ -848,6 +862,7 @@ export function LibraryScreen({
         name: item.name,
         targetShelfId: targetShelf?.id ?? null,
         targetFolderName: targetShelf?.name ?? null,
+        token: item.token,
         readBytes: readFolderFileBytes(item),
       }))
       if (!items.length) {
