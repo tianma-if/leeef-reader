@@ -1,4 +1,5 @@
 mod backup;
+mod book_paths;
 mod cfi;
 mod connectors;
 mod db;
@@ -206,22 +207,63 @@ fn update_book(
     )
 }
 
+async fn resolve_book_file_for_reading(
+    app: &tauri::AppHandle,
+    state: &AppState,
+    runtime: &trusted_sync::SyncRuntime,
+    id: &str,
+) -> Result<std::path::PathBuf, String> {
+    let state_clone = state.clone();
+    let id_clone = id.to_owned();
+    let initial = tauri::async_runtime::spawn_blocking(move || db::book_file_path(&state_clone, &id_clone))
+        .await
+        .map_err(|e| e.to_string())?;
+    match initial {
+        Ok(path) => Ok(path),
+        Err(initial_err) => {
+            if trusted_sync::download_book(app, state, runtime, id).await.is_ok() {
+                let state_clone = state.clone();
+                let id_clone = id.to_owned();
+                if let Ok(Ok(path)) =
+                    tauri::async_runtime::spawn_blocking(move || db::book_file_path(&state_clone, &id_clone))
+                        .await
+                {
+                    return Ok(path);
+                }
+            }
+            Err(initial_err)
+        }
+    }
+}
+
 #[tauri::command]
-fn book_bytes(state: State<AppState>, id: String) -> Result<Response, String> {
-    Ok(Response::new(db::book_bytes(&state, &id)?))
+async fn book_bytes(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    runtime: State<'_, trusted_sync::SyncRuntime>,
+    id: String,
+) -> Result<Response, String> {
+    let path = resolve_book_file_for_reading(&app, state.inner(), runtime.inner(), &id).await?;
+    let bytes = tauri::async_runtime::spawn_blocking(move || {
+        std::fs::read(path).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    Ok(Response::new(bytes))
 }
 
 #[tauri::command]
 async fn open_epub(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
+    runtime: State<'_, trusted_sync::SyncRuntime>,
     epub_cache: State<'_, epub::EpubCache>,
     id: String,
     locator: Option<String>,
 ) -> Result<Response, String> {
-    let state = state.inner().clone();
+    let path = resolve_book_file_for_reading(&app, state.inner(), runtime.inner(), &id).await?;
     let epub_cache = epub_cache.inner().clone();
     let bytes = tauri::async_runtime::spawn_blocking(move || {
-        let path = db::book_file_path(&state, &id)?;
         let bootstrap = epub_cache.open(&id, &path, locator.as_deref())?;
         serde_json::to_vec(&bootstrap).map_err(|e| e.to_string())
     })

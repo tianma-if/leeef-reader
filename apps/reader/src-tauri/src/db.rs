@@ -143,7 +143,7 @@ pub fn open(root: PathBuf) -> Result<AppState, String> {
     fs::create_dir_all(root.join("books")).map_err(|e| e.to_string())?;
     fs::create_dir_all(root.join("covers")).map_err(|e| e.to_string())?;
     let db_path = root.join("leeef.sqlite");
-    let db = Connection::open(&db_path).map_err(|e| e.to_string())?;
+    let mut db = Connection::open(&db_path).map_err(|e| e.to_string())?;
     db.execute_batch(
         r#"
         PRAGMA journal_mode = WAL;
@@ -362,6 +362,7 @@ pub fn open(root: PathBuf) -> Result<AppState, String> {
     };
 
     crate::library_sync::initialize(&db)?;
+    crate::book_paths::repair_managed_paths(&mut db, &root)?;
     Ok(AppState {
         db: Arc::new(Mutex::new(db)),
         root,
@@ -507,10 +508,15 @@ pub fn book_cover(state: &AppState, id: &str) -> Result<Vec<u8>, String> {
     let Some(path) = path.filter(|value| !value.is_empty()) else {
         return Ok(Vec::new());
     };
-    match fs::read(path) {
-        Ok(bytes) => Ok(bytes),
-        Err(_) => Ok(Vec::new()),
+    if let Ok(bytes) = fs::read(&path) {
+        return Ok(bytes);
     }
+    if let Some(relocated) = crate::book_paths::relocate_cover_file(&state.root, &path) {
+        if let Ok(bytes) = fs::read(relocated) {
+            return Ok(bytes);
+        }
+    }
+    Ok(Vec::new())
 }
 
 #[derive(Clone, Serialize)]
@@ -530,23 +536,71 @@ pub fn import_book(
     cover: Option<&[u8]>,
 ) -> Result<Book, String> {
     let hash = sha256_hex(bytes);
-    let db = state.db.lock().map_err(|e| e.to_string())?;
-    if let Some((existing_id, is_deleted)) = db
+    let mut db = state.db.lock().map_err(|e| e.to_string())?;
+    if let Some((existing_id, is_deleted, existing_file_path, existing_cover_path, available)) = db
         .query_row(
-            "SELECT id, is_deleted FROM books WHERE sha256 = ?1",
+            "SELECT id, is_deleted, file_path, cover_path, is_available_locally
+             FROM books
+             WHERE sha256 = ?1",
             params![hash],
-            |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)? != 0)),
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, i64>(1)? != 0,
+                    row.get::<_, Option<String>>(2)?,
+                    row.get::<_, Option<String>>(3)?,
+                    row.get::<_, i64>(4)? != 0,
+                ))
+            },
         )
         .optional()
         .map_err(|e| e.to_string())?
     {
-        if !is_deleted {
-            return Err(format!("已存在相同文件：{existing_id}"));
-        }
         let ext = Path::new(name)
             .extension()
             .and_then(|s| s.to_str())
             .unwrap_or("epub");
+        if !is_deleted {
+            let has_local_file = available
+                && existing_file_path
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .is_some_and(|value| Path::new(value).is_file());
+            if has_local_file {
+                return Err(format!("已存在相同文件：{existing_id}"));
+            }
+            let file_path = state.root.join("books").join(format!("{existing_id}.{ext}"));
+            fs::write(&file_path, bytes).map_err(|e| e.to_string())?;
+            let has_existing_cover = existing_cover_path
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .is_some_and(|value| Path::new(value).is_file());
+            let next_cover_path = if has_existing_cover {
+                existing_cover_path
+            } else if let Some(cover_bytes) = cover {
+                let path = state.root.join("covers").join(format!("{existing_id}.img"));
+                fs::write(&path, cover_bytes).map_err(|e| e.to_string())?;
+                Some(path.to_string_lossy().into_owned())
+            } else {
+                existing_cover_path
+            };
+            crate::book_paths::update_book_paths_silently(
+                &mut db,
+                &[(
+                    existing_id.clone(),
+                    Some(file_path.to_string_lossy().into_owned()),
+                    next_cover_path,
+                    true,
+                )],
+            )?;
+            drop(db);
+            return list_books(state)?
+                .into_iter()
+                .find(|book| book.id == existing_id)
+                .ok_or_else(|| "导入后未找到书籍".into());
+        }
         let file_path = state.root.join("books").join(format!("{existing_id}.{ext}"));
         fs::write(&file_path, bytes).map_err(|e| e.to_string())?;
         let cover_path = if let Some(cover_bytes) = cover {
@@ -695,31 +749,30 @@ pub fn open_or_import_book(
                 .join("books")
                 .join(format!("{existing_id}.{hydrate_ext}"));
             fs::write(&file_path, hydrate_bytes).map_err(|e| e.to_string())?;
-            let new_cover_path = if existing_cover_path
+            let has_existing_cover = existing_cover_path
                 .as_deref()
+                .map(str::trim)
                 .filter(|value| !value.is_empty())
-                .is_none()
-            {
-                if let Some(cover_bytes) = cover {
-                    let path = state.root.join("covers").join(format!("{existing_id}.img"));
-                    fs::write(&path, cover_bytes).map_err(|e| e.to_string())?;
-                    Some(path.to_string_lossy().into_owned())
-                } else {
-                    None
-                }
+                .is_some_and(|value| Path::new(value).is_file());
+            let next_cover_path = if has_existing_cover {
+                existing_cover_path
+            } else if let Some(cover_bytes) = cover {
+                let path = state.root.join("covers").join(format!("{existing_id}.img"));
+                fs::write(&path, cover_bytes).map_err(|e| e.to_string())?;
+                Some(path.to_string_lossy().into_owned())
             } else {
-                None
+                existing_cover_path
             };
-            let db = state.db.lock().map_err(|e| e.to_string())?;
-            db.execute(
-                "UPDATE books
-                 SET file_path = ?2,
-                     cover_path = COALESCE(?3, cover_path),
-                     is_available_locally = 1
-                 WHERE id = ?1",
-                params![existing_id, file_path.to_string_lossy().as_ref(), new_cover_path],
-            )
-            .map_err(|e| e.to_string())?;
+            let mut db = state.db.lock().map_err(|e| e.to_string())?;
+            crate::book_paths::update_book_paths_silently(
+                &mut db,
+                &[(
+                    existing_id.clone(),
+                    Some(file_path.to_string_lossy().into_owned()),
+                    next_cover_path,
+                    true,
+                )],
+            )?;
         }
 
         let book = list_books(state)?
@@ -793,23 +846,42 @@ pub fn update_book(
 }
 
 pub fn book_file_path(state: &AppState, id: &str) -> Result<PathBuf, String> {
-    let db = state.db.lock().map_err(|e| e.to_string())?;
-    let path: Option<String> = db
+    let mut db = state.db.lock().map_err(|e| e.to_string())?;
+    let (stored_path, sha256, cover_path): (Option<String>, String, Option<String>) = db
         .query_row(
-            "SELECT file_path FROM books WHERE id = ?1 AND is_deleted = 0",
+            "SELECT file_path, sha256, cover_path FROM books WHERE id = ?1 AND is_deleted = 0",
             params![id],
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .map_err(|e| e.to_string())?;
-    drop(db);
-    let path = path
-        .filter(|value| !value.trim().is_empty())
-        .map(PathBuf::from)
-        .ok_or_else(|| "书籍文件尚未下载到本地".to_string())?;
-    if !path.exists() {
-        return Err("本地书籍文件不存在".to_string());
+    let trimmed = stored_path
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    if let Some(raw) = trimmed {
+        let candidate = PathBuf::from(raw);
+        if candidate.is_file() {
+            return Ok(candidate);
+        }
     }
-    Ok(path)
+    if let Some(relocated) =
+        crate::book_paths::relocate_book_file(&state.root, trimmed, &sha256)
+    {
+        let _ = crate::book_paths::update_book_paths_silently(
+            &mut db,
+            &[(
+                id.to_owned(),
+                Some(relocated.to_string_lossy().into_owned()),
+                cover_path,
+                true,
+            )],
+        );
+        return Ok(relocated);
+    }
+    if trimmed.is_none() {
+        return Err("书籍文件尚未下载到本地".to_string());
+    }
+    Err("本地书籍文件不存在".to_string())
 }
 
 pub fn book_bytes(state: &AppState, id: &str) -> Result<Vec<u8>, String> {
