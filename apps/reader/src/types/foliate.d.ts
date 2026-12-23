@@ -63,6 +63,7 @@ declare global {
     ) => Promise<unknown>
     deleteAnnotation: (annotation: { value: string }) => Promise<unknown>
     getCFI: (index: number, range?: Range | null) => string
+    resolveCFI?: (cfi: string) => { index: number; anchor?: (doc: Document) => Range | Element | null } | null
     getProgressOf: (index: number, range: Range) => { tocItem?: TocItem | null }
     getTOCItemOf: (locator: string) => Promise<TocItem | null | undefined>
     deselect: () => void

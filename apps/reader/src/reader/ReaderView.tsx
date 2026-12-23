@@ -473,7 +473,7 @@ export function ReaderView({
     for (const item of excerptsRef.current) {
       if (painted.has(item.locator)) continue
       if (targetIndex !== undefined) {
-        const index = spineIndexOfCfi(item.locator)
+        const index = view.resolveCFI?.(item.locator)?.index ?? spineIndexOfCfi(item.locator)
         if (index !== null && index !== targetIndex) continue
       }
       painted.add(item.locator)
@@ -1159,6 +1159,8 @@ export function ReaderView({
       }) as EventListener)
       await view.open(source)
       if (cancelled) return
+      const initialToc = view.book?.toc ?? []
+      startTransition(() => setToc(initialToc))
       setFixedLayout(!!view.isFixedLayout)
       if (isPdf) {
         setPdfCanReflow(Boolean(view.book?.pdfCanReflow))

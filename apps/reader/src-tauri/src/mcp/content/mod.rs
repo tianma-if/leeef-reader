@@ -1,5 +1,6 @@
 mod html;
 mod pdf;
+mod txt_chapters;
 
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
@@ -35,7 +36,6 @@ const MAX_COLLECTED_SEARCH_MATCHES: usize = 1_000;
 const TXT_LONG_CHUNK_THRESHOLD: usize = 30_000;
 const TXT_CHUNK_TARGET_CHARS: usize = 15_000;
 
-static TXT_HEADING_RE: OnceLock<Regex> = OnceLock::new();
 static MOBI_PAGEBREAK_RE: OnceLock<Regex> = OnceLock::new();
 static MOBI_HEADING_SPLIT_RE: OnceLock<Regex> = OnceLock::new();
 static FB2_BINARY_RE: OnceLock<Regex> = OnceLock::new();
@@ -926,23 +926,11 @@ fn parse_txt(path: &str) -> Result<TextBook, String> {
         text = text.replace("\r\n", "\n").replace('\r', "\n");
     }
 
-    let heading_re = TXT_HEADING_RE.get_or_init(|| {
-        Regex::new(concat!(
-            r"^(?:",
-            r"第[零〇一二三四五六七八九十百千万两0-9]+[章节回部卷篇集话](?:[\s：:、.\-—].*)?",
-            r"|(?i)(?:chapter|part|book|section)\s+[0-9ivxlcdm]+(?:[\s:.\-—].*)?",
-            r"|(?i)(?:prologue|epilogue|preface|introduction|afterword)(?:[\s:.\-—].*)?",
-            r"|(?:序言|前言|引言|楔子|引子|后记|尾声|番外)(?:[\s：:.\-—].*)?",
-            r")$"
-        ))
-        .expect("txt heading regex")
-    });
-
     let mut heading_lines: Vec<(usize, String)> = Vec::new();
     let lines: Vec<&str> = text.lines().collect();
     for (idx, line) in lines.iter().enumerate() {
         let trimmed = line.trim();
-        if !trimmed.is_empty() && trimmed.chars().count() <= 80 && heading_re.is_match(trimmed) {
+        if txt_chapters::is_txt_chapter_heading(trimmed) {
             heading_lines.push((idx, trimmed.to_string()));
         }
     }
@@ -961,15 +949,19 @@ fn parse_txt(path: &str) -> Result<TextBook, String> {
         if first_line > 0 {
             let intro = lines[..first_line].join("\n").trim().to_string();
             if !intro.is_empty() {
-                let char_count = intro.chars().count();
-                chapters.push(BookChapter {
-                    index: 0,
-                    title: "Front Matter".into(),
-                    spine_index: None,
-                    text: intro,
-                    char_count,
-                    id_offsets: HashMap::new(),
-                });
+                for (part_title, part_text) in
+                    txt_chapters::split_oversized_section("Front Matter", &intro)
+                {
+                    let char_count = part_text.chars().count();
+                    chapters.push(BookChapter {
+                        index: chapters.len(),
+                        title: part_title,
+                        spine_index: None,
+                        text: part_text,
+                        char_count,
+                        id_offsets: HashMap::new(),
+                    });
+                }
             }
         }
         for (i, (start_line, title)) in heading_lines.iter().enumerate() {
@@ -981,15 +973,17 @@ fn parse_txt(path: &str) -> Result<TextBook, String> {
             if body.is_empty() {
                 continue;
             }
-            let char_count = body.chars().count();
-            chapters.push(BookChapter {
-                index: chapters.len(),
-                title: title.clone(),
-                spine_index: None,
-                text: body,
-                char_count,
-                id_offsets: HashMap::new(),
-            });
+            for (part_title, part_text) in txt_chapters::split_oversized_section(title, &body) {
+                let char_count = part_text.chars().count();
+                chapters.push(BookChapter {
+                    index: chapters.len(),
+                    title: part_title,
+                    spine_index: None,
+                    text: part_text,
+                    char_count,
+                    id_offsets: HashMap::new(),
+                });
+            }
         }
         if !chapters.is_empty() {
             return Ok(TextBook::from_chapters(chapters, Vec::new()));

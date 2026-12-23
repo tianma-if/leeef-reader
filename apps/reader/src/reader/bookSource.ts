@@ -1,6 +1,7 @@
 import { api, type Book } from '../api'
 import { t } from '../i18n'
 import { txtToEpub } from '../lib/txtToEpub'
+import { normalizeLargeEpubBook, type CfiModule } from './giantSectionSplitter'
 
 let foliateLoaded: Promise<void> | undefined
 
@@ -64,8 +65,10 @@ export function createNativePdfRangeSource(bookId: string, size: number): PdfRan
 }
 
 const EPUB_MODULE_URL = '/vendor/foliate-js/epub.js'
+const CFI_MODULE_URL = '/vendor/foliate-js/epubcfi.js'
 const PDF_MODULE_URL = '/vendor/foliate-js/pdf.js'
 let epubModuleLoaded: Promise<EpubModule> | undefined
+let cfiModuleLoaded: Promise<CfiModule> | undefined
 let pdfModuleLoaded: Promise<PdfModule> | undefined
 
 const resolveVendorModuleUrl = (path: string) =>
@@ -75,6 +78,9 @@ const resolveVendorModuleUrl = (path: string) =>
 
 const loadEpubModule = () =>
   (epubModuleLoaded ??= import(/* @vite-ignore */ resolveVendorModuleUrl(EPUB_MODULE_URL)) as Promise<EpubModule>)
+
+const loadCfiModule = () =>
+  (cfiModuleLoaded ??= import(/* @vite-ignore */ resolveVendorModuleUrl(CFI_MODULE_URL)) as Promise<CfiModule>)
 
 const loadPdfModule = () =>
   (pdfModuleLoaded ??= import(/* @vite-ignore */ resolveVendorModuleUrl(PDF_MODULE_URL)) as Promise<PdfModule>)
@@ -137,12 +143,14 @@ export async function openBookSource(
   const type = book.mediaType || 'application/epub+zip'
   if (type === 'application/epub+zip' && typeof DOMParser !== 'undefined') {
     try {
-      const [bootstrap, epubMod] = await Promise.all([
+      const [bootstrap, epubMod, cfiMod] = await Promise.all([
         api.openEpub(book.id, locator),
         loadEpubModule(),
+        loadCfiModule(),
       ])
       const loader = await createNativeEpubLoader(book.id, bootstrap)
-      return await new epubMod.EPUB(loader).init()
+      const epub = await new epubMod.EPUB(loader).init()
+      return await normalizeLargeEpubBook(epub, cfiMod)
     } catch {
       // Fall back to reading the full file if the native EPUB cache path fails.
     }

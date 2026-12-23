@@ -391,6 +391,8 @@ class View {
     #column = true
     #size
     #layout = {}
+    #lastExpandSig = ''
+    #overlayerStyle = null
     constructor({ container, onExpand }) {
         this.container = container
         this.onExpand = onExpand
@@ -461,6 +463,7 @@ class View {
         if (!layout) return
         this.#column = layout.flow !== 'scrolled'
         this.#layout = layout
+        this.#lastExpandSig = ''
         if (this.#column) this.columnize(layout)
         else this.scrolled(layout)
     }
@@ -546,20 +549,28 @@ class View {
             const contentStart = this.#vertical ? 0
                 : this.#rtl ? rootRect.right - contentRect.right : contentRect.left - rootRect.left
             const contentSize = contentStart + contentRect[side]
+            if (!this.#size) return
             const pageCount = Math.ceil(contentSize / this.#size)
             const expandedSize = pageCount * this.#size
             const viewSize = expandedSize + this.#size * 2
+            const sig = `c:${this.#size}:${expandedSize}:${viewSize}:${this.#vertical ? 1 : 0}`
+            if (sig === this.#lastExpandSig) return
+            this.#lastExpandSig = sig
             this.#element.style.padding = '0'
             this.#iframe.style[side] = `${expandedSize}px`
             this.#element.style[side] = `${viewSize}px`
             this.#iframe.style[otherSide] = '100%'
             this.#element.style[otherSide] = '100%'
             documentElement.style[side] = `${this.#size}px`
+            this.#overlayerStyle = {
+                margin: '0',
+                left: this.#vertical ? '0' : `${this.#size}px`,
+                top: this.#vertical ? `${this.#size}px` : '0',
+                side,
+                expandedSize: `${expandedSize}px`,
+            }
             if (this.#overlayer) {
-                this.#overlayer.element.style.margin = '0'
-                this.#overlayer.element.style.left = this.#vertical ? '0' : `${this.#size}px`
-                this.#overlayer.element.style.top = this.#vertical ? `${this.#size}px` : '0'
-                this.#overlayer.element.style[side] = `${expandedSize}px`
+                this.#applyOverlayerStyle()
                 this.#overlayer.redraw()
             }
             this.onExpand(viewSize)
@@ -569,24 +580,40 @@ class View {
             const contentSize = documentElement.getBoundingClientRect()[side]
             const expandedSize = contentSize
             const { margin } = this.#layout
+            const sig = `s:${expandedSize}:${margin}:${this.#vertical ? 1 : 0}`
+            if (sig === this.#lastExpandSig) return
+            this.#lastExpandSig = sig
             const padding = this.#vertical ? `0 ${margin}px` : `${margin}px 0`
             this.#element.style.padding = padding
             this.#iframe.style[side] = `${expandedSize}px`
             this.#element.style[side] = `${expandedSize}px`
             this.#iframe.style[otherSide] = '100%'
             this.#element.style[otherSide] = '100%'
+            this.#overlayerStyle = {
+                margin: padding,
+                left: '0',
+                top: '0',
+                side,
+                expandedSize: `${expandedSize}px`,
+            }
             if (this.#overlayer) {
-                this.#overlayer.element.style.margin = padding
-                this.#overlayer.element.style.left = '0'
-                this.#overlayer.element.style.top = '0'
-                this.#overlayer.element.style[side] = `${expandedSize}px`
+                this.#applyOverlayerStyle()
                 this.#overlayer.redraw()
             }
             this.onExpand(expandedSize)
         }
     }
+    #applyOverlayerStyle() {
+        if (!this.#overlayer || !this.#overlayerStyle) return
+        const { margin, left, top, side, expandedSize } = this.#overlayerStyle
+        this.#overlayer.element.style.margin = margin
+        this.#overlayer.element.style.left = left
+        this.#overlayer.element.style.top = top
+        this.#overlayer.element.style[side] = expandedSize
+    }
     set overlayer(overlayer) {
         this.#overlayer = overlayer
+        this.#applyOverlayerStyle()
         this.#element.append(overlayer.element)
     }
     get overlayer() {
@@ -604,7 +631,19 @@ export class Paginator extends HTMLElement {
         'max-inline-size', 'max-block-size', 'max-column-count',
     ]
     #root = this.attachShadow({ mode: 'closed' })
+    #lastContainerWidth = 0
+    #lastContainerHeight = 0
     #observer = new ResizeObserver(() => {
+        const rect = this.#container?.getBoundingClientRect()
+        if (rect && rect.width > 0 && rect.height > 0
+            && Math.abs(rect.width - this.#lastContainerWidth) < 0.5
+            && Math.abs(rect.height - this.#lastContainerHeight) < 0.5) {
+            return
+        }
+        if (rect) {
+            this.#lastContainerWidth = rect.width
+            this.#lastContainerHeight = rect.height
+        }
         this.#cachedSize = 0
         this.#cachedViewSize = 0
         this.render()
@@ -630,6 +669,8 @@ export class Paginator extends HTMLElement {
     #touchState
     #touchScrolled
     #finishAnimation
+    #animating = false
+    #pendingExpandReanchor = false
     #lastVisibleRange
     #cachedSize = 0
     #cachedViewSize = 0
@@ -895,6 +936,8 @@ export class Paginator extends HTMLElement {
     }
     #createView() {
         this.#finishAnimation?.(false)
+        this.#animating = false
+        this.#pendingExpandReanchor = false
         this.#clearDragTransform()
         this.#cachedViewSize = 0
         this.#lockedScrollOffset = 0
@@ -910,6 +953,10 @@ export class Paginator extends HTMLElement {
             container: this,
             onExpand: viewSize => {
                 if (viewSize > 0) this.#cachedViewSize = viewSize
+                if (this.#animating) {
+                    this.#pendingExpandReanchor = true
+                    return
+                }
                 this.#scrollToAnchor(this.#anchor)
             },
         })
@@ -926,6 +973,8 @@ export class Paginator extends HTMLElement {
         this.#background.style.background = background
 
         const { width, height } = this.#container.getBoundingClientRect()
+        this.#lastContainerWidth = width
+        this.#lastContainerHeight = height
         const size = vertical ? height : width
         this.#cachedSize = size
 
@@ -995,11 +1044,14 @@ export class Paginator extends HTMLElement {
     }
     render() {
         if (!this.#view) return
+        if (this.#animating) {
+            this.#finishAnimation?.(false)
+            this.#anchor = this.#getVisibleRange()
+        }
         this.#view.render(this.#beforeRender({
             vertical: this.#vertical,
             rtl: this.#rtl,
         }))
-        this.#scrollToAnchor(this.#anchor)
     }
     get scrolled() {
         return this.getAttribute('flow') === 'scrolled'
@@ -1331,12 +1383,13 @@ export class Paginator extends HTMLElement {
                 ? Math.max(110, Math.min(240, Math.round(240 * Math.abs(offset - current) / size)))
                 : 240
             const targetEl = !this.scrolled ? this.#view?.element : null
-            if (targetEl && typeof targetEl.animate === 'function' && !document.hidden) {
+            if (targetEl && typeof targetEl.animate === 'function' && !document.hidden && this.viewSize <= 100_000) {
                 this.#cancelDragRaf()
                 const base = element[scrollProp]
                 const fromDelta = this.#dragDelta
                 const toDelta = offset - base
                 targetEl.style.willChange = 'transform'
+                this.#animating = true
                 const waapi = targetEl.animate(
                     [
                         { transform: this.#dragTransform(fromDelta) },
@@ -1357,6 +1410,7 @@ export class Paginator extends HTMLElement {
                     if (settled) return
                     settled = true
                     interrupted = isInterrupt
+                    this.#animating = false
                     if (fallbackTimer) clearTimeout(fallbackTimer)
                     if (this.#finishAnimation === finish) this.#finishAnimation = null
                     this.#setContainerScroll(offset)
@@ -1380,17 +1434,23 @@ export class Paginator extends HTMLElement {
                         this.#pendingRelocate = reason
                     } else {
                         this.#afterScroll(reason)
+                        if (this.#pendingExpandReanchor) {
+                            this.#pendingExpandReanchor = false
+                            this.#scrollToAnchor(this.#anchor)
+                        }
                     }
                 })
             }
             this.#clearDragTransform()
             const from = current
+            this.#animating = true
             const anim = startAnimation(from, offset, duration, easeOutQuad,
                 x => this.#setContainerScroll(x))
             let settled = false
             const settle = () => {
                 if (settled) return
                 settled = true
+                this.#animating = false
                 if (this.#finishAnimation === finish) this.#finishAnimation = null
                 this.#setContainerScroll(offset)
                 this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
@@ -1403,6 +1463,10 @@ export class Paginator extends HTMLElement {
             return anim.promise.then(() => {
                 settle()
                 this.#afterScroll(reason)
+                if (this.#pendingExpandReanchor) {
+                    this.#pendingExpandReanchor = false
+                    this.#scrollToAnchor(this.#anchor)
+                }
             })
         }
         else {
