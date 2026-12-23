@@ -15,6 +15,14 @@
     </queries>
 
     <application>
+        <activity
+            android:name=".PairingQrCaptureActivity"
+            android:clearTaskOnLaunch="true"
+            android:exported="false"
+            android:screenOrientation="unspecified"
+            android:stateNotNeeded="true"
+            android:theme="@style/zxing_CaptureTheme"
+            android:windowSoftInputMode="stateAlwaysHidden" />
         <service
             android:name=".TtsPlaybackService"
             android:exported="false"

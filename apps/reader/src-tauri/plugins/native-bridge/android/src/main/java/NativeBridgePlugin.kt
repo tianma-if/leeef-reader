@@ -50,7 +50,6 @@ import com.google.android.play.core.install.model.AppUpdateType
 import com.google.android.play.core.install.model.InstallStatus
 import com.google.android.play.core.install.model.UpdateAvailability
 import com.google.zxing.client.android.Intents
-import com.journeyapps.barcodescanner.ScanOptions
 import java.io.ByteArrayOutputStream
 import java.net.Inet4Address
 import java.util.concurrent.ConcurrentHashMap
@@ -215,11 +214,7 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun scan_pairing_qr(invoke: Invoke) {
-        val options = ScanOptions()
-            .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-            .setPrompt("扫描另一台设备显示的 Leeef 配对二维码")
-            .setBeepEnabled(false)
-            .setOrientationLocked(false)
+        val options = buildPairingQrScanOptions()
         startActivityForResult(invoke, options.createScanIntent(activity), "onPairingQr")
     }
 
