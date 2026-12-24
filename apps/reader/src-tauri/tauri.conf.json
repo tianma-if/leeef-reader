@@ -18,7 +18,8 @@
         "minWidth": 180,
         "minHeight": 80,
         "titleBarStyle": "Overlay",
-        "hiddenTitle": true
+        "hiddenTitle": true,
+        "create": false
       }
     ],
     "security": {

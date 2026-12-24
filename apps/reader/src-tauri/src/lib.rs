@@ -1252,11 +1252,17 @@ pub fn run() {
     }));
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_deep_link::init());
+    let runtime = trusted_sync::SyncRuntime::default();
     builder
+        .manage(runtime.clone())
+        .manage(epub::EpubCache::default())
+        .manage(pdf::PdfCache::default())
+        .manage(opened_files::PendingOpenedFiles::default())
+        .manage(reading_links::PendingReadingLink::default())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_native_bridge::init())
-        .setup(|app| {
+        .setup(move |app| {
             #[cfg(desktop)]
             app.handle()
                 .plugin(tauri_plugin_updater::Builder::new().build())?;
@@ -1278,9 +1284,6 @@ pub fn run() {
                 });
             }
             let state = db::open(root)?;
-            let runtime = trusted_sync::SyncRuntime::default();
-            trusted_sync::start_background(app.handle().clone(), state.clone(), runtime.clone());
-            connectors::start_background(state.clone());
             app.manage(mcp::McpHandle::restore(
                 &state,
                 Some(app.handle().clone()),
@@ -1288,12 +1291,15 @@ pub fn run() {
             ));
             #[cfg(desktop)]
             let startup_state = state.clone();
-            app.manage(state);
-            app.manage(runtime);
-            app.manage(epub::EpubCache::default());
-            app.manage(pdf::PdfCache::default());
-            app.manage(opened_files::PendingOpenedFiles::default());
-            app.manage(reading_links::PendingReadingLink::default());
+            app.manage(state.clone());
+            // Create configured windows only after all managed state is registered so
+            // fast WebViews (especially on Android) cannot invoke commands like
+            // `list_books` before `AppState` is managed.
+            for window_config in &app.config().app.windows {
+                tauri::WebviewWindowBuilder::from_config(app.handle(), window_config)?.build()?;
+            }
+            trusted_sync::start_background(app.handle().clone(), state.clone(), runtime);
+            connectors::start_background(state);
             #[cfg(desktop)]
             {
                 file_associations::ensure_registered_on_startup(
@@ -1429,4 +1435,28 @@ pub fn run() {
                 opened_files::handle_opened_urls(_app, &urls);
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn configured_windows_defer_creation_until_setup_manages_state() {
+        let raw = include_str!("../tauri.conf.json");
+        let conf: serde_json::Value =
+            serde_json::from_str(raw).expect("tauri.conf.json should be valid JSON");
+        let windows = conf["app"]["windows"]
+            .as_array()
+            .expect("tauri.conf.json should define app.windows");
+        assert!(
+            !windows.is_empty(),
+            "tauri.conf.json should define at least one window"
+        );
+        for window in windows {
+            assert_eq!(
+                window.get("create").and_then(serde_json::Value::as_bool),
+                Some(false),
+                "configured windows must set create=false so setup() manages AppState before WebView creation"
+            );
+        }
+    }
 }
