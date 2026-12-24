@@ -96,6 +96,7 @@ import {
 } from '../lib/settingsCache'
 import {
   appThemeForReadingTheme,
+  applyEinkMode,
   applyViewportTheme,
   getPreferredDarkReadingTheme,
   getPreferredLightReadingTheme,
@@ -500,6 +501,9 @@ export function ReaderView({
   }, [book.id, paintHighlights])
 
   const patchSettings = (partial: Partial<Settings>) => {
+    if ('einkMode' in partial) {
+      applyEinkMode(Boolean(partial.einkMode))
+    }
     if (partial.theme) {
       rememberReadingTheme(partial.theme)
       setAppTheme(appThemeForReadingTheme(partial.theme))
@@ -516,6 +520,10 @@ export function ReaderView({
       if (view && visualChanged) {
         applyViewLayout(view, next, mobile, viewportRef.current)
         void applyReadingFont(view, next, { mobile })
+        if ('einkMode' in partial) {
+          paintHighlights(view)
+          ttsRef.current.redrawHighlight()
+        }
         turner.current?.invalidate()
       }
       return next
@@ -534,6 +542,7 @@ export function ReaderView({
     author: book.author,
     chapter,
     theme: settings.theme,
+    einkMode: Boolean(settings.einkMode),
     rate: settings.ttsRate ?? 1,
     viewRef,
     hostRef,
@@ -733,7 +742,8 @@ export function ReaderView({
         paginated: () => isPaginated() && !chromeRef.current.visible && !chromeRef.current.sidebar,
         selecting,
         captureTurns: () =>
-          usesCapturedSlide(settingsRef.current, mobile, !!view?.isFixedLayout) || !!view?.isFixedLayout,
+          !settingsRef.current.einkMode
+          && (usesCapturedSlide(settingsRef.current, mobile, !!view?.isFixedLayout) || !!view?.isFixedLayout),
         canTurn: (forward) =>
           !view?.isFixedLayout || canSwipeFixedLayout(view.renderer, forward, window.visualViewport?.scale ?? 1),
         prepareTurn: () => {
@@ -952,12 +962,14 @@ export function ReaderView({
       }) as EventListener)
       view.addEventListener('draw-annotation', ((event: Event) => {
         const detail = (event as CustomEvent).detail as {
-          draw: (fn: typeof highlightDraw, options: { color?: string; dark?: boolean }) => void
+          draw: (fn: typeof highlightDraw, options: { color?: string; dark?: boolean; eink?: boolean }) => void
           annotation: { color?: string }
         }
+        const eink = Boolean(settingsRef.current.einkMode)
         detail.draw(highlightDraw, {
           color: detail.annotation.color ?? DEFAULT_HIGHLIGHT_COLOR,
-          dark: !view?.isFixedLayout && isDarkReadingTheme(settingsRef.current.theme),
+          dark: !view?.isFixedLayout && !eink && isDarkReadingTheme(settingsRef.current.theme),
+          eink,
         })
       }) as EventListener)
       view.addEventListener('create-overlay', ((event: Event) => {
@@ -1642,10 +1654,14 @@ export function ReaderView({
   const narrowDesktopWidth = !mobile && viewport.width < NARROW_DESKTOP_CHROME_WIDTH_PX
   const showDualGutter =
     !mobile
+    && !settings.einkMode
     && !fixedLayout
     && (settings.flow ?? 'paginated') === 'paginated'
     && effectiveColumns === 2
-  const warmPaperAtmosphere = !mobile && (theme.bg === '#fbf8f1' || theme.bg === '#f4ecd8')
+  const warmPaperAtmosphere =
+    !mobile
+    && !settings.einkMode
+    && (theme.bg === '#fbf8f1' || theme.bg === '#f4ecd8')
 
   return (
     <div

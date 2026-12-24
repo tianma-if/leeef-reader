@@ -221,15 +221,42 @@ function BrightnessControl({
   )
 }
 
+function EinkModeToggleRow({
+  checked,
+  onChange,
+}: {
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-2 text-xs select-none">
+      <span className="font-medium opacity-80">{t('reader.footer.einkMode')}</span>
+      <Switch
+        size="sm"
+        checked={checked}
+        aria-label={t('reader.footer.einkMode')}
+        onCheckedChange={onChange}
+      />
+    </label>
+  )
+}
+
 function ThemeSwatches({
   theme,
+  disabled = false,
   onSelect,
 }: {
   theme: ThemeName
+  disabled?: boolean
   onSelect: (name: ThemeName) => void
 }) {
   return (
-    <div className="grid gap-2.5" role="radiogroup" aria-label={t('reader.footer.readingBackgroundAria')}>
+    <div
+      className={cn('grid gap-2.5', disabled && 'pointer-events-none opacity-45')}
+      role="radiogroup"
+      aria-disabled={disabled || undefined}
+      aria-label={t('reader.footer.readingBackgroundAria')}
+    >
       {THEME_GROUPS.map((group) => (
         <div key={group.label} className="grid gap-1.5">
           <span className="text-[11px] font-medium opacity-60">{group.label}</span>
@@ -243,6 +270,7 @@ function ThemeSwatches({
                   type="button"
                   role="radio"
                   aria-checked={active}
+                  disabled={disabled}
                   style={{ backgroundColor: swatch.bg, color: swatch.fg }}
                   className={cn(
                     'flex h-8 cursor-pointer items-center justify-center gap-1 rounded-full border px-2 font-serif text-xs font-medium transition-all',
@@ -270,6 +298,7 @@ function QuickThemeRow({
   theme,
   moreOpen,
   hasCustomFontColor = false,
+  disabled = false,
   pillClass,
   activePillClass,
   onSelect,
@@ -278,6 +307,7 @@ function QuickThemeRow({
   theme: ThemeName
   moreOpen: boolean
   hasCustomFontColor?: boolean
+  disabled?: boolean
   pillClass: string
   activePillClass: string
   onSelect: (name: ThemeName) => void
@@ -286,7 +316,7 @@ function QuickThemeRow({
   const isExtraThemeActive = !QUICK_THEME_NAMES.includes(theme)
   return (
     <div className="flex items-center gap-2" role="radiogroup" aria-label={t('reader.footer.quickBackgroundAria')}>
-      <div className="grid flex-1 grid-cols-5 gap-2">
+      <div className={cn('grid flex-1 grid-cols-5 gap-2', disabled && 'pointer-events-none opacity-45')}>
         {QUICK_THEME_NAMES.map((name) => {
           const swatch = THEMES[name]
           const active = theme === name
@@ -296,6 +326,7 @@ function QuickThemeRow({
               type="button"
               role="radio"
               aria-checked={active}
+              disabled={disabled}
               aria-label={swatch.name}
               title={swatch.name}
               style={{ backgroundColor: swatch.bg, color: swatch.fg }}
@@ -504,7 +535,8 @@ function ReaderSettingsPanel({
 }) {
   const [detail, setDetail] = useState<SettingsDetail>('none')
   const theme = resolveThemeName(settings.theme)
-  const themeDark = THEMES[theme].dark
+  const einkMode = Boolean(settings.einkMode)
+  const themeDark = !einkMode && THEMES[theme].dark
   const customFontColor = customFontColorForTheme(settings, themeDark)
   const fontSize = settings.fontSize ?? DEFAULT_FONT_SIZE
   const fontWeight = resolveFontWeight(settings.fontWeight)
@@ -553,14 +585,19 @@ function ReaderSettingsPanel({
         <QuickThemeRow
           theme={theme}
           moreOpen={detail === 'themes'}
+          disabled={einkMode}
           pillClass={pillClass}
           activePillClass={activePillClass}
           onSelect={(name) => onPatch({ theme: name })}
           onToggleMore={() => toggleDetail('themes')}
         />
         {detail === 'themes' ? (
-          <div className="pt-1">
-            <ThemeSwatches theme={theme} onSelect={(name) => onPatch({ theme: name })} />
+          <div className="grid gap-3 pt-1">
+            <EinkModeToggleRow
+              checked={einkMode}
+              onChange={(checked) => onPatch({ einkMode: checked })}
+            />
+            <ThemeSwatches theme={theme} disabled={einkMode} onSelect={(name) => onPatch({ theme: name })} />
           </div>
         ) : null}
       </div>
@@ -675,6 +712,7 @@ function ReaderSettingsPanel({
         theme={theme}
         moreOpen={detail === 'themes'}
         hasCustomFontColor={customFontColor !== null}
+        disabled={einkMode}
         pillClass={pillClass}
         activePillClass={activePillClass}
         onSelect={(name) => onPatch({ theme: name })}
@@ -762,17 +800,22 @@ function ReaderSettingsPanel({
       {detail === 'themes' ? (
         <div className="grid gap-3 pt-1">
           <Separator className="bg-current/10" />
-          <ThemeSwatches theme={theme} onSelect={(name) => onPatch({ theme: name })} />
+          <EinkModeToggleRow
+            checked={einkMode}
+            onChange={(checked) => onPatch({ einkMode: checked })}
+          />
+          <ThemeSwatches theme={theme} disabled={einkMode} onSelect={(name) => onPatch({ theme: name })} />
           <div className="grid gap-1.5">
             <div className="flex items-center justify-between gap-2 text-[11px]">
               <span className="font-medium opacity-60">{t('reader.footer.fontColor')}</span>
               <span className="font-mono opacity-55">
-                {(customFontColor ?? THEMES[theme].fg).toUpperCase()}
+                {((einkMode ? '#000000' : customFontColor) ?? (einkMode ? '#000000' : THEMES[theme].fg)).toUpperCase()}
               </span>
             </div>
             <FontColorControl
               theme={theme}
               customColor={customFontColor}
+              disabled={einkMode}
               onChange={(nextColor) => onPatch({ [fontColorSettingKey(themeDark)]: nextColor })}
             />
           </div>
@@ -799,6 +842,7 @@ function ReaderSettingsPanel({
               type="single"
               variant="outline"
               size="sm"
+              disabled={einkMode}
               value={pageTurn}
               onValueChange={(value) => {
                 if (value === 'push' || value === 'slide') onPatch({ pageTurn: value })
@@ -864,7 +908,8 @@ export const ReaderFooter = memo(function ReaderFooter({
 }: Props) {
   useI18n()
   const theme = resolveThemeName(settings.theme)
-  const dark = THEMES[theme].dark
+  const einkMode = Boolean(settings.einkMode)
+  const dark = !einkMode && THEMES[theme].dark
   const [scrubValue, setScrubValue] = useState<number | null>(null)
   const onGoToFractionRef = useRef(onGoToFraction)
   onGoToFractionRef.current = onGoToFraction
@@ -1093,6 +1138,7 @@ export const ReaderFooter = memo(function ReaderFooter({
         <Button
           type="button"
           variant="ghost"
+          disabled={einkMode}
           aria-label={dark ? t('reader.footer.switchToDayMode') : t('reader.footer.switchToNightMode')}
           aria-pressed={dark}
           className={tabClass(false)}

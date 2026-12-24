@@ -53,6 +53,7 @@ export const zhTW = {
   'readingTheme.charcoal': '深灰',
   'readingTheme.dusk': '暖夜',
   'readingTheme.night': '夜間',
+  'readingTheme.eink': '墨水屏',
 
   // Spacing presets & font weights
   'spacing.compact': '緊湊',
@@ -657,6 +658,7 @@ export const zhTW = {
   'reader.footer.readingBackgroundAria': '閱讀底色',
   'reader.footer.quickBackgroundAria': '快速閱讀底色',
   'reader.footer.moreThemes': '更多底色',
+  'reader.footer.einkMode': '墨水屏模式',
   'reader.footer.fontColor': '字體顏色',
   'reader.footer.fontColorPreset': '跟隨預設',
   'reader.footer.fontColorCustom': '自訂字體顏色',
@@ -1247,6 +1249,8 @@ export const zhTW = {
   'settings.reading.darkNightGroup': '深色夜間',
   'settings.reading.fontColor': '字體顏色',
   'settings.reading.fontColorHint': '淺色與深色底色分別儲存，預設跟隨主題預設',
+  'settings.reading.einkMode': '墨水屏模式',
+  'settings.reading.einkModeDesc': '僅儲存在目前裝置；純白純黑高對比度介面、停用過渡與翻頁動畫',
   'settings.reading.typographyGroup': '閱讀排版',
   'settings.reading.readingFont': '閱讀字型',
   'settings.reading.bundledFontsGroup': '內建閱讀字型',

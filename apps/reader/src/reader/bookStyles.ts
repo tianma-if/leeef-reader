@@ -15,6 +15,16 @@ export const THEMES = {
   night: { fg: '#d6d6d6', bg: '#121212', get name() { return t('readingTheme.night') }, dark: true },
 } as const
 
+export const EINK_THEME = {
+  fg: '#000000',
+  bg: '#ffffff',
+  get name() { return t('readingTheme.eink') },
+  dark: false,
+} as const
+
+export const isEinkMode = (settings: Pick<Settings, 'einkMode'>): boolean =>
+  Boolean(settings.einkMode)
+
 export type ThemeName = keyof typeof THEMES
 
 export const THEME_NAMES = Object.keys(THEMES) as ThemeName[]
@@ -196,7 +206,8 @@ export const stepPdfZoom = (currentScale: number, delta: number) => {
   return Math.min(MAX_PDF_ZOOM, Math.max(MIN_PDF_ZOOM, Number(snapped.toFixed(2))))
 }
 
-export const themeOf = (settings: Settings) => THEMES[resolveThemeName(settings.theme)]
+export const themeOf = (settings: Settings) =>
+  isEinkMode(settings) ? EINK_THEME : THEMES[resolveThemeName(settings.theme)]
 
 export const customFontColorForTheme = (
   settings: Settings,
@@ -205,21 +216,23 @@ export const customFontColorForTheme = (
   normalizeCustomFontColor(dark ? settings.darkFontColor : settings.lightFontColor)
 
 export const resolveTextColor = (settings: Settings): string => {
+  if (isEinkMode(settings)) return EINK_THEME.fg
   const theme = themeOf(settings)
   return customFontColorForTheme(settings, theme.dark) ?? theme.fg
 }
 
 export const bookCss = (settings: Settings, mobile = false) => {
+  const eink = isEinkMode(settings)
   const theme = themeOf(settings)
-  const customColor = customFontColorForTheme(settings, theme.dark)
+  const customColor = eink ? null : customFontColorForTheme(settings, theme.dark)
   const textColor = customColor ?? theme.fg
   const fontSize = settings.fontSize ?? DEFAULT_FONT_SIZE
   const fontWeight = resolveFontWeight(settings.fontWeight)
   const lineHeight = settings.lineHeight ?? DEFAULT_LINE_HEIGHT
   const paragraphSpacing = resolveParagraphSpacing(settings.paragraphSpacing)
   const font = resolveFont(settings.fontFamily)
-  const night = theme.dark
-  const overrideTextColor = night || customColor !== null
+  const night = !eink && theme.dark
+  const overrideTextColor = eink || night || customColor !== null
   const override = shouldOverrideBookFont(font)
   return `
 html:not(#__leeef_noop__) {
@@ -277,7 +290,7 @@ li p, td p, th p {
 hr {
   border: none;
   border-top: 1px solid currentColor;
-  opacity: 0.16;
+  opacity: ${eink ? '0.45' : '0.16'};
   width: 32%;
   margin: 1.6em auto;
 }
@@ -302,7 +315,8 @@ export const usesCapturedSlide = (
   mobile: boolean,
   fixedLayout = false,
 ) =>
-  !fixedLayout
+  !isEinkMode(settings)
+  && !fixedLayout
   && mobile
   && (settings.flow ?? 'paginated') === 'paginated'
   && (settings.pageTurn ?? 'push') === 'slide'
@@ -351,12 +365,14 @@ export const applyViewLayout = (
     renderer.setAttribute('max-inline-size', '10000px')
     view.removeAttribute('no-swipe')
     renderer.removeAttribute('no-swipe')
-    renderer.setAttribute('animated', '')
+    if (isEinkMode(settings)) renderer.removeAttribute('animated')
+    else renderer.setAttribute('animated', '')
   } else if (paginated) {
     renderer.setAttribute('max-inline-size', columnCount === 1 ? '720px' : '1280px')
     view.removeAttribute('no-swipe')
     renderer.removeAttribute('no-swipe')
-    renderer.setAttribute('animated', '')
+    if (isEinkMode(settings)) renderer.removeAttribute('animated')
+    else renderer.setAttribute('animated', '')
   } else {
     renderer.setAttribute('max-inline-size', mobile ? '10000px' : '720px')
     view.removeAttribute('no-swipe')
@@ -383,10 +399,24 @@ export const applyReadingFont = async (
 
 export const highlightDraw = (
   rects: DOMRectList | DOMRect[],
-  options: { color?: string; dark?: boolean } = {},
+  options: { color?: string; dark?: boolean; eink?: boolean } = {},
 ) => {
   const ns = 'http://www.w3.org/2000/svg'
   const group = document.createElementNS(ns, 'g')
+  if (options.eink) {
+    group.setAttribute('fill', '#000000')
+    group.style.opacity = '1'
+    for (const rect of Array.from(rects)) {
+      if (rect.width <= 0 || rect.height <= 0) continue
+      const el = document.createElementNS(ns, 'rect')
+      el.setAttribute('x', String(rect.left - 1))
+      el.setAttribute('y', String(rect.bottom - 1))
+      el.setAttribute('width', String(rect.width + 2))
+      el.setAttribute('height', '2')
+      group.append(el)
+    }
+    return group
+  }
   group.setAttribute('fill', options.color ?? '#c4a35a')
   group.style.opacity = options.dark ? '0.42' : '0.32'
   group.style.mixBlendMode = options.dark ? 'screen' : 'multiply'

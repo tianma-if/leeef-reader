@@ -51,6 +51,7 @@ export const zhCN = {
   'readingTheme.charcoal': '深灰',
   'readingTheme.dusk': '暖夜',
   'readingTheme.night': '夜间',
+  'readingTheme.eink': '墨水屏',
 
   // Spacing presets & font weights
   'spacing.compact': '紧凑',
@@ -655,6 +656,7 @@ export const zhCN = {
   'reader.footer.readingBackgroundAria': '阅读底色',
   'reader.footer.quickBackgroundAria': '快捷阅读底色',
   'reader.footer.moreThemes': '更多底色',
+  'reader.footer.einkMode': '墨水屏模式',
   'reader.footer.fontColor': '字体颜色',
   'reader.footer.fontColorPreset': '跟随预设',
   'reader.footer.fontColorCustom': '自定义字体颜色',
@@ -1245,6 +1247,8 @@ export const zhCN = {
   'settings.reading.darkNightGroup': '深色夜间',
   'settings.reading.fontColor': '字体颜色',
   'settings.reading.fontColorHint': '浅色与深色底色分别保存，默认跟随主题预设',
+  'settings.reading.einkMode': '墨水屏模式',
+  'settings.reading.einkModeDesc': '仅保存在当前设备；纯白纯黑高对比度界面、禁用过渡与翻页动画',
   'settings.reading.typographyGroup': '阅读排版',
   'settings.reading.readingFont': '阅读字体',
   'settings.reading.bundledFontsGroup': '内置阅读字体',

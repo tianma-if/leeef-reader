@@ -53,6 +53,7 @@ export const fr = {
   'readingTheme.charcoal': 'Fusain',
   'readingTheme.dusk': 'Crépuscule',
   'readingTheme.night': 'Nuit',
+  'readingTheme.eink': 'Encre électronique',
 
   // Spacing presets & font weights
   'spacing.compact': 'Compact',
@@ -657,6 +658,7 @@ export const fr = {
   'reader.footer.readingBackgroundAria': 'Arrière-plan de lecture',
   'reader.footer.quickBackgroundAria': 'Arrière-plans rapides',
   'reader.footer.moreThemes': 'Plus de thèmes',
+  'reader.footer.einkMode': 'Mode encre électronique',
   'reader.footer.fontColor': 'Couleur du texte',
   'reader.footer.fontColorPreset': 'Préréglage',
   'reader.footer.fontColorCustom': 'Couleur du texte personnalisée',
@@ -1247,6 +1249,8 @@ export const fr = {
   'settings.reading.darkNightGroup': 'Nuit sombre',
   'settings.reading.fontColor': 'Couleur du texte',
   'settings.reading.fontColorHint': 'Enregistrée séparément pour les thèmes clairs et sombres ; suit le thème par défaut',
+  'settings.reading.einkMode': 'Mode encre électronique',
+  'settings.reading.einkModeDesc': 'Enregistré sur cet appareil uniquement ; noir sur blanc à contraste élevé sans animations',
   'settings.reading.typographyGroup': 'Typographie',
   'settings.reading.readingFont': 'Police de lecture',
   'settings.reading.bundledFontsGroup': 'Polices intégrées',

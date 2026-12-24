@@ -53,6 +53,7 @@ export const ptBR = {
   'readingTheme.charcoal': 'Carvão',
   'readingTheme.dusk': 'Crepúsculo',
   'readingTheme.night': 'Noite',
+  'readingTheme.eink': 'E-Ink',
 
   // Spacing presets & font weights
   'spacing.compact': 'Compacto',
@@ -657,6 +658,7 @@ export const ptBR = {
   'reader.footer.readingBackgroundAria': 'Fundo de leitura',
   'reader.footer.quickBackgroundAria': 'Fundo rápido de leitura',
   'reader.footer.moreThemes': 'Mais fundos',
+  'reader.footer.einkMode': 'Modo E-Ink',
   'reader.footer.fontColor': 'Cor do texto',
   'reader.footer.fontColorPreset': 'Padrão',
   'reader.footer.fontColorCustom': 'Cor do texto personalizada',
@@ -1247,6 +1249,8 @@ export const ptBR = {
   'settings.reading.darkNightGroup': 'Noturno escuro',
   'settings.reading.fontColor': 'Cor do texto',
   'settings.reading.fontColorHint': 'Salva separadamente para temas claros e escuros; segue o padrão do tema por padrão',
+  'settings.reading.einkMode': 'Modo E-Ink',
+  'settings.reading.einkModeDesc': 'Salvo apenas neste dispositivo; alto contraste preto no branco sem animações',
   'settings.reading.typographyGroup': 'Tipografia de leitura',
   'settings.reading.readingFont': 'Fonte de leitura',
   'settings.reading.bundledFontsGroup': 'Fontes integradas',

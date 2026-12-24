@@ -30,32 +30,35 @@ export function ttsHighlightDraw(
   options: Record<string, unknown> = {},
 ): SVGElement {
   const dark = Boolean(options.dark)
+  const eink = Boolean(options.eink)
   const ns = 'http://www.w3.org/2000/svg'
   const group = document.createElementNS(ns, 'g')
   const fill = dark ? '#58a6ff' : '#2563eb'
-  const underline = dark ? '#79c0ff' : '#1d4ed8'
+  const underline = eink ? '#000000' : dark ? '#79c0ff' : '#1d4ed8'
 
   for (const rect of Array.from(rects)) {
     if (rect.width <= 0 || rect.height <= 0) continue
-    const bg = document.createElementNS(ns, 'rect')
-    bg.setAttribute('x', String(rect.left - 2))
-    bg.setAttribute('y', String(rect.top - 1))
-    bg.setAttribute('width', String(rect.width + 4))
-    bg.setAttribute('height', String(rect.height + 2))
-    bg.setAttribute('rx', '3')
-    bg.setAttribute('ry', '3')
-    bg.setAttribute('fill', fill)
-    bg.setAttribute('fill-opacity', dark ? '0.24' : '0.14')
-    group.append(bg)
+    if (!eink) {
+      const bg = document.createElementNS(ns, 'rect')
+      bg.setAttribute('x', String(rect.left - 2))
+      bg.setAttribute('y', String(rect.top - 1))
+      bg.setAttribute('width', String(rect.width + 4))
+      bg.setAttribute('height', String(rect.height + 2))
+      bg.setAttribute('rx', '3')
+      bg.setAttribute('ry', '3')
+      bg.setAttribute('fill', fill)
+      bg.setAttribute('fill-opacity', dark ? '0.24' : '0.14')
+      group.append(bg)
+    }
 
     const bar = document.createElementNS(ns, 'rect')
     bar.setAttribute('x', String(rect.left - 1))
     bar.setAttribute('y', String(rect.bottom - 1))
     bar.setAttribute('width', String(rect.width + 2))
     bar.setAttribute('height', '2')
-    bar.setAttribute('rx', '1')
+    bar.setAttribute('rx', eink ? '0' : '1')
     bar.setAttribute('fill', underline)
-    bar.setAttribute('fill-opacity', dark ? '0.75' : '0.55')
+    bar.setAttribute('fill-opacity', eink ? '1' : dark ? '0.75' : '0.55')
     group.append(bar)
   }
 
@@ -94,6 +97,7 @@ export type UseReaderTtsOptions = {
   author?: string | null
   chapter: string
   theme?: string
+  einkMode?: boolean
   rate: number
   viewRef: RefObject<FoliateViewElement | null>
   hostRef: RefObject<HTMLDivElement | null>
@@ -132,6 +136,7 @@ export function useReaderTts({
   author,
   chapter,
   theme,
+  einkMode = false,
   rate: rawRate,
   viewRef,
   hostRef,
@@ -164,6 +169,7 @@ export function useReaderTts({
   const authorRef = useRef(author ?? undefined)
   const chapterRef = useRef(chapter)
   const themeRef = useRef(theme)
+  const einkModeRef = useRef(einkMode)
   const localeRef = useRef(locale)
 
   rateRef.current = rate
@@ -174,6 +180,7 @@ export function useReaderTts({
   authorRef.current = author ?? undefined
   chapterRef.current = chapter
   themeRef.current = theme
+  einkModeRef.current = einkMode
   localeRef.current = locale
 
   const segmentsRef = useRef<TtsSegment[]>([])
@@ -239,9 +246,10 @@ export function useReaderTts({
       if (!ctx || ctx.doc !== sectionDocRef.current) return
 
       const view = viewRef.current
-      const dark = !view?.isFixedLayout && isDarkReadingTheme(themeRef.current)
+      const eink = Boolean(einkModeRef.current)
+      const dark = !view?.isFixedLayout && !eink && isDarkReadingTheme(themeRef.current)
       try {
-        ctx.overlayer?.add?.(TTS_HIGHLIGHT_KEY, segment.range, ttsHighlightDraw, { dark })
+        ctx.overlayer?.add?.(TTS_HIGHLIGHT_KEY, segment.range, ttsHighlightDraw, { dark, eink })
         activeHighlightOverlayerRef.current = ctx.overlayer ?? null
       } catch {
         // Ignore transient overlayer failure.

@@ -15,6 +15,7 @@ type Props = {
   customColor: string | null
   onChange: (nextColor: string) => void
   surface?: 'reader' | 'settings'
+  disabled?: boolean
 }
 
 export function FontColorControl({
@@ -22,6 +23,7 @@ export function FontColorControl({
   customColor,
   onChange,
   surface = 'reader',
+  disabled = false,
 }: Props) {
   const swatch = THEMES[theme]
   const presets = swatch.dark ? DARK_FONT_COLOR_PRESETS : LIGHT_FONT_COLOR_PRESETS
@@ -41,14 +43,16 @@ export function FontColorControl({
 
   return (
     <div
-      className="flex flex-wrap items-center gap-1.5"
+      className={cn('flex flex-wrap items-center gap-1.5', disabled && 'pointer-events-none opacity-45')}
       role="radiogroup"
+      aria-disabled={disabled || undefined}
       aria-label={t('reader.footer.fontColorAria')}
     >
       <button
         type="button"
         role="radio"
         aria-checked={normalizedCustom === null}
+        disabled={disabled}
         className={cn(
           'flex h-7 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors',
           presetButtonClass,
@@ -75,6 +79,7 @@ export function FontColorControl({
             type="button"
             role="radio"
             aria-checked={active}
+            disabled={disabled}
             aria-label={color.toUpperCase()}
             title={color.toUpperCase()}
             style={{ backgroundColor: color }}
@@ -127,6 +132,7 @@ export function FontColorControl({
         />
         <input
           type="color"
+          disabled={disabled}
           aria-label={t('reader.footer.fontColorCustom')}
           value={normalizedCustom ?? swatch.fg}
           onChange={(event) => {

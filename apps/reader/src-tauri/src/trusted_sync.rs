@@ -805,6 +805,7 @@ fn portable_key(key: &str) -> bool {
             | "uiLocale"
             | "locale"
             | "theme"
+            | "einkMode"
             | "localNoteConnectors"
     )
 }
@@ -4709,6 +4710,68 @@ mod tests {
         let (paired, versions, _) = pairing_configuration(merged, remote);
         assert_eq!(paired.get("theme"), Some(&Value::String("sepia".into())));
         assert!(!versions.contains_key("theme"));
+    }
+
+    #[test]
+    fn eink_mode_never_syncs_across_devices_or_triggers_sync() {
+        let state = state("eink-local-only");
+        save_settings(
+            &state,
+            serde_json::json!({
+                "einkMode": true,
+                "fontSize": 18
+            }),
+        )
+        .unwrap();
+
+        let captured = capture_configuration(&state).unwrap();
+        assert!(!captured.contains_key("einkMode"));
+
+        let trigger_on_eink = save_settings_and_should_sync(
+            &state,
+            serde_json::json!({
+                "einkMode": false,
+                "fontSize": 18
+            }),
+        )
+        .unwrap();
+        assert!(!trigger_on_eink);
+
+        let timestamp = captured["fontSize"].modified_at + 100;
+        let remote = ConfigurationDocument {
+            version: 1,
+            space_id: "space".into(),
+            device_id: "desktop".into(),
+            device_names: BTreeMap::new(),
+            device_profiles: BTreeMap::new(),
+            entries: BTreeMap::from([
+                (
+                    "einkMode".into(),
+                    ConfigurationEntry {
+                        value: Value::Bool(true),
+                        modified_at: timestamp,
+                        modified_by: "desktop".into(),
+                    },
+                ),
+                (
+                    "fontSize".into(),
+                    ConfigurationEntry {
+                        value: Value::from(22),
+                        modified_at: timestamp,
+                        modified_by: "desktop".into(),
+                    },
+                ),
+            ]),
+        };
+
+        assert_eq!(merge_configuration(&state, [remote.clone()]).unwrap(), 1);
+        let merged = settings_object(&state).unwrap();
+        assert_eq!(merged.get("einkMode"), Some(&Value::Bool(false)));
+        assert_eq!(merged.get("fontSize"), Some(&Value::from(22)));
+
+        let (paired, versions, _) = pairing_configuration(merged, remote);
+        assert_eq!(paired.get("einkMode"), Some(&Value::Bool(false)));
+        assert!(!versions.contains_key("einkMode"));
     }
 
     #[derive(Default)]

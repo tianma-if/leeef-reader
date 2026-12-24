@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Cloud,
   Columns2,
+  Contrast,
   Database,
   FolderSync,
   Globe,
@@ -113,6 +114,7 @@ import {
 } from '../reader/ttsPreferences'
 import {
   appThemeForReadingTheme,
+  applyEinkMode,
   readingThemeForAppMode,
   rememberReadingTheme,
   resolveAppThemeMode,
@@ -194,6 +196,7 @@ const SECTIONS: {
 
 const INSTANT_KEYS: readonly (keyof Settings)[] = [
   'theme',
+  'einkMode',
   'lightFontColor',
   'darkFontColor',
   'fontFamily',
@@ -410,6 +413,9 @@ export function SettingsScreen({
 
   // Auto-save reading appearance & TTS instant preferences with debounce so draft credentials are not accidentally saved.
   const patchInstant = (next: Partial<Settings>) => {
+    if ('einkMode' in next) {
+      applyEinkMode(Boolean(next.einkMode))
+    }
     persistedRef.current = { ...persistedRef.current, ...next }
     setValue((current) => ({ ...current, ...next }))
     window.clearTimeout(autoSaveTimer.current)
@@ -497,10 +503,12 @@ export function SettingsScreen({
     setDirty(false)
   }
 
+  const einkMode = Boolean(value.einkMode)
   const currentReadingTheme = resolveThemeName(value.theme)
   const currentThemeDark = THEMES[currentReadingTheme].dark
   const currentCustomFontColor = customFontColorForTheme(value, currentThemeDark)
   const readingCustomized =
+    einkMode ||
     currentReadingTheme !== 'paper' ||
     Boolean(normalizeCustomFontColor(value.lightFontColor)) ||
     Boolean(normalizeCustomFontColor(value.darkFontColor)) ||
@@ -546,6 +554,7 @@ export function SettingsScreen({
                       setAppTheme('light')
                       patchInstant({
                         theme: 'paper',
+                        einkMode: false,
                         lightFontColor: '',
                         darkFontColor: '',
                         fontFamily: DEFAULT_FONT_FAMILY,
@@ -611,6 +620,7 @@ export function SettingsScreen({
                 <SettingSegmented
                   ariaLabel={t('settings.reading.appAppearanceAria')}
                   className="sm:w-72"
+                  disabled={einkMode}
                   value={appTheme ?? 'system'}
                   onChange={(nextMode) => {
                     setAppTheme(nextMode)
@@ -649,6 +659,7 @@ export function SettingsScreen({
                 <div className="w-full sm:w-72">
                   <Select
                     value={currentReadingTheme}
+                    disabled={einkMode}
                     onValueChange={(nextKey) => {
                       const key = nextKey as ThemeName
                       rememberReadingTheme(key)
@@ -704,6 +715,7 @@ export function SettingsScreen({
                   <FontColorControl
                     theme={currentReadingTheme}
                     customColor={currentCustomFontColor}
+                    disabled={einkMode}
                     surface="settings"
                     onChange={(nextColor) =>
                       patchInstant({ [fontColorSettingKey(currentThemeDark)]: nextColor })
@@ -711,6 +723,14 @@ export function SettingsScreen({
                   />
                 </div>
               </SettingRow>
+
+              <SettingSwitchRow
+                title={t('settings.reading.einkMode')}
+                description={t('settings.reading.einkModeDesc')}
+                icon={<Contrast />}
+                checked={einkMode}
+                onChange={(nextEink) => patchInstant({ einkMode: nextEink })}
+              />
             </SettingGroup>
 
             {desktop && <DefaultReaderSettings />}

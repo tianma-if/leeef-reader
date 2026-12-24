@@ -53,6 +53,7 @@ export const ja = {
   'readingTheme.charcoal': 'チャコール',
   'readingTheme.dusk': 'ダスク',
   'readingTheme.night': 'ナイト',
+  'readingTheme.eink': 'E-Ink',
 
   // Spacing presets & font weights
   'spacing.compact': 'コンパクト',
@@ -657,6 +658,7 @@ export const ja = {
   'reader.footer.readingBackgroundAria': '背景テーマ',
   'reader.footer.quickBackgroundAria': 'クイック背景テーマ',
   'reader.footer.moreThemes': 'その他の背景',
+  'reader.footer.einkMode': 'E-Ink モード',
   'reader.footer.fontColor': '文字色',
   'reader.footer.fontColorPreset': 'プリセット',
   'reader.footer.fontColorCustom': 'カスタム文字色',
@@ -1247,6 +1249,8 @@ export const ja = {
   'settings.reading.darkNightGroup': 'ダークナイト',
   'settings.reading.fontColor': '文字色',
   'settings.reading.fontColorHint': 'ライト・ダークテーマごとに保存されます（デフォルトはテーマのプリセット）',
+  'settings.reading.einkMode': 'E-Ink モード',
+  'settings.reading.einkModeDesc': 'このデバイスにのみ保存；白黒高コントラスト表示とアニメーション無効化',
   'settings.reading.typographyGroup': 'タイポグラフィと組版',
   'settings.reading.readingFont': '読書フォント',
   'settings.reading.bundledFontsGroup': '内蔵フォント',

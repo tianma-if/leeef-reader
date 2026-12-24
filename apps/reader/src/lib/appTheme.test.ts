@@ -3,6 +3,7 @@ import {
   DARK_READING_THEME_STORAGE_KEY,
   LIGHT_READING_THEME_STORAGE_KEY,
   appThemeForReadingTheme,
+  applyEinkMode,
   getPreferredDarkReadingTheme,
   getPreferredLightReadingTheme,
   readingThemeForAppMode,
@@ -117,5 +118,29 @@ describe('appTheme helpers', () => {
     // Explicit light/dark mode never overrides reading theme on startup.
     expect(resolveStartupThemeAction('light', 'paper', 'dark')).toEqual({ kind: 'none' })
     expect(resolveStartupThemeAction('dark', 'night', 'light')).toEqual({ kind: 'none' })
+  })
+
+  it('toggles the eink class on documentElement cleanly', () => {
+    const classes = new Set<string>()
+    const prevDocument = (globalThis as Record<string, unknown>).document
+    ;(globalThis as Record<string, unknown>).document = {
+      documentElement: {
+        classList: {
+          toggle: (name: string, force?: boolean) => {
+            if (force) classes.add(name)
+            else classes.delete(name)
+          },
+          contains: (name: string) => classes.has(name),
+        },
+      },
+    }
+    try {
+      applyEinkMode(true)
+      expect(classes.has('eink')).toBe(true)
+      applyEinkMode(false)
+      expect(classes.has('eink')).toBe(false)
+    } finally {
+      ;(globalThis as Record<string, unknown>).document = prevDocument
+    }
   })
 })

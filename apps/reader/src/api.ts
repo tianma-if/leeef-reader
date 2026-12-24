@@ -107,6 +107,7 @@ export type Session = {
 
 export type Settings = {
   theme?: ThemeName
+  einkMode?: boolean
   lightFontColor?: string
   darkFontColor?: string
   fontSize?: number

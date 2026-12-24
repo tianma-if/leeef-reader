@@ -1,14 +1,29 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useTheme } from 'next-themes'
 import { api, isMobile } from '../api'
-import { fetchSettings, saveSettingsCached } from './settingsCache'
+import {
+  fetchSettings,
+  readCachedReadingSettings,
+  saveSettingsCached,
+  subscribeSettingsCache,
+} from './settingsCache'
 import { THEMES, isThemeName, type ThemeName } from '../reader/bookStyles'
 
 export const APP_SYSTEM_BAR_COLORS = {
   light: '#f2f3f5',
   dark: '#111214',
 } as const
+
+export function isEinkModeActive(): boolean {
+  if (typeof document === 'undefined') return false
+  return document.documentElement.classList.contains('eink')
+}
+
+export function applyEinkMode(enabled: boolean): void {
+  if (typeof document === 'undefined') return
+  document.documentElement.classList.toggle('eink', enabled)
+}
 
 export function syncMobileSystemBars(background: string, dark: boolean): void {
   if (!isMobile()) return
@@ -26,9 +41,10 @@ export function applyViewportTheme(background: string | null, dark?: boolean): v
     return
   }
   root.style.removeProperty('--leeef-viewport-bg')
-  const appDark = root.classList.contains('dark')
+  const eink = isEinkModeActive()
+  const appDark = !eink && root.classList.contains('dark')
   syncMobileSystemBars(
-    appDark ? APP_SYSTEM_BAR_COLORS.dark : APP_SYSTEM_BAR_COLORS.light,
+    eink ? '#ffffff' : appDark ? APP_SYSTEM_BAR_COLORS.dark : APP_SYSTEM_BAR_COLORS.light,
     appDark,
   )
 }
@@ -182,26 +198,41 @@ export function resolveStartupThemeAction(
  */
 export function AppThemeCoordinator() {
   const { theme, resolvedTheme, systemTheme, setTheme } = useTheme()
+  const [einkMode, setEinkMode] = useState<boolean>(() =>
+    Boolean(readCachedReadingSettings().einkMode),
+  )
   const prevResolvedRef = useRef<string | undefined>(undefined)
+
+  useEffect(() => {
+    applyEinkMode(einkMode)
+  }, [einkMode])
+
+  useEffect(() => {
+    return subscribeSettingsCache((settings) => {
+      const nextEink = Boolean(settings.einkMode)
+      setEinkMode(nextEink)
+      applyEinkMode(nextEink)
+    })
+  }, [])
 
   // Sync desktop native window chrome (titlebar) with the selected app theme,
   // and sync mobile system bars when no reader viewport background is active.
   useEffect(() => {
     if (isMobile()) {
-      if (resolvedTheme !== 'dark' && resolvedTheme !== 'light') return
+      if (!einkMode && resolvedTheme !== 'dark' && resolvedTheme !== 'light') return
       if (typeof document !== 'undefined' && document.documentElement.style.getPropertyValue('--leeef-viewport-bg')) {
         return
       }
-      const dark = resolvedTheme === 'dark'
+      const dark = !einkMode && resolvedTheme === 'dark'
       syncMobileSystemBars(
-        dark ? APP_SYSTEM_BAR_COLORS.dark : APP_SYSTEM_BAR_COLORS.light,
+        einkMode ? '#ffffff' : dark ? APP_SYSTEM_BAR_COLORS.dark : APP_SYSTEM_BAR_COLORS.light,
         dark,
       )
       return
     }
-    const nativeTheme = theme === 'dark' ? 'dark' : theme === 'light' ? 'light' : null
+    const nativeTheme = einkMode ? 'light' : theme === 'dark' ? 'dark' : theme === 'light' ? 'light' : null
     void getCurrentWindow().setTheme(nativeTheme).catch(() => undefined)
-  }, [theme, resolvedTheme])
+  }, [theme, resolvedTheme, einkMode])
 
   // On startup, migrate legacy dark reading themes without an explicit app theme preference,
   // and align the local reading theme when following the OS light/dark mode.
@@ -210,6 +241,9 @@ export function AppThemeCoordinator() {
     void fetchSettings()
       .then((settings) => {
         if (disposed) return
+        const nextEink = Boolean(settings.einkMode)
+        setEinkMode(nextEink)
+        applyEinkMode(nextEink)
         if (settings.theme) {
           rememberReadingTheme(settings.theme)
         }

@@ -53,6 +53,7 @@ export const es = {
   'readingTheme.charcoal': 'Carbón',
   'readingTheme.dusk': 'Crepúsculo',
   'readingTheme.night': 'Noche',
+  'readingTheme.eink': 'Tinta electrónica',
 
   // Spacing presets & font weights
   'spacing.compact': 'Compacto',
@@ -657,6 +658,7 @@ export const es = {
   'reader.footer.readingBackgroundAria': 'Fondo de lectura',
   'reader.footer.quickBackgroundAria': 'Fondos rápidos de lectura',
   'reader.footer.moreThemes': 'Más fondos',
+  'reader.footer.einkMode': 'Modo tinta electrónica',
   'reader.footer.fontColor': 'Color de texto',
   'reader.footer.fontColorPreset': 'Predefinido',
   'reader.footer.fontColorCustom': 'Color de texto personalizado',
@@ -1247,6 +1249,8 @@ export const es = {
   'settings.reading.darkNightGroup': 'Noche oscura',
   'settings.reading.fontColor': 'Color de texto',
   'settings.reading.fontColorHint': 'Se guarda por separado para temas claros y oscuros; por defecto sigue el tema',
+  'settings.reading.einkMode': 'Modo tinta electrónica',
+  'settings.reading.einkModeDesc': 'Solo en este dispositivo; blanco y negro de alto contraste sin animaciones',
   'settings.reading.typographyGroup': 'Tipografía',
   'settings.reading.readingFont': 'Fuente de lectura',
   'settings.reading.bundledFontsGroup': 'Fuentes integradas',

@@ -53,6 +53,7 @@ export const de = {
   'readingTheme.charcoal': 'Anthrazit',
   'readingTheme.dusk': 'Abendrot',
   'readingTheme.night': 'Nacht',
+  'readingTheme.eink': 'E-Ink',
 
   // Spacing presets & font weights
   'spacing.compact': 'Kompakt',
@@ -657,6 +658,7 @@ export const de = {
   'reader.footer.readingBackgroundAria': 'Lesehintergrund',
   'reader.footer.quickBackgroundAria': 'Schnellauswahl Lesehintergrund',
   'reader.footer.moreThemes': 'Weitere Themen',
+  'reader.footer.einkMode': 'E-Ink-Modus',
   'reader.footer.fontColor': 'Textfarbe',
   'reader.footer.fontColorPreset': 'Vorgabe',
   'reader.footer.fontColorCustom': 'Benutzerdefinierte Textfarbe',
@@ -1247,6 +1249,8 @@ export const de = {
   'settings.reading.darkNightGroup': 'Dunkel & Nacht',
   'settings.reading.fontColor': 'Textfarbe',
   'settings.reading.fontColorHint': 'Wird separat für helle und dunkle Themen gespeichert; standardmäßig Themenvorgabe',
+  'settings.reading.einkMode': 'E-Ink-Modus',
+  'settings.reading.einkModeDesc': 'Nur lokal gespeichert; kontrastreiches Schwarz-auf-Weiß ohne Animationen',
   'settings.reading.typographyGroup': 'Typografie',
   'settings.reading.readingFont': 'Leseschrift',
   'settings.reading.bundledFontsGroup': 'Integrierte Schriften',

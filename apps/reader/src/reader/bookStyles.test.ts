@@ -355,3 +355,60 @@ describe('highlightDraw', () => {
     expect(matchSpacingPreset(1.85, 0.7, 5)).toBeNull()
   })
 })
+
+describe('einkMode', () => {
+  it('forces pure black-on-white reading styles and disables turn animations', () => {
+    expect(themeOf({ theme: 'night', einkMode: true })).toMatchObject({
+      fg: '#000000',
+      bg: '#ffffff',
+      dark: false,
+    })
+    expect(resolveTextColor({ theme: 'night', darkFontColor: '#d6d6d6', einkMode: true })).toBe('#000000')
+    expect(usesCapturedSlide({ flow: 'paginated', pageTurn: 'slide', einkMode: true }, true)).toBe(false)
+
+    const { view, attrs } = fakeView()
+    applyViewLayout(view, { flow: 'paginated', pageTurn: 'push', einkMode: true }, true)
+    expect(attrs.has('animated')).toBe(false)
+    expect(attrs.has('view:no-swipe')).toBe(false)
+
+    applyViewLayout(view, { flow: 'paginated', einkMode: true }, false, { width: 1080, height: 720 })
+    expect(attrs.has('animated')).toBe(false)
+
+    const css = bookCss({ theme: 'night', einkMode: true })
+    expect(css).toContain('color-scheme: light;')
+    expect(css).toContain('color: #000000 !important;')
+    expect(css).toContain('background: #ffffff !important;')
+    expect(css).toContain('html body *:not(#__leeef_noop__):not(svg):not(svg *)')
+  })
+
+  it('draws high-contrast black underline annotations in einkMode', () => {
+    const prevDocument = (globalThis as Record<string, unknown>).document
+    ;(globalThis as Record<string, unknown>).document = {
+      createElementNS: (_ns: string, tag: string) => ({
+        tag,
+        attrs: {} as Record<string, string>,
+        children: [] as unknown[],
+        style: {} as Record<string, string>,
+        setAttribute(k: string, v: string) { this.attrs[k] = v },
+        append(child: unknown) { this.children.push(child) },
+      }),
+    }
+    try {
+      const group = highlightDraw([
+        { left: 10, top: 20, bottom: 34, width: 80, height: 14 } as DOMRect,
+      ], { color: '#c4a35a', dark: false, eink: true }) as unknown as {
+        attrs: Record<string, string>
+        children: Array<{ attrs: Record<string, string> }>
+        style: Record<string, string>
+      }
+      expect(group.attrs.fill).toBe('#000000')
+      expect(group.style.opacity).toBe('1')
+      expect(group.style.mixBlendMode).toBeUndefined()
+      expect(group.children).toHaveLength(1)
+      expect(group.children[0].attrs.y).toBe('33')
+      expect(group.children[0].attrs.height).toBe('2')
+    } finally {
+      ;(globalThis as Record<string, unknown>).document = prevDocument
+    }
+  })
+})
