@@ -1125,6 +1125,231 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn create_and_update_excerpt_support_optional_created_at() {
+        let (endpoint, cancel, state) = spawn_server().await;
+        let book = db::import_book(
+            &state,
+            "history.txt",
+            b"historical quote",
+            "History",
+            Some("Author"),
+            "text/plain",
+            None,
+        )
+        .unwrap();
+        let session = initialize(&endpoint).await;
+
+        // Invalid createdAt is rejected at plan time.
+        let (_, invalid) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": {
+                    "name": "create_excerpt",
+                    "arguments": {
+                        "bookId": book.id,
+                        "locator": "epubcfi(/6/2)",
+                        "quote": "Bad date",
+                        "createdAt": "not-a-date"
+                    }
+                }
+            }),
+        )
+        .await;
+        assert!(
+            invalid["result"]["isError"] == true || invalid.get("error").is_some(),
+            "invalid createdAt was not rejected: {invalid}"
+        );
+
+        // Create with YYYY-MM-DD preserves the historical date.
+        let (_, planned) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {
+                    "name": "create_excerpt",
+                    "arguments": {
+                        "bookId": book.id,
+                        "locator": "epubcfi(/6/2)",
+                        "quote": "Historical quote",
+                        "createdAt": "2021-10-08"
+                    }
+                }
+            }),
+        )
+        .await;
+        let plan_id = structured(&planned)["planId"].as_str().unwrap().to_string();
+        let (_, confirmed) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {"name": "confirm_write", "arguments": {"planId": plan_id}}
+            }),
+        )
+        .await;
+        let token = structured(&confirmed)["confirmationToken"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let (_, applied) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 5,
+                "method": "tools/call",
+                "params": {
+                    "name": "apply_write",
+                    "arguments": {"planId": plan_id, "confirmationToken": token}
+                }
+            }),
+        )
+        .await;
+        assert_eq!(structured(&applied)["applied"], true);
+        let excerpt_id = structured(&applied)["entityId"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let excerpts = db::list_excerpts(&state, Some(&book.id)).unwrap();
+        assert_eq!(excerpts.len(), 1);
+        let created_ts: i64 = excerpts[0].created_at.parse().unwrap();
+        assert!(
+            (1633608000..=1633780800).contains(&created_ts),
+            "unexpected unix timestamp for 2021-10-08: {created_ts}"
+        );
+
+        // Update without createdAt preserves original date.
+        let (_, upd_plan) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 6,
+                "method": "tools/call",
+                "params": {
+                    "name": "update_excerpt",
+                    "arguments": {
+                        "excerptId": excerpt_id,
+                        "color": "#c4a35a",
+                        "note": "Keep date"
+                    }
+                }
+            }),
+        )
+        .await;
+        let upd_plan_id = structured(&upd_plan)["planId"].as_str().unwrap().to_string();
+        let (_, upd_conf) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 7,
+                "method": "tools/call",
+                "params": {"name": "confirm_write", "arguments": {"planId": upd_plan_id}}
+            }),
+        )
+        .await;
+        let upd_token = structured(&upd_conf)["confirmationToken"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let (_, upd_applied) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 8,
+                "method": "tools/call",
+                "params": {
+                    "name": "apply_write",
+                    "arguments": {"planId": upd_plan_id, "confirmationToken": upd_token}
+                }
+            }),
+        )
+        .await;
+        assert_eq!(structured(&upd_applied)["applied"], true);
+        let after_keep = db::list_excerpts(&state, Some(&book.id)).unwrap();
+        assert_eq!(after_keep[0].created_at, excerpts[0].created_at);
+
+        // Update with RFC 3339 createdAt updates created_at.
+        let (_, upd2_plan) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 9,
+                "method": "tools/call",
+                "params": {
+                    "name": "update_excerpt",
+                    "arguments": {
+                        "excerptId": excerpt_id,
+                        "color": "#c4a35a",
+                        "createdAt": "2024-11-21T04:00:00Z"
+                    }
+                }
+            }),
+        )
+        .await;
+        let upd2_plan_id = structured(&upd2_plan)["planId"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let (_, upd2_conf) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 10,
+                "method": "tools/call",
+                "params": {"name": "confirm_write", "arguments": {"planId": upd2_plan_id}}
+            }),
+        )
+        .await;
+        let upd2_token = structured(&upd2_conf)["confirmationToken"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let (_, upd2_applied) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 11,
+                "method": "tools/call",
+                "params": {
+                    "name": "apply_write",
+                    "arguments": {"planId": upd2_plan_id, "confirmationToken": upd2_token}
+                }
+            }),
+        )
+        .await;
+        assert_eq!(structured(&upd2_applied)["applied"], true);
+        let after_override = db::list_excerpts(&state, Some(&book.id)).unwrap();
+        assert_eq!(after_override[0].created_at, "1732161600");
+
+        cancel.cancel();
+    }
+
+    #[tokio::test]
     async fn reading_stats_sessions_and_library_summary() {
         use super::reading;
         use time::{format_description::well_known::Rfc3339, OffsetDateTime};

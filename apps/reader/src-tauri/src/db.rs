@@ -5,7 +5,10 @@ use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use time::{format_description::well_known::Rfc3339, OffsetDateTime};
+use time::{
+    format_description::well_known::Rfc3339, macros::format_description, Date, OffsetDateTime, Time,
+    UtcOffset,
+};
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -125,6 +128,30 @@ pub(crate) fn parse_stored_time(value: &str) -> Option<OffsetDateTime> {
         .ok()
         .and_then(|seconds| OffsetDateTime::from_unix_timestamp(seconds).ok())
         .or_else(|| OffsetDateTime::parse(value, &Rfc3339).ok())
+}
+
+pub(crate) fn normalize_created_at(value: Option<&str>) -> Result<Option<String>, String> {
+    let Some(raw) = value.map(str::trim).filter(|v| !v.is_empty()) else {
+        return Ok(None);
+    };
+    if let Ok(seconds) = raw.parse::<i64>() {
+        if OffsetDateTime::from_unix_timestamp(seconds).is_ok() {
+            return Ok(Some(seconds.to_string()));
+        }
+    }
+    if let Ok(dt) = OffsetDateTime::parse(raw, &Rfc3339) {
+        return Ok(Some(dt.unix_timestamp().to_string()));
+    }
+    if let Ok(date) = Date::parse(raw, format_description!("[year]-[month]-[day]")) {
+        let noon = date.with_time(Time::from_hms(12, 0, 0).expect("valid noon"));
+        let utc_noon = noon.assume_utc();
+        let offset = UtcOffset::local_offset_at(utc_noon)
+            .or_else(|_| UtcOffset::current_local_offset())
+            .unwrap_or(UtcOffset::UTC);
+        let dt = noon.assume_offset(offset);
+        return Ok(Some(dt.unix_timestamp().to_string()));
+    }
+    Err("createdAt must be a Unix timestamp (seconds), RFC 3339 timestamp, or YYYY-MM-DD date".into())
 }
 
 fn chrono_like() -> String {
@@ -1227,13 +1254,27 @@ pub fn upsert_excerpt(
     note: Option<&str>,
     color: &str,
 ) -> Result<String, String> {
+    upsert_excerpt_with_created_at(state, book_id, locator, quote, note, color, None)
+}
+
+pub fn upsert_excerpt_with_created_at(
+    state: &AppState,
+    book_id: &str,
+    locator: &str,
+    quote: &str,
+    note: Option<&str>,
+    color: &str,
+    created_at: Option<&str>,
+) -> Result<String, String> {
+    let created_override = normalize_created_at(created_at)?;
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let id = Uuid::new_v4().to_string();
-    let ts = now();
+    let updated_ts = now();
+    let created_ts = created_override.unwrap_or_else(|| updated_ts.clone());
     db.execute(
         "INSERT INTO excerpts(id, book_id, locator, quote, note, color, is_deleted, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, ?7)",
-        params![id, book_id, locator, quote, note, color, ts],
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, ?8)",
+        params![id, book_id, locator, quote, note, color, created_ts, updated_ts],
     )
     .map_err(|e| e.to_string())?;
     log_op(
@@ -1244,7 +1285,7 @@ pub fn upsert_excerpt(
         "upsert",
         &serde_json::json!({
             "id": id, "bookId": book_id, "locator": locator,
-            "quote": quote, "note": note, "color": color
+            "quote": quote, "note": note, "color": color, "createdAt": created_ts
         })
         .to_string(),
     );
@@ -1258,12 +1299,29 @@ pub fn update_excerpt(
     note: Option<&str>,
     color: &str,
 ) -> Result<(), String> {
+    update_excerpt_with_created_at(state, id, quote, note, color, None)
+}
+
+pub fn update_excerpt_with_created_at(
+    state: &AppState,
+    id: &str,
+    quote: Option<&str>,
+    note: Option<&str>,
+    color: &str,
+    created_at: Option<&str>,
+) -> Result<(), String> {
+    let created_override = normalize_created_at(created_at)?;
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let changed = db
         .execute(
-            "UPDATE excerpts SET quote = COALESCE(?2, quote), note = ?3, color = ?4, updated_at = ?5
+            "UPDATE excerpts
+             SET quote = COALESCE(?2, quote),
+                 note = ?3,
+                 color = ?4,
+                 created_at = COALESCE(?5, created_at),
+                 updated_at = ?6
              WHERE id = ?1 AND is_deleted = 0",
-            params![id, quote, note, color, now()],
+            params![id, quote, note, color, created_override, now()],
         )
         .map_err(|e| e.to_string())?;
     if changed == 0 {

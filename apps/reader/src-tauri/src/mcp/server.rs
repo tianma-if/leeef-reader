@@ -219,6 +219,9 @@ struct CreateExcerptInput {
     quote: String,
     note: Option<String>,
     color: Option<String>,
+    /// Optional original creation time (`YYYY-MM-DD`, RFC 3339, or Unix timestamp in seconds). Defaults to current time.
+    #[serde(default)]
+    created_at: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, schemars::JsonSchema)]
@@ -227,6 +230,9 @@ struct UpdateExcerptInput {
     excerpt_id: String,
     note: Option<String>,
     color: String,
+    /// Optional creation time override (`YYYY-MM-DD`, RFC 3339, or Unix timestamp in seconds). Preserves existing time when omitted.
+    #[serde(default)]
+    created_at: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, schemars::JsonSchema)]
@@ -477,13 +483,14 @@ impl LeeefMcp {
                 let input: CreateExcerptInput =
                     serde_json::from_value(payload.clone()).map_err(|e| err(e.to_string()))?;
                 let color = input.color.clone().unwrap_or_else(|| "yellow".into());
-                let id = db::upsert_excerpt(
+                let id = db::upsert_excerpt_with_created_at(
                     &self.state,
                     &input.book_id,
                     &input.locator,
                     &input.quote,
                     input.note.as_deref(),
                     &color,
+                    input.created_at.as_deref(),
                 )
                 .map_err(err)?;
                 crate::connectors::schedule_book(self.state.clone(), input.book_id);
@@ -493,12 +500,13 @@ impl LeeefMcp {
                 let input: UpdateExcerptInput =
                     serde_json::from_value(payload.clone()).map_err(|e| err(e.to_string()))?;
                 let book_id = db::excerpt_book_id(&self.state, &input.excerpt_id).map_err(err)?;
-                db::update_excerpt(
+                db::update_excerpt_with_created_at(
                     &self.state,
                     &input.excerpt_id,
                     None,
                     input.note.as_deref(),
                     &input.color,
+                    input.created_at.as_deref(),
                 )
                 .map_err(err)?;
                 crate::connectors::schedule_book(self.state.clone(), book_id);
@@ -983,7 +991,7 @@ impl LeeefMcp {
     }
 
     #[tool(
-        description = "Plan creating an excerpt. Returns a plan that requires confirm_write and apply_write."
+        description = "Plan creating an excerpt. Supports optional createdAt (YYYY-MM-DD, RFC 3339, or Unix seconds) to preserve historical dates. Returns a plan that requires confirm_write and apply_write."
     )]
     fn create_excerpt(
         &self,
@@ -993,6 +1001,8 @@ impl LeeefMcp {
             return Err(err("bookId, locator, and quote are required"));
         }
         self.require_book(&input.book_id)?;
+        input.created_at =
+            db::normalize_created_at(input.created_at.as_deref()).map_err(err)?;
         if input.color.as_ref().map(|c| c.is_empty()).unwrap_or(true) {
             input.color = Some("yellow".into());
         }
@@ -1005,15 +1015,17 @@ impl LeeefMcp {
     }
 
     #[tool(
-        description = "Plan updating an excerpt note and color. Returns a plan that requires confirm_write and apply_write."
+        description = "Plan updating an excerpt note, color, and optional createdAt (YYYY-MM-DD, RFC 3339, or Unix seconds). Returns a plan that requires confirm_write and apply_write."
     )]
     fn update_excerpt(
         &self,
-        Parameters(input): Parameters<UpdateExcerptInput>,
+        Parameters(mut input): Parameters<UpdateExcerptInput>,
     ) -> Result<Json<PlanWriteOutput>, McpError> {
         if input.excerpt_id.is_empty() || input.color.is_empty() {
             return Err(err("excerptId and color are required"));
         }
+        input.created_at =
+            db::normalize_created_at(input.created_at.as_deref()).map_err(err)?;
         let summary = format!("update_excerpt {}", input.excerpt_id);
         self.queue_plan(
             "update_excerpt",
