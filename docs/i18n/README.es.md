@@ -63,7 +63,7 @@ Leeef Reader está pensado para lectores intensivos y eclécticos con una **bibl
 ## 1. Experiencia de lectura
 
 - **Paso de página ultrafluido**: Impulsado por composición GPU y renderizado nativo en iOS / Android, compatible con gestos rápidos interrumpibles y precarga de capítulos para leer sin tirones: deslizamiento que sigue al dedo en móvil, paginación animada en escritorio y desplazamiento continuo.
-- **Amplia compatibilidad y funciones esenciales**: Compatible con EPUB, PDF (con **reflow de PDF** y recorte de márgenes), TXT, MOBI, AZW3 y FB2; incluye fuentes seleccionadas, temas claros/papel y oscuros, conversión entre chino simplificado y tradicional, lectura en voz alta TTS e interfaz en 8 idiomas principales.
+- **Amplia compatibilidad y funciones esenciales**: Compatible con EPUB, PDF (con **reflow de PDF** y recorte de márgenes), TXT, MOBI, AZW3 y FB2; incluye fuentes seleccionadas, temas claros/papel y oscuros, **modo tinta electrónica (E-Ink)**, conversión entre chino simplificado y tradicional, lectura en voz alta TTS e interfaz en 8 idiomas principales.
 - **Extractos, tarjetas de citas y estadísticas**: Gesto de arrastre hacia abajo sobre la página para alternar marcadores, búsqueda global de extractos y notas entre libros, exportación a Markdown / TXT, tarjetas visuales de citas para compartir y estadísticas de lectura (tiempo leído, rachas, días activos y hábitos de lectura).
 
 <a id="sync"></a>
