@@ -1350,6 +1350,101 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn mcp_create_excerpt_backfills_epub_chapter_from_local_toc() {
+        let (endpoint, cancel, state) = spawn_server().await;
+        let epub_bytes = super::content::test_fixtures::structured_epub_bytes();
+        let book = db::import_book(
+            &state,
+            "structured.epub",
+            &epub_bytes,
+            "Structured",
+            Some("Author"),
+            "application/epub+zip",
+            None,
+        )
+        .unwrap();
+        let session = initialize(&endpoint).await;
+
+        let (_, planned) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": {
+                    "name": "create_excerpt",
+                    "arguments": {
+                        "bookId": book.id,
+                        "locator": "epubcfi(/6/2!/4/2,/1:0,/1:8)",
+                        "quote": "Chapter one quote"
+                    }
+                }
+            }),
+        )
+        .await;
+        let plan_id = structured(&planned)["planId"].as_str().unwrap().to_string();
+        let (_, confirmed) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {"name": "confirm_write", "arguments": {"planId": plan_id}}
+            }),
+        )
+        .await;
+        let token = structured(&confirmed)["confirmationToken"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let (_, applied) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {
+                    "name": "apply_write",
+                    "arguments": {"planId": plan_id, "confirmationToken": token}
+                }
+            }),
+        )
+        .await;
+        assert_eq!(structured(&applied)["applied"], true);
+
+        let (_, listed) = post(
+            &endpoint,
+            Some("secret"),
+            &session,
+            json!({
+                "jsonrpc": "2.0",
+                "id": 5,
+                "method": "tools/call",
+                "params": {
+                    "name": "list_excerpts",
+                    "arguments": {"bookId": book.id}
+                }
+            }),
+        )
+        .await;
+        let excerpts = structured(&listed)["excerpts"].as_array().unwrap();
+        assert_eq!(excerpts.len(), 1);
+        let chapter_title = excerpts[0]["chapterTitle"].as_str().unwrap_or("");
+        assert!(
+            !chapter_title.is_empty(),
+            "expected chapterTitle to be backfilled from local EPUB TOC, got: {:?}",
+            excerpts[0]
+        );
+        cancel.cancel();
+    }
+
+    #[tokio::test]
     async fn reading_stats_sessions_and_library_summary() {
         use super::reading;
         use time::{format_description::well_known::Rfc3339, OffsetDateTime};

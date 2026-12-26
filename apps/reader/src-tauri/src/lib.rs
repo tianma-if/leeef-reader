@@ -5,6 +5,7 @@ mod connectors;
 mod custom_fonts;
 mod db;
 mod epub;
+mod excerpt_chapters;
 mod export;
 mod file_associations;
 mod library_sync;
@@ -638,6 +639,12 @@ fn create_excerpt(
 ) -> Result<String, String> {
     if let Some(chapter) = chapter {
         db::save_excerpt_chapters(&state, &book_id, &[(locator.clone(), chapter)])?;
+    } else {
+        let _ = excerpt_chapters::backfill_book_locators(
+            &state,
+            &book_id,
+            std::slice::from_ref(&locator),
+        );
     }
     let id = db::upsert_excerpt(&state, &book_id, &locator, &quote, note.as_deref(), &color)?;
     connectors::schedule_book(state.inner().clone(), book_id);

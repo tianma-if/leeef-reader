@@ -469,12 +469,31 @@ async fn sync_book_for_connector(
 
     let generation = db::connector_pending_generation(state, cfg.id(), ENTITY_BOOK_EXCERPTS, book_id)?;
     let existing = db::connector_sync_link(state, cfg.id(), ENTITY_BOOK_EXCERPTS, book_id)?;
-    let excerpts = db::list_excerpts(state, Some(book_id))?;
+    let mut excerpts = db::list_excerpts(state, Some(book_id))?;
     if excerpts.is_empty() && existing.is_none() {
         if let Some(gen) = generation {
             db::finish_connector_job(state, cfg.id(), ENTITY_BOOK_EXCERPTS, book_id, gen)?;
         }
         return Ok(false);
+    }
+    if excerpts.iter().any(|excerpt| {
+        excerpt
+            .chapter
+            .as_ref()
+            .is_none_or(|chapter| chapter.title.trim().is_empty())
+    }) {
+        let state_clone = state.clone();
+        let book_id_owned = book_id.to_owned();
+        let backfilled = tokio::task::spawn_blocking(move || {
+            crate::excerpt_chapters::backfill_book_excerpts(&state_clone, &book_id_owned)
+        })
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .unwrap_or(false);
+        if backfilled {
+            excerpts = db::list_excerpts(state, Some(book_id))?;
+        }
     }
     let book = db::list_books(state)?
         .into_iter()

@@ -1118,3 +1118,100 @@ fn trusted_sync_keeps_local_connectors_device_local_and_syncs_cloud_connectors()
     assert!(versions_raw.contains("noteConnectors"));
     assert!(!versions_raw.contains("localNoteConnectors"));
 }
+
+#[tokio::test]
+async fn connector_sync_backfills_missing_epub_excerpt_chapters_before_rendering() {
+    use std::io::Write;
+    use zip::write::SimpleFileOptions;
+    use zip::ZipWriter;
+
+    let mut epub_bytes = Vec::new();
+    {
+        let mut zip = ZipWriter::new(std::io::Cursor::new(&mut epub_bytes));
+        for (name, body) in [
+            (
+                "META-INF/container.xml",
+                r#"<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"#,
+            ),
+            (
+                "OEBPS/content.opf",
+                r#"<package xmlns="http://www.idpf.org/2007/opf" version="2.0"><manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="s1" href="Text/Section01.xhtml" media-type="application/xhtml+xml"/><item id="s2" href="Text/Section02.xhtml" media-type="application/xhtml+xml"/></manifest><spine toc="ncx"><itemref idref="s1"/><itemref idref="s2"/></spine></package>"#,
+            ),
+            (
+                "OEBPS/toc.ncx",
+                r#"<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap><navPoint id="v1"><navLabel><text>第一卷</text></navLabel><content src="Text/Section01.xhtml"/><navPoint id="c1"><navLabel><text>第一章 起点</text></navLabel><content src="Text/Section01.xhtml"/></navPoint><navPoint id="c2"><navLabel><text>第二章 发展</text></navLabel><content src="Text/Section02.xhtml"/></navPoint></navPoint></navMap></ncx>"#,
+            ),
+            (
+                "OEBPS/Text/Section01.xhtml",
+                "<html><body><p>第一段引文</p></body></html>",
+            ),
+            (
+                "OEBPS/Text/Section02.xhtml",
+                "<html><body><p>第二段引文</p></body></html>",
+            ),
+        ] {
+            zip.start_file(name, SimpleFileOptions::default()).unwrap();
+            zip.write_all(body.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+    }
+
+    let root = tempfile::tempdir().unwrap();
+    let state = db::open(root.path().to_path_buf()).unwrap();
+    let vault = tempfile::tempdir().unwrap();
+    let obs = ConnectorConfig::Obsidian(ObsidianConnectorConfig {
+        id: "obs-backfill".into(),
+        name: "Backfill Vault".into(),
+        sync_excerpts: true,
+        sync_stats: false,
+        vault_path: vault.path().to_string_lossy().into_owned(),
+        excerpts_folder: "Highlights".into(),
+        stats_file_path: "".into(),
+        filename_template: ObsidianFilenameTemplate::Title,
+        include_frontmatter: false,
+    });
+    persist_settings(&state, &json!({ "noteConnectors": [obs] })).unwrap();
+
+    let book = db::import_book(
+        &state,
+        "backfill.epub",
+        &epub_bytes,
+        "测试选集",
+        Some("测试作者"),
+        "application/epub+zip",
+        None,
+    )
+    .unwrap();
+    // Insert excerpts directly without calling save_excerpt_chapters (simulating legacy/imported excerpts).
+    db::upsert_excerpt(
+        &state,
+        &book.id,
+        "epubcfi(/6/2!/4/2,/1:0,/1:5)",
+        "第一段引文",
+        None,
+        "yellow",
+    )
+    .unwrap();
+    db::upsert_excerpt(
+        &state,
+        &book.id,
+        "epubcfi(/6/4!/4/2,/1:0,/1:5)",
+        "第二段引文",
+        None,
+        "yellow",
+    )
+    .unwrap();
+
+    let synced = sync_all(&state, Some("obs-backfill")).await;
+    assert_eq!(synced.failed, 0);
+    assert_eq!(synced.synced, 1);
+
+    let md = std::fs::read_to_string(vault.path().join("Highlights/测试选集.md")).unwrap();
+    assert!(md.contains("\n### 第一卷\n"), "missing volume heading: {md}");
+    assert!(md.contains("\n#### 第一章 起点\n"), "missing ch1 heading: {md}");
+    assert!(md.contains("\n#### 第二章 发展\n"), "missing ch2 heading: {md}");
+
+    // Verify chapters were persisted to excerpt_chapters for future reads/syncs.
+    let cached = db::list_excerpts(&state, Some(&book.id)).unwrap();
+    assert!(cached.iter().all(|e| e.chapter.as_ref().is_some_and(|c| !c.title.is_empty())));
+}

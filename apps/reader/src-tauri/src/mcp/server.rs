@@ -493,6 +493,11 @@ impl LeeefMcp {
                     input.created_at.as_deref(),
                 )
                 .map_err(err)?;
+                let _ = crate::excerpt_chapters::backfill_book_locators(
+                    &self.state,
+                    &input.book_id,
+                    std::slice::from_ref(&input.locator),
+                );
                 crate::connectors::schedule_book(self.state.clone(), input.book_id);
                 Ok((id, Uuid::new_v4().to_string()))
             }
