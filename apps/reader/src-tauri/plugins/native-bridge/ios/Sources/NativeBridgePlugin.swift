@@ -19,6 +19,10 @@ class CoverProgressArgs: Decodable {
   let forward: Bool
   let duration: Int64?
   let fromProgress: Double?
+  let controlX1: Double?
+  let controlY1: Double?
+  let controlX2: Double?
+  let controlY2: Double?
 }
 
 class SaveTextFileArgs: Decodable {
@@ -45,6 +49,8 @@ class NativeBridgePlugin: Plugin {
   private var coverSheet: UIView?
   private var coverShadow: CAGradientLayer?
   private var coverShadowForward: Bool?
+  private var coverAnimator: UIViewPropertyAnimator?
+  private var coverAnimatorCompletion: (() -> Void)?
   private var coverWidth: CGFloat = 0
   private var preparedSnapshot: UIView?
   private var preparedRect: CGRect?
@@ -547,6 +553,7 @@ class NativeBridgePlugin: Plugin {
       let durationMs = args.duration ?? 0
       let shift = durationMs <= 0 ? snap(rawShift) : rawShift
       self.updateCoverShadow(forward: args.forward)
+      self.cancelCoverAnimator()
       sheet.layer.removeAllAnimations()
       if let rawFrom = args.fromProgress {
         let from = CGFloat(max(0.0, min(1.0, rawFrom)))
@@ -558,17 +565,34 @@ class NativeBridgePlugin: Plugin {
         invoke.resolve()
       } else {
         let seconds = Double(min(durationMs, 450)) / 1000.0
-        UIView.animate(
-          withDuration: seconds,
-          delay: 0,
-          options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction],
-          animations: {
-            sheet.transform = CGAffineTransform(translationX: shift, y: 0)
-          },
-          completion: { _ in
-            invoke.resolve()
-          }
+        let (cp1, cp2) = Self.resolveCubicControlPoints(
+          x1: args.controlX1,
+          y1: args.controlY1,
+          x2: args.controlX2,
+          y2: args.controlY2
         )
+        var finished = false
+        let finish = { [weak self] in
+          guard !finished else { return }
+          finished = true
+          self?.coverAnimator = nil
+          self?.coverAnimatorCompletion = nil
+          invoke.resolve()
+        }
+        let animator = UIViewPropertyAnimator(
+          duration: seconds,
+          controlPoint1: cp1,
+          controlPoint2: cp2
+        ) {
+          sheet.transform = CGAffineTransform(translationX: shift, y: 0)
+        }
+        animator.isUserInteractionEnabled = true
+        animator.addCompletion { _ in
+          finish()
+        }
+        self.coverAnimator = animator
+        self.coverAnimatorCompletion = finish
+        animator.startAnimation()
       }
     }
   }
@@ -634,6 +658,7 @@ class NativeBridgePlugin: Plugin {
 
   private func showCoverView(_ content: UIView, rect: CGRect, in webView: WKWebView) {
     guard let host = webView.superview else { return }
+    cancelCoverAnimator()
     let container: UIView
     if let existing = coverContainer, existing.superview === host {
       container = existing
@@ -697,7 +722,39 @@ class NativeBridgePlugin: Plugin {
     CATransaction.commit()
   }
 
+  private static func resolveCubicControlPoints(
+    x1: Double?,
+    y1: Double?,
+    x2: Double?,
+    y2: Double?
+  ) -> (CGPoint, CGPoint) {
+    guard
+      let x1, let y1, let x2, let y2,
+      x1.isFinite, y1.isFinite, x2.isFinite, y2.isFinite
+    else {
+      return (CGPoint(x: 0.22, y: 1.0), CGPoint(x: 0.36, y: 1.0))
+    }
+    let clampX: (Double) -> CGFloat = { CGFloat(max(0.01, min(0.99, $0))) }
+    let clampY: (Double) -> CGFloat = { CGFloat(max(0.0, min(1.2, $0))) }
+    return (
+      CGPoint(x: clampX(x1), y: clampY(y1)),
+      CGPoint(x: clampX(x2), y: clampY(y2))
+    )
+  }
+
+  private func cancelCoverAnimator() {
+    if let animator = coverAnimator {
+      coverAnimator = nil
+      animator.stopAnimation(true)
+    }
+    if let completion = coverAnimatorCompletion {
+      coverAnimatorCompletion = nil
+      completion()
+    }
+  }
+
   private func removeCoverView() {
+    cancelCoverAnimator()
     coverSheet?.layer.removeAllAnimations()
     coverSheet?.removeFromSuperview()
     coverSheet = nil

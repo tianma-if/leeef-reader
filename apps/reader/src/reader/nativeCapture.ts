@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
+import type { SettleCurve } from './turnCommit'
 
 export type CaptureRect = {
   x: number
@@ -23,18 +24,30 @@ export const setCoverProgress = (
   forward: boolean,
   duration = 0,
   fromProgress?: number,
+  curve?: SettleCurve,
 ) => {
+  const roundedDuration = Math.max(0, Math.round(duration))
   const payload: {
     progress: number
     forward: boolean
     duration: number
     fromProgress?: number
+    controlX1?: number
+    controlY1?: number
+    controlX2?: number
+    controlY2?: number
   } = {
     progress,
     forward,
-    duration: Math.max(0, Math.round(duration)),
+    duration: roundedDuration,
   }
   if (typeof fromProgress === 'number') payload.fromProgress = fromProgress
+  if (roundedDuration > 0 && curve) {
+    payload.controlX1 = curve[0]
+    payload.controlY1 = curve[1]
+    payload.controlX2 = curve[2]
+    payload.controlY2 = curve[3]
+  }
   return invoke('plugin:native-bridge|set_cover_progress', { payload })
 }
 

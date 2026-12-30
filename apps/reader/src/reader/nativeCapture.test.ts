@@ -17,11 +17,28 @@ describe('nativeCapture', () => {
     })
   })
 
-  it('includes fromProgress for single-IPC native settle transitions', async () => {
-    await setCoverProgress(1, true, 168.4, 0.4)
+  it('includes fromProgress and cubic-bezier control points for single-IPC native settle transitions', async () => {
+    await setCoverProgress(1, true, 168.4, 0.4, [0.25, 0.5, 0.32, 1])
 
     expect(invoke).toHaveBeenCalledWith('plugin:native-bridge|set_cover_progress', {
-      payload: { progress: 1, forward: true, duration: 168, fromProgress: 0.4 },
+      payload: {
+        progress: 1,
+        forward: true,
+        duration: 168,
+        fromProgress: 0.4,
+        controlX1: 0.25,
+        controlY1: 0.5,
+        controlX2: 0.32,
+        controlY2: 1,
+      },
+    })
+  })
+
+  it('omits cubic-bezier control points on zero-duration drag updates', async () => {
+    await setCoverProgress(0.35, true, 0, undefined, [0.25, 0.5, 0.32, 1])
+
+    expect(invoke).toHaveBeenCalledWith('plugin:native-bridge|set_cover_progress', {
+      payload: { progress: 0.35, forward: true, duration: 0 },
     })
   })
 

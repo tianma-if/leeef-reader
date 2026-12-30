@@ -60,7 +60,8 @@ it('uses native cover overlay on iOS without JPEG/canvas round trips', async () 
   const turning = turner.turn(true)
   await flush()
   expect(navigate).toHaveBeenCalledOnce()
-  expect(progress).toHaveBeenLastCalledWith(1, true, 280)
+  expect(progress).toHaveBeenCalledTimes(1)
+  expect(progress).toHaveBeenLastCalledWith(1, true, 280, undefined, [0.22, 1, 0.36, 1])
   await turning
   expect(uncover).toHaveBeenCalledOnce()
 })
@@ -75,10 +76,10 @@ it('settles a dragged native cover in one IPC using fromProgress', async () => {
   progress.mockClear()
   await turner.endDrag(true)
   expect(progress).toHaveBeenCalledTimes(1)
-  expect(progress).toHaveBeenCalledWith(1, true, 168, 0.4)
+  expect(progress).toHaveBeenCalledWith(1, true, 168, 0.4, [0.22, 1, 0.36, 1])
 })
 
-it('shortens native cover settle duration when released with high flick velocity', async () => {
+it('shortens native cover settle duration and sends velocity-matched curve on fast flicks', async () => {
   const turner = createTurner()
   turner.startDrag(true)
   await flush()
@@ -89,8 +90,27 @@ it('shortens native cover settle duration when released with high flick velocity
   await turner.endDrag(true, 4.5)
   expect(progress).toHaveBeenCalledTimes(1)
   const duration = progress.mock.calls[0]?.[2] as number
+  const curve = progress.mock.calls[0]?.[4] as readonly number[]
   expect(duration).toBeLessThan(224)
   expect(duration).toBeGreaterThanOrEqual(85)
+  expect(curve).toHaveLength(4)
+  expect(curve[2]).toBe(0.32)
+  expect(curve[3]).toBe(1)
+})
+
+it('skips redundant intermediate drag IPC when a fast flick settles before capture finishes', async () => {
+  let resolveCapture!: (bytes: Uint8Array<ArrayBuffer>) => void
+  capture.mockImplementationOnce(() => new Promise((resolve) => { resolveCapture = resolve }))
+  const turner = createTurner()
+  turner.startDrag(true)
+  turner.setProgress(0.25)
+  const ending = turner.endDrag(true, 3.8)
+  resolveCapture(new Uint8Array())
+  await flush()
+  await ending
+  expect(progress).toHaveBeenCalledTimes(1)
+  expect(progress.mock.calls[0]?.[0]).toBe(1)
+  expect(progress.mock.calls[0]?.[3]).toBe(0.25)
 })
 
 it('allows interrupting a settling turn for rapid consecutive swipes', async () => {
@@ -119,7 +139,7 @@ it('keeps the cover until native settle completes and refuses an overlapping dra
   const turning = turner.turn(true)
   await flush()
   expect(navigate.mock.calls).toEqual([[true]])
-  expect(progress).toHaveBeenLastCalledWith(1, true, 280)
+  expect(progress).toHaveBeenLastCalledWith(1, true, 280, undefined, [0.22, 1, 0.36, 1])
   expect(uncover).not.toHaveBeenCalled()
   expect(turner.startDrag(false)).toBe(false)
   finish()

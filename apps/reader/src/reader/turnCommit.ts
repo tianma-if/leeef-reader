@@ -8,6 +8,9 @@ export const FLICK_PROJECT_MS = 200
 export const SETTLE_MS = 280
 export const SETTLE_FLOOR_MS = 90
 export const SETTLE_FAST_FLOOR_MS = 85
+export type SettleCurve = readonly [number, number, number, number]
+export const DEFAULT_SETTLE_CURVE: SettleCurve = [0.22, 1, 0.36, 1]
+export const GENTLE_SETTLE_CURVE: SettleCurve = [0.25, 0.375, 0.32, 1]
 export const DEFAULT_SETTLE_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)'
 export const TAP_SLOP_PX = 12
 
@@ -36,6 +39,7 @@ export const shouldCommitTurn = (
 export type SettleMotion = {
   duration: number
   easing: string
+  curve: SettleCurve
 }
 
 export const resolveSettleMotion = ({
@@ -58,14 +62,16 @@ export const resolveSettleMotion = ({
   const travelRatio = Math.abs(target - from)
   const scaledBase = Math.max(floorMs, Math.round(baseMs * travelRatio))
   if (width <= 0 || travelRatio <= 0 || !Number.isFinite(velocityPxPerMs)) {
-    return { duration: scaledBase, easing: DEFAULT_SETTLE_EASING }
+    return { duration: scaledBase, easing: DEFAULT_SETTLE_EASING, curve: DEFAULT_SETTLE_CURVE }
   }
   const direction = target >= from ? 1 : -1
   const towardVelocity = velocityPxPerMs * direction
   if (towardVelocity <= 0) {
+    const curve = velocityPxPerMs === 0 ? DEFAULT_SETTLE_CURVE : GENTLE_SETTLE_CURVE
     return {
       duration: scaledBase,
-      easing: velocityPxPerMs === 0 ? DEFAULT_SETTLE_EASING : 'cubic-bezier(0.25, 0.375, 0.32, 1)',
+      easing: `cubic-bezier(${curve[0]}, ${curve[1]}, ${curve[2]}, ${curve[3]})`,
+      curve,
     }
   }
   const remainingPx = travelRatio * width
@@ -82,9 +88,11 @@ export const resolveSettleMotion = ({
     x1 = 1 / slope
   }
   const round3 = (n: number) => Number(n.toFixed(3))
+  const curve: SettleCurve = [round3(x1), round3(y1), 0.32, 1]
   return {
     duration,
-    easing: `cubic-bezier(${round3(x1)}, ${round3(y1)}, 0.32, 1)`,
+    easing: `cubic-bezier(${curve[0]}, ${curve[1]}, ${curve[2]}, ${curve[3]})`,
+    curve,
   }
 }
 

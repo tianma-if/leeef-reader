@@ -131,4 +131,28 @@ class WebviewCaptureGeometryTest {
             0f,
         )
     }
+
+    @Test
+    fun resolveCubicControlPointsFallsBackToDefaultWhenMissingOrNonFinite() {
+        assertEquals(
+            CubicControlPoints(0.22f, 1.0f, 0.36f, 1.0f),
+            WebviewCaptureGeometry.resolveCubicControlPoints(null, null, null, null),
+        )
+        assertEquals(
+            CubicControlPoints(0.22f, 1.0f, 0.36f, 1.0f),
+            WebviewCaptureGeometry.resolveCubicControlPoints(Double.NaN, 0.5, 0.32, 1.0),
+        )
+    }
+
+    @Test
+    fun resolveCubicControlPointsClampsValidCurvesForPathInterpolator() {
+        assertEquals(
+            CubicControlPoints(0.25f, 0.5f, 0.32f, 1.0f),
+            WebviewCaptureGeometry.resolveCubicControlPoints(0.25, 0.5, 0.32, 1.0),
+        )
+        assertEquals(
+            CubicControlPoints(0.01f, 0.0f, 0.99f, 1.2f),
+            WebviewCaptureGeometry.resolveCubicControlPoints(-0.5, -1.0, 2.0, 5.0),
+        )
+    }
 }

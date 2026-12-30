@@ -18,6 +18,13 @@ internal data class CaptureLayout(
     val destHeight: Int,
 )
 
+internal data class CubicControlPoints(
+    val x1: Float,
+    val y1: Float,
+    val x2: Float,
+    val y2: Float,
+)
+
 internal object WebviewCaptureGeometry {
     private const val MAX_ENCODED_CAPTURE_SCALE = 2f
 
@@ -93,5 +100,25 @@ internal object WebviewCaptureGeometry {
         val raw = (if (forward) -clamped else clamped) * width.toFloat()
         val result = if (snapToPixel) raw.roundToInt().toFloat() else raw
         return if (result == 0f) 0f else result
+    }
+
+    fun resolveCubicControlPoints(
+        x1: Double?,
+        y1: Double?,
+        x2: Double?,
+        y2: Double?,
+    ): CubicControlPoints {
+        if (
+            x1 == null || y1 == null || x2 == null || y2 == null ||
+            !x1.isFinite() || !y1.isFinite() || !x2.isFinite() || !y2.isFinite()
+        ) {
+            return CubicControlPoints(0.22f, 1.0f, 0.36f, 1.0f)
+        }
+        return CubicControlPoints(
+            x1 = x1.toFloat().coerceIn(0.01f, 0.99f),
+            y1 = y1.toFloat().coerceIn(0.0f, 1.2f),
+            x2 = x2.toFloat().coerceIn(0.01f, 0.99f),
+            y2 = y2.toFloat().coerceIn(0.0f, 1.2f),
+        )
     }
 }

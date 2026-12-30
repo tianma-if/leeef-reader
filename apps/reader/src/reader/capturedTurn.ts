@@ -35,6 +35,7 @@ type PreparedSurface = {
 }
 
 const usesNativeCover = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+const isAndroidShell = () => /Android/i.test(navigator.userAgent)
 
 type DragSession = {
   forward: boolean
@@ -48,6 +49,7 @@ type DragSession = {
   nativeCover: boolean
   moved: boolean
   progressFrame: number
+  progressQueued: boolean
   progressWork: Promise<unknown> | null
 }
 
@@ -165,6 +167,7 @@ export class CapturedPageTurn {
       nativeCover: false,
       moved: false,
       progressFrame: 0,
+      progressQueued: false,
       progressWork: null,
       ready: Promise.resolve(false),
     }
@@ -188,6 +191,7 @@ export class CapturedPageTurn {
     if (!drag || drag.settled) return false
     drag.settled = true
     drag.completing = complete
+    drag.progressQueued = false
     cancelAnimationFrame(drag.progressFrame)
     try {
       const started = await drag.ready
@@ -206,9 +210,9 @@ export class CapturedPageTurn {
       })
       if (drag.nativeCover) {
         if (drag.progress > 0) {
-          await setCoverProgress(target, drag.forward, motion.duration, drag.progress)
+          await setCoverProgress(target, drag.forward, motion.duration, drag.progress, motion.curve)
         } else {
-          await setCoverProgress(target, drag.forward, motion.duration)
+          await setCoverProgress(target, drag.forward, motion.duration, undefined, motion.curve)
         }
       } else if (drag.renderer) {
         await this.animate(drag.renderer, drag.progress, target, !drag.forward, motion)
@@ -230,20 +234,29 @@ export class CapturedPageTurn {
   }
 
   private scheduleProgress(drag: DragSession) {
+    if (drag.nativeCover) {
+      // Coalesce same-tick pointer moves via microtask and drain immediately
+      // when the in-flight IPC settles instead of adding a full rAF gap on both ends.
+      if (drag.progressQueued || drag.progressWork) return
+      drag.progressQueued = true
+      queueMicrotask(() => {
+        drag.progressQueued = false
+        if (this.drag !== drag || drag.settled || drag.progressWork) return
+        const sent = drag.progress
+        drag.progressWork = setCoverProgress(sent, drag.forward).catch(() => undefined).finally(() => {
+          drag.progressWork = null
+          if (this.drag === drag && !drag.settled && drag.progress !== sent) {
+            this.scheduleProgress(drag)
+          }
+        })
+      })
+      return
+    }
     if (drag.progressFrame || drag.progressWork) return
     drag.progressFrame = requestAnimationFrame(() => {
       drag.progressFrame = 0
       if (this.drag !== drag || drag.settled) return
-      if (!drag.nativeCover) {
-        drag.renderer?.render(drag.progress, !drag.forward)
-        return
-      }
-      const sent = drag.progress
-      // At most one IPC in flight; send the latest position, never old samples.
-      drag.progressWork = setCoverProgress(sent, drag.forward).catch(() => undefined).finally(() => {
-        drag.progressWork = null
-        if (this.drag === drag && !drag.settled && drag.progress !== sent) this.scheduleProgress(drag)
-      })
+      drag.renderer?.render(drag.progress, !drag.forward)
     })
   }
 
@@ -370,6 +383,7 @@ export class CapturedPageTurn {
     this.drag = null
     if (!drag) return
     drag.settled = true
+    drag.progressQueued = false
     cancelAnimationFrame(drag.progressFrame)
     await drag.progressWork
     if (drag.nativeCover) await uncoverWebview().catch(() => undefined)
@@ -450,20 +464,24 @@ export class CapturedPageTurn {
     if (this.drag !== session) return false
     await this.waitForLivePage(session)
     if (this.drag !== session) return false
-    await setCoverProgress(session.moved ? session.progress : 0, session.forward)
     session.liveReady = true
-    if (!session.settled && session.moved) this.scheduleProgress(session)
+    // Skip redundant 0-progress or post-release IPC so fast flicks settle in one shot.
+    if (!session.settled && session.moved && session.progress > 0) {
+      this.scheduleProgress(session)
+    }
     return true
   }
 
   private async waitForLivePage(session: DragSession) {
     if (this.drag !== session) return
     if (session.nativeCover) {
-      await probeWebviewReady()
+      const ready = await probeWebviewReady()
       if (this.drag !== session) return
-      // Native probe already waited for compositor visual state commit;
-      // one rAF is sufficient before sliding the cover.
-      await waitForNextFrame()
+      // Android's probe already awaits WebView VisualStateCallback + postOnAnimation
+      // (next vsync); only wait an extra rAF on iOS or when the probe timed out.
+      if (!ready || !isAndroidShell()) {
+        await waitForNextFrame()
+      }
       return
     }
     await waitForPaint()

@@ -26,7 +26,7 @@ import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.view.animation.DecelerateInterpolator
+import android.view.animation.PathInterpolator
 import android.webkit.WebView
 import android.graphics.drawable.GradientDrawable
 import android.widget.FrameLayout
@@ -71,6 +71,10 @@ class CoverProgressArgs {
     var forward: Boolean = true
     var duration: Long = 0
     var fromProgress: Double? = null
+    var controlX1: Double? = null
+    var controlY1: Double? = null
+    var controlX2: Double? = null
+    var controlY2: Double? = null
 }
 
 @InvokeArg
@@ -837,7 +841,14 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
                 sheet.translationX = shift
                 invoke.resolve()
             } else {
-                // Settle on the GPU render thread, with one IPC for the whole motion.
+                // Settle on the GPU render thread with velocity-matched cubic bezier,
+                // reusing the hardware layer prepared in showCover().
+                val cp = WebviewCaptureGeometry.resolveCubicControlPoints(
+                    args.controlX1,
+                    args.controlY1,
+                    args.controlX2,
+                    args.controlY2,
+                )
                 var finished = false
                 val complete = {
                     if (!finished) {
@@ -848,8 +859,7 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
                 }
                 sheet.animate().translationX(shift)
                     .setDuration(args.duration.coerceAtMost(450))
-                    .setInterpolator(DecelerateInterpolator(1.5f))
-                    .withLayer()
+                    .setInterpolator(PathInterpolator(cp.x1, cp.y1, cp.x2, cp.y2))
                     .setListener(object : AnimatorListenerAdapter() {
                         override fun onAnimationEnd(animation: Animator) = complete()
                         override fun onAnimationCancel(animation: Animator) = complete()
@@ -1022,12 +1032,14 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
         }
         coverWidth = windowRect.width()
         coverShadowForward = null
+        sheet.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         container.visibility = View.VISIBLE
         container.bringToFront()
     }
 
     private fun removeCover() {
         coverSheet?.animate()?.cancel()
+        coverSheet?.setLayerType(View.LAYER_TYPE_NONE, null)
         coverSheet?.translationX = 0f
         coverImage?.setImageDrawable(null)
         coverContainer?.visibility = View.GONE

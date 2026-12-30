@@ -22,6 +22,14 @@ pub struct CoverProgressRequest {
     pub duration: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from_progress: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub control_x1: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub control_y1: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub control_x2: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub control_y2: Option<f64>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
@@ -217,4 +225,29 @@ pub struct RegisterListenerPayload {
 pub struct RemoveListenerPayload {
     pub event: String,
     pub channel_id: u64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::CoverProgressRequest;
+
+    #[test]
+    fn cover_progress_request_accepts_optional_cubic_control_points() {
+        let minimal: CoverProgressRequest =
+            serde_json::from_str(r#"{"progress":0.4,"forward":true}"#).unwrap();
+        assert_eq!(minimal.duration, 0);
+        assert_eq!(minimal.from_progress, None);
+        assert_eq!(minimal.control_x1, None);
+
+        let with_curve: CoverProgressRequest = serde_json::from_str(
+            r#"{"progress":1.0,"forward":true,"duration":140,"fromProgress":0.25,"controlX1":0.25,"controlY1":0.5,"controlX2":0.32,"controlY2":1.0}"#,
+        )
+        .unwrap();
+        assert_eq!(with_curve.duration, 140);
+        assert_eq!(with_curve.from_progress, Some(0.25));
+        assert_eq!(with_curve.control_x1, Some(0.25));
+        assert_eq!(with_curve.control_y1, Some(0.5));
+        assert_eq!(with_curve.control_x2, Some(0.32));
+        assert_eq!(with_curve.control_y2, Some(1.0));
+    }
 }
