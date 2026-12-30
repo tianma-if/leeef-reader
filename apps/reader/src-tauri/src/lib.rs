@@ -972,6 +972,24 @@ fn mcp_status(
 }
 
 #[tauri::command]
+fn mcp_update_config(
+    mcp: State<mcp::McpHandle>,
+    state: State<AppState>,
+    bind_host: String,
+    preferred_port: Option<u16>,
+) -> Result<mcp::McpStatus, String> {
+    mcp.update_config(&state, bind_host, preferred_port)
+}
+
+#[tauri::command]
+fn mcp_rotate_token(
+    mcp: State<mcp::McpHandle>,
+    state: State<AppState>,
+) -> Result<mcp::McpStatus, String> {
+    mcp.rotate_token(&state)
+}
+
+#[tauri::command]
 async fn network_library_test(
     draft: network_library::NetworkLibraryConfig,
 ) -> Result<network_library::NetworkLibraryTestResult, String> {
@@ -1404,6 +1422,8 @@ pub fn run() {
             mcp_start,
             mcp_stop,
             mcp_status,
+            mcp_update_config,
+            mcp_rotate_token,
             network_library_test,
             network_library_browse,
             network_library_cover,

@@ -1065,6 +1065,40 @@ export const ja = {
   'settings.mcp.stopService': '停止',
   'settings.mcp.localDatabaseLabel': 'ローカルデータベース：',
   'settings.mcp.viewJson': 'MCP Server 接続用 JSON を表示',
+  'settings.mcp.badgeRemoteBind': 'リモート待機',
+  'settings.mcp.updateFailed': 'MCP ネットワーク設定を更新できませんでした：{error}',
+  'settings.mcp.rotateTokenFailed': 'MCP トークンを更新できませんでした：{error}',
+  'settings.mcp.tokenRotatedToast':
+    'Bearer トークンを更新しました。接続中のクライアント設定も更新してください',
+  'settings.mcp.configSavedToast': 'MCP 待受設定を保存しました',
+  'settings.mcp.wildcardListeningDesc':
+    'すべてのインターフェースで待機中（{host}:{port}）。下の到達可能なアドレスから設定を選択してください',
+  'settings.mcp.configuredBindDesc': '待受アドレス：{host} · ポート：{port}',
+  'settings.mcp.portAuto': '自動',
+  'settings.mcp.remoteWarningTitle': 'リモート待受が有効です — セキュリティ境界にご注意ください',
+  'settings.mcp.remoteWarningBody':
+    'MCP は平文 HTTP で通信します。Tailscale または信頼できる LAN 内でのみ使用し、必要に応じてファイアウォールでポートを許可してください。Bearer トークンを持つクライアントは蔵書の読み書きと同期制御の完全な権限を持ちます（import_book には引き続き本機上のパスが必要です）。',
+  'settings.mcp.reachableEndpointLabel': 'クライアント設定用の到達可能アドレス',
+  'settings.mcp.wildcardNoIpHint':
+    '有効な LAN または Tailscale IP が検出されませんでした。下の JSON の <device-ip> をこの端末の到達可能な IP に置き換えてください。',
+  'settings.mcp.networkSectionToggle': 'ネットワークとセキュリティ（{host} · {port}）',
+  'settings.mcp.bindHostLabel': '待受アドレス',
+  'settings.mcp.bindHostPlaceholder': '例: 127.0.0.1、100.x.x.x、0.0.0.0',
+  'settings.mcp.bindOptionLoopback': 'ローカルのみ ({address})',
+  'settings.mcp.bindOptionTailscale': 'Tailscale · {address} ({iface})',
+  'settings.mcp.bindOptionLan': 'LAN · {address} ({iface})',
+  'settings.mcp.bindOptionOther': 'インターフェース · {address} ({iface})',
+  'settings.mcp.bindOptionWildcard': 'すべてのインターフェース ({address})',
+  'settings.mcp.bindOptionCustom': 'カスタム IP アドレス…',
+  'settings.mcp.portLabel': 'ポート',
+  'settings.mcp.portAutoPlaceholder': '空欄で自動割り当て',
+  'settings.mcp.invalidPortHint': '1〜65535 のポート番号を入力するか、空欄で自動割り当てにします',
+  'settings.mcp.applyNetworkConfig': '保存して適用',
+  'settings.mcp.resetLocalBind': 'ローカルのみに戻す',
+  'settings.mcp.rotateToken': 'トークン更新',
+  'backend.mcp.invalidBindHost':
+    'MCP 待受アドレスが無効です。127.0.0.1、100.x.x.x、0.0.0.0 などの有効な IP アドレスを入力してください',
+  'backend.mcp.invalidPort': 'MCP ポート番号が無効です。1〜65535 のポートを入力してください',
 
   // LibraryBackup
   'settings.export.groupTitle': '移行用ライブラリ書き出し',

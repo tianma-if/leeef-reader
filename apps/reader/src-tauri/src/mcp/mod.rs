@@ -1,10 +1,12 @@
 mod content;
 mod import;
+mod network;
 mod reading;
 mod server;
 mod sync;
 
 use serde::{Deserialize, Serialize};
+use std::net::IpAddr;
 use std::sync::Mutex;
 use tauri::AppHandle;
 use tokio_util::sync::CancellationToken;
@@ -31,7 +33,8 @@ fn default_enabled() -> bool {
     true
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct StoredConnection {
     #[serde(default = "default_enabled")]
     enabled: bool,
@@ -39,24 +42,45 @@ struct StoredConnection {
     port: Option<u16>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     token: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    bind_host: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    preferred_port: Option<u16>,
 }
 
 impl StoredConnection {
-    fn active_connection(self) -> Option<Connection> {
+    fn resolved_bind_host(&self) -> String {
+        self.bind_host
+            .as_deref()
+            .and_then(|host| network::parse_and_normalize_bind_host(host).ok())
+            .map(|ip| ip.to_string())
+            .unwrap_or_else(|| network::DEFAULT_BIND_HOST.to_string())
+    }
+
+    fn resolved_preferred_port(&self) -> Option<u16> {
+        self.preferred_port.filter(|&port| port != 0)
+    }
+
+    fn active_connection(&self) -> Option<Connection> {
         if !self.enabled {
             return None;
         }
         Some(Connection {
             port: self.port?,
-            token: self.token?,
+            token: self.token.clone()?,
+            bind_host: self.resolved_bind_host(),
+            preferred_port: self.resolved_preferred_port(),
         })
     }
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Connection {
     port: u16,
     token: String,
+    bind_host: String,
+    preferred_port: Option<u16>,
 }
 
 pub struct McpHandle {
@@ -90,6 +114,13 @@ pub struct McpStatus {
     token: Option<String>,
     database_path: String,
     error: Option<String>,
+    bind_host: String,
+    preferred_port: Option<u16>,
+    active_port: Option<u16>,
+    is_wildcard_bind: bool,
+    is_remote_bind: bool,
+    reachable_endpoints: Vec<String>,
+    available_bind_hosts: Vec<network::BindHostOption>,
 }
 
 impl McpHandle {
@@ -106,15 +137,16 @@ impl McpHandle {
         let mut runtime = McpRuntime::default();
         let outcome = load_stored_connection(state).and_then(|stored| match stored {
             Some(stored) if !stored.enabled => Ok(None),
-            Some(stored) => launch(
+            Some(stored) => launch_from_stored(
                 state,
-                stored.active_connection(),
+                Some(stored),
                 app.clone(),
                 sync_runtime.clone(),
+                false,
             )
             .map(Some),
             None if auto_start_default => {
-                launch(state, None, app.clone(), sync_runtime.clone()).map(Some)
+                launch_from_stored(state, None, app.clone(), sync_runtime.clone(), false).map(Some)
             }
             None => Ok(None),
         });
@@ -132,13 +164,13 @@ impl McpHandle {
     pub fn start(&self, state: &AppState) -> Result<McpStatus, String> {
         let mut runtime = self.runtime.lock().map_err(|e| e.to_string())?;
         if runtime.running_server().is_none() {
-            let saved =
-                load_stored_connection(state)?.and_then(StoredConnection::active_connection);
-            runtime.server = Some(launch(
+            let saved = load_stored_connection(state)?;
+            runtime.server = Some(launch_from_stored(
                 state,
                 saved,
                 self.app.clone(),
                 self.sync_runtime.clone(),
+                false,
             )?);
         }
         runtime.error = None;
@@ -147,12 +179,17 @@ impl McpHandle {
 
     pub fn stop(&self, state: &AppState) -> Result<McpStatus, String> {
         let mut runtime = self.runtime.lock().map_err(|e| e.to_string())?;
+        let existing = load_stored_connection(state)?;
+        let bind_host = existing.as_ref().and_then(|s| s.bind_host.clone());
+        let preferred_port = existing.as_ref().and_then(|s| s.preferred_port);
         save_stored_connection(
             state,
             &StoredConnection {
                 enabled: false,
                 port: None,
                 token: None,
+                bind_host,
+                preferred_port,
             },
         )?;
         runtime.server = None;
@@ -167,6 +204,129 @@ impl McpHandle {
             .map_err(|e| e.to_string())?
             .status(state))
     }
+
+    pub fn update_config(
+        &self,
+        state: &AppState,
+        bind_host: String,
+        preferred_port: Option<u16>,
+    ) -> Result<McpStatus, String> {
+        let normalized_ip = network::parse_and_normalize_bind_host(&bind_host)?;
+        let normalized_port = network::validate_preferred_port(preferred_port)?;
+        let normalized_host = normalized_ip.to_string();
+        let stored_bind_host = (normalized_host != network::DEFAULT_BIND_HOST).then_some(normalized_host);
+
+        let mut runtime = self.runtime.lock().map_err(|e| e.to_string())?;
+        let existing = load_stored_connection(state)?;
+        let was_running = runtime.running_server().is_some();
+        let was_enabled = was_running || existing.as_ref().is_some_and(|s| s.enabled);
+
+        if !was_enabled {
+            save_stored_connection(
+                state,
+                &StoredConnection {
+                    enabled: false,
+                    port: None,
+                    token: None,
+                    bind_host: stored_bind_host,
+                    preferred_port: normalized_port,
+                },
+            )?;
+            runtime.error = None;
+            return Ok(runtime.status(state));
+        }
+
+        let existing_token = runtime
+            .running_server()
+            .map(|server| server.connection.token.clone())
+            .or_else(|| existing.as_ref().and_then(|s| s.token.clone()));
+
+        // Stop active server before rebinding on the new address/port.
+        let retry_rebind = runtime.server.take().is_some();
+        let next_stored = StoredConnection {
+            enabled: true,
+            port: normalized_port,
+            token: existing_token,
+            bind_host: stored_bind_host,
+            preferred_port: normalized_port,
+        };
+        save_stored_connection(state, &next_stored)?;
+
+        match launch_from_stored(
+            state,
+            Some(next_stored),
+            self.app.clone(),
+            self.sync_runtime.clone(),
+            retry_rebind,
+        ) {
+            Ok(server) => {
+                runtime.server = Some(server);
+                runtime.error = None;
+            }
+            Err(error) => {
+                runtime.server = None;
+                runtime.error = Some(error);
+            }
+        }
+        Ok(runtime.status(state))
+    }
+
+    pub fn rotate_token(&self, state: &AppState) -> Result<McpStatus, String> {
+        let mut runtime = self.runtime.lock().map_err(|e| e.to_string())?;
+        let existing = load_stored_connection(state)?;
+        let was_running = runtime.running_server().is_some();
+        let was_enabled = was_running || existing.as_ref().is_some_and(|s| s.enabled);
+
+        if !was_enabled {
+            return Ok(runtime.status(state));
+        }
+
+        let bind_host = runtime
+            .running_server()
+            .map(|s| s.connection.bind_host.clone())
+            .or_else(|| existing.as_ref().map(StoredConnection::resolved_bind_host))
+            .unwrap_or_else(|| network::DEFAULT_BIND_HOST.to_string());
+        let preferred_port = runtime
+            .running_server()
+            .and_then(|s| s.connection.preferred_port)
+            .or_else(|| existing.as_ref().and_then(StoredConnection::resolved_preferred_port));
+        let active_port = runtime
+            .running_server()
+            .map(|s| s.connection.port)
+            .or_else(|| existing.as_ref().and_then(|s| s.port))
+            .or(preferred_port);
+
+        let stored_bind_host = (bind_host != network::DEFAULT_BIND_HOST).then_some(bind_host);
+        let new_token = format!("leeef-{}", Uuid::new_v4());
+        let retry_rebind = runtime.server.take().is_some();
+
+        let next_stored = StoredConnection {
+            enabled: true,
+            port: active_port,
+            token: Some(new_token),
+            bind_host: stored_bind_host,
+            preferred_port,
+        };
+        save_stored_connection(state, &next_stored)?;
+
+        match launch_from_stored(
+            state,
+            Some(next_stored),
+            self.app.clone(),
+            self.sync_runtime.clone(),
+            retry_rebind,
+        ) {
+            Ok(server) => {
+                runtime.server = Some(server);
+                runtime.error = None;
+            }
+            Err(error) => {
+                runtime.server = None;
+                runtime.error = Some(error);
+            }
+        }
+        Ok(runtime.status(state))
+    }
 }
 
 impl McpRuntime {
@@ -177,14 +337,33 @@ impl McpRuntime {
     }
 
     fn status(&self, state: &AppState) -> McpStatus {
+        let stored = load_stored_connection(state).ok().flatten();
         let server = self.running_server();
+        let bind_host = server
+            .map(|s| s.connection.bind_host.clone())
+            .or_else(|| stored.as_ref().map(StoredConnection::resolved_bind_host))
+            .unwrap_or_else(|| network::DEFAULT_BIND_HOST.to_string());
+        let preferred_port = server
+            .and_then(|s| s.connection.preferred_port)
+            .or_else(|| stored.as_ref().and_then(StoredConnection::resolved_preferred_port));
+        let bind_ip = network::parse_and_normalize_bind_host(&bind_host)
+            .unwrap_or(IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
+
         McpStatus {
             running: server.is_some(),
-            endpoint: server
-                .map(|server| format!("http://127.0.0.1:{}/mcp", server.connection.port)),
-            token: server.map(|server| server.connection.token.clone()),
+            endpoint: server.and_then(|s| network::format_endpoint(bind_ip, s.connection.port)),
+            token: server.map(|s| s.connection.token.clone()),
             database_path: db::database_path(state),
             error: self.error.clone(),
+            bind_host,
+            preferred_port,
+            active_port: server.map(|s| s.connection.port),
+            is_wildcard_bind: bind_ip.is_unspecified(),
+            is_remote_bind: !bind_ip.is_loopback(),
+            reachable_endpoints: server
+                .map(|s| network::reachable_endpoints_for_bind(bind_ip, s.connection.port))
+                .unwrap_or_default(),
+            available_bind_hosts: network::list_available_bind_hosts(),
         }
     }
 }
@@ -202,37 +381,70 @@ fn save_stored_connection(state: &AppState, stored: &StoredConnection) -> Result
 
 #[cfg(test)]
 fn load_connection(state: &AppState) -> Result<Option<Connection>, String> {
-    Ok(load_stored_connection(state)?.and_then(StoredConnection::active_connection))
+    Ok(load_stored_connection(state)?.and_then(|s| s.active_connection()))
 }
 
-fn launch(
+fn launch_from_stored(
     state: &AppState,
-    saved: Option<Connection>,
+    saved: Option<StoredConnection>,
     app: Option<AppHandle>,
     sync_runtime: SyncRuntime,
+    retry_rebind: bool,
 ) -> Result<RunningServer, String> {
+    let bind_host_str = saved
+        .as_ref()
+        .map(StoredConnection::resolved_bind_host)
+        .unwrap_or_else(|| network::DEFAULT_BIND_HOST.to_string());
+    let bind_ip = network::parse_and_normalize_bind_host(&bind_host_str)?;
+    let preferred_port = saved
+        .as_ref()
+        .and_then(StoredConnection::resolved_preferred_port);
+    let saved_port = saved
+        .as_ref()
+        .filter(|s| s.enabled)
+        .and_then(|s| s.port)
+        .filter(|&p| p != 0);
+    let saved_token = saved
+        .as_ref()
+        .filter(|s| s.enabled)
+        .and_then(|s| s.token.clone());
+    let target_port = preferred_port.or(saved_port).unwrap_or(0);
+
     tauri::async_runtime::block_on(async {
-        let listener = server::bind(saved.as_ref().map_or(0, |connection| connection.port)).await?;
-        let connection = match saved {
-            Some(connection) => connection,
-            None => {
-                let connection = Connection {
-                    port: listener.local_addr().map_err(|e| e.to_string())?.port(),
-                    token: format!("leeef-{}", Uuid::new_v4()),
-                };
-                save_stored_connection(
-                    state,
-                    &StoredConnection {
-                        enabled: true,
-                        port: Some(connection.port),
-                        token: Some(connection.token.clone()),
-                    },
-                )?;
-                connection
+        let mut listener_result = server::bind_ip(bind_ip, target_port).await;
+        if retry_rebind && target_port != 0 {
+            let mut attempts = 0;
+            while listener_result.is_err() && attempts < 25 {
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+                listener_result = server::bind_ip(bind_ip, target_port).await;
+                attempts += 1;
             }
+        }
+        let listener = listener_result?;
+        let actual_port = listener.local_addr().map_err(|e| e.to_string())?.port();
+        let token = saved_token.unwrap_or_else(|| format!("leeef-{}", Uuid::new_v4()));
+        let stored_bind_host =
+            (bind_host_str != network::DEFAULT_BIND_HOST).then_some(bind_host_str.clone());
+        let connection = Connection {
+            port: actual_port,
+            token: token.clone(),
+            bind_host: bind_host_str,
+            preferred_port,
         };
+        if saved_port != Some(actual_port) || saved.as_ref().is_none_or(|s| !s.enabled || s.token.is_none()) {
+            save_stored_connection(
+                state,
+                &StoredConnection {
+                    enabled: true,
+                    port: Some(actual_port),
+                    token: Some(token.clone()),
+                    bind_host: stored_bind_host,
+                    preferred_port,
+                },
+            )?;
+        }
         let cancel = CancellationToken::new();
-        server::serve(
+        let _ = server::serve(
             listener,
             state.clone(),
             connection.token.clone(),
@@ -2497,6 +2709,118 @@ mod tests {
             content["content"].as_str().unwrap().contains("这是重点内容"),
             "{content_resp:?}"
         );
+
+        cancel.cancel();
+    }
+
+    #[test]
+    fn custom_bind_host_port_and_token_rotation_persist_and_validate() {
+        let root = tempfile::tempdir().unwrap();
+        let state = db::open(root.path().to_owned()).unwrap();
+        let handle = McpHandle::restore_with_default(
+            &state,
+            None,
+            crate::trusted_sync::SyncRuntime::default(),
+            true,
+        );
+        let initial = handle.status(&state).unwrap();
+        assert!(initial.running);
+        assert_eq!(initial.bind_host, "127.0.0.1");
+        assert!(!initial.is_remote_bind);
+        assert!(!initial.is_wildcard_bind);
+        assert_eq!(initial.preferred_port, None);
+        let original_token = initial.token.clone().unwrap();
+
+        // Reject invalid bind host without interrupting the running server.
+        assert!(handle
+            .update_config(&state, "not-an-ip.example".into(), None)
+            .is_err());
+        assert!(handle.status(&state).unwrap().running);
+
+        // Reject invalid port 0 without interrupting the running server.
+        assert!(handle
+            .update_config(&state, "127.0.0.1".into(), Some(0))
+            .is_err());
+        assert!(handle.status(&state).unwrap().running);
+
+        // Find a free ephemeral port and configure a fixed port + wildcard bind.
+        let free_listener = tauri::async_runtime::block_on(server::bind(0)).unwrap();
+        let fixed_port = free_listener.local_addr().unwrap().port();
+        drop(free_listener);
+
+        let wildcard_status = handle
+            .update_config(&state, "0.0.0.0".into(), Some(fixed_port))
+            .unwrap();
+        assert!(wildcard_status.running);
+        assert_eq!(wildcard_status.bind_host, "0.0.0.0");
+        assert_eq!(wildcard_status.preferred_port, Some(fixed_port));
+        assert_eq!(wildcard_status.active_port, Some(fixed_port));
+        assert!(wildcard_status.is_wildcard_bind);
+        assert!(wildcard_status.is_remote_bind);
+        assert_eq!(wildcard_status.endpoint, None);
+        assert!(!wildcard_status.reachable_endpoints.is_empty());
+        assert_eq!(wildcard_status.token.as_deref(), Some(original_token.as_str()));
+
+        // Rotate token keeps bind_host and preferred_port while issuing a new token.
+        let rotated = handle.rotate_token(&state).unwrap();
+        assert!(rotated.running);
+        assert_eq!(rotated.bind_host, "0.0.0.0");
+        assert_eq!(rotated.preferred_port, Some(fixed_port));
+        assert_eq!(rotated.active_port, Some(fixed_port));
+        assert_ne!(rotated.token.as_deref(), Some(original_token.as_str()));
+
+        // Stopping preserves configured bind_host and preferred_port, and restart uses them.
+        let stopped = handle.stop(&state).unwrap();
+        assert!(!stopped.running);
+        assert_eq!(stopped.bind_host, "0.0.0.0");
+        assert_eq!(stopped.preferred_port, Some(fixed_port));
+
+        let restarted = handle.start(&state).unwrap();
+        assert!(restarted.running);
+        assert_eq!(restarted.bind_host, "0.0.0.0");
+        assert_eq!(restarted.active_port, Some(fixed_port));
+        assert_ne!(restarted.token, rotated.token);
+
+        // Fixed port conflict sets status.error cleanly instead of falling back to a random port.
+        let occupied_listener = tauri::async_runtime::block_on(server::bind(0)).unwrap();
+        let occupied_port = occupied_listener.local_addr().unwrap().port();
+        let conflict = handle
+            .update_config(&state, "127.0.0.1".into(), Some(occupied_port))
+            .unwrap();
+        assert!(!conflict.running);
+        assert!(conflict.error.is_some());
+        assert_eq!(conflict.preferred_port, Some(occupied_port));
+        drop(occupied_listener);
+
+        handle.stop(&state).unwrap();
+    }
+
+    #[tokio::test]
+    async fn blocks_dns_rebinding_host_and_cross_origin_requests() {
+        let (endpoint, cancel, _) = spawn_server().await;
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+
+        let bad_host = client
+            .post(&endpoint)
+            .header("Content-Type", "application/json")
+            .header("Host", "evil.com:50467")
+            .header("Authorization", "Bearer secret")
+            .body("{}")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(bad_host.status(), reqwest::StatusCode::FORBIDDEN);
+
+        let cross_origin = client
+            .post(&endpoint)
+            .header("Content-Type", "application/json")
+            .header("Origin", "https://evil.com")
+            .header("Authorization", "Bearer secret")
+            .body("{}")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(cross_origin.status(), reqwest::StatusCode::FORBIDDEN);
 
         cancel.cancel();
     }

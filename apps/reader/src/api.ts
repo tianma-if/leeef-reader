@@ -13,12 +13,25 @@ export type AppInfo = {
   webviewVersion: string | null
 }
 
+export type McpBindHostOption = {
+  address: string
+  interfaceName: string
+  kind: 'loopback' | 'tailscale' | 'lan' | 'other' | 'wildcard'
+}
+
 export type McpStatus = {
   running: boolean
   endpoint: string | null
   token: string | null
   databasePath: string
   error: string | null
+  bindHost: string
+  preferredPort: number | null
+  activePort: number | null
+  isWildcardBind: boolean
+  isRemoteBind: boolean
+  reachableEndpoints: string[]
+  availableBindHosts: McpBindHostOption[]
 }
 
 export type Book = {
@@ -684,6 +697,9 @@ export const api = {
   mcpStart: () => call<McpStatus>('mcp_start'),
   mcpStop: () => call<McpStatus>('mcp_stop'),
   mcpStatus: () => call<McpStatus>('mcp_status'),
+  mcpUpdateConfig: (bindHost: string, preferredPort: number | null) =>
+    call<McpStatus>('mcp_update_config', { bindHost, preferredPort }),
+  mcpRotateToken: () => call<McpStatus>('mcp_rotate_token'),
   networkLibraryTest: async (draft: NetworkLibraryConfig) => {
     const res = await call<NetworkLibraryTestResult>('network_library_test', { draft })
     return { ...res, message: translateBackendMessage(res.message) }

@@ -292,6 +292,13 @@ const EXACT_MESSAGE_MAP: ReadonlyArray<readonly [string, MessageKey]> = [
   ['字体文件格式无效，仅支持 TTF、OTF、WOFF2 字体', 'backend.customFont.invalidFormat'],
   ['暂不支持该字体格式，仅支持 TTF、OTF、WOFF2', 'backend.customFont.unsupportedFormat'],
   ['未找到该自定义字体', 'backend.customFont.notFound'],
+
+  // mcp/network.rs
+  [
+    'MCP 监听地址无效，请输入合法的 IP 地址（如 127.0.0.1、100.x.x.x 或 0.0.0.0）',
+    'backend.mcp.invalidBindHost',
+  ],
+  ['MCP 端口号无效，请输入 1 到 65535 之间的端口', 'backend.mcp.invalidPort'],
 ]
 
 const EXACT_LOOKUP = new Map<string, MessageKey>(EXACT_MESSAGE_MAP)

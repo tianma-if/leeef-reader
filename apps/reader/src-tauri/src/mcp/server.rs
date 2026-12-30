@@ -1619,12 +1619,18 @@ impl ServerHandler for LeeefMcp {
 #[derive(Clone)]
 struct Auth {
     token: String,
+    bound_ip: std::net::IpAddr,
     cancel: CancellationToken,
 }
 
 async fn require_bearer(State(auth): State<Auth>, request: Request, next: Next) -> Response {
     if auth.cancel.is_cancelled() {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    }
+    if let Err(reason) =
+        super::network::validate_http_request_headers(request.headers(), request.uri(), auth.bound_ip)
+    {
+        return (StatusCode::FORBIDDEN, reason).into_response();
     }
     let provided = request
         .headers()
@@ -1642,10 +1648,16 @@ async fn require_bearer(State(auth): State<Auth>, request: Request, next: Next) 
     next.run(request).await
 }
 
-pub async fn bind(port: u16) -> Result<tokio::net::TcpListener, String> {
-    tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port))
+pub async fn bind_ip(ip: std::net::IpAddr, port: u16) -> Result<tokio::net::TcpListener, String> {
+    let addr = std::net::SocketAddr::new(ip, port);
+    tokio::net::TcpListener::bind(addr)
         .await
-        .map_err(|e| format!("127.0.0.1:{port}: {e}"))
+        .map_err(|e| format!("{addr}: {e}"))
+}
+
+#[cfg(test)]
+pub async fn bind(port: u16) -> Result<tokio::net::TcpListener, String> {
+    bind_ip(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST), port).await
 }
 
 pub fn serve(
@@ -1655,7 +1667,11 @@ pub fn serve(
     cancel: CancellationToken,
     app: Option<AppHandle>,
     sync_runtime: SyncRuntime,
-) {
+) -> tokio::sync::watch::Receiver<bool> {
+    let bound_ip = listener
+        .local_addr()
+        .map(|addr| addr.ip())
+        .unwrap_or(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
     let mcp = LeeefMcp::new(state, app, sync_runtime);
     let service = StreamableHttpService::new(
         move || Ok(mcp.clone()),
@@ -1670,15 +1686,19 @@ pub fn serve(
         .layer(middleware::from_fn_with_state(
             Auth {
                 token,
+                bound_ip,
                 cancel: cancel.clone(),
             },
             require_bearer,
         ));
+    let (done_tx, done_rx) = tokio::sync::watch::channel(false);
     tokio::spawn(async move {
         let shutdown = cancel.clone();
         let _ = axum::serve(listener, router)
             .with_graceful_shutdown(shutdown.cancelled_owned())
             .await;
         cancel.cancel();
+        let _ = done_tx.send(true);
     });
+    done_rx
 }

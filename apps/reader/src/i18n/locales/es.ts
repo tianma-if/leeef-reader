@@ -1065,6 +1065,41 @@ export const es = {
   'settings.mcp.stopService': 'Desactivar',
   'settings.mcp.localDatabaseLabel': 'Base de datos local:',
   'settings.mcp.viewJson': 'Ver JSON de conexión de MCP Server',
+  'settings.mcp.badgeRemoteBind': 'Remoto',
+  'settings.mcp.updateFailed': 'No se pudo actualizar la configuración de red de MCP: {error}',
+  'settings.mcp.rotateTokenFailed': 'No se pudo rotar el token de MCP: {error}',
+  'settings.mcp.tokenRotatedToast':
+    'Token Bearer renovado. Actualiza la configuración de tus clientes MCP.',
+  'settings.mcp.configSavedToast': 'Configuración de escucha MCP guardada',
+  'settings.mcp.wildcardListeningDesc':
+    'Escuchando en todas las interfaces ({host}:{port}). Elige abajo una dirección accesible para la configuración del cliente.',
+  'settings.mcp.configuredBindDesc': 'Dirección de escucha: {host} · Puerto: {port}',
+  'settings.mcp.portAuto': 'Automático',
+  'settings.mcp.remoteWarningTitle': 'Escucha remota activada: ten en cuenta los límites de seguridad',
+  'settings.mcp.remoteWarningBody':
+    'MCP usa HTTP sin cifrar: úsalo solo dentro de Tailscale o una LAN de confianza y permite el puerto en el firewall si hace falta. Quien tenga el token Bearer tendrá control total de lectura, escritura y sincronización; import_book sigue requiriendo rutas locales de este equipo.',
+  'settings.mcp.reachableEndpointLabel': 'Dirección accesible para configurar el cliente',
+  'settings.mcp.wildcardNoIpHint':
+    'No se detectó ninguna IP activa de LAN o Tailscale. Sustituye <device-ip> en el JSON de abajo por la IP accesible de este equipo.',
+  'settings.mcp.networkSectionToggle': 'Red y seguridad ({host} · {port})',
+  'settings.mcp.bindHostLabel': 'Dirección de escucha',
+  'settings.mcp.bindHostPlaceholder': 'p. ej. 127.0.0.1, 100.x.x.x o 0.0.0.0',
+  'settings.mcp.bindOptionLoopback': 'Solo local ({address})',
+  'settings.mcp.bindOptionTailscale': 'Tailscale · {address} ({iface})',
+  'settings.mcp.bindOptionLan': 'LAN · {address} ({iface})',
+  'settings.mcp.bindOptionOther': 'Interfaz · {address} ({iface})',
+  'settings.mcp.bindOptionWildcard': 'Todas las interfaces ({address})',
+  'settings.mcp.bindOptionCustom': 'Dirección IP personalizada…',
+  'settings.mcp.portLabel': 'Puerto',
+  'settings.mcp.portAutoPlaceholder': 'Dejar vacío para automático',
+  'settings.mcp.invalidPortHint':
+    'Introduce un puerto entre 1 y 65535, o déjalo vacío para asignación automática',
+  'settings.mcp.applyNetworkConfig': 'Guardar y aplicar',
+  'settings.mcp.resetLocalBind': 'Restablecer a local',
+  'settings.mcp.rotateToken': 'Renovar token',
+  'backend.mcp.invalidBindHost':
+    'Dirección de escucha MCP no válida. Introduce una IP válida como 127.0.0.1, 100.x.x.x o 0.0.0.0',
+  'backend.mcp.invalidPort': 'Puerto MCP no válido. Introduce un puerto entre 1 y 65535',
 
   // LibraryBackup
   'settings.export.groupTitle': 'Exportación portable de biblioteca',
