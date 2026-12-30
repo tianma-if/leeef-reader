@@ -19,6 +19,15 @@ let resolveSnapAnimation: (args: {
   velocity?: number
 }) => { duration: number; easing: string }
 let readTranslateOffset: (transform: string, vertical?: boolean) => number | null
+let resolveCrossChapterPeer: (args: {
+  page: number
+  pages: number
+  dragDelta: number
+  size: number
+  rtl?: boolean
+  nextIndex?: number | null
+  prevIndex?: number | null
+}) => { dir: 1 | -1; index: number; chapterShift: number; peerDelta: number } | null
 let sampleTouchVelocity: (
   samples: { x: number; y: number; t: number }[],
   now: number,
@@ -61,6 +70,7 @@ beforeAll(async () => {
     resolveSnapPage: typeof resolveSnapPage
     resolveSnapAnimation: typeof resolveSnapAnimation
     readTranslateOffset: typeof readTranslateOffset
+    resolveCrossChapterPeer: typeof resolveCrossChapterPeer
     sampleTouchVelocity: typeof sampleTouchVelocity
     getVisibleRange: typeof getVisibleRange
     restoreLockedPaginatedScroll: typeof restoreLockedPaginatedScroll
@@ -68,6 +78,7 @@ beforeAll(async () => {
   resolveSnapPage = mod.resolveSnapPage
   resolveSnapAnimation = mod.resolveSnapAnimation
   readTranslateOffset = mod.readTranslateOffset
+  resolveCrossChapterPeer = mod.resolveCrossChapterPeer
   sampleTouchVelocity = mod.sampleTouchVelocity
   getVisibleRange = mod.getVisibleRange
   restoreLockedPaginatedScroll = mod.restoreLockedPaginatedScroll
@@ -313,5 +324,105 @@ describe('paginator swipe physics', () => {
         fingerTravel: 90,
       }),
     ).toBe(2)
+  })
+
+  it('resolves pixel-adjacent cross-chapter peer offsets for LTR, RTL, and single-page chapters', () => {
+    // LTR last content page (page 4 of 6) dragging forward 100px -> next chapter enters from +300px
+    expect(
+      resolveCrossChapterPeer({
+        page: 4,
+        pages: 6,
+        dragDelta: 100,
+        size: 400,
+        rtl: false,
+        nextIndex: 8,
+        prevIndex: 6,
+      }),
+    ).toEqual({
+      dir: 1,
+      index: 8,
+      chapterShift: 400,
+      peerDelta: -300,
+    })
+
+    // LTR first content page (page 1) dragging backward -100px -> prev chapter enters from -300px
+    expect(
+      resolveCrossChapterPeer({
+        page: 1,
+        pages: 6,
+        dragDelta: -100,
+        size: 400,
+        rtl: false,
+        nextIndex: 8,
+        prevIndex: 6,
+      }),
+    ).toEqual({
+      dir: -1,
+      index: 6,
+      chapterShift: -400,
+      peerDelta: 300,
+    })
+
+    // RTL last content page dragging forward (negative dragDelta) -> next chapter enters from -300px
+    expect(
+      resolveCrossChapterPeer({
+        page: 4,
+        pages: 6,
+        dragDelta: -100,
+        size: 400,
+        rtl: true,
+        nextIndex: 8,
+        prevIndex: 6,
+      }),
+    ).toEqual({
+      dir: 1,
+      index: 8,
+      chapterShift: -400,
+      peerDelta: 300,
+    })
+
+    // Single-page chapter (pages = 3, page = 1) selects next or prev depending on drag sign
+    expect(
+      resolveCrossChapterPeer({
+        page: 1,
+        pages: 3,
+        dragDelta: 50,
+        size: 400,
+        nextIndex: 2,
+        prevIndex: 0,
+      })?.index,
+    ).toBe(2)
+    expect(
+      resolveCrossChapterPeer({
+        page: 1,
+        pages: 3,
+        dragDelta: -50,
+        size: 400,
+        nextIndex: 2,
+        prevIndex: 0,
+      })?.index,
+    ).toBe(0)
+
+    // Middle page or missing neighbor returns null
+    expect(
+      resolveCrossChapterPeer({
+        page: 2,
+        pages: 6,
+        dragDelta: 100,
+        size: 400,
+        nextIndex: 8,
+        prevIndex: 6,
+      }),
+    ).toBeNull()
+    expect(
+      resolveCrossChapterPeer({
+        page: 4,
+        pages: 6,
+        dragDelta: 100,
+        size: 400,
+        nextIndex: null,
+        prevIndex: 6,
+      }),
+    ).toBeNull()
   })
 })

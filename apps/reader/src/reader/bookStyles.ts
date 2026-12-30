@@ -1,6 +1,6 @@
 import type { Settings } from '../api'
 import { t } from '../i18n'
-import { mountReadingFontOnView } from './fontLoader'
+import { mountReadingFont, mountReadingFontOnView } from './fontLoader'
 import { DEFAULT_FONT_ID, resolveFont, shouldOverrideBookFont } from './fonts'
 
 export const THEMES = {
@@ -388,10 +388,15 @@ export const applyViewLayout = (
 export const applyReadingFont = async (
   view: FoliateViewElement | null | undefined,
   settings: Settings,
-  options?: { mobile?: boolean; applyStyles?: boolean },
+  options?: { mobile?: boolean; applyStyles?: boolean; doc?: Document },
 ) => {
   if (view?.isFixedLayout) return
-  await mountReadingFontOnView(view, settings.fontFamily, resolveFontWeight(settings.fontWeight))
+  const weight = resolveFontWeight(settings.fontWeight)
+  if (options?.doc) {
+    await mountReadingFont(options.doc, settings.fontFamily, weight).catch(() => undefined)
+  } else {
+    await mountReadingFontOnView(view, settings.fontFamily, weight)
+  }
   if (options?.applyStyles !== false) {
     view?.renderer?.setStyles?.(bookCss(settings, options?.mobile ?? false))
   }

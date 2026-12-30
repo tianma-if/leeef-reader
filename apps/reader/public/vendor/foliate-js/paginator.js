@@ -63,6 +63,39 @@ const TOUCH_COMMIT_RATIO = 0.18
 const TOUCH_COMMIT_MAX_PX = 76
 const TOUCH_MIN_COMMIT_PX = 24
 const TOUCH_FLICK_PROJECT_MS = 200
+const PRELOAD_MAX_SECTION_BYTES = 512 * 1024
+
+export const resolveCrossChapterPeer = ({
+    page,
+    pages,
+    dragDelta,
+    size,
+    rtl = false,
+    nextIndex = null,
+    prevIndex = null,
+}) => {
+    if (!size || pages <= 2 || !dragDelta) return null
+    const signedDrag = dragDelta * (rtl ? -1 : 1)
+    if (signedDrag > 0 && page >= pages - 2 && nextIndex != null) {
+        const chapterShift = (rtl ? -1 : 1) * size
+        return {
+            dir: 1,
+            index: nextIndex,
+            chapterShift,
+            peerDelta: dragDelta - chapterShift,
+        }
+    }
+    if (signedDrag < 0 && page <= 1 && prevIndex != null) {
+        const chapterShift = (rtl ? 1 : -1) * size
+        return {
+            dir: -1,
+            index: prevIndex,
+            chapterShift,
+            peerDelta: dragDelta - chapterShift,
+        }
+    }
+    return null
+}
 
 export const sampleTouchVelocity = (samples, now, windowMs = TOUCH_VELOCITY_WINDOW_MS) => {
     const windowed = samples.filter(sample => now - sample.t <= windowMs)
@@ -693,7 +726,7 @@ export class Paginator extends HTMLElement {
     #lastContainerWidth = 0
     #lastContainerHeight = 0
     #observer = new ResizeObserver(() => {
-        const rect = this.#container?.getBoundingClientRect()
+        const rect = this.#stage?.getBoundingClientRect()
         if (rect && rect.width > 0 && rect.height > 0
             && Math.abs(rect.width - this.#lastContainerWidth) < 0.5
             && Math.abs(rect.height - this.#lastContainerHeight) < 0.5) {
@@ -705,10 +738,12 @@ export class Paginator extends HTMLElement {
         }
         this.#cachedSize = 0
         this.#cachedViewSize = 0
+        this.#disposePreloadedViews()
         this.render()
     })
     #top
     #background
+    #stage
     #container
     #header
     #footer
@@ -721,6 +756,8 @@ export class Paginator extends HTMLElement {
     #justAnchored = false
     #locked = false // while true, prevent any further navigation
     #styles
+    #styleKey = ''
+    #styleVersion = 0
     #styleMap = new WeakMap()
     #mediaQuery = matchMedia('(prefers-color-scheme: dark)')
     #mediaQueryListener
@@ -740,6 +777,11 @@ export class Paginator extends HTMLElement {
     #lockedScrollOffset = null
     #pendingRelocate = null
     #preloaded = new Map()
+    #preloadedViews = new Map()
+    #buildingViews = new Map()
+    #preloadIdleTimer = null
+    #activePeer = null
+    #onScrolledSettle = null
     constructor() {
         super()
         this.#root.innerHTML = `<style>
@@ -794,14 +836,22 @@ export class Paginator extends HTMLElement {
             grid-column: 1 / -1;
             grid-row: 1 / -1;
         }
-        #container {
+        #stage {
             grid-column: 2 / 5;
             grid-row: 2;
+            position: relative;
             overflow: hidden;
         }
-        :host([flow="scrolled"]) #container {
+        :host([flow="scrolled"]) #stage {
             grid-column: 1 / -1;
             grid-row: 1 / -1;
+        }
+        .view-slot {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+        }
+        :host([flow="scrolled"]) .view-slot {
             overflow: auto;
         }
         #header {
@@ -835,32 +885,25 @@ export class Paginator extends HTMLElement {
         <div id="top">
             <div id="background" part="filter"></div>
             <div id="header"></div>
-            <div id="container"></div>
+            <div id="stage"></div>
             <div id="footer"></div>
         </div>
         `
 
         this.#top = this.#root.getElementById('top')
         this.#background = this.#root.getElementById('background')
-        this.#container = this.#root.getElementById('container')
+        this.#stage = this.#root.getElementById('stage')
         this.#header = this.#root.getElementById('header')
         this.#footer = this.#root.getElementById('footer')
 
-        this.#observer.observe(this.#container)
-        const onScrolledSettle = debounce(() => {
+        this.#observer.observe(this.#stage)
+        this.#onScrolledSettle = debounce(() => {
             if (this.scrolled) {
                 if (this.#justAnchored) this.#justAnchored = false
                 else this.#afterScroll('scroll')
             }
         }, 250)
-        this.#container.addEventListener('scroll', () => {
-            if (!this.scrolled) {
-                this.#restoreLockedScroll()
-                return
-            }
-            this.dispatchEvent(new Event('scroll'))
-            onScrolledSettle()
-        }, { passive: true })
+        this.#container = this.#createSlot(true)
 
         const moveOpts = { passive: false }
         const startOpts = { passive: true }
@@ -869,10 +912,18 @@ export class Paginator extends HTMLElement {
         this.addEventListener('touchend', this.#onTouchEnd.bind(this))
         this.addEventListener('touchcancel', this.#onTouchEnd.bind(this))
         this.addEventListener('load', ({ detail: { doc } }) => {
-            doc.addEventListener('touchstart', this.#onTouchStart.bind(this), startOpts)
-            doc.addEventListener('touchmove', this.#onTouchMove.bind(this), moveOpts)
-            doc.addEventListener('touchend', this.#onTouchEnd.bind(this))
-            doc.addEventListener('touchcancel', this.#onTouchEnd.bind(this))
+            doc.addEventListener('touchstart', e => {
+                if (doc === this.#view?.document) this.#onTouchStart(e)
+            }, startOpts)
+            doc.addEventListener('touchmove', e => {
+                if (doc === this.#view?.document) this.#onTouchMove(e)
+            }, moveOpts)
+            doc.addEventListener('touchend', e => {
+                if (doc === this.#view?.document) this.#onTouchEnd(e)
+            })
+            doc.addEventListener('touchcancel', e => {
+                if (doc === this.#view?.document) this.#onTouchEnd(e)
+            })
         })
 
         this.addEventListener('relocate', ({ detail }) => {
@@ -905,13 +956,14 @@ export class Paginator extends HTMLElement {
             doc.defaultView?.addEventListener('mouseup', stopPointerSelecting)
             doc.defaultView?.addEventListener('blur', stopPointerSelecting)
             doc.addEventListener('scroll', () => {
+                if (doc !== this.#view?.document) return
                 if (!this.scrolled) this.#restoreLockedScroll()
             }, { passive: true, capture: true })
             let isKeyboardSelecting = false
             doc.addEventListener('keydown', () => isKeyboardSelecting = true)
             doc.addEventListener('keyup', () => isKeyboardSelecting = false)
             doc.addEventListener('selectionchange', () => {
-                if (this.scrolled) return
+                if (doc !== this.#view?.document || this.scrolled) return
                 this.#restoreLockedScroll()
                 if (this.#hasNativeSelection()) {
                     if (this.#touchState) {
@@ -935,13 +987,13 @@ export class Paginator extends HTMLElement {
                 }
             })
             doc.addEventListener('focusin', e => {
-                if (this.scrolled || this.#hasNativeSelection()) return
+                if (doc !== this.#view?.document || this.scrolled || this.#hasNativeSelection()) return
                 const target = e.target
                 if (!target || target === doc || target === doc.documentElement || target === doc.body)
                     return
                 // NOTE: `requestAnimationFrame` is needed in WebKit
                 requestAnimationFrame(() => {
-                    if (!this.scrolled && !this.#hasNativeSelection())
+                    if (doc === this.#view?.document && !this.scrolled && !this.#hasNativeSelection())
                         this.#scrollToAnchor(target)
                 })
             })
@@ -960,6 +1012,7 @@ export class Paginator extends HTMLElement {
                 this.#cachedViewSize = 0
                 this.#lockedScrollOffset = null
                 this.#clearDragTransform()
+                this.#disposePreloadedViews()
                 this.render()
                 break
             case 'gap':
@@ -967,13 +1020,126 @@ export class Paginator extends HTMLElement {
             case 'max-block-size':
             case 'max-column-count':
                 this.#top.style.setProperty('--_' + name, value)
+                this.#disposePreloadedViews()
                 break
             case 'max-inline-size':
                 // needs explicit `render()` as it doesn't necessarily resize
                 this.#top.style.setProperty('--_' + name, value)
+                this.#disposePreloadedViews()
                 this.render()
                 break
         }
+    }
+    get index() {
+        return this.#index
+    }
+    #createSlot(active = false) {
+        const slot = document.createElement('div')
+        slot.className = 'view-slot'
+        Object.assign(slot.style, active
+            ? { visibility: 'visible', pointerEvents: 'auto', zIndex: '2', transform: '', willChange: '' }
+            : { visibility: 'hidden', pointerEvents: 'none', zIndex: '1', transform: '', willChange: '' })
+        slot.addEventListener('scroll', () => {
+            if (slot !== this.#container) return
+            if (!this.scrolled) {
+                this.#restoreLockedScroll()
+                return
+            }
+            this.dispatchEvent(new Event('scroll'))
+            this.#onScrolledSettle?.()
+        }, { passive: true })
+        this.#stage.append(slot)
+        return slot
+    }
+    #styleSlotActive(slot) {
+        if (!slot) return
+        Object.assign(slot.style, {
+            visibility: 'visible',
+            pointerEvents: 'auto',
+            zIndex: '2',
+            transform: '',
+            willChange: '',
+        })
+    }
+    #styleSlotHidden(slot) {
+        if (!slot) return
+        Object.assign(slot.style, {
+            visibility: 'hidden',
+            pointerEvents: 'none',
+            zIndex: '1',
+            transform: '',
+            willChange: '',
+        })
+    }
+    #layoutSignature() {
+        const rect = this.#stage?.getBoundingClientRect()
+        const w = Math.round(rect?.width ?? this.#lastContainerWidth ?? 0)
+        const h = Math.round(rect?.height ?? this.#lastContainerHeight ?? 0)
+        return [
+            w, h,
+            this.getAttribute('flow') ?? '',
+            this.getAttribute('gap') ?? '',
+            this.getAttribute('margin') ?? '',
+            this.getAttribute('max-inline-size') ?? '',
+            this.getAttribute('max-column-count') ?? '',
+            this.getAttribute('max-block-size') ?? '',
+            this.#styleVersion,
+        ].join(':')
+    }
+    #cancelPreloadIdle() {
+        if (this.#preloadIdleTimer !== null) {
+            if (typeof cancelIdleCallback === 'function' && this.#preloadIdleTimer.idle) {
+                cancelIdleCallback(this.#preloadIdleTimer.id)
+            } else {
+                clearTimeout(this.#preloadIdleTimer.id)
+            }
+            this.#preloadIdleTimer = null
+        }
+    }
+    #hideActivePeer() {
+        const peer = this.#activePeer
+        this.#activePeer = null
+        if (!peer) return
+        if (peer.entry?.slot && peer.entry.slot !== this.#container) {
+            this.#styleSlotHidden(peer.entry.slot)
+        }
+    }
+    #disposeSlotEntry(entry, unloadSection = true) {
+        if (!entry) return
+        if (this.#activePeer?.entry === entry) this.#activePeer = null
+        entry.view?.destroy()
+        entry.slot?.remove()
+        if (unloadSection && entry.index !== this.#index && !this.#preloaded.has(entry.index)) {
+            this.sections?.[entry.index]?.unload?.()
+        }
+    }
+    #disposePreloadedViews() {
+        this.#cancelPreloadIdle()
+        this.#hideActivePeer()
+        this.#buildingViews.clear()
+        for (const [idx, entry] of this.#preloadedViews.entries()) {
+            this.#preloadedViews.delete(idx)
+            if (entry.slot !== this.#container) this.#disposeSlotEntry(entry, true)
+        }
+    }
+    #prepareDocStyles(doc) {
+        if (!doc?.head) return
+        const $styleBefore = doc.createElement('style')
+        doc.head.prepend($styleBefore)
+        const $style = doc.createElement('style')
+        doc.head.append($style)
+        this.#styleMap.set(doc, [$styleBefore, $style])
+        this.#applyStylesToDoc(doc, this.#styles)
+    }
+    #applyStylesToDoc(doc, styles) {
+        const $$styles = this.#styleMap.get(doc)
+        if (!$$styles || styles == null) return
+        const [$beforeStyle, $style] = $$styles
+        if (Array.isArray(styles)) {
+            const [beforeStyle, style] = styles
+            $beforeStyle.textContent = beforeStyle
+            $style.textContent = style
+        } else $style.textContent = styles
     }
     open(book) {
         this.bookDir = book.dir
@@ -1010,9 +1176,21 @@ export class Paginator extends HTMLElement {
             this.#view.destroy()
             this.#container.removeChild(this.#view.element)
         }
-        this.#view = new View({
+        const view = new View({
             container: this,
             onExpand: viewSize => {
+                if (this.#view !== view) {
+                    for (const entry of this.#preloadedViews.values()) {
+                        if (entry.view === view) {
+                            if (viewSize > 0) entry.viewSize = viewSize
+                            if (this.#activePeer?.entry === entry) {
+                                this.#framePreloadedSlot(entry, this.#activePeer.dir)
+                            }
+                            break
+                        }
+                    }
+                    return
+                }
                 if (viewSize > 0) this.#cachedViewSize = viewSize
                 if (this.#animating) {
                     this.#pendingExpandReanchor = true
@@ -1021,87 +1199,84 @@ export class Paginator extends HTMLElement {
                 this.#scrollToAnchor(this.#anchor)
             },
         })
-        this.#container.append(this.#view.element)
-        return this.#view
+        this.#view = view
+        this.#container.append(view.element)
+        return view
     }
-    #beforeRender({ vertical, rtl, background }) {
-        this.#vertical = vertical
-        this.#rtl = rtl
-        this.#top.classList.toggle('vertical', vertical)
-
-        // set background to `doc` background
-        // this is needed because the iframe does not fill the whole element
-        this.#background.style.background = background
-
-        const { width, height } = this.#container.getBoundingClientRect()
-        this.#lastContainerWidth = width
-        this.#lastContainerHeight = height
+    #computeLayout({ vertical, rtl }) {
+        const { width, height } = this.#stage.getBoundingClientRect()
         const size = vertical ? height : width
-        this.#cachedSize = size
 
         const style = getComputedStyle(this.#top)
         const maxInlineSize = parseFloat(style.getPropertyValue('--_max-inline-size'))
         const maxColumnCount = parseInt(style.getPropertyValue('--_max-column-count-spread'))
         const margin = parseFloat(style.getPropertyValue('--_margin'))
-        this.#margin = margin
 
         const g = parseFloat(style.getPropertyValue('--_gap')) / 100
-        // The gap will be a percentage of the #container, not the whole view.
-        // This means the outer padding will be bigger than the column gap. Let
-        // `a` be the gap percentage. The actual percentage for the column gap
-        // will be (1 - a) * a. Let us call this `b`.
-        //
-        // To make them the same, we start by shrinking the outer padding
-        // setting to `b`, but keep the column gap setting the same at `a`. Then
-        // the actual size for the column gap will be (1 - b) * a. Repeating the
-        // process again and again, we get the sequence
-        //     x₁ = (1 - b) * a
-        //     x₂ = (1 - x₁) * a
-        //     ...
-        // which converges to x = (1 - x) * a. Solving for x, x = a / (1 + a).
-        // So to make the spacing even, we must shrink the outer padding with
-        //     f(x) = x / (1 + x).
-        // But we want to keep the outer padding, and make the inner gap bigger.
-        // So we apply the inverse, f⁻¹ = -x / (x - 1) to the column gap.
         const gap = -g / (g - 1) * size
 
         const flow = this.getAttribute('flow')
         if (flow === 'scrolled') {
-            // FIXME: vertical-rl only, not -lr
-            this.setAttribute('dir', vertical ? 'rtl' : 'ltr')
-            this.#top.style.padding = '0'
-            const columnWidth = maxInlineSize
-
-            this.heads = null
-            this.feet = null
-            this.#header.replaceChildren()
-            this.#footer.replaceChildren()
-
-            return { flow, margin, gap, columnWidth }
+            return { flow, width, height, size, margin, gap, columnWidth: maxInlineSize, divisor: 1, marginalDivisor: 1 }
         }
 
         const divisor = Math.min(maxColumnCount, Math.ceil(size / maxInlineSize))
         const columnWidth = (size / divisor) - gap
-        this.setAttribute('dir', rtl ? 'rtl' : 'ltr')
-
         const marginalDivisor = vertical
             ? Math.min(2, Math.ceil(width / maxInlineSize))
             : divisor
+        return { flow, height, width, size, margin, gap, columnWidth, divisor, marginalDivisor, rtl }
+    }
+    #applyActivePresentation({ vertical, rtl, background }, layout) {
+        this.#vertical = vertical
+        this.#rtl = rtl
+        this.#top.classList.toggle('vertical', vertical)
+        if (background !== undefined) this.#background.style.background = background
+
+        this.#lastContainerWidth = layout.width
+        this.#lastContainerHeight = layout.height
+        this.#cachedSize = layout.size
+        this.#margin = layout.margin
+
+        if (layout.flow === 'scrolled') {
+            // FIXME: vertical-rl only, not -lr
+            this.setAttribute('dir', vertical ? 'rtl' : 'ltr')
+            this.#top.style.padding = '0'
+            this.heads = null
+            this.feet = null
+            this.#header.replaceChildren()
+            this.#footer.replaceChildren()
+            return
+        }
+
+        this.setAttribute('dir', rtl ? 'rtl' : 'ltr')
         const marginalStyle = {
-            gridTemplateColumns: `repeat(${marginalDivisor}, 1fr)`,
-            gap: `${gap}px`,
+            gridTemplateColumns: `repeat(${layout.marginalDivisor}, 1fr)`,
+            gap: `${layout.gap}px`,
             direction: this.bookDir === 'rtl' ? 'rtl' : 'ltr',
         }
         Object.assign(this.#header.style, marginalStyle)
         Object.assign(this.#footer.style, marginalStyle)
-        const heads = makeMarginals(marginalDivisor, 'head')
-        const feet = makeMarginals(marginalDivisor, 'foot')
+        const heads = makeMarginals(layout.marginalDivisor, 'head')
+        const feet = makeMarginals(layout.marginalDivisor, 'foot')
         this.heads = heads.map(el => el.children[0])
         this.feet = feet.map(el => el.children[0])
         this.#header.replaceChildren(...heads)
         this.#footer.replaceChildren(...feet)
-
-        return { height, width, margin, gap, columnWidth }
+    }
+    #beforeRender({ vertical, rtl, background }) {
+        const layout = this.#computeLayout({ vertical, rtl })
+        this.#applyActivePresentation({ vertical, rtl, background }, layout)
+        if (layout.flow === 'scrolled') {
+            return { flow: layout.flow, margin: layout.margin, gap: layout.gap, columnWidth: layout.columnWidth }
+        }
+        return {
+            height: layout.height,
+            width: layout.width,
+            margin: layout.margin,
+            gap: layout.gap,
+            columnWidth: layout.columnWidth,
+        }
     }
     render() {
         if (!this.#view) return
@@ -1128,7 +1303,7 @@ export class Paginator extends HTMLElement {
             : scrolled ? 'height' : 'width'
     }
     get size() {
-        return this.#cachedSize || this.#container.getBoundingClientRect()[this.sideProp]
+        return this.#cachedSize || this.#stage.getBoundingClientRect()[this.sideProp]
     }
     get viewSize() {
         return this.#cachedViewSize || this.#view.element.getBoundingClientRect()[this.sideProp]
@@ -1182,6 +1357,7 @@ export class Paginator extends HTMLElement {
     #clearDragTransform() {
         this.#cancelDragRaf()
         this.#cancelWillChangeTimer()
+        this.#hideActivePeer()
         this.#dragDelta = 0
         const el = this.#view?.element
         if (el) {
@@ -1210,10 +1386,70 @@ export class Paginator extends HTMLElement {
             lockedOffset: this.#lockedScrollOffset,
         })
     }
+    #getCompatiblePreloadedEntry(index) {
+        if (index == null || this.scrolled) return null
+        const entry = this.#preloadedViews.get(index)
+        if (!entry || !entry.ready || !entry.slot?.isConnected) return null
+        if (entry.layoutSig !== this.#layoutSignature()) return null
+        if (entry.vertical !== this.#vertical || entry.rtl !== this.#rtl) return null
+        return entry
+    }
+    #framePreloadedSlot(entry, dir) {
+        const size = this.size
+        if (!entry || !size || !entry.viewSize) return false
+        const entryPages = Math.round(entry.viewSize / size)
+        if (entryPages <= 2) return false
+        const targetPage = dir === 1 ? 1 : Math.max(1, entryPages - 2)
+        const offset = size * (entry.rtl ? -targetPage : targetPage)
+        const { scrollProp } = this
+        const crossProp = scrollProp === 'scrollLeft' ? 'scrollTop' : 'scrollLeft'
+        entry.slot[scrollProp] = offset
+        if (entry.slot[crossProp] !== 0) entry.slot[crossProp] = 0
+        return true
+    }
+    #syncCrossChapterPeer(dragDelta) {
+        if (this.scrolled || !dragDelta) {
+            this.#hideActivePeer()
+            return
+        }
+        const size = this.size
+        if (!size) return
+        const basePage = Math.round(Math.abs(this.#container[this.scrollProp]) / size)
+        const peer = resolveCrossChapterPeer({
+            page: basePage,
+            pages: this.pages,
+            dragDelta,
+            size,
+            rtl: this.#rtl,
+            nextIndex: this.#adjacentIndex(1),
+            prevIndex: this.#adjacentIndex(-1),
+        })
+        if (!peer) {
+            this.#hideActivePeer()
+            return
+        }
+        const entry = this.#getCompatiblePreloadedEntry(peer.index)
+        if (!entry) {
+            this.#hideActivePeer()
+            return
+        }
+        const switchingPeer = this.#activePeer?.entry !== entry || this.#activePeer?.dir !== peer.dir
+        if (switchingPeer) {
+            this.#hideActivePeer()
+            if (!this.#framePreloadedSlot(entry, peer.dir)) return
+            entry.slot.style.visibility = 'visible'
+            entry.slot.style.pointerEvents = 'none'
+            entry.slot.style.zIndex = '3'
+            entry.slot.style.willChange = 'transform'
+            this.#activePeer = { entry, dir: peer.dir, chapterShift: peer.chapterShift }
+        }
+        entry.slot.style.transform = this.#dragTransform(peer.peerDelta)
+    }
     #flushDragTransform() {
         const el = this.#view?.element
         if (!el) return
         el.style.transform = this.#dragDelta ? this.#dragTransform(this.#dragDelta) : ''
+        this.#syncCrossChapterPeer(this.#dragDelta)
     }
     #scheduleDragTransform() {
         const el = this.#view?.element
@@ -1525,6 +1761,39 @@ export class Paginator extends HTMLElement {
                 const targetPage = size > 0 ? Math.round(Math.abs(offset) / size) : this.page
                 const pagesCount = this.pages
                 const atChapterBoundary = pagesCount > 0 && (targetPage <= 0 || targetPage >= pagesCount - 1)
+                const boundaryDir = targetPage <= 0 ? -1 : targetPage >= pagesCount - 1 ? 1 : 0
+                let peer = this.#activePeer
+                if (!peer && atChapterBoundary && boundaryDir !== 0) {
+                    const adjIdx = this.#adjacentIndex(boundaryDir)
+                    const entry = this.#getCompatiblePreloadedEntry(adjIdx)
+                    if (entry && this.#framePreloadedSlot(entry, boundaryDir)) {
+                        const chapterShift = (boundaryDir === 1 ? 1 : -1) * (this.#rtl ? -1 : 1) * size
+                        entry.slot.style.visibility = 'visible'
+                        entry.slot.style.pointerEvents = 'none'
+                        entry.slot.style.zIndex = '3'
+                        entry.slot.style.willChange = 'transform'
+                        entry.slot.style.transform = this.#dragTransform(fromDelta - chapterShift)
+                        peer = { entry, dir: boundaryDir, chapterShift }
+                        this.#activePeer = peer
+                    }
+                }
+                const peerCommitting = Boolean(peer && atChapterBoundary && peer.dir === boundaryDir)
+                let peerWaapi = null
+                if (peer && typeof peer.entry.slot.animate === 'function') {
+                    const peerFrom = fromDelta - peer.chapterShift
+                    const peerTo = peerCommitting ? 0 : -peer.chapterShift
+                    peerWaapi = peer.entry.slot.animate(
+                        [
+                            { transform: this.#dragTransform(peerFrom) },
+                            { transform: this.#dragTransform(peerTo) },
+                        ],
+                        {
+                            duration,
+                            easing,
+                            fill: 'forwards',
+                        },
+                    )
+                }
                 const commit = (isInterrupt = false) => {
                     if (settled) return
                     settled = true
@@ -1550,6 +1819,15 @@ export class Paginator extends HTMLElement {
                     this.#dragDelta = residualDelta
                     targetEl.style.transform = residualDelta ? this.#dragTransform(residualDelta) : ''
                     waapi.cancel()
+                    if (peerWaapi) peerWaapi.cancel()
+                    if (peerCommitting && !isInterrupt && peer?.entry?.slot) {
+                        // Keep the incoming chapter covering the viewport at 0px until #goTo promotes it.
+                        peer.entry.slot.style.transform = ''
+                        peer.entry.slot.style.visibility = 'visible'
+                        peer.entry.slot.style.zIndex = '3'
+                    } else if (peer) {
+                        this.#hideActivePeer()
+                    }
                     if (residualDelta) this.#keepTransformLayer(targetEl)
                     else this.#releaseTransformLayerLater(targetEl)
                     this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
@@ -1675,18 +1953,224 @@ export class Paginator extends HTMLElement {
         const prevIdx = this.#adjacentIndex(-1)
         if (nextIdx != null && page >= pages - 3) want.add(nextIdx)
         if (prevIdx != null && page <= 2) want.add(prevIdx)
+
+        for (const [idx, entry] of Array.from(this.#preloadedViews.entries())) {
+            if (!want.has(idx) && idx !== this.#index && this.#activePeer?.entry !== entry) {
+                this.#preloadedViews.delete(idx)
+                this.#disposeSlotEntry(entry, true)
+            }
+        }
         for (const idx of Array.from(this.#preloaded.keys())) {
             if (!want.has(idx)) {
                 this.#preloaded.delete(idx)
-                this.sections[idx]?.unload?.()
+                if (idx !== this.#index && !this.#preloadedViews.has(idx)) {
+                    this.sections[idx]?.unload?.()
+                }
             }
         }
         for (const idx of want) {
-            if (idx === this.#index || this.#preloaded.has(idx)) continue
+            if (idx === this.#index || this.#preloaded.has(idx) || this.#preloadedViews.has(idx)) continue
             const section = this.sections[idx]
             if (!section?.load) continue
             this.#preloaded.set(idx, Promise.resolve(section.load()).catch(() => null))
         }
+
+        const toMount = Array.from(want).filter(idx => {
+            if (idx === this.#index) return false
+            const existing = this.#preloadedViews.get(idx)
+            if (existing && existing.layoutSig === this.#layoutSignature()) return false
+            if (this.#buildingViews.has(idx)) return false
+            const section = this.sections[idx]
+            if (!section?.load) return false
+            if (typeof section.size === 'number' && section.size > PRELOAD_MAX_SECTION_BYTES) return false
+            return true
+        })
+        if (!toMount.length) return
+        this.#cancelPreloadIdle()
+        const scheduledSig = this.#layoutSignature()
+        const run = () => {
+            this.#preloadIdleTimer = null
+            if (this.scrolled || scheduledSig !== this.#layoutSignature()) return
+            for (const idx of toMount) {
+                if (idx === this.#index || this.#preloadedViews.has(idx) || this.#buildingViews.has(idx)) continue
+                void this.#buildPreloadedView(idx, scheduledSig)
+            }
+        }
+        if (typeof requestIdleCallback === 'function') {
+            this.#preloadIdleTimer = { id: requestIdleCallback(run, { timeout: 220 }), idle: true }
+        } else {
+            this.#preloadIdleTimer = { id: setTimeout(run, 80), idle: false }
+        }
+    }
+    async #buildPreloadedView(index, layoutSig) {
+        const section = this.sections?.[index]
+        if (!section?.load || this.scrolled) return null
+        const work = (async () => {
+            const preloadedSrc = this.#preloaded.get(index)
+            const src = preloadedSrc
+                ? await preloadedSrc.then(s => s ?? section.load())
+                : await section.load()
+            if (!src || this.scrolled || index === this.#index || layoutSig !== this.#layoutSignature()) {
+                return null
+            }
+            const slot = this.#createSlot(false)
+            const entry = {
+                index,
+                slot,
+                view: null,
+                vertical: this.#vertical,
+                rtl: this.#rtl,
+                background: undefined,
+                layoutSig,
+                viewSize: 0,
+                ready: false,
+            }
+            const view = new View({
+                container: this,
+                onExpand: viewSize => {
+                    if (viewSize > 0) entry.viewSize = viewSize
+                    if (this.#view === view) {
+                        if (viewSize > 0) this.#cachedViewSize = viewSize
+                        if (this.#animating) {
+                            this.#pendingExpandReanchor = true
+                            return
+                        }
+                        this.#scrollToAnchor(this.#anchor)
+                    } else if (this.#activePeer?.entry === entry) {
+                        this.#framePreloadedSlot(entry, this.#activePeer.dir)
+                    }
+                },
+            })
+            entry.view = view
+            slot.append(view.element)
+            try {
+                await view.load(
+                    src,
+                    doc => {
+                        this.#prepareDocStyles(doc)
+                        this.dispatchEvent(new CustomEvent('load', { detail: { doc, index } }))
+                    },
+                    ({ vertical, rtl, background }) => {
+                        entry.vertical = vertical
+                        entry.rtl = rtl
+                        entry.background = background
+                        const layout = this.#computeLayout({ vertical, rtl })
+                        if (layout.flow === 'scrolled') {
+                            return { flow: layout.flow, margin: layout.margin, gap: layout.gap, columnWidth: layout.columnWidth }
+                        }
+                        return {
+                            height: layout.height,
+                            width: layout.width,
+                            margin: layout.margin,
+                            gap: layout.gap,
+                            columnWidth: layout.columnWidth,
+                        }
+                    },
+                )
+            } catch {
+                this.#disposeSlotEntry(entry, false)
+                return null
+            }
+            if (
+                this.scrolled
+                || index === this.#index
+                || layoutSig !== this.#layoutSignature()
+                || !slot.isConnected
+            ) {
+                this.#disposeSlotEntry(entry, false)
+                return null
+            }
+            entry.ready = true
+            const old = this.#preloadedViews.get(index)
+            if (old && old !== entry) this.#disposeSlotEntry(old, false)
+            this.#preloadedViews.set(index, entry)
+            return entry
+        })()
+        this.#buildingViews.set(index, work)
+        try {
+            return await work
+        } finally {
+            if (this.#buildingViews.get(index) === work) {
+                this.#buildingViews.delete(index)
+            }
+        }
+    }
+    async #activatePreloadedEntry(entry, anchor, select) {
+        const oldIndex = this.#index
+        const oldSlot = this.#container
+        const oldView = this.#view
+        const oldViewSize = this.#cachedViewSize
+        const oldVertical = this.#vertical
+        const oldRtl = this.#rtl
+        const oldBackground = this.#background?.style?.background
+        const hasFocus = oldView?.document?.hasFocus()
+
+        this.#finishAnimation?.(false)
+        this.#animating = false
+        this.#pendingExpandReanchor = false
+        this.#cancelDragRaf()
+        this.#cancelWillChangeTimer()
+        this.#dragDelta = 0
+        this.#activePeer = null
+        this.#preloadedViews.delete(entry.index)
+        this.#preloaded.delete(entry.index)
+
+        // Keep the previous chapter cached for instant backward swipe if paginated.
+        if (oldView && oldSlot && oldIndex >= 0 && oldIndex !== entry.index) {
+            if (oldView.element) {
+                oldView.element.style.transform = ''
+                oldView.element.style.willChange = ''
+            }
+            if (!this.scrolled) {
+                this.#styleSlotHidden(oldSlot)
+                const oldEntry = {
+                    index: oldIndex,
+                    slot: oldSlot,
+                    view: oldView,
+                    vertical: oldVertical,
+                    rtl: oldRtl,
+                    background: oldBackground,
+                    layoutSig: this.#layoutSignature(),
+                    viewSize: oldViewSize,
+                    ready: true,
+                }
+                const prevCached = this.#preloadedViews.get(oldIndex)
+                if (prevCached && prevCached !== oldEntry) this.#disposeSlotEntry(prevCached, false)
+                this.#preloadedViews.set(oldIndex, oldEntry)
+            } else {
+                oldView.destroy()
+                oldSlot.remove()
+                this.sections[oldIndex]?.unload?.()
+            }
+        } else if (oldSlot && oldSlot !== entry.slot) {
+            oldView?.destroy()
+            oldSlot.remove()
+        }
+
+        this.#index = entry.index
+        this.#container = entry.slot
+        this.#view = entry.view
+        this.#cachedViewSize = entry.viewSize
+        this.#lockedScrollOffset = entry.slot[this.scrollProp]
+        this.#styleSlotActive(entry.slot)
+
+        const layout = this.#computeLayout({ vertical: entry.vertical, rtl: entry.rtl })
+        this.#applyActivePresentation(
+            { vertical: entry.vertical, rtl: entry.rtl, background: entry.background },
+            layout,
+        )
+        if (!entry.view.overlayer) {
+            this.dispatchEvent(new CustomEvent('create-overlayer', {
+                detail: {
+                    doc: entry.view.document,
+                    index: entry.index,
+                    attach: overlayer => entry.view.overlayer = overlayer,
+                },
+            }))
+        }
+        await this.scrollToAnchor((typeof anchor === 'function'
+            ? anchor(this.#view.document) : anchor) ?? 0, select)
+        if (hasFocus) this.focusView()
     }
     async #display(promise) {
         const { index, src, anchor, onLoad, select } = await promise
@@ -1695,13 +2179,7 @@ export class Paginator extends HTMLElement {
         if (src) {
             const view = this.#createView()
             const afterLoad = doc => {
-                if (doc.head) {
-                    const $styleBefore = doc.createElement('style')
-                    doc.head.prepend($styleBefore)
-                    const $style = doc.createElement('style')
-                    doc.head.append($style)
-                    this.#styleMap.set(doc, [$styleBefore, $style])
-                }
+                this.#prepareDocStyles(doc)
                 onLoad?.({ doc, index })
             }
             const beforeRender = this.#beforeRender.bind(this)
@@ -1724,9 +2202,35 @@ export class Paginator extends HTMLElement {
     async #goTo({ index, anchor, select}) {
         if (index === this.#index) await this.#display({ index, anchor, select })
         else {
+            const readyEntry = this.#preloadedViews.get(index)
+            if (
+                readyEntry
+                && readyEntry.ready
+                && readyEntry.slot?.isConnected
+                && !this.scrolled
+                && readyEntry.layoutSig === this.#layoutSignature()
+            ) {
+                await this.#activatePreloadedEntry(readyEntry, anchor, select)
+                return
+            }
+            const building = this.#buildingViews.get(index)
+            if (building && !this.scrolled) {
+                const built = await building.catch(() => null)
+                if (
+                    built
+                    && built.ready
+                    && built.slot?.isConnected
+                    && built.layoutSig === this.#layoutSignature()
+                ) {
+                    await this.#activatePreloadedEntry(built, anchor, select)
+                    return
+                }
+            }
             const oldIndex = this.#index
             const onLoad = detail => {
-                this.sections[oldIndex]?.unload?.()
+                if (!this.#preloadedViews.has(oldIndex) && !this.#preloaded.has(oldIndex)) {
+                    this.sections[oldIndex]?.unload?.()
+                }
                 this.setStyles(this.#styles)
                 this.dispatchEvent(new CustomEvent('load', { detail }))
             }
@@ -1829,22 +2333,26 @@ export class Paginator extends HTMLElement {
         return []
     }
     setStyles(styles) {
+        const nextKey = Array.isArray(styles) ? styles.join('\u0000') : String(styles ?? '')
+        if (nextKey !== this.#styleKey) {
+            this.#styleKey = nextKey
+            this.#styleVersion++
+            this.#disposePreloadedViews()
+        }
         this.#styles = styles
-        const $$styles = this.#styleMap.get(this.#view?.document)
-        if (!$$styles) return
-        const [$beforeStyle, $style] = $$styles
-        if (Array.isArray(styles)) {
-            const [beforeStyle, style] = styles
-            $beforeStyle.textContent = beforeStyle
-            $style.textContent = style
-        } else $style.textContent = styles
+        const doc = this.#view?.document
+        if (!doc || !this.#styleMap.get(doc)) return
+        this.#applyStylesToDoc(doc, styles)
 
         // NOTE: needs `requestAnimationFrame` in Chromium
-        requestAnimationFrame(() =>
-            this.#background.style.background = getBackground(this.#view.document))
+        requestAnimationFrame(() => {
+            if (this.#view?.document) {
+                this.#background.style.background = getBackground(this.#view.document)
+            }
+        })
 
         // needed because the resize observer doesn't work in Firefox
-        this.#view?.document?.fonts?.ready?.then(() => this.#view.expand())
+        this.#view?.document?.fonts?.ready?.then(() => this.#view?.expand())
     }
     focusView() {
         this.#view.document.defaultView.focus()
@@ -1852,10 +2360,12 @@ export class Paginator extends HTMLElement {
     destroy() {
         this.#finishAnimation?.(false)
         this.#clearDragTransform()
-        this.#observer.unobserve(this)
+        this.#disposePreloadedViews()
+        this.#observer.unobserve(this.#stage)
         this.#view?.destroy()
         this.#view = null
-        this.sections[this.#index]?.unload?.()
+        this.#container?.remove()
+        this.sections?.[this.#index]?.unload?.()
         for (const idx of this.#preloaded.keys()) {
             this.sections[idx]?.unload?.()
         }

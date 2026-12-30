@@ -987,10 +987,10 @@ export function ReaderView({
         const currentView = view
         const frame = doc?.defaultView?.frameElement as HTMLElement | null
         if (!doc || !currentView || !frame) return
-        if (!currentView.isFixedLayout || currentView.renderer?.index === detail.index) {
+        if (currentView.renderer?.index === undefined || currentView.renderer.index === detail.index) {
           updateSelection(null)
         }
-        void applyReadingFont(currentView, settingsRef.current, { mobile, applyStyles: false })
+        void applyReadingFont(currentView, settingsRef.current, { mobile, applyStyles: false, doc })
         const index = detail.index ?? 0
         let mouseSelecting = false
         let pressedWhileSelected = false
