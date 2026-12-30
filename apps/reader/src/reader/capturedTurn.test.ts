@@ -78,6 +78,21 @@ it('settles a dragged native cover in one IPC using fromProgress', async () => {
   expect(progress).toHaveBeenCalledWith(1, true, 168, 0.4)
 })
 
+it('shortens native cover settle duration when released with high flick velocity', async () => {
+  const turner = createTurner()
+  turner.startDrag(true)
+  await flush()
+  progress.mockClear()
+  turner.setProgress(0.2)
+  await vi.advanceTimersByTimeAsync(16)
+  progress.mockClear()
+  await turner.endDrag(true, 4.5)
+  expect(progress).toHaveBeenCalledTimes(1)
+  const duration = progress.mock.calls[0]?.[2] as number
+  expect(duration).toBeLessThan(224)
+  expect(duration).toBeGreaterThanOrEqual(85)
+})
+
 it('allows interrupting a settling turn for rapid consecutive swipes', async () => {
   let finishFirst!: () => void
   progress.mockImplementation((_value, _forward, duration) => duration

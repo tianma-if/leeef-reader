@@ -90,7 +90,8 @@ describe('reader touch gestures', () => {
     touch('touchmove', 180, 55)
     touch('touchend', 50, 70)
     expect(startTurn).toHaveBeenCalledWith(true)
-    expect(finishTurn).toHaveBeenCalledWith(true, true, true)
+    expect(finishTurn).toHaveBeenCalledWith(true, true, true, expect.any(Number))
+    expect(finishTurn.mock.calls[0]?.[3]).toBeGreaterThan(2)
     expect(click()).toBe(false)
     touch('touchstart', 50, 100)
     touch('touchend', 50, 150)
@@ -102,7 +103,7 @@ describe('reader touch gestures', () => {
     touch('touchstart', 320, 0)
     touch('touchmove', 280, 30)
     touch('touchcancel', 50, 60)
-    expect(finishTurn).toHaveBeenCalledWith(true, true, false)
+    expect(finishTurn).toHaveBeenCalledWith(true, true, false, 0)
   })
 
   it('previews a downward pull and adds the bookmark on release without turning or tapping', () => {
@@ -223,7 +224,7 @@ describe('reader touch gestures', () => {
     touch('touchstart', 240, 0)
     touch('touchmove', 200, 30)
     touch('touchend', 180, 70)
-    expect(finishTurn).toHaveBeenCalledWith(true, true, true)
+    expect(finishTurn).toHaveBeenCalledWith(true, true, true, expect.any(Number))
   })
 
   it('commits an ultra-fast center flick that finishes before a second move sample', () => {
@@ -231,7 +232,7 @@ describe('reader touch gestures', () => {
     touch('touchstart', 220, 0)
     touch('touchmove', 208, 12)
     touch('touchend', 175, 36)
-    expect(finishTurn).toHaveBeenCalledWith(true, false, true)
+    expect(finishTurn).toHaveBeenCalledWith(true, false, true, expect.any(Number))
     expect(click()).toBe(false)
   })
 
@@ -242,7 +243,7 @@ describe('reader touch gestures', () => {
     touch('touchmove', 200, 60)
     touch('touchmove', 225, 90)
     touch('touchend', 245, 120)
-    expect(finishTurn).toHaveBeenCalledWith(true, true, false)
+    expect(finishTurn).toHaveBeenCalledWith(true, true, false, expect.any(Number))
   })
 
   it('leaves horizontal panning to the viewport when canTurn blocks that direction', () => {
@@ -263,7 +264,7 @@ describe('reader touch gestures', () => {
     expect(touch('touchmove', 160, 230)).toBe(false)
     touch('touchend', 220, 260)
     expect(startTurn).toHaveBeenCalledWith(false)
-    expect(finishTurn).toHaveBeenCalledWith(false, true, true)
+    expect(finishTurn).toHaveBeenCalledWith(false, true, true, expect.any(Number))
   })
 
   it('does not trigger an unclaimed fast flick when canTurn blocks that direction', () => {
@@ -307,8 +308,33 @@ describe('reader touch gestures', () => {
     touch('touchmove', 240, 30)
     selected = true
     touch('touchend', 120, 70)
-    expect(finishTurn).toHaveBeenCalledWith(true, true, false)
+    expect(finishTurn).toHaveBeenCalledWith(true, true, false, expect.any(Number))
     expect(click()).toBe(false)
+  })
+
+  it('skips frame layout reads on touchstart in push mode for mid-screen touches', () => {
+    const target = new EventTarget()
+    const controller = new AbortController()
+    const frameRectSpy = vi.fn(() => ({ left: 0, top: 30, width: 400, height: 700 }))
+    bindReaderTouch(target, {
+      signal: controller.signal,
+      host: { getBoundingClientRect: () => ({ left: 0, width: 400 }) } as HTMLElement,
+      frame: { getBoundingClientRect: frameRectSpy, clientWidth: 400, clientHeight: 700 } as unknown as HTMLElement,
+      paginated: () => true,
+      selecting: () => false,
+      prepareTurn: vi.fn(),
+      captureTurns: () => false,
+      startTurn: vi.fn(() => false),
+      moveTurn: vi.fn(),
+      finishTurn: vi.fn(),
+      canPullBookmark: () => true,
+      previewBookmark: vi.fn(),
+      addBookmark: vi.fn(),
+      showChrome: vi.fn(),
+    })
+    const point = { identifier: 1, screenX: 200, screenY: 300, clientX: 200, clientY: 300 }
+    target.dispatchEvent(Object.assign(new Event('touchstart'), { touches: [point], changedTouches: [point] }))
+    expect(frameRectSpy).not.toHaveBeenCalled()
   })
 
   it('drives damped whole-page pull offsets and resets to 0 on release', () => {

@@ -35,7 +35,7 @@ type TouchOptions = {
   canTurn?: (forward: boolean) => boolean
   startTurn: (forward: boolean) => boolean
   moveTurn: (progress: number) => void
-  finishTurn: (forward: boolean, captured: boolean, commit: boolean) => void
+  finishTurn: (forward: boolean, captured: boolean, commit: boolean, velocity?: number) => void
   canPullBookmark: () => boolean
   previewBookmark: (pull: BookmarkPull | null) => void
   moveBookmarkPull?: (offset: number) => void
@@ -109,17 +109,19 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
       return
     }
     const touch = event.changedTouches[0]
+    if (!touch || event.touches.length !== 1) return
     const bounds = options.host.getBoundingClientRect()
-    if (!touch || event.touches.length !== 1 || !bounds.width) return
+    if (!bounds.width) return
+    const shouldCapture = capturesTurn()
     const frame = options.frame
-    const frameRect = frame?.getBoundingClientRect()
+    const needsFrameRect = Boolean(frame && (shouldCapture || touch.clientY < BOOKMARK_PULL_TOP_EDGE_PX))
+    const frameRect = needsFrameRect ? frame?.getBoundingClientRect() : undefined
     const scale = frameRect && frame?.clientWidth ? frameRect.width / frame.clientWidth : 1
-    const x = (frameRect?.left ?? 0) + touch.clientX * scale - bounds.left
+    const x = shouldCapture ? (frameRect?.left ?? 0) + touch.clientX * scale - bounds.left : 0
     const scaleY = frameRect && frame?.clientHeight ? frameRect.height / frame.clientHeight : 1
     const y = (frameRect?.top ?? 0) + touch.clientY * scaleY
     const now = performance.now()
     const zoomed = (globalThis.visualViewport?.scale ?? 1) > 1.01
-    const shouldCapture = capturesTurn()
     const alreadySelecting = options.selecting()
     gesture = {
       id: touch.identifier,
@@ -143,7 +145,7 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
       canShowChrome: !zoomed && (options.canShowChrome ? options.canShowChrome() : true),
       turnBlocked: false,
       visualOrigin: 0,
-      intent: createTurnGestureIntent(edgeDirectionOf(x, bounds.width), now),
+      intent: createTurnGestureIntent(shouldCapture ? edgeDirectionOf(x, bounds.width) : 0, now),
       samples: [{ distance: 0, time: now }],
     }
     if (gesture.paginated && !gesture.selecting && shouldCapture
@@ -254,7 +256,7 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
       const velocity = releaseVelocity(drag.samples, now)
       const commit = !cancelled && !drag.selecting && !options.selecting()
         && shouldCommitTurn(commitProgress, velocity, drag.width)
-      options.finishTurn(drag.forward, drag.captured, commit)
+      options.finishTurn(drag.forward, drag.captured, commit, cancelled ? 0 : velocity)
       return
     }
     const selectionStartedDuringTouch = !drag.startedSelecting && (drag.selecting || options.selecting())
@@ -276,7 +278,7 @@ export function bindReaderTouch(target: EventTarget, options: TouchOptions) {
         const velocity = releaseVelocity(samples, now)
         if (shouldCommitTurn(progressOf(distance, 0, drag.width), velocity, drag.width)) {
           ignoreClick = true
-          options.finishTurn(forward, false, true)
+          options.finishTurn(forward, false, true, velocity)
           return
         }
       }

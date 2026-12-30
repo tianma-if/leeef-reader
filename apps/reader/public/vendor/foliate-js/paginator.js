@@ -77,6 +77,60 @@ export const sampleTouchVelocity = (samples, now, windowMs = TOUCH_VELOCITY_WIND
     }
 }
 
+export const resolveSnapAnimation = ({
+    distance,
+    size,
+    velocity = 0,
+    baseDuration = 240,
+    minDuration = 110,
+    fastMinDuration = 85,
+    maxDuration = 240,
+}) => {
+    const travel = Math.max(0, Number.isFinite(distance) ? distance : 0)
+    const span = Math.max(1, Number.isFinite(size) && size > 0 ? size : 1)
+    const v = Number.isFinite(velocity) && velocity > 0 ? velocity : 0
+    const scaledBase = Math.max(minDuration, Math.min(maxDuration, Math.round(baseDuration * travel / span)))
+    if (travel <= 0) {
+        return {
+            duration: scaledBase,
+            easing: 'cubic-bezier(0.25, 0.375, 0.32, 1)',
+        }
+    }
+    const duration = v > 0
+        ? Math.max(fastMinDuration, Math.min(scaledBase, Math.round((travel * 2.0) / v)))
+        : scaledBase
+    const rawSlope = v > 0 ? (v * duration) / travel : 0
+    const slope = Math.max(1.5, Math.min(4.2, rawSlope))
+    let x1 = 0.25
+    let y1 = slope * x1
+    if (y1 > 1) {
+        y1 = 1
+        x1 = 1 / slope
+    }
+    const round3 = n => Number(n.toFixed(3))
+    return {
+        duration,
+        easing: `cubic-bezier(${round3(x1)}, ${round3(y1)}, 0.32, 1)`,
+    }
+}
+
+export const readTranslateOffset = (transform, vertical = false) => {
+    if (!transform || transform === 'none') return null
+    const m3d = transform.match(/^matrix3d\((.+)\)$/)
+    if (m3d) {
+        const parts = m3d[1].split(',').map(Number)
+        const value = vertical ? parts[13] : parts[12]
+        return Number.isFinite(value) ? value : null
+    }
+    const m2d = transform.match(/^matrix\((.+)\)$/)
+    if (m2d) {
+        const parts = m2d[1].split(',').map(Number)
+        const value = vertical ? parts[5] : parts[4]
+        return Number.isFinite(value) ? value : null
+    }
+    return null
+}
+
 export const resolveSnapPage = ({
     start,
     offset,
@@ -86,6 +140,7 @@ export const resolveSnapPage = ({
     size,
     velocity = 0,
     rtl = false,
+    fingerTravel = 0,
 }) => {
     if (!pages || !size) return 0
     const baseOffset = Math.abs(offset)
@@ -96,7 +151,11 @@ export const resolveSnapPage = ({
     if (!dir) return Math.max(0, Math.min(pages - 1, basePage))
     const canTurn = dir > 0 ? boundsAfter > 0 : boundsBefore > 0
     if (!canTurn) return Math.max(0, Math.min(pages - 1, basePage))
-    const travel = Math.abs(delta)
+    const visualTravel = Math.abs(delta)
+    const clampedFinger = Number.isFinite(fingerTravel)
+        ? Math.min(visualTravel + TOUCH_SLOP_PX, Math.abs(fingerTravel))
+        : 0
+    const travel = Math.max(visualTravel, clampedFinger)
     const vel = signedVelocity * dir
     const minDistance = Math.min(TOUCH_MIN_COMMIT_PX, size * 0.08)
     const threshold = Math.min(size * TOUCH_COMMIT_RATIO, TOUCH_COMMIT_MAX_PX)
@@ -676,6 +735,8 @@ export class Paginator extends HTMLElement {
     #cachedViewSize = 0
     #dragDelta = 0
     #dragRaf = 0
+    #dragTransformDirty = false
+    #willChangeTimer = 0
     #lockedScrollOffset = null
     #pendingRelocate = null
     #preloaded = new Map()
@@ -1095,9 +1156,32 @@ export class Paginator extends HTMLElement {
             cancelAnimationFrame(this.#dragRaf)
             this.#dragRaf = 0
         }
+        this.#dragTransformDirty = false
+    }
+    #cancelWillChangeTimer() {
+        if (this.#willChangeTimer) {
+            clearTimeout(this.#willChangeTimer)
+            this.#willChangeTimer = 0
+        }
+    }
+    #keepTransformLayer(el) {
+        if (!el) return
+        this.#cancelWillChangeTimer()
+        if (el.style.willChange !== 'transform') el.style.willChange = 'transform'
+    }
+    #releaseTransformLayerLater(el) {
+        if (!el) return
+        this.#cancelWillChangeTimer()
+        this.#willChangeTimer = setTimeout(() => {
+            this.#willChangeTimer = 0
+            if (!this.#animating && !this.#dragDelta && this.#view?.element === el) {
+                el.style.willChange = ''
+            }
+        }, 600)
     }
     #clearDragTransform() {
         this.#cancelDragRaf()
+        this.#cancelWillChangeTimer()
         this.#dragDelta = 0
         const el = this.#view?.element
         if (el) {
@@ -1127,7 +1211,6 @@ export class Paginator extends HTMLElement {
         })
     }
     #flushDragTransform() {
-        this.#dragRaf = 0
         const el = this.#view?.element
         if (!el) return
         el.style.transform = this.#dragDelta ? this.#dragTransform(this.#dragDelta) : ''
@@ -1135,13 +1218,25 @@ export class Paginator extends HTMLElement {
     #scheduleDragTransform() {
         const el = this.#view?.element
         if (!el) return
-        if (!el.style.willChange) el.style.willChange = 'transform'
+        this.#keepTransformLayer(el)
         if (typeof requestAnimationFrame !== 'function') {
             this.#flushDragTransform()
             return
         }
         if (!this.#dragRaf) {
-            this.#dragRaf = requestAnimationFrame(() => this.#flushDragTransform())
+            // Leading-edge write removes 1-frame touch-to-glass lag;
+            // additional moves within the same vsync coalesce into the rAF.
+            this.#flushDragTransform()
+            this.#dragTransformDirty = false
+            this.#dragRaf = requestAnimationFrame(() => {
+                this.#dragRaf = 0
+                if (this.#dragTransformDirty) {
+                    this.#dragTransformDirty = false
+                    this.#flushDragTransform()
+                }
+            })
+        } else {
+            this.#dragTransformDirty = true
         }
     }
     scrollBy(dx, dy) {
@@ -1162,7 +1257,7 @@ export class Paginator extends HTMLElement {
         this.#dragDelta = next - base
         this.#scheduleDragTransform()
     }
-    snap(vx, vy) {
+    snap(vx, vy, fingerTravel = 0) {
         const velocity = this.#vertical ? vy : vx
         const [offset, a, b] = this.#scrollBounds ?? [this.start, this.size, this.size]
         const { start, pages, size } = this
@@ -1176,9 +1271,16 @@ export class Paginator extends HTMLElement {
             size,
             velocity,
             rtl: this.#rtl,
+            fingerTravel,
         })
+        const targetOffset = size * (this.#rtl ? -page : page)
+        const currentOffset = this.#container[this.scrollProp] + this.#dragDelta
+        const remaining = targetOffset - currentOffset
+        const towardVelocity = remaining !== 0 && Number.isFinite(velocity)
+            ? velocity * Math.sign(remaining)
+            : 0
 
-        this.#scrollToPage(page, 'snap').then(() => {
+        this.#scrollToPage(page, 'snap', false, towardVelocity).then(() => {
             const dir = page <= 0 ? -1 : page >= pages - 1 ? 1 : null
             if (dir) return this.#goTo({
                 index: this.#adjacentIndex(dir),
@@ -1194,7 +1296,9 @@ export class Paginator extends HTMLElement {
         this.#scrollToPage(basePage, 'snap')
     }
     #hasNativeSelection() {
-        return !!this.#view?.document?.getSelection()?.toString().trim()
+        const sel = this.#view?.document?.getSelection?.()
+        if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return false
+        return !!sel.toString().trim()
     }
     #onTouchStart(e) {
         if (this.#ownsSwipe() || this.scrolled) return
@@ -1271,6 +1375,13 @@ export class Paginator extends HTMLElement {
                 return
             }
             state.dragging = true
+            // Subtract slop once along the primary axis so slow drags start at 0px
+            // without a 6px pop, while fast flicks still follow immediately.
+            if (this.#vertical) {
+                state.y = state.startY + Math.sign(totalY) * Math.min(Math.abs(totalY), TOUCH_SLOP_PX)
+            } else {
+                state.x = state.startX + Math.sign(totalX) * Math.min(Math.abs(totalX), TOUCH_SLOP_PX)
+            }
         }
         if (e.cancelable) e.preventDefault()
         const dx = state.x - x, dy = state.y - y
@@ -1280,7 +1391,7 @@ export class Paginator extends HTMLElement {
         state.samples.push({ x, y, t })
         if (state.samples.length > 10) state.samples.shift()
         this.#touchScrolled = true
-        this.scrollBy(dx, dy)
+        if (dx || dy) this.scrollBy(dx, dy)
     }
     #onTouchEnd(e) {
         const state = this.#touchState
@@ -1305,7 +1416,8 @@ export class Paginator extends HTMLElement {
         const now = e?.timeStamp || performance.now()
         if (!state.dragging) {
             if (state.lockedOut || !touch || now - state.startedAt >= TOUCH_START_WINDOW_MS) {
-                if (this.#pendingRelocate) {
+                if (this.#dragDelta) this.#snapToBase()
+                else if (this.#pendingRelocate) {
                     const reason = this.#pendingRelocate
                     this.#pendingRelocate = null
                     this.#afterScroll(reason)
@@ -1317,7 +1429,8 @@ export class Paginator extends HTMLElement {
             const absPrimary = this.#vertical ? Math.abs(totalY) : Math.abs(totalX)
             const absCross = this.#vertical ? Math.abs(totalX) : Math.abs(totalY)
             if (absPrimary < TOUCH_MIN_COMMIT_PX || absCross >= absPrimary) {
-                if (this.#pendingRelocate) {
+                if (this.#dragDelta) this.#snapToBase()
+                else if (this.#pendingRelocate) {
                     const reason = this.#pendingRelocate
                     this.#pendingRelocate = null
                     this.#afterScroll(reason)
@@ -1326,7 +1439,9 @@ export class Paginator extends HTMLElement {
             }
             state.dragging = true
         }
+        let fingerTravel = 0
         if (touch) {
+            fingerTravel = Math.abs(this.#vertical ? touch.screenY - state.startY : touch.screenX - state.startX)
             const dx = state.x - touch.screenX
             const dy = state.y - touch.screenY
             if (dx || dy) this.scrollBy(dx, dy)
@@ -1334,7 +1449,7 @@ export class Paginator extends HTMLElement {
         }
         if ((globalThis.visualViewport?.scale ?? 1) <= 1.01) {
             const { vx, vy } = sampleTouchVelocity(state.samples, now)
-            this.snap(vx, vy)
+            this.snap(vx, vy, fingerTravel)
         }
     }
     // allows one to process rects as if they were LTR and horizontal
@@ -1363,7 +1478,7 @@ export class Paginator extends HTMLElement {
         const offset = this.#getRectMapper()(rect).left
         return this.#scrollToPage(Math.floor(offset / this.size) + (this.#rtl ? -1 : 1), reason)
     }
-    async #scrollTo(offset, reason, smooth) {
+    async #scrollTo(offset, reason, smooth, velocity = 0) {
         this.#finishAnimation?.(false)
         this.#pendingRelocate = null
         const element = this.#container
@@ -1379,16 +1494,17 @@ export class Paginator extends HTMLElement {
             return
         }
         if ((reason === 'snap' || smooth) && this.hasAttribute('animated')) {
-            const duration = reason === 'snap' && size > 0
-                ? Math.max(110, Math.min(240, Math.round(240 * Math.abs(offset - current) / size)))
-                : 240
+            const motion = reason === 'snap' && size > 0
+                ? resolveSnapAnimation({ distance: Math.abs(offset - current), size, velocity })
+                : { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+            const { duration, easing } = motion
             const targetEl = !this.scrolled ? this.#view?.element : null
             if (targetEl && typeof targetEl.animate === 'function' && !document.hidden && this.viewSize <= 100_000) {
                 this.#cancelDragRaf()
                 const base = element[scrollProp]
                 const fromDelta = this.#dragDelta
                 const toDelta = offset - base
-                targetEl.style.willChange = 'transform'
+                this.#keepTransformLayer(targetEl)
                 this.#animating = true
                 const waapi = targetEl.animate(
                     [
@@ -1397,7 +1513,7 @@ export class Paginator extends HTMLElement {
                     ],
                     {
                         duration,
-                        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                        easing,
                         fill: 'forwards',
                     },
                 )
@@ -1406,6 +1522,9 @@ export class Paginator extends HTMLElement {
                 let resolvePromise
                 const promise = new Promise(resolve => { resolvePromise = resolve })
                 let fallbackTimer = 0
+                const targetPage = size > 0 ? Math.round(Math.abs(offset) / size) : this.page
+                const pagesCount = this.pages
+                const atChapterBoundary = pagesCount > 0 && (targetPage <= 0 || targetPage >= pagesCount - 1)
                 const commit = (isInterrupt = false) => {
                     if (settled) return
                     settled = true
@@ -1413,11 +1532,26 @@ export class Paginator extends HTMLElement {
                     this.#animating = false
                     if (fallbackTimer) clearTimeout(fallbackTimer)
                     if (this.#finishAnimation === finish) this.#finishAnimation = null
+                    let residualDelta = 0
+                    if (isInterrupt && !atChapterBoundary && typeof getComputedStyle === 'function') {
+                        const liveTranslate = readTranslateOffset(
+                            getComputedStyle(targetEl).transform,
+                            this.#vertical,
+                        )
+                        if (liveTranslate !== null) {
+                            const visualPosition = base + (-liveTranslate)
+                            const candidate = visualPosition - offset
+                            if (Math.abs(candidate) <= size * 1.1) {
+                                residualDelta = candidate
+                            }
+                        }
+                    }
                     this.#setContainerScroll(offset)
-                    this.#dragDelta = 0
-                    targetEl.style.transform = ''
-                    targetEl.style.willChange = ''
+                    this.#dragDelta = residualDelta
+                    targetEl.style.transform = residualDelta ? this.#dragTransform(residualDelta) : ''
                     waapi.cancel()
+                    if (residualDelta) this.#keepTransformLayer(targetEl)
+                    else this.#releaseTransformLayerLater(targetEl)
                     this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
                     resolvePromise()
                 }
@@ -1427,9 +1561,6 @@ export class Paginator extends HTMLElement {
                 waapi.onfinish = () => commit(false)
                 waapi.oncancel = () => commit(interrupted)
                 return promise.then(() => {
-                    const page = this.page
-                    const pages = this.pages
-                    const atChapterBoundary = pages > 0 && (page <= 0 || page >= pages - 1)
                     if (interrupted && !atChapterBoundary) {
                         this.#pendingRelocate = reason
                     } else {
@@ -1476,9 +1607,9 @@ export class Paginator extends HTMLElement {
             this.#afterScroll(reason)
         }
     }
-    async #scrollToPage(page, reason, smooth) {
+    async #scrollToPage(page, reason, smooth, velocity = 0) {
         const offset = this.size * (this.#rtl ? -page : page)
-        return this.#scrollTo(offset, reason, smooth)
+        return this.#scrollTo(offset, reason, smooth, velocity)
     }
     async scrollToAnchor(anchor, select) {
         return this.#scrollToAnchor(anchor, select ? 'selection' : 'navigation')

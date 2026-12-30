@@ -159,5 +159,15 @@ describe('FixedLayoutSwipeFeedback', () => {
     feedback.start(el, 400, false, true)
     feedback.settleBack()
     expect(cancelSwipe).toHaveBeenCalledTimes(1)
+
+    feedback.start(el, 400, true, true)
+    feedback.move(0.25)
+    await feedback.commit(navigate, 3.6)
+    expect(commitSwipe).toHaveBeenLastCalledWith(3.6)
+
+    feedback.start(el, 400, true, true)
+    feedback.move(0.25)
+    feedback.settleBack(-2.4)
+    expect(cancelSwipe).toHaveBeenLastCalledWith(-2.4)
   })
 })

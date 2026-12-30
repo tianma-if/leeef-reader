@@ -1,16 +1,20 @@
+import { resolveSettleMotion } from './turnCommit'
+
 const SCROLL_EDGE_EPSILON_PX = 2
 const BOUNDARY_DRAG_MAX_PX = 28
 const BOUNDARY_DRAG_DAMPING = 0.25
 const SETTLE_DURATION_MS = 180
-const SETTLE_CLEANUP_MS = 220
+const SETTLE_FLOOR_MS = 90
+const SETTLE_FAST_FLOOR_MS = 80
+const SETTLE_CLEANUP_BUFFER_MS = 40
 
 export type ScrollableBounds = Pick<HTMLElement, 'scrollLeft' | 'scrollTop' | 'scrollWidth' | 'clientWidth'>
 
 export type FixedLayoutSwipeHost = HTMLElement & {
   startSwipe?: (forward: boolean, width: number) => boolean
   moveSwipe?: (progress: number) => void
-  cancelSwipe?: () => Promise<void> | void
-  commitSwipe?: () => Promise<boolean> | boolean
+  cancelSwipe?: (velocityPxPerMs?: number) => Promise<void> | void
+  commitSwipe?: (velocityPxPerMs?: number) => Promise<boolean> | boolean
 }
 
 /**
@@ -116,28 +120,37 @@ export class FixedLayoutSwipeFeedback {
     }
   }
 
-  settleBack() {
+  settleBack(velocityPxPerMs = 0) {
     this.cancelMoveRaf()
     const drag = this.active
     this.active = null
     if (!drag) return
     if (drag.nativeTwoPage) {
-      void drag.element.cancelSwipe?.()
+      void (velocityPxPerMs ? drag.element.cancelSwipe?.(velocityPxPerMs) : drag.element.cancelSwipe?.())
       return
     }
     const { element } = drag
     this.cleanupTarget = element
+    const motion = resolveSettleMotion({
+      from: drag.progress,
+      target: 0,
+      width: drag.width,
+      velocityPxPerMs,
+      baseMs: SETTLE_DURATION_MS,
+      floorMs: SETTLE_FLOOR_MS,
+      fastFloorMs: SETTLE_FAST_FLOOR_MS,
+    })
     const finish = () => this.clearStyles(element)
     this.onTransitionEnd = (event: TransitionEvent) => {
       if (event.target === element && event.propertyName === 'transform') finish()
     }
     element.addEventListener('transitionend', this.onTransitionEnd)
-    element.style.transition = `transform ${SETTLE_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`
+    element.style.transition = `transform ${motion.duration}ms ${motion.easing}`
     element.style.transform = 'translate3d(0px, 0, 0)'
-    this.cleanupTimer = globalThis.setTimeout(finish, SETTLE_CLEANUP_MS) as unknown as number
+    this.cleanupTimer = globalThis.setTimeout(finish, motion.duration + SETTLE_CLEANUP_BUFFER_MS) as unknown as number
   }
 
-  async commit(navigate: () => Promise<void>) {
+  async commit(navigate: () => Promise<void>, velocityPxPerMs = 0) {
     this.cancelMoveRaf()
     const drag = this.active
     if (!drag) {
@@ -145,19 +158,28 @@ export class FixedLayoutSwipeFeedback {
       return
     }
     if (!drag.hasTarget) {
-      this.settleBack()
+      this.settleBack(velocityPxPerMs)
       return
     }
     this.active = null
     if (drag.nativeTwoPage) {
-      const committed = await drag.element.commitSwipe?.()
+      const committed = await (velocityPxPerMs
+        ? drag.element.commitSwipe?.(velocityPxPerMs)
+        : drag.element.commitSwipe?.())
       if (!committed) await navigate()
       return
     }
-    const remaining = Math.max(0, 1 - drag.progress)
-    const duration = Math.max(90, Math.round(SETTLE_DURATION_MS * remaining))
+    const motion = resolveSettleMotion({
+      from: drag.progress,
+      target: 1,
+      width: drag.width,
+      velocityPxPerMs,
+      baseMs: SETTLE_DURATION_MS,
+      floorMs: SETTLE_FLOOR_MS,
+      fastFloorMs: SETTLE_FAST_FLOOR_MS,
+    })
     const signed = drag.forward ? -drag.width : drag.width
-    drag.element.style.transition = `transform ${duration}ms cubic-bezier(0.22, 1, 0.36, 1)`
+    drag.element.style.transition = `transform ${motion.duration}ms ${motion.easing}`
     drag.element.style.transform = `translate3d(${signed}px, 0, 0)`
     try {
       await navigate()

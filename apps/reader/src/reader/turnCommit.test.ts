@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { settleDuration, shouldCommitTurn, zoneOf } from './turnCommit'
+import { resolveSettleMotion, settleDuration, shouldCommitTurn, zoneOf } from './turnCommit'
 import {
   createTurnGestureIntent,
   shouldClaimTurnGesture,
@@ -63,5 +63,18 @@ describe('settleDuration', () => {
     expect(settleDuration(0, 1)).toBe(280)
     expect(settleDuration(0.9, 1)).toBeGreaterThanOrEqual(90)
     expect(settleDuration(0.99, 1)).toBe(90)
+  })
+
+  it('shortens settle duration and matches initial velocity on fast flicks and fast cancel pull-backs', () => {
+    const slow = resolveSettleMotion({ from: 0.2, target: 1, width: 400, velocityPxPerMs: 0 })
+    const fast = resolveSettleMotion({ from: 0.2, target: 1, width: 400, velocityPxPerMs: 4.5 })
+    expect(fast.duration).toBeLessThan(slow.duration)
+    expect(fast.duration).toBeGreaterThanOrEqual(85)
+    expect(fast.easing).toMatch(/^cubic-bezier\(/)
+    expect(settleDuration(0.2, 1, 4.5, 400)).toBe(fast.duration)
+
+    const cancelSlow = resolveSettleMotion({ from: 0.4, target: 0, width: 400, velocityPxPerMs: 0 })
+    const cancelFast = resolveSettleMotion({ from: 0.4, target: 0, width: 400, velocityPxPerMs: -3.5 })
+    expect(cancelFast.duration).toBeLessThan(cancelSlow.duration)
   })
 })

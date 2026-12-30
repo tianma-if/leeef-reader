@@ -33,7 +33,36 @@ const FIT_WIDTH_MAX_SCALE = 2.2
 const SWIPE_BOUNDARY_MAX_PX = 28
 const SWIPE_BOUNDARY_DAMPING = 0.25
 const SWIPE_SETTLE_MS = 180
+const SWIPE_SETTLE_FLOOR_MS = 90
+const SWIPE_SETTLE_FAST_FLOOR_MS = 80
 const SWIPE_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)'
+
+const resolveSwipeSettle = (remainingRatio, width, towardVelocity = 0) => {
+    const ratio = Math.max(0, Math.min(1, remainingRatio))
+    const scaledBase = Math.max(SWIPE_SETTLE_FLOOR_MS, Math.round(SWIPE_SETTLE_MS * ratio))
+    const v = Number.isFinite(towardVelocity) && towardVelocity > 0 ? towardVelocity : 0
+    if (v <= 0 || width <= 0 || ratio <= 0) {
+        return { duration: scaledBase, easing: SWIPE_EASING }
+    }
+    const remainingPx = ratio * width
+    const duration = Math.max(
+        SWIPE_SETTLE_FAST_FLOOR_MS,
+        Math.min(scaledBase, Math.round((remainingPx * 2.0) / v)),
+    )
+    const rawSlope = (v * duration) / remainingPx
+    const slope = Math.max(1.5, Math.min(4.2, rawSlope))
+    let x1 = 0.25
+    let y1 = slope * x1
+    if (y1 > 1) {
+        y1 = 1
+        x1 = 1 / slope
+    }
+    const round3 = n => Number(n.toFixed(3))
+    return {
+        duration,
+        easing: `cubic-bezier(${round3(x1)}, ${round3(y1)}, 0.32, 1)`,
+    }
+}
 
 const removeNode = node => {
     if (!node) return
@@ -915,11 +944,13 @@ export class FixedLayout extends HTMLElement {
             swipe.incomingSlot.container.style.transform = `translate3d(${incomingX}px, 0, 0)`
         }
     }
-    async cancelSwipe() {
+    async cancelSwipe(velocityPxPerMs = 0) {
         const swipe = this.#swipe
         if (!swipe || swipe.settled) return
         swipe.settled = true
-        const transition = `transform ${SWIPE_SETTLE_MS}ms ${SWIPE_EASING}`
+        const towardVelocity = Number.isFinite(velocityPxPerMs) ? -velocityPxPerMs : 0
+        const { duration, easing } = resolveSwipeSettle(swipe.progress, swipe.width, towardVelocity)
+        const transition = `transform ${duration}ms ${easing}`
         swipe.activeSlot.container.style.transition = transition
         swipe.activeSlot.container.style.transform = 'translate3d(0px, 0, 0)'
         if (swipe.incomingSlot) {
@@ -927,15 +958,15 @@ export class FixedLayout extends HTMLElement {
             swipe.incomingSlot.container.style.transition = transition
             swipe.incomingSlot.container.style.transform = `translate3d(${offX}px, 0, 0)`
         }
-        await waitForTransformTransition(swipe.activeSlot.container, SWIPE_SETTLE_MS + 40)
+        await waitForTransformTransition(swipe.activeSlot.container, duration + 40)
         if (this.#swipe !== swipe) return
         this.#finishSwipeCleanup(swipe, false)
     }
-    async commitSwipe() {
+    async commitSwipe(velocityPxPerMs = 0) {
         const swipe = this.#swipe
         if (!swipe || swipe.settled) return false
         if (!swipe.hasTarget) {
-            await this.cancelSwipe()
+            await this.cancelSwipe(velocityPxPerMs)
             return false
         }
         swipe.settled = true
@@ -954,8 +985,8 @@ export class FixedLayout extends HTMLElement {
             return false
         }
         const remaining = Math.max(0, 1 - swipe.progress)
-        const duration = Math.max(90, Math.round(SWIPE_SETTLE_MS * remaining))
-        const transition = `transform ${duration}ms ${SWIPE_EASING}`
+        const { duration, easing } = resolveSwipeSettle(remaining, swipe.width, velocityPxPerMs)
+        const transition = `transform ${duration}ms ${easing}`
         const outX = swipe.forward ? -swipe.width : swipe.width
         swipe.activeSlot.container.style.transition = transition
         swipe.activeSlot.container.style.transform = `translate3d(${outX}px, 0, 0)`

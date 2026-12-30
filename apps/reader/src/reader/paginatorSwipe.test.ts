@@ -9,9 +9,16 @@ type SnapArgs = {
   size: number
   velocity?: number
   rtl?: boolean
+  fingerTravel?: number
 }
 
 let resolveSnapPage: (args: SnapArgs) => number
+let resolveSnapAnimation: (args: {
+  distance: number
+  size: number
+  velocity?: number
+}) => { duration: number; easing: string }
+let readTranslateOffset: (transform: string, vertical?: boolean) => number | null
 let sampleTouchVelocity: (
   samples: { x: number; y: number; t: number }[],
   now: number,
@@ -52,11 +59,15 @@ beforeAll(async () => {
   const paginatorModule = '../../public/vendor/foliate-js/paginator.js'
   const mod = (await import(/* @vite-ignore */ paginatorModule)) as {
     resolveSnapPage: typeof resolveSnapPage
+    resolveSnapAnimation: typeof resolveSnapAnimation
+    readTranslateOffset: typeof readTranslateOffset
     sampleTouchVelocity: typeof sampleTouchVelocity
     getVisibleRange: typeof getVisibleRange
     restoreLockedPaginatedScroll: typeof restoreLockedPaginatedScroll
   }
   resolveSnapPage = mod.resolveSnapPage
+  resolveSnapAnimation = mod.resolveSnapAnimation
+  readTranslateOffset = mod.readTranslateOffset
   sampleTouchVelocity = mod.sampleTouchVelocity
   getVisibleRange = mod.getVisibleRange
   restoreLockedPaginatedScroll = mod.restoreLockedPaginatedScroll
@@ -247,5 +258,60 @@ describe('paginator swipe physics', () => {
         lockedOffset: 1950,
       }),
     ).toBe(false)
+  })
+
+  it('matches settle animation duration and cubic-bezier initial slope to finger release velocity', () => {
+    const idle = resolveSnapAnimation({ distance: 300, size: 390, velocity: 0 })
+    const fast = resolveSnapAnimation({ distance: 300, size: 390, velocity: 4.0 })
+    const extreme = resolveSnapAnimation({ distance: 300, size: 390, velocity: 12.0 })
+
+    expect(idle.duration).toBe(185)
+    expect(idle.easing).toBe('cubic-bezier(0.25, 0.375, 0.32, 1)')
+    expect(fast.duration).toBeLessThan(idle.duration)
+    expect(fast.duration).toBe(150)
+    expect(fast.easing).toBe('cubic-bezier(0.25, 0.5, 0.32, 1)')
+    expect(extreme.duration).toBe(85)
+    // Clamped slope never exceeds y1 = 1 (monotonic, zero overshoot).
+    const match = extreme.easing.match(/^cubic-bezier\(([^,]+), ([^,]+), ([^,]+), ([^)]+)\)$/)
+    expect(match).not.toBeNull()
+    expect(Number(match![2])).toBeLessThanOrEqual(1)
+  })
+
+  it('extracts translate offsets from 2D and 3D computed transform matrices for smooth interrupt catch', () => {
+    expect(readTranslateOffset('none')).toBeNull()
+    expect(readTranslateOffset('matrix(1, 0, 0, 1, -142.5, 18)', false)).toBe(-142.5)
+    expect(readTranslateOffset('matrix(1, 0, 0, 1, -142.5, 18)', true)).toBe(18)
+    expect(readTranslateOffset('matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 210, -44, 0, 1)', false)).toBe(210)
+    expect(readTranslateOffset('matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 210, -44, 0, 1)', true)).toBe(-44)
+  })
+
+  it('preserves light-flick sensitivity after slop subtraction without letting reversed drags over-commit', () => {
+    // 26px total finger flick -> 20px visual drag after 6px slop subtraction: still commits.
+    expect(
+      resolveSnapPage({
+        start: 780 + 20,
+        offset: 780,
+        boundsBefore: 390,
+        boundsAfter: 390,
+        pages: 6,
+        size: 390,
+        velocity: 0.3,
+        fingerTravel: 26,
+      }),
+    ).toBe(3)
+
+    // Large fingerTravel hint cannot exceed visualTravel + 6px slop cap.
+    expect(
+      resolveSnapPage({
+        start: 780 + 10,
+        offset: 780,
+        boundsBefore: 390,
+        boundsAfter: 390,
+        pages: 6,
+        size: 390,
+        velocity: 0.5,
+        fingerTravel: 90,
+      }),
+    ).toBe(2)
   })
 })

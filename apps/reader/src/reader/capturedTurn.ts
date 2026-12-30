@@ -12,7 +12,7 @@ import {
   uncoverWebview,
   type CaptureRect,
 } from './nativeCapture'
-import { settleDuration } from './turnCommit'
+import { resolveSettleMotion } from './turnCommit'
 
 const waitForNextFrame = () =>
   new Promise<void>((resolve) => {
@@ -183,7 +183,7 @@ export class CapturedPageTurn {
     this.scheduleProgress(drag)
   }
 
-  async endDrag(complete: boolean) {
+  async endDrag(complete: boolean, velocityPxPerMs = 0) {
     const drag = this.drag
     if (!drag || drag.settled) return false
     drag.settled = true
@@ -197,15 +197,21 @@ export class CapturedPageTurn {
       await drag.progressWork
       if (this.drag !== drag) return true
       const target = complete ? 1 : 0
+      const width = this.host.getContentRect()?.width ?? 0
+      const motion = resolveSettleMotion({
+        from: drag.progress,
+        target,
+        width,
+        velocityPxPerMs,
+      })
       if (drag.nativeCover) {
-        const duration = settleDuration(drag.progress, target)
         if (drag.progress > 0) {
-          await setCoverProgress(target, drag.forward, duration, drag.progress)
+          await setCoverProgress(target, drag.forward, motion.duration, drag.progress)
         } else {
-          await setCoverProgress(target, drag.forward, duration)
+          await setCoverProgress(target, drag.forward, motion.duration)
         }
       } else if (drag.renderer) {
-        await this.animate(drag.renderer, drag.progress, target, !drag.forward)
+        await this.animate(drag.renderer, drag.progress, target, !drag.forward, motion)
       }
       if (this.drag !== drag) return true
       if (!complete) {
@@ -469,10 +475,24 @@ export class CapturedPageTurn {
     return createImageBitmap(blob)
   }
 
-  private animate(renderer: PageSlideRenderer, from: number, target: number, rtl: boolean) {
-    const duration = settleDuration(from, target)
+  private animate(
+    renderer: PageSlideRenderer,
+    from: number,
+    target: number,
+    rtl: boolean,
+    motion?: { duration: number; easing: string },
+  ) {
+    const resolved = motion ?? resolveSettleMotion({ from, target })
+    const duration = resolved.duration
     const easing = (t: number) => 1 - (1 - t) ** 3
-    const animation = renderer.animateSettle({ from, target, rtl, duration, easing })
+    const animation = renderer.animateSettle({
+      from,
+      target,
+      rtl,
+      duration,
+      easing,
+      cssEasing: resolved.easing,
+    })
     if (animation) {
       return new Promise<void>((resolve) => {
         const finish = () => {

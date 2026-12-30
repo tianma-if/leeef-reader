@@ -7,6 +7,8 @@ export const MIN_COMMIT_DISTANCE_PX = 24
 export const FLICK_PROJECT_MS = 200
 export const SETTLE_MS = 280
 export const SETTLE_FLOOR_MS = 90
+export const SETTLE_FAST_FLOOR_MS = 85
+export const DEFAULT_SETTLE_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)'
 export const TAP_SLOP_PX = 12
 
 export type Zone = 'left' | 'center' | 'right'
@@ -31,8 +33,72 @@ export const shouldCommitTurn = (
   return projected > threshold
 }
 
-export const settleDuration = (from: number, target: number) =>
-  Math.max(SETTLE_FLOOR_MS, SETTLE_MS * Math.abs(target - from))
+export type SettleMotion = {
+  duration: number
+  easing: string
+}
+
+export const resolveSettleMotion = ({
+  from,
+  target,
+  width = 0,
+  velocityPxPerMs = 0,
+  baseMs = SETTLE_MS,
+  floorMs = SETTLE_FLOOR_MS,
+  fastFloorMs = SETTLE_FAST_FLOOR_MS,
+}: {
+  from: number
+  target: number
+  width?: number
+  velocityPxPerMs?: number
+  baseMs?: number
+  floorMs?: number
+  fastFloorMs?: number
+}): SettleMotion => {
+  const travelRatio = Math.abs(target - from)
+  const scaledBase = Math.max(floorMs, Math.round(baseMs * travelRatio))
+  if (width <= 0 || travelRatio <= 0 || !Number.isFinite(velocityPxPerMs)) {
+    return { duration: scaledBase, easing: DEFAULT_SETTLE_EASING }
+  }
+  const direction = target >= from ? 1 : -1
+  const towardVelocity = velocityPxPerMs * direction
+  if (towardVelocity <= 0) {
+    return {
+      duration: scaledBase,
+      easing: velocityPxPerMs === 0 ? DEFAULT_SETTLE_EASING : 'cubic-bezier(0.25, 0.375, 0.32, 1)',
+    }
+  }
+  const remainingPx = travelRatio * width
+  const duration = Math.max(
+    fastFloorMs,
+    Math.min(scaledBase, Math.round((remainingPx * 2.0) / towardVelocity)),
+  )
+  const rawSlope = (towardVelocity * duration) / remainingPx
+  const slope = Math.max(1.5, Math.min(4.2, rawSlope))
+  let x1 = 0.25
+  let y1 = slope * x1
+  if (y1 > 1) {
+    y1 = 1
+    x1 = 1 / slope
+  }
+  const round3 = (n: number) => Number(n.toFixed(3))
+  return {
+    duration,
+    easing: `cubic-bezier(${round3(x1)}, ${round3(y1)}, 0.32, 1)`,
+  }
+}
+
+export const settleDuration = (
+  from: number,
+  target: number,
+  velocityPxPerMs = 0,
+  width = 0,
+) => {
+  if (!velocityPxPerMs || width <= 0) {
+    return Math.max(SETTLE_FLOOR_MS, SETTLE_MS * Math.abs(target - from))
+  }
+  return resolveSettleMotion({ from, target, width, velocityPxPerMs }).duration
+}
 
 export const releaseVelocity = (
   samples: { distance: number; time: number }[],

@@ -15,6 +15,7 @@ export type PageSlideSettleOptions = {
   rtl: boolean
   duration: number
   easing: (progress: number) => number
+  cssEasing?: string
 }
 
 export class PageSlideRenderer {
@@ -90,7 +91,7 @@ export class PageSlideRenderer {
         ],
         {
           duration: options.duration,
-          easing: SETTLE_EASING,
+          easing: options.cssEasing ?? SETTLE_EASING,
           fill: 'both',
         },
       )

@@ -774,27 +774,27 @@ export function ReaderView({
           if (view?.isFixedLayout) fixedSwipe.move(progress)
           else getTurner().setProgress(progress)
         },
-        finishTurn: (forward, captured, commit) => {
+        finishTurn: (forward, captured, commit, velocity = 0) => {
           if (!captured) {
             if (commit && !selectionRef.current) turnRef.current(forward)
             return
           }
           if (view?.isFixedLayout) {
             if (!commit || selectionRef.current) {
-              fixedSwipe.settleBack()
+              fixedSwipe.settleBack(velocity)
               return
             }
             turnQueue.current!.run(async () => {
               await fixedSwipe.commit(async () => {
                 if (viewRef.current !== view || !view) return
                 await (forward ? view.next() : view.prev())
-              })
+              }, velocity)
             })
             return
           }
           const activeTurner = getTurner()
           turnQueue.current!.run(async () => {
-            const started = await activeTurner.endDrag(commit)
+            const started = await activeTurner.endDrag(commit, velocity)
             if (viewRef.current !== view || !view) return
             if (!started && commit) await (forward ? view.next() : view.prev())
             void activeTurner.prepare()
@@ -921,7 +921,6 @@ export function ReaderView({
         if (href) setExternalHref(href)
       }) as EventListener)
       view.addEventListener('relocate', ((event: Event) => {
-        setStatus('')
         const detail = (event as CustomEvent).detail as {
           cfi?: string
           fraction?: number
@@ -931,23 +930,13 @@ export function ReaderView({
         const fraction = clampFraction(Number(detail.fraction ?? 0))
         const place = detail.location
         const nextLocation = place && place.total > 0 ? { current: place.current, total: place.total } : null
-        setLocation((prev) => {
-          if (!nextLocation) return prev === null ? prev : null
-          return prev && prev.current === nextLocation.current && prev.total === nextLocation.total
-            ? prev
-            : nextLocation
-        })
-        progressRef.current = fraction
-        setProgress(fraction)
         const chapterTitle = labelOf(detail.tocItem?.label)
-        setCurrentToc(detail.tocItem)
-        setChapter(chapterTitle)
         const nextLocator = detail.cfi ?? ''
+        progressRef.current = fraction
         locatorRef.current = nextLocator
-        setLocator(nextLocator)
         if (!preview) {
           progressSaver.schedule({
-            locator: detail.cfi ?? '',
+            locator: nextLocator,
             progress: fraction,
             chapterTitle: chapterTitle || undefined,
           })
@@ -959,6 +948,21 @@ export function ReaderView({
             void getTurner().prepare()
           }, 160)
         }
+        // Mark footer/chrome state updates as an interruptible transition so
+        // rapid consecutive swipes never stall behind a synchronous ReaderView render.
+        startTransition(() => {
+          setStatus('')
+          setLocation((prev) => {
+            if (!nextLocation) return prev === null ? prev : null
+            return prev && prev.current === nextLocation.current && prev.total === nextLocation.total
+              ? prev
+              : nextLocation
+          })
+          setProgress(fraction)
+          setCurrentToc(detail.tocItem)
+          setChapter(chapterTitle)
+          setLocator(nextLocator)
+        })
       }) as EventListener)
       view.addEventListener('draw-annotation', ((event: Event) => {
         const detail = (event as CustomEvent).detail as {
@@ -1003,7 +1007,11 @@ export function ReaderView({
           }
         }
         signal.addEventListener('abort', cancelSelectionRaf, { once: true })
-        const hasNativeSelection = () => !!doc.getSelection()?.toString().trim()
+        const hasNativeSelection = () => {
+          const sel = doc.getSelection()
+          if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return false
+          return !!sel.toString().trim()
+        }
         const readSelection = () => {
           cancelSelectionRaf()
           if (!frame.isConnected || mouseSelecting) return
