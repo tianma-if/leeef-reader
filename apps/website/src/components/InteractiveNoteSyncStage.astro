@@ -1,6 +1,6 @@
 ---
 import { Image } from 'astro:assets'
-import { BookMarked, ZoomIn } from 'lucide-astro'
+import { BookMarked, ChevronLeft, ChevronRight, ZoomIn } from 'lucide-astro'
 import { pickLocale, type Locale } from '@/i18n/utils'
 
 import edgeeverShot from '@/assets/images/sync-notes/edgeever.png'
@@ -17,6 +17,8 @@ const { locale } = Astro.props
 const copy = pickLocale(locale, {
   en: {
     header: 'Note Connectors · Real-Time Sync',
+    prevSlide: 'Previous preview',
+    nextSlide: 'Next preview',
     zoomHint: 'Click image to enlarge',
     edgeeverAlt: 'Leeef Reader excerpts synced to EdgeEver by book and chapter',
     edgeeverCaption:
@@ -38,6 +40,8 @@ const copy = pickLocale(locale, {
   },
   zh: {
     header: '笔记连接器 · 实时同步预览',
+    prevSlide: '上一张预览',
+    nextSlide: '下一张预览',
     zoomHint: '点击图片可放大',
     edgeeverAlt: 'Leeef Reader 书摘按书按章自动同步至 EdgeEver 示例',
     edgeeverCaption: '按书建档、按章节实时汇总至开源笔记 EdgeEver 并生成目录大纲，不覆盖手写正文。',
@@ -52,6 +56,8 @@ const copy = pickLocale(locale, {
   },
   ja: {
     header: 'ノートコネクタ · リアルタイム同期',
+    prevSlide: '前のプレビュー',
+    nextSlide: '次のプレビュー',
     zoomHint: 'クリックで拡大表示',
     edgeeverAlt: 'Leeef Reader のハイライトを EdgeEver へ書籍・章ごとに自動同期した例',
     edgeeverCaption: '書籍・章ごとにオープンソースノート EdgeEver へ集約し、目次アウトラインを自動生成。',
@@ -69,6 +75,8 @@ const copy = pickLocale(locale, {
   },
   de: {
     header: 'Notiz-Konnektoren · Echtzeit-Sync',
+    prevSlide: 'Vorherige Vorschau',
+    nextSlide: 'Nächste Vorschau',
     zoomHint: 'Zum Vergrößern klicken',
     edgeeverAlt: 'Von Leeef Reader nach Buch und Kapitel zu EdgeEver synchronisierte Auszüge',
     edgeeverCaption:
@@ -90,6 +98,8 @@ const copy = pickLocale(locale, {
   },
   es: {
     header: 'Conectores de notas · Sync en vivo',
+    prevSlide: 'Vista previa anterior',
+    nextSlide: 'Siguiente vista previa',
     zoomHint: 'Clic para ampliar',
     edgeeverAlt: 'Extractos de Leeef Reader sincronizados con EdgeEver por libro y capítulo',
     edgeeverCaption:
@@ -147,47 +157,38 @@ const brands = [
     </div>
   </div>
 
-  <!-- EdgeEver Panel -->
-  <div data-note-panel="edgeever">
+  <!-- Viewport & panels wrapper with left/right carousel arrows -->
+  <div class="relative">
     <button
       type="button"
-      data-zoomable
-      data-caption={copy.edgeeverCaption}
-      class="group relative block w-full cursor-zoom-in overflow-hidden bg-surface-subtle/40 text-left"
+      data-note-prev
+      aria-label={copy.prevSlide}
+      title={copy.prevSlide}
+      class="absolute left-3 top-[calc(50%-20px)] z-10 inline-flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white/90 text-[#1f2328] shadow-[0_4px_14px_rgba(0,0,0,0.12)] backdrop-blur-md transition-all duration-200 hover:scale-105 hover:bg-white hover:shadow-[0_6px_20px_rgba(0,0,0,0.18)] active:scale-95 dark:border-white/15 dark:bg-[#1f2422]/90 dark:text-white"
     >
-      <Image
-        src={edgeeverShot}
-        alt={copy.edgeeverAlt}
-        widths={[640, 1024, 1440]}
-        sizes="(max-width: 1024px) 100vw, 580px"
-        format="webp"
-        quality={90}
-        loading="lazy"
-        decoding="async"
-        class="block aspect-[16/8.2] h-auto w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.01]"
-      />
+      <ChevronLeft class="h-4.5 w-4.5" />
     </button>
-    <div class="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-[12.5px] text-muted-foreground">
-      <p class="leading-relaxed">{copy.edgeeverCaption}</p>
-      <span class="hidden shrink-0 items-center gap-1 text-[11px] opacity-70 sm:inline-flex">
-        <ZoomIn class="h-3.5 w-3.5" />
-        <span>{copy.zoomHint}</span>
-      </span>
-    </div>
-  </div>
+    <button
+      type="button"
+      data-note-next
+      aria-label={copy.nextSlide}
+      title={copy.nextSlide}
+      class="absolute right-3 top-[calc(50%-20px)] z-10 inline-flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white/90 text-[#1f2328] shadow-[0_4px_14px_rgba(0,0,0,0.12)] backdrop-blur-md transition-all duration-200 hover:scale-105 hover:bg-white hover:shadow-[0_6px_20px_rgba(0,0,0,0.18)] active:scale-95 dark:border-white/15 dark:bg-[#1f2422]/90 dark:text-white"
+    >
+      <ChevronRight class="h-4.5 w-4.5" />
+    </button>
 
-  <!-- Notion Panel (with Database / Book Page toggle) -->
-  <div data-note-panel="notion" class="hidden">
-    <div data-notion-subpanel="db">
+    <!-- EdgeEver Panel -->
+    <div data-note-panel="edgeever">
       <button
         type="button"
         data-zoomable
-        data-caption={copy.notionDbCaption}
+        data-caption={copy.edgeeverCaption}
         class="group relative block w-full cursor-zoom-in overflow-hidden bg-surface-subtle/40 text-left"
       >
         <Image
-          src={notionDbShot}
-          alt={copy.notionDbAlt}
+          src={edgeeverShot}
+          alt={copy.edgeeverAlt}
           widths={[640, 1024, 1440]}
           sizes="(max-width: 1024px) 100vw, 580px"
           format="webp"
@@ -197,122 +198,181 @@ const brands = [
           class="block aspect-[16/8.2] h-auto w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.01]"
         />
       </button>
-    </div>
-    <div data-notion-subpanel="page" class="hidden">
-      <button
-        type="button"
-        data-zoomable
-        data-caption={copy.notionPageCaption}
-        class="group relative block w-full cursor-zoom-in overflow-hidden bg-surface-subtle/40 text-left"
-      >
-        <Image
-          src={notionPageShot}
-          alt={copy.notionPageAlt}
-          widths={[640, 1024, 1440]}
-          sizes="(max-width: 1024px) 100vw, 580px"
-          format="webp"
-          quality={90}
-          loading="lazy"
-          decoding="async"
-          class="block aspect-[16/8.2] h-auto w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.01]"
-        />
-      </button>
-    </div>
-    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2.5 text-[12.5px] text-muted-foreground">
-      <p data-notion-caption="db" class="leading-relaxed">{copy.notionDbCaption}</p>
-      <p data-notion-caption="page" class="hidden leading-relaxed">{copy.notionPageCaption}</p>
-      <div class="flex shrink-0 items-center gap-1 rounded-md bg-surface-subtle p-0.5 text-[11px]">
-        <button
-          type="button"
-          data-notion-subtab="db"
-          class="cursor-pointer rounded px-2 py-0.5 font-medium bg-surface text-foreground shadow-2xs transition-colors"
-        >
-          {copy.notionDbTab}
-        </button>
-        <button
-          type="button"
-          data-notion-subtab="page"
-          class="cursor-pointer rounded px-2 py-0.5 font-medium text-muted-foreground hover:text-foreground transition-colors"
-        >
-          {copy.notionPageTab}
-        </button>
+      <div class="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-[12.5px] text-muted-foreground">
+        <p class="leading-relaxed">{copy.edgeeverCaption}</p>
+        <span class="hidden shrink-0 items-center gap-1 text-[11px] opacity-70 sm:inline-flex">
+          <ZoomIn class="h-3.5 w-3.5" />
+          <span>{copy.zoomHint}</span>
+        </span>
       </div>
     </div>
-  </div>
 
-  <!-- Obsidian Panel -->
-  <div data-note-panel="obsidian" class="hidden">
-    <button
-      type="button"
-      data-zoomable
-      data-caption={copy.obsidianCaption}
-      class="group relative block w-full cursor-zoom-in overflow-hidden bg-surface-subtle/40 text-left"
-    >
-      <Image
-        src={obsidianShot}
-        alt={copy.obsidianAlt}
-        widths={[640, 1024, 1440]}
-        sizes="(max-width: 1024px) 100vw, 580px"
-        format="webp"
-        quality={90}
-        loading="lazy"
-        decoding="async"
-        class="block aspect-[16/8.2] h-auto w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.01]"
-      />
-    </button>
-    <div class="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-[12.5px] text-muted-foreground">
-      <p class="leading-relaxed">{copy.obsidianCaption}</p>
-      <span class="hidden shrink-0 items-center gap-1 text-[11px] opacity-70 sm:inline-flex">
-        <ZoomIn class="h-3.5 w-3.5" />
-        <span>{copy.zoomHint}</span>
-      </span>
+    <!-- Notion Panel (with Database / Book Page toggle) -->
+    <div data-note-panel="notion" class="hidden">
+      <div data-notion-subpanel="db">
+        <button
+          type="button"
+          data-zoomable
+          data-caption={copy.notionDbCaption}
+          class="group relative block w-full cursor-zoom-in overflow-hidden bg-surface-subtle/40 text-left"
+        >
+          <Image
+            src={notionDbShot}
+            alt={copy.notionDbAlt}
+            widths={[640, 1024, 1440]}
+            sizes="(max-width: 1024px) 100vw, 580px"
+            format="webp"
+            quality={90}
+            loading="lazy"
+            decoding="async"
+            class="block aspect-[16/8.2] h-auto w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.01]"
+          />
+        </button>
+      </div>
+      <div data-notion-subpanel="page" class="hidden">
+        <button
+          type="button"
+          data-zoomable
+          data-caption={copy.notionPageCaption}
+          class="group relative block w-full cursor-zoom-in overflow-hidden bg-surface-subtle/40 text-left"
+        >
+          <Image
+            src={notionPageShot}
+            alt={copy.notionPageAlt}
+            widths={[640, 1024, 1440]}
+            sizes="(max-width: 1024px) 100vw, 580px"
+            format="webp"
+            quality={90}
+            loading="lazy"
+            decoding="async"
+            class="block aspect-[16/8.2] h-auto w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.01]"
+          />
+        </button>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2.5 text-[12.5px] text-muted-foreground">
+        <p data-notion-caption="db" class="leading-relaxed">{copy.notionDbCaption}</p>
+        <p data-notion-caption="page" class="hidden leading-relaxed">{copy.notionPageCaption}</p>
+        <div class="flex shrink-0 items-center gap-1 rounded-md bg-surface-subtle p-0.5 text-[11px]">
+          <button
+            type="button"
+            data-notion-subtab="db"
+            class="cursor-pointer rounded px-2 py-0.5 font-medium bg-surface text-foreground shadow-2xs transition-colors"
+          >
+            {copy.notionDbTab}
+          </button>
+          <button
+            type="button"
+            data-notion-subtab="page"
+            class="cursor-pointer rounded px-2 py-0.5 font-medium text-muted-foreground hover:text-foreground transition-colors"
+          >
+            {copy.notionPageTab}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Obsidian Panel -->
+    <div data-note-panel="obsidian" class="hidden">
+      <button
+        type="button"
+        data-zoomable
+        data-caption={copy.obsidianCaption}
+        class="group relative block w-full cursor-zoom-in overflow-hidden bg-surface-subtle/40 text-left"
+      >
+        <Image
+          src={obsidianShot}
+          alt={copy.obsidianAlt}
+          widths={[640, 1024, 1440]}
+          sizes="(max-width: 1024px) 100vw, 580px"
+          format="webp"
+          quality={90}
+          loading="lazy"
+          decoding="async"
+          class="block aspect-[16/8.2] h-auto w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.01]"
+        />
+      </button>
+      <div class="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-[12.5px] text-muted-foreground">
+        <p class="leading-relaxed">{copy.obsidianCaption}</p>
+        <span class="hidden shrink-0 items-center gap-1 text-[11px] opacity-70 sm:inline-flex">
+          <ZoomIn class="h-3.5 w-3.5" />
+          <span>{copy.zoomHint}</span>
+        </span>
+      </div>
     </div>
   </div>
 </div>
 
 <script is:inline>
   (() => {
+    const slides = [
+      { brand: 'edgeever', sub: null },
+      { brand: 'notion', sub: 'db' },
+      { brand: 'notion', sub: 'page' },
+      { brand: 'obsidian', sub: null },
+    ]
+
     document.querySelectorAll('[data-note-sync-stage]').forEach((stage) => {
+      let currentIdx = 0
       const tabs = [...stage.querySelectorAll('[data-note-tab]')]
       const panels = [...stage.querySelectorAll('[data-note-panel]')]
-      tabs.forEach((tab) => {
-        tab.addEventListener('click', () => {
-          const id = tab.getAttribute('data-note-tab')
-          tabs.forEach((t) => {
-            const active = t === tab
-            t.setAttribute('aria-selected', active ? 'true' : 'false')
-            t.classList.toggle('bg-surface', active)
-            t.classList.toggle('text-foreground', active)
-            t.classList.toggle('shadow-2xs', active)
-            t.classList.toggle('text-muted-foreground', !active)
-          })
-          panels.forEach((p) => {
-            p.classList.toggle('hidden', p.getAttribute('data-note-panel') !== id)
-          })
-        })
-      })
-
       const subtabs = [...stage.querySelectorAll('[data-notion-subtab]')]
       const subpanels = [...stage.querySelectorAll('[data-notion-subpanel]')]
       const subcaptions = [...stage.querySelectorAll('[data-notion-caption]')]
-      subtabs.forEach((subtab) => {
-        subtab.addEventListener('click', () => {
-          const subId = subtab.getAttribute('data-notion-subtab')
+      const prevBtn = stage.querySelector('[data-note-prev]')
+      const nextBtn = stage.querySelector('[data-note-next]')
+
+      const applySlide = (idx) => {
+        currentIdx = (idx + slides.length) % slides.length
+        const { brand, sub } = slides[currentIdx]
+
+        tabs.forEach((t) => {
+          const active = t.getAttribute('data-note-tab') === brand
+          t.setAttribute('aria-selected', active ? 'true' : 'false')
+          t.classList.toggle('bg-surface', active)
+          t.classList.toggle('text-foreground', active)
+          t.classList.toggle('shadow-2xs', active)
+          t.classList.toggle('text-muted-foreground', !active)
+        })
+
+        panels.forEach((p) => {
+          p.classList.toggle('hidden', p.getAttribute('data-note-panel') !== brand)
+        })
+
+        if (sub) {
           subtabs.forEach((st) => {
-            const active = st === subtab
+            const active = st.getAttribute('data-notion-subtab') === sub
             st.classList.toggle('bg-surface', active)
             st.classList.toggle('text-foreground', active)
             st.classList.toggle('shadow-2xs', active)
             st.classList.toggle('text-muted-foreground', !active)
           })
           subpanels.forEach((sp) => {
-            sp.classList.toggle('hidden', sp.getAttribute('data-notion-subpanel') !== subId)
+            sp.classList.toggle('hidden', sp.getAttribute('data-notion-subpanel') !== sub)
           })
           subcaptions.forEach((sc) => {
-            sc.classList.toggle('hidden', sc.getAttribute('data-notion-caption') !== subId)
+            sc.classList.toggle('hidden', sc.getAttribute('data-notion-caption') !== sub)
           })
+        }
+      }
+
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const id = tab.getAttribute('data-note-tab')
+          const targetIdx = slides.findIndex((s) => s.brand === id)
+          if (targetIdx !== -1) applySlide(targetIdx)
         })
       })
+
+      subtabs.forEach((subtab) => {
+        subtab.addEventListener('click', () => {
+          const subId = subtab.getAttribute('data-notion-subtab')
+          const targetIdx = slides.findIndex((s) => s.brand === 'notion' && s.sub === subId)
+          if (targetIdx !== -1) applySlide(targetIdx)
+        })
+      })
+
+      prevBtn?.addEventListener('click', () => applySlide(currentIdx - 1))
+      nextBtn?.addEventListener('click', () => applySlide(currentIdx + 1))
     })
   })()
 </script>
