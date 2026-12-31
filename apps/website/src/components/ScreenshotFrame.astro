@@ -17,8 +17,8 @@ const {
   alt,
   caption,
   priority = false,
-  widths = [768, 1280, 1920, 2560, 3840],
-  sizes = '(max-width: 1024px) 100vw, 960px',
+  widths = [960, 1920, 2880, 3840],
+  sizes = '(max-width: 1024px) calc(100vw - 64px), 960px',
   class: className = '',
 } = Astro.props
 ---
@@ -28,7 +28,7 @@ const {
     type="button"
     data-zoomable
     data-caption={caption || alt}
-    class="bear-window block w-full cursor-zoom-in overflow-hidden rounded-2xl text-left transition-transform duration-300 hover:-translate-y-0.5"
+    class="bear-window block w-full cursor-zoom-in overflow-hidden rounded-2xl text-left transition-shadow duration-300"
   >
     <Image
       src={src}
@@ -36,7 +36,7 @@ const {
       widths={widths}
       sizes={sizes}
       format="webp"
-      quality={95}
+      quality={100}
       loading={priority ? 'eager' : 'lazy'}
       decoding={priority ? 'sync' : 'async'}
       fetchpriority={priority ? 'high' : undefined}

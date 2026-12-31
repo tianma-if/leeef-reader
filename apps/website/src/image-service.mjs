@@ -34,8 +34,10 @@ const fitMap = {
 
 /**
  * Custom Sharp service tuned for UI & typography screenshots:
- * enables `smartSubsample: true` (high-precision chroma subsampling) and
- * `effort: 6` on WebP output so fine text, 1px borders, and colored UI icons stay crisp.
+ * 1. Resizes with `lanczos3` and applies gentle post-downscale unsharp masking
+ *    so thin Chinese/Latin font strokes stay razor-sharp when 2K–4K screenshots fit UI columns.
+ * 2. Encodes PNG UI screenshots with WebP `lossless: true` (bit-exact RGB 4:4:4,
+ *    zero YUV 4:2:0 chroma subsampling and zero DCT ringing).
  */
 export default {
   ...sharpService,
@@ -53,52 +55,68 @@ export default {
     })
 
     result.rotate()
-    const { format } = await result.metadata()
+    const { format, width: origWidth, height: origHeight } = await result.metadata()
 
-    if (transformOptions.width && transformOptions.height && transformOptions.fit) {
+    const targetW = transformOptions.width ? Math.round(transformOptions.width) : undefined
+    const targetH = transformOptions.height ? Math.round(transformOptions.height) : undefined
+    const isDownscaled =
+      Boolean(targetW && origWidth && targetW < origWidth) ||
+      Boolean(targetH && origHeight && targetH < origHeight)
+
+    if (targetW && targetH && transformOptions.fit) {
       const fit = fitMap[transformOptions.fit] ?? 'inside'
       result.resize({
-        width: Math.round(transformOptions.width),
-        height: Math.round(transformOptions.height),
+        width: targetW,
+        height: targetH,
         kernel,
         fit,
         position: transformOptions.position,
         withoutEnlargement: true,
       })
-    } else if (transformOptions.height && !transformOptions.width) {
+    } else if (targetH && !targetW) {
       result.resize({
-        height: Math.round(transformOptions.height),
+        height: targetH,
         kernel,
         withoutEnlargement: true,
       })
-    } else if (transformOptions.width) {
+    } else if (targetW) {
       result.resize({
-        width: Math.round(transformOptions.width),
+        width: targetW,
         kernel,
         withoutEnlargement: true,
       })
+    }
+
+    if (isDownscaled) {
+      result.sharpen({ sigma: 0.5, m1: 0.35, m2: 0.35 })
     }
 
     if (transformOptions.background) {
       result.flatten({ background: transformOptions.background })
     }
 
-    let quality = 95
-    if (transformOptions.quality) {
-      const parsed = parseQuality(transformOptions.quality)
-      if (typeof parsed === 'number') {
-        quality = parsed
-      } else if (transformOptions.quality in qualityTable) {
-        quality = qualityTable[transformOptions.quality]
+    if (format === 'png') {
+      result.webp({
+        lossless: true,
+        effort: 6,
+      })
+    } else {
+      let quality = 95
+      if (transformOptions.quality) {
+        const parsed = parseQuality(transformOptions.quality)
+        if (typeof parsed === 'number') {
+          quality = parsed
+        } else if (transformOptions.quality in qualityTable) {
+          quality = qualityTable[transformOptions.quality]
+        }
       }
+      result.webp({
+        quality,
+        smartSubsample: true,
+        effort: 6,
+        ...(format === 'gif' ? { loop: 0 } : {}),
+      })
     }
-
-    result.webp({
-      quality,
-      smartSubsample: true,
-      effort: 6,
-      ...(format === 'gif' ? { loop: 0 } : {}),
-    })
 
     const { data, info } = await result.toBuffer({ resolveWithObject: true })
     const needsCopy = 'buffer' in data && data.buffer instanceof SharedArrayBuffer

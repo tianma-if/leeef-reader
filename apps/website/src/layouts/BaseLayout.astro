@@ -200,8 +200,8 @@ const structuredData =
             el.addEventListener('click', () => {
               const targetImg = el.querySelector('img')
               if (!targetImg) return
-              // Always load the full-resolution master `src` rather than a downscaled `srcset` candidate (`currentSrc`)
-              img.src = targetImg.src || targetImg.currentSrc
+              // Prefer explicit uncropped full-res asset (`data-full-src`) or master `src` over downscaled `currentSrc`
+              img.src = el.getAttribute('data-full-src') || targetImg.src || targetImg.currentSrc
               img.alt = targetImg.alt || ''
               if (caption) caption.textContent = el.getAttribute('data-caption') || targetImg.alt || ''
               dialog.showModal()

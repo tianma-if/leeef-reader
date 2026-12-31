@@ -1,5 +1,5 @@
 ---
-import { Image } from 'astro:assets'
+import { Image, getImage } from 'astro:assets'
 import { BookMarked, ChevronLeft, ChevronRight, ZoomIn } from 'lucide-astro'
 import { pickLocale, type Locale } from '@/i18n/utils'
 
@@ -8,6 +8,15 @@ import notionDbShot from '@/assets/images/sync-notes/notion1.png'
 import notionPageShot from '@/assets/images/sync-notes/notion2.png'
 import obsidianShot from '@/assets/images/sync-notes/obsidian.png'
 import syncSettingShot from '@/assets/images/sync-notes/sync-setting.png'
+
+const [edgeeverFull, notionDbFull, notionPageFull, obsidianFull, syncSettingFull] =
+  await Promise.all([
+    getImage({ src: edgeeverShot, format: 'webp', quality: 100 }),
+    getImage({ src: notionDbShot, format: 'webp', quality: 100 }),
+    getImage({ src: notionPageShot, format: 'webp', quality: 100 }),
+    getImage({ src: obsidianShot, format: 'webp', quality: 100 }),
+    getImage({ src: syncSettingShot, format: 'webp', quality: 100 }),
+  ])
 
 interface Props {
   locale: Locale
@@ -208,19 +217,24 @@ const brands = [
       <button
         type="button"
         data-zoomable
+        data-full-src={edgeeverFull.src}
         data-caption={copy.edgeeverCaption}
         class="group relative block w-full cursor-zoom-in overflow-hidden bg-surface-subtle/40 text-left"
       >
         <Image
           src={edgeeverShot}
           alt={copy.edgeeverAlt}
-          widths={[768, 1200, 1800, 2560, 3840]}
-          sizes="(max-width: 1024px) 100vw, 580px"
+          width={2128}
+          height={1104}
+          fit="cover"
+          position="top"
+          widths={[532, 1064, 1596, 2128]}
+          sizes="(max-width: 1024px) calc(100vw - 64px), 532px"
           format="webp"
-          quality={95}
+          quality={100}
           loading="lazy"
           decoding="async"
-          class="block aspect-[16/8.2] h-auto w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.01]"
+          class="block h-auto w-full"
         />
       </button>
       <div class="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-[12.5px] text-muted-foreground">
@@ -238,19 +252,24 @@ const brands = [
         <button
           type="button"
           data-zoomable
+          data-full-src={notionDbFull.src}
           data-caption={copy.notionDbCaption}
           class="group relative block w-full cursor-zoom-in overflow-hidden bg-surface-subtle/40 text-left"
         >
           <Image
             src={notionDbShot}
             alt={copy.notionDbAlt}
-            widths={[768, 1200, 1800, 2560, 3840]}
-            sizes="(max-width: 1024px) 100vw, 580px"
+            width={2128}
+            height={1104}
+            fit="cover"
+            position="top"
+            widths={[532, 1064, 1596, 2128]}
+            sizes="(max-width: 1024px) calc(100vw - 64px), 532px"
             format="webp"
-            quality={95}
+            quality={100}
             loading="lazy"
             decoding="async"
-            class="block aspect-[16/8.2] h-auto w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.01]"
+            class="block h-auto w-full"
           />
         </button>
       </div>
@@ -258,19 +277,24 @@ const brands = [
         <button
           type="button"
           data-zoomable
+          data-full-src={notionPageFull.src}
           data-caption={copy.notionPageCaption}
           class="group relative block w-full cursor-zoom-in overflow-hidden bg-surface-subtle/40 text-left"
         >
           <Image
             src={notionPageShot}
             alt={copy.notionPageAlt}
-            widths={[768, 1200, 1800, 2560, 3840]}
-            sizes="(max-width: 1024px) 100vw, 580px"
+            width={2128}
+            height={1104}
+            fit="cover"
+            position="top"
+            widths={[532, 1064, 1596, 2128]}
+            sizes="(max-width: 1024px) calc(100vw - 64px), 532px"
             format="webp"
-            quality={95}
+            quality={100}
             loading="lazy"
             decoding="async"
-            class="block aspect-[16/8.2] h-auto w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.01]"
+            class="block h-auto w-full"
           />
         </button>
       </div>
@@ -301,19 +325,24 @@ const brands = [
       <button
         type="button"
         data-zoomable
+        data-full-src={obsidianFull.src}
         data-caption={copy.obsidianCaption}
         class="group relative block w-full cursor-zoom-in overflow-hidden bg-surface-subtle/40 text-left"
       >
         <Image
           src={obsidianShot}
           alt={copy.obsidianAlt}
-          widths={[768, 1200, 1800, 2560, 3840]}
-          sizes="(max-width: 1024px) 100vw, 580px"
+          width={2128}
+          height={1104}
+          fit="cover"
+          position="top"
+          widths={[532, 1064, 1596, 2128]}
+          sizes="(max-width: 1024px) calc(100vw - 64px), 532px"
           format="webp"
-          quality={95}
+          quality={100}
           loading="lazy"
           decoding="async"
-          class="block aspect-[16/8.2] h-auto w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.01]"
+          class="block h-auto w-full"
         />
       </button>
       <div class="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-[12.5px] text-muted-foreground">
@@ -330,19 +359,24 @@ const brands = [
       <button
         type="button"
         data-zoomable
+        data-full-src={syncSettingFull.src}
         data-caption={copy.settingsCaption}
         class="group relative block w-full cursor-zoom-in overflow-hidden bg-surface-subtle/40 text-left"
       >
         <Image
           src={syncSettingShot}
           alt={copy.settingsAlt}
-          widths={[768, 1200, 1800, 2560, 3840]}
-          sizes="(max-width: 1024px) 100vw, 580px"
+          width={2128}
+          height={1104}
+          fit="cover"
+          position="bottom"
+          widths={[532, 1064, 1596, 2128]}
+          sizes="(max-width: 1024px) calc(100vw - 64px), 532px"
           format="webp"
-          quality={95}
+          quality={100}
           loading="lazy"
           decoding="async"
-          class="block aspect-[16/8.2] h-auto w-full object-cover object-bottom transition-transform duration-300 group-hover:scale-[1.01]"
+          class="block h-auto w-full"
         />
       </button>
       <div class="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-[12.5px] text-muted-foreground">

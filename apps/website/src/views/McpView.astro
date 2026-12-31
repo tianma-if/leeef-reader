@@ -653,7 +653,7 @@ const walkthrough = pickLocale(locale, {
     <div class="mt-12 space-y-20">
       {
         walkthrough.map((item, idx) => (
-          <div class="grid items-center gap-10 lg:grid-cols-12">
+          <div class="grid items-center gap-12 lg:grid-cols-12">
             <div class:list={['lg:col-span-5', idx % 2 === 1 && 'lg:order-2']}>
               <p class:list={['font-mono text-xs font-semibold', item.color]}>{item.step}</p>
               <h3 class="mt-2 text-2xl font-semibold text-foreground">{item.title}</h3>
@@ -663,8 +663,8 @@ const walkthrough = pickLocale(locale, {
               <ScreenshotFrame
                 src={item.img}
                 alt={item.alt}
-                widths={[640, 1200, 2010]}
-                sizes="(max-width: 1024px) 100vw, 580px"
+                widths={[532, 1064, 1596, 2010]}
+                sizes="(max-width: 1024px) calc(100vw - 64px), 532px"
               />
             </div>
           </div>
@@ -673,7 +673,7 @@ const walkthrough = pickLocale(locale, {
     </div>
 
     <!-- Settings preview -->
-    <div class="mt-24 grid items-center gap-10 border-t border-border pt-16 lg:grid-cols-12">
+    <div class="mt-24 grid items-center gap-12 border-t border-border pt-16 lg:grid-cols-12">
       <div class="lg:col-span-5">
         <h3 class="text-2xl font-semibold text-foreground">
           {copy.settingsTitle}
@@ -706,8 +706,8 @@ const walkthrough = pickLocale(locale, {
         <ScreenshotFrame
           src={settingMcpShot}
           alt={copy.settingsImgAlt}
-          widths={[640, 1200, 1692]}
-          sizes="(max-width: 1024px) 100vw, 580px"
+          widths={[532, 1064, 1596, 1692]}
+          sizes="(max-width: 1024px) calc(100vw - 64px), 532px"
         />
       </div>
     </div>
