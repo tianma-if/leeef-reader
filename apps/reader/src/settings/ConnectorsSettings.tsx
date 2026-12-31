@@ -362,7 +362,9 @@ export function ConnectorsSettings({
         (item) => item.syncExcerpts && isConnectorConfigured(item),
       )
       if (needsExcerpts) {
-        await prepareExcerptChaptersForSync()
+        await prepareExcerptChaptersForSync({
+          scheduleSync: Boolean(connectorId),
+        })
       }
       const result = await api.connectorSyncAll(connectorId)
       await refreshStatus()

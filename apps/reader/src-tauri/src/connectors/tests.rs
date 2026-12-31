@@ -1215,3 +1215,142 @@ async fn connector_sync_backfills_missing_epub_excerpt_chapters_before_rendering
     let cached = db::list_excerpts(&state, Some(&book.id)).unwrap();
     assert!(cached.iter().all(|e| e.chapter.as_ref().is_some_and(|c| !c.title.is_empty())));
 }
+
+#[tokio::test]
+async fn single_connector_chapter_backfill_enqueues_other_active_excerpt_connectors() {
+    use std::io::Write;
+    use zip::write::SimpleFileOptions;
+    use zip::ZipWriter;
+
+    let mut epub_bytes = Vec::new();
+    {
+        let mut zip = ZipWriter::new(std::io::Cursor::new(&mut epub_bytes));
+        for (name, body) in [
+            (
+                "META-INF/container.xml",
+                r#"<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"#,
+            ),
+            (
+                "OEBPS/content.opf",
+                r#"<package xmlns="http://www.idpf.org/2007/opf" version="2.0"><manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="s1" href="Text/Section01.xhtml" media-type="application/xhtml+xml"/><item id="s2" href="Text/Section02.xhtml" media-type="application/xhtml+xml"/></manifest><spine toc="ncx"><itemref idref="s1"/><itemref idref="s2"/></spine></package>"#,
+            ),
+            (
+                "OEBPS/toc.ncx",
+                r#"<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap><navPoint id="v1"><navLabel><text>第一卷</text></navLabel><content src="Text/Section01.xhtml"/><navPoint id="c1"><navLabel><text>第一章 起点</text></navLabel><content src="Text/Section01.xhtml"/></navPoint><navPoint id="c2"><navLabel><text>第二章 发展</text></navLabel><content src="Text/Section02.xhtml"/></navPoint></navPoint></navMap></ncx>"#,
+            ),
+            (
+                "OEBPS/Text/Section01.xhtml",
+                "<html><body><p>第一段引文</p></body></html>",
+            ),
+            (
+                "OEBPS/Text/Section02.xhtml",
+                "<html><body><p>第二段引文</p></body></html>",
+            ),
+        ] {
+            zip.start_file(name, SimpleFileOptions::default()).unwrap();
+            zip.write_all(body.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+    }
+
+    let root = tempfile::tempdir().unwrap();
+    let state = db::open(root.path().to_path_buf()).unwrap();
+    let vault_earlier = tempfile::tempdir().unwrap();
+    let vault_later = tempfile::tempdir().unwrap();
+    let obs_earlier = ConnectorConfig::Obsidian(ObsidianConnectorConfig {
+        id: "obs-earlier".into(),
+        name: "Earlier Connector".into(),
+        sync_excerpts: true,
+        sync_stats: false,
+        vault_path: vault_earlier.path().to_string_lossy().into_owned(),
+        excerpts_folder: "Highlights".into(),
+        stats_file_path: "".into(),
+        filename_template: ObsidianFilenameTemplate::Title,
+        include_frontmatter: false,
+    });
+    let obs_later = ConnectorConfig::Obsidian(ObsidianConnectorConfig {
+        id: "obs-later".into(),
+        name: "Later Connector".into(),
+        sync_excerpts: true,
+        sync_stats: false,
+        vault_path: vault_later.path().to_string_lossy().into_owned(),
+        excerpts_folder: "Highlights".into(),
+        stats_file_path: "".into(),
+        filename_template: ObsidianFilenameTemplate::Title,
+        include_frontmatter: false,
+    });
+    persist_settings(&state, &json!({ "noteConnectors": [obs_earlier.clone()] })).unwrap();
+
+    let book = db::import_book(
+        &state,
+        "backfill-sibling.epub",
+        &epub_bytes,
+        "海权论",
+        Some("马汉"),
+        "application/epub+zip",
+        None,
+    )
+    .unwrap();
+    db::upsert_excerpt(
+        &state,
+        &book.id,
+        "epubcfi(/6/2!/4/2,/1:0,/1:5)",
+        "第一段引文",
+        None,
+        "yellow",
+    )
+    .unwrap();
+    db::upsert_excerpt(
+        &state,
+        &book.id,
+        "epubcfi(/6/4!/4/2,/1:0,/1:5)",
+        "第二段引文",
+        None,
+        "yellow",
+    )
+    .unwrap();
+
+    // Simulate initial sync before local EPUB chapter backfill is available.
+    let epub_path = db::book_file_path(&state, &book.id).unwrap();
+    let hidden_path = root.path().join("temporarily-missing.epub");
+    std::fs::rename(&epub_path, &hidden_path).unwrap();
+
+    let first_sync = sync_all(&state, Some("obs-earlier")).await;
+    assert_eq!(first_sync.failed, 0);
+    assert_eq!(first_sync.synced, 1);
+    let md_before = std::fs::read_to_string(vault_earlier.path().join("Highlights/海权论.md")).unwrap();
+    assert!(!md_before.contains("\n### 第一卷\n"), "unexpected heading before backfill: {md_before}");
+    assert!(db::pending_connector_books(&state, "obs-earlier").unwrap().is_empty());
+
+    // Restore local EPUB and sync only the second connector: its chapter backfill must
+    // automatically enqueue `obs-earlier` so the earlier chapterless snapshot gets refreshed.
+    std::fs::rename(&hidden_path, &epub_path).unwrap();
+    persist_settings(
+        &state,
+        &json!({ "noteConnectors": [obs_earlier.clone(), obs_later.clone()] }),
+    )
+    .unwrap();
+
+    let second_sync = sync_all(&state, Some("obs-later")).await;
+    assert_eq!(second_sync.failed, 0);
+    assert_eq!(second_sync.synced, 1);
+    let md_later = std::fs::read_to_string(vault_later.path().join("Highlights/海权论.md")).unwrap();
+    assert!(md_later.contains("\n### 第一卷\n"));
+    assert!(md_later.contains("\n#### 第一章 起点\n"));
+    assert!(db::pending_connector_books(&state, "obs-later").unwrap().is_empty());
+    assert_eq!(
+        db::pending_connector_books(&state, "obs-earlier").unwrap(),
+        vec![book.id.clone()]
+    );
+
+    // Drain the queued background job for `obs-earlier` and confirm headings are now present.
+    let changed = sync_book_for_connector(&state, &obs_earlier, &book.id)
+        .await
+        .unwrap();
+    assert!(changed);
+    assert!(db::pending_connector_books(&state, "obs-earlier").unwrap().is_empty());
+    let md_after = std::fs::read_to_string(vault_earlier.path().join("Highlights/海权论.md")).unwrap();
+    assert!(md_after.contains("\n### 第一卷\n"), "missing volume heading after resync: {md_after}");
+    assert!(md_after.contains("\n#### 第一章 起点\n"), "missing ch1 heading after resync: {md_after}");
+    assert!(md_after.contains("\n#### 第二章 发展\n"), "missing ch2 heading after resync: {md_after}");
+}

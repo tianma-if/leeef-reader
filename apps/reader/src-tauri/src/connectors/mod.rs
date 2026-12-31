@@ -493,6 +493,7 @@ async fn sync_book_for_connector(
         .unwrap_or(false);
         if backfilled {
             excerpts = db::list_excerpts(state, Some(book_id))?;
+            enqueue_other_excerpt_connectors(state, book_id, cfg.id());
         }
     }
     let book = db::list_books(state)?
@@ -615,6 +616,32 @@ async fn sync_stats_for_connector_at(
             );
             Err(error)
         }
+    }
+}
+
+fn enqueue_other_excerpt_connectors(
+    state: &AppState,
+    book_id: &str,
+    exclude_connector_id: &str,
+) {
+    let Ok(connectors) = load_connectors(state) else {
+        return;
+    };
+    let mut queued = false;
+    for other in connectors {
+        if other.id() == exclude_connector_id
+            || !other.sync_excerpts()
+            || !is_configured(&other)
+            || !is_runnable_on_current_platform(&other)
+        {
+            continue;
+        }
+        if db::queue_connector_job(state, other.id(), ENTITY_BOOK_EXCERPTS, book_id).is_ok() {
+            queued = true;
+        }
+    }
+    if queued {
+        state.connector_sync_trigger.notify_one();
     }
 }
 

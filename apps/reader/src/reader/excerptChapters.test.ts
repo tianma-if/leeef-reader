@@ -1,10 +1,31 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { api, type Book, type Excerpt } from '../api'
+import { loadBookSource, loadFoliate } from './bookSource'
 import {
   excerptChapter,
   formatTocChapterPath,
   formatTocChapterTitle,
   isVolumeHeading,
+  prepareExcerptChaptersForSync,
 } from './excerptChapters'
+
+vi.mock('../api', () => ({
+  api: {
+    listBooks: vi.fn(),
+    listExcerpts: vi.fn(),
+    cacheExcerptChapters: vi.fn(),
+  },
+}))
+
+vi.mock('./bookSource', () => ({
+  loadBookSource: vi.fn(),
+  loadFoliate: vi.fn(),
+}))
+
+afterEach(() => {
+  vi.clearAllMocks()
+  vi.unstubAllGlobals()
+})
 
 describe('isVolumeHeading', () => {
   it('recognizes Chinese and English volume/part headings', () => {
@@ -98,5 +119,79 @@ describe('formatTocChapterTitle', () => {
     const wrappedCh1: TocItem = { id: 21, label: '第一章 科学边界', href: 'c1.xhtml' }
     const wrappedToc: TocItem[] = [{ id: 20, label: '《三体》全集', subitems: [wrappedCh1] }]
     expect(formatTocChapterPath(wrappedCh1, wrappedToc, '三体')).toEqual(['第一章 科学边界'])
+  })
+})
+
+describe('prepareExcerptChaptersForSync', () => {
+  function setupMockReader() {
+    const ch1: TocItem = { id: 1, label: '第一章 引论', href: 'text/part0004.html' }
+    const book: Book = {
+      id: 'book-1',
+      title: '海权论',
+      author: '马汉',
+      mediaType: 'application/epub+zip',
+      filePath: '/tmp/book-1.epub',
+      coverPath: null,
+      sha256: 'abc',
+      progress: 0,
+      locator: null,
+      chapterTitle: null,
+      rating: null,
+      description: null,
+      shelfIds: [],
+      tags: [],
+      isAvailableLocally: true,
+      createdAt: '1',
+      updatedAt: '1',
+    }
+    const excerpt: Excerpt = {
+      id: 'ex-1',
+      bookId: 'book-1',
+      bookTitle: '海权论',
+      locator: 'epubcfi(/6/12!/4/6,/1:0,/1:10)',
+      quote: '引文',
+      note: null,
+      color: 'yellow',
+      createdAt: '1',
+      chapter: null,
+    }
+
+    vi.mocked(api.listBooks).mockResolvedValue([book])
+    vi.mocked(api.listExcerpts).mockResolvedValue([excerpt])
+    vi.mocked(api.cacheExcerptChapters).mockResolvedValue()
+    vi.mocked(loadBookSource).mockResolvedValue(new File(['epub'], 'book-1.epub'))
+    vi.mocked(loadFoliate).mockResolvedValue()
+    vi.stubGlobal('document', {
+      createElement: vi.fn(() => ({
+        book: { toc: [ch1], metadata: { title: '海权论' }, destroy: vi.fn() },
+        open: vi.fn().mockResolvedValue(undefined),
+        close: vi.fn(),
+        getTOCItemOf: vi.fn().mockResolvedValue(ch1),
+      })),
+    })
+  }
+
+  it('defaults scheduleSync to false for full all-connector sync', async () => {
+    setupMockReader()
+
+    await prepareExcerptChaptersForSync()
+
+    expect(api.cacheExcerptChapters).toHaveBeenCalledWith(
+      'book-1',
+      [['epubcfi(/6/12!/4/6,/1:0,/1:10)', { key: 'text/part0004.html', title: '第一章 引论', path: ['第一章 引论'] }]],
+      { scheduleSync: false },
+    )
+  })
+
+  it('forwards scheduleSync: true for single-connector sync so sibling connectors are queued', async () => {
+    setupMockReader()
+
+    await prepareExcerptChaptersForSync({ scheduleSync: true })
+
+    expect(api.cacheExcerptChapters).toHaveBeenCalledWith(
+      'book-1',
+      [['epubcfi(/6/12!/4/6,/1:0,/1:10)', { key: 'text/part0004.html', title: '第一章 引论', path: ['第一章 引论'] }]],
+      { scheduleSync: true },
+    )
   })
 })

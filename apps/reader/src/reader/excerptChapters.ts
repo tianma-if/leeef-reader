@@ -331,7 +331,8 @@ export async function cacheExcerptChapters(
   return true
 }
 
-export async function prepareExcerptChaptersForSync() {
+export async function prepareExcerptChaptersForSync(options?: { scheduleSync?: boolean }) {
+  const scheduleSync = options?.scheduleSync ?? false
   const [books, excerpts] = await Promise.all([api.listBooks(), api.listExcerpts()])
   const upgradedBooks = readUpgradedBookIds()
   const excerptsByBook = new Map<string, Excerpt[]>()
@@ -354,7 +355,7 @@ export async function prepareExcerptChaptersForSync() {
       await view.open(source)
       await cacheExcerptChapters(view, book.id, bookExcerpts, {
         bookTitle: book.title,
-        scheduleSync: false,
+        scheduleSync,
       })
     } catch (error) {
       console.warn('Failed to resolve excerpt chapters', error)
