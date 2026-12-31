@@ -95,6 +95,8 @@ export function auditManifest(actual, expected) {
   assert.deepEqual(actual.platforms, expected.platforms, 'Updater URLs and signatures must match release assets')
 }
 
+export const AWAITING_RELEASE_LABEL = 'awaiting-release'
+
 function parseSemver(version) {
   const match = version?.match(/^(\d+)\.(\d+)\.(\d+)$/)
   return match ? match.slice(1).map(Number) : null
@@ -114,29 +116,101 @@ function issueReleaseVersion(issue) {
   return bodyMatch?.[1] ?? null
 }
 
+export function parseReferencedIssueNumbers(releaseNotes = '') {
+  const referenced = new Set()
+  for (const match of releaseNotes.matchAll(/(?:^|\r?\n)\s*(?:关联\s*Issues?\s*[：:]|Related\s+Issues?\s*:)\s*([^\r\n]+)/gi)) {
+    for (const numMatch of match[1].matchAll(/#([1-9]\d*)/g)) {
+      const number = Number(numMatch[1])
+      if (Number.isSafeInteger(number)) referenced.add(number)
+    }
+  }
+  return [...referenced]
+}
+
+export function detectIssueLanguage(issue) {
+  const text = `${issue?.title ?? ''}\n${issue?.body ?? ''}`
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`[^`]*`/g, ' ')
+    .replace(/https?:\/\/\S+/g, ' ')
+  const cjkCount = (text.match(/\p{Script=Han}/gu) ?? []).length
+  const latinWordCount = (text.match(/[A-Za-z]{2,}/g) ?? []).length
+  return cjkCount >= 4 && cjkCount > latinWordCount ? 'zh' : 'en'
+}
+
+export function issueReleaseComment({ tag, url, language = 'en' }) {
+  const marker = `<!-- leeef-release-issue:${tag} -->`
+  return `${marker}\n${language === 'zh'
+    ? `本问题已在 [${tag}](${url}) 发布，发布后的必要审计已通过。`
+    : `Released in [${tag}](${url}). Required post-publication audits passed.`}`
+}
+
+function hasLabel(issue, targetName) {
+  return Array.isArray(issue?.labels) &&
+    issue.labels.some((label) => (typeof label === 'string' ? label : label?.name) === targetName)
+}
+
+function hasReleaseBacklink(issue, tag) {
+  if (!Array.isArray(issue?.comments)) return false
+  const marker = `<!-- leeef-release-issue:${tag} -->`
+  const tagUrlPart = `/releases/tag/${tag}`
+  return issue.comments.some((comment) => {
+    const body = typeof comment === 'string' ? comment : (comment?.body ?? '')
+    return body.includes(marker) || body.includes(tagUrlPart)
+  })
+}
+
+function isPullRequest(issue) {
+  return Boolean(issue?.pull_request) || /\/pull\/\d+$/.test(issue?.url ?? '')
+}
+
+function isClosedIssue(issue) {
+  return typeof issue?.state === 'string' && issue.state.toLowerCase() === 'closed'
+}
+
 export function releaseIssuesToClose({ tag, releaseNotes = '', openIssues = [] }) {
   assert.match(tag, /^v\d+\.\d+\.\d+$/, 'Release tag must be vX.Y.Z')
   const currentVersion = tag.slice(1)
   const currentSemver = parseSemver(currentVersion)
-  const referenced = new Set()
-  for (const match of releaseNotes.matchAll(/(?:关联\s*Issue\s*[：:]|Related\s+Issue\s*:)\s*#(\d+)/gi)) {
-    referenced.add(Number(match[1]))
-  }
+  const referenced = new Set(parseReferencedIssueNumbers(releaseNotes))
   const actions = []
   const seen = new Set()
   for (const issue of openIssues) {
+    if (!issue || isPullRequest(issue)) continue
     const number = Number(issue.number)
     if (!Number.isInteger(number) || number <= 0 || seen.has(number)) continue
+    const closed = isClosedIssue(issue)
+    const removeAwaitingRelease = hasLabel(issue, AWAITING_RELEASE_LABEL)
     const version = issueReleaseVersion(issue)
-    if (referenced.has(number) || version === currentVersion) {
+    if (version === currentVersion) {
       seen.add(number)
-      actions.push({ number, reason: 'completed', kind: 'current', version: version ?? currentVersion })
+      if (closed && !removeAwaitingRelease) continue
+      const action = { number, reason: 'completed', kind: 'current', version: currentVersion }
+      if (closed) action.close = false
+      if (removeAwaitingRelease) action.removeAwaitingRelease = true
+      actions.push(action)
       continue
     }
     const semver = parseSemver(version)
     if (semver && compareSemver(semver, currentSemver) < 0) {
       seen.add(number)
-      actions.push({ number, reason: 'completed', kind: 'superseded', version })
+      if (closed && !removeAwaitingRelease) continue
+      const action = { number, reason: 'completed', kind: 'superseded', version }
+      if (closed) action.close = false
+      if (removeAwaitingRelease) action.removeAwaitingRelease = true
+      actions.push(action)
+      continue
+    }
+    if (!version && referenced.has(number)) {
+      seen.add(number)
+      const language = detectIssueLanguage(issue)
+      const skipComment = hasReleaseBacklink(issue, tag)
+      if (closed && skipComment && !removeAwaitingRelease) continue
+      const action = { number, reason: 'completed', kind: 'resolved', version: currentVersion, language }
+      if (closed) action.close = false
+      if (skipComment) action.skipComment = true
+      if (removeAwaitingRelease) action.removeAwaitingRelease = true
+      actions.push(action)
     }
   }
   return actions.sort((a, b) => a.number - b.number)
@@ -144,34 +218,46 @@ export function releaseIssuesToClose({ tag, releaseNotes = '', openIssues = [] }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [command, directory, required = 'all'] = process.argv.slice(2)
-  const version = releaseVersion(process.env.RELEASE_TAG)
-  if (command === 'preflight') {
-    const release = JSON.parse(readFileSync(directory, 'utf8'))
-    assert.equal(release.tag_name, process.env.RELEASE_TAG)
-    assert.equal(release.name, process.env.RELEASE_TAG, 'Release title must be vX.Y.Z')
-    if (!['appstore-submit', 'play-store', 'store-assets'].includes(required)) {
-      assert.equal(release.draft, true, 'Builds may only upload to a Draft Release')
-    }
-    assert.equal(release.prerelease, false)
-    console.log(`Validated Draft ${release.tag_name}`)
-  } else if (command === 'close-issues') {
-    const openIssues = JSON.parse(readFileSync(directory, 'utf8'))
-    const actions = releaseIssuesToClose({
+  if (command === 'referenced-issues') {
+    console.log(JSON.stringify(parseReferencedIssueNumbers(process.env.RELEASE_NOTES ?? '')))
+  } else if (command === 'issue-comment') {
+    assert(process.env.RELEASE_TAG, 'RELEASE_TAG is required')
+    assert(process.env.RELEASE_URL, 'RELEASE_URL is required')
+    console.log(issueReleaseComment({
       tag: process.env.RELEASE_TAG,
-      releaseNotes: process.env.RELEASE_NOTES ?? '',
-      openIssues,
-    })
-    console.log(JSON.stringify(actions))
+      url: process.env.RELEASE_URL,
+      language: process.env.ISSUE_LANG === 'zh' ? 'zh' : 'en',
+    }))
   } else {
-    assert(['generate', 'audit'].includes(command))
-    const manifest = manifestForAssets({
-      directory, version, tag: process.env.RELEASE_TAG,
-      repository: process.env.GITHUB_REPOSITORY,
-      notes: process.env.RELEASE_NOTES ?? '', required,
-    })
-    const target = join(directory, 'latest.json')
-    if (command === 'generate') writeFileSync(target, `${JSON.stringify(manifest, null, 2)}\n`)
-    else auditManifest(JSON.parse(readFileSync(target, 'utf8')), manifest)
-    console.log(`${command}: ${Object.keys(manifest.platforms).join(', ')}`)
+    const version = releaseVersion(process.env.RELEASE_TAG)
+    if (command === 'preflight') {
+      const release = JSON.parse(readFileSync(directory, 'utf8'))
+      assert.equal(release.tag_name, process.env.RELEASE_TAG)
+      assert.equal(release.name, process.env.RELEASE_TAG, 'Release title must be vX.Y.Z')
+      if (!['appstore-submit', 'play-store', 'store-assets'].includes(required)) {
+        assert.equal(release.draft, true, 'Builds may only upload to a Draft Release')
+      }
+      assert.equal(release.prerelease, false)
+      console.log(`Validated Draft ${release.tag_name}`)
+    } else if (command === 'close-issues') {
+      const openIssues = JSON.parse(readFileSync(directory, 'utf8'))
+      const actions = releaseIssuesToClose({
+        tag: process.env.RELEASE_TAG,
+        releaseNotes: process.env.RELEASE_NOTES ?? '',
+        openIssues,
+      })
+      console.log(JSON.stringify(actions))
+    } else {
+      assert(['generate', 'audit'].includes(command))
+      const manifest = manifestForAssets({
+        directory, version, tag: process.env.RELEASE_TAG,
+        repository: process.env.GITHUB_REPOSITORY,
+        notes: process.env.RELEASE_NOTES ?? '', required,
+      })
+      const target = join(directory, 'latest.json')
+      if (command === 'generate') writeFileSync(target, `${JSON.stringify(manifest, null, 2)}\n`)
+      else auditManifest(JSON.parse(readFileSync(target, 'utf8')), manifest)
+      console.log(`${command}: ${Object.keys(manifest.platforms).join(', ')}`)
+    }
   }
 }

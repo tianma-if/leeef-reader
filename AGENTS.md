@@ -37,7 +37,7 @@
 ## 巡检共用约定
 
 - 每轮读取本文件和 [Issue 巡检细则](docs/agent-issue-patrol.zh-CN.md)；规则文件缺失或无法读取时仅报告，不凭记忆写入。定时巡检按对应细则的默认授权边界执行（调用方声明更窄范围时从严），禁止修改主工作区、关闭 Issue/PR、发布版本、执行部署或安装/启动本地新版应用。巡检对话用中文简短汇报，GitHub 沟通语言按 [GitHub 协作](#github-协作) 执行。
-- **巡检标签约定**：Issue 的 `awaiting-implementation` 表示维护者已批准自动实现，`awaiting-plan-confirmation` 表示因高风险改动或方案阻塞等待维护者确认（见 [Issue 巡检细则](docs/agent-issue-patrol.zh-CN.md)）。
+- **巡检标签约定**：Issue 的 `awaiting-implementation` 表示维护者已批准自动实现，`awaiting-plan-confirmation` 表示因高风险改动或方案阻塞等待维护者确认，`awaiting-release` 表示整条 Issue 全部诉求已合入 `main`、等待下次正式 Release 后自动回链并关单（三者互斥，见 [Issue 巡检细则](docs/agent-issue-patrol.zh-CN.md)）。
 - 状态默认存于 `git rev-parse --git-common-dir` 下的 `agent-patrol/<仓库目录>/`，可由调用方指定。状态不提交，交接沿用同一目录。
 - 扫描成功才推进时间，失败项保留待重试。写入超时先查结果，状态丢失从 GitHub 历史恢复。无实质变化时只简报当前状态。
 - **GitHub 写入校验**：发评论、评审或创建 Issue 优先使用 GitHub MCP 工具或 `gh issue/pr ... --body-file -`（若用 `gh api` 从 stdin 读正文必须用 `-F body=@-`，禁止 `-f body=@-`）；写入后须核对远端返回的实际 `body`（非空且非 `@-` 等字面占位符）再记入状态。
@@ -52,25 +52,25 @@
 3. **发布基线与官网边界**：以上一个正式 Release 为审计基线。Release 说明必须覆盖该基线后的全部客户端用户可感知变化；纯测试、重构、CI、文档或官网目录（`apps/website/**`）提交不计入客户端 SemVer 递增，也不进入公开 Release 说明，但必须在发布审计记录中给出明确理由。官网通过 `.github/workflows/website-deploy.yml` 独立验证与部署，不耦合进客户端 CI 门禁，并通过 `.gitattributes` 的 `export-ignore` 从 GitHub Release 自动源码包中排除。
 4. **平台范围**：不得在 Release 中宣称尚未交付或未经验证的平台。Android 以 Google Play 轨道中的 Play App Signing 构建为准，iOS 以 App Store Connect/TestFlight 构建为准，macOS 以签名、公证且带 Tauri Updater 签名资产与 `latest.json` 的 universal DMG/ZIP 为准。Windows 在没有可信 Authenticode 证书时按 EdgeEver 的预览版交付：未签名的 x64 NSIS 安装包，加上与客户端内置公钥匹配的 Tauri Updater 签名、`SHA256SUMS-windows.txt` 和合并后的 `latest.json`。无需在每次 Release 公开说明中重复写 SmartScreen 拦截提示（README 已统一说明），但不得宣称 Authenticode 签名或发布者身份。缺少更新签名、校验和或资产审计失败时，不得把 Windows 列为已交付。获得证书后改为签署全部 PE 和安装包，并在签名完成后再生成更新清单。Linux 对齐 EdgeEver 交付 x64 AppImage：固定在 Ubuntu 22.04 构建并校验 ELF64 x86_64 与 glibc ≤ 2.35 基线，附带与客户端内置公钥匹配的 Tauri Updater 签名（`.AppImage.sig`）、`SHA256SUMS-linux.txt` 和合并后的 `latest.json`（`linux-x86_64`）；缺少更新签名、校验和、基线校验或资产审计失败时，不得把 Linux 列为已交付。
 5. **验证命令**：正式发布前必须通过 `apps/reader` 的 `bun ci` 与 `bun run build`、`apps/reader/src-tauri` 的 `cargo test --lib`，以及 `.github/workflows/ci.yml`。移动端真机回归作为建议检查，不是 production 发布的前置门禁；未执行时如实记录，不得宣称通过。不得对 `published` 事件跑旧的 Flutter Job（`google-play.yml` / `ios-app-store.yml` / `macos-dmg.yml`）。
-6. **Draft 内准备资产后自动公开与关单**：先创建 `vX.Y.Z` Draft Release，再通过带 `release_tag` 的正式资产工作流构建、签名、公证并上传资产。macOS DMG、ZIP、`.app.tar.gz`、Windows x64 安装器、Linux x64 AppImage、对应 `.sig`、`SHA256SUMS-{windows,linux}.txt` 和合并的 `latest.json` 齐全且完整工作流成功后必须立即公开该 Release，并自动关闭本次关联的 Release 跟踪 Issue 及更早的未关闭旧版发布跟踪 Issue，不得暂停询问用户确认。`published` 事件只允许审计已有资产，禁止在 Release 已公开后才首次构建或上传正式资产。
+6. **Draft 内准备资产后自动公开与关单**：先创建 `vX.Y.Z` Draft Release，再通过带 `release_tag` 的正式资产工作流构建、签名、公证并上传资产。macOS DMG、ZIP、`.app.tar.gz`、Windows x64 安装器、Linux x64 AppImage、对应 `.sig`、`SHA256SUMS-{windows,linux}.txt` 和合并的 `latest.json` 齐全且完整工作流成功后必须立即公开该 Release，并自动关闭本次关联的 Release 跟踪 Issue、更早的未关闭旧版发布跟踪 Issue，以及公开说明 `关联 Issue` / `Related Issue` 中列出的本次已完整解决 Issue（按 Issue 主要语言回链 Release 后关闭并移除 `awaiting-release` 标签；已关闭的 Issue 仅补回链与清理该标签，保留原关闭原因），不得暂停询问用户确认。`published` 事件只允许审计已有资产，禁止在 Release 已公开后才首次构建或上传正式资产。
 7. **签名边界**：签名证书、密钥库、API Key、Tauri Updater 私钥及密码必须保存在仓库外或受保护的 GitHub Environment 中，严禁提交到 Git。Android 正式交付必须启用 Play App Signing；桌面端更新包（macOS `.app.tar.gz`、Windows NSIS `.exe`、Linux `.AppImage`）必须使用与客户端内置公钥匹配的固定私钥签名，`latest.json` 必须引用同一 Release 的更新包并内嵌其签名。
 8. **失败处理**：任一阻塞验证、签名、公证、上传或资产审计失败时，Release 必须保持或恢复为 Draft；修复并重新执行门禁后才可公开。不得发布已知损坏、缺少声明资产或版本不一致的 Release。
 9. **商店交付**：正式发版默认同时交付 Google Play production（`completed`），并将 iOS 构建上传 App Store Connect、关联正式版本、提交审核，设置为审核通过后自动发布；不要求先经过 internal、draft、TestFlight 测试分发或真机回归，也不得为此暂停询问用户选择渠道。平台自身要求的构建处理、资料与审核仍需完成。商店上传或送审不等于正式上架，商店状态必须单独核验并写入跟踪 Issue；完成 GitHub Release 公开与商店提交/送审后即可关闭跟踪 Issue（不得长期保留为 Open 等待人工审核），后续审核或上架复核结果继续追加到该 Issue 评论中。
 10. **发布后行为**：发布流程默认不得下载、覆盖安装或启动开发者机器上的现有应用。已安装的 macOS / Windows / Linux 客户端通过 Tauri Updater 更新，Android 客户端通过 Google Play Flexible Update 更新，iOS 客户端遵循 App Store 自动更新设置；只有用户明确要求时才执行本机安装验收。
-11. **Release 说明**：公开说明使用中英文双语，只写用户可感知的变化、影响和必要的升级提醒。类型检查、构建命令、签名、公证、资产复用等技术验证细节留在 Actions 或关联 Issue，不写入公开正文。推荐结构：
+11. **Release 说明**：公开说明使用中英文双语，只写用户可感知的变化、影响和必要的升级提醒。类型检查、构建命令、签名、公证、资产复用等技术验证细节留在 Actions 或关联 Issue，不写入公开正文。外部贡献在对应条目末尾注明账号与 PR（如 `感谢 @username（#<pr>）。` / `Thanks to @username (#<pr>).`），维护者本人无需署名。`关联 Issue` / `Related Issue` 固定先写本次发布跟踪 Issue，再按编号顺序列出上一正式 Release 基线以来本次已完整解决的同仓库 Issue（须同时核对基线后提交的 `Refs #<编号>` 与打开的 `awaiting-release` Issue；无已解决功能/修复 Issue 时仅写跟踪 Issue；禁止列入 PR 编号、仅相关或仅完成部分阶段的 Issue），正式公开后由工作流自动回链并关闭。推荐结构：
 
 ```md
 ## 主要更新
 
 - 面向用户说明本次变化及影响。
 
-关联 Issue：#<issue-number>
+关联 Issue：#<release-issue>, #<resolved-issue>
 
 ## Key Changes
 
 - Summarize the user-visible change and its impact.
 
-Related Issue: #<issue-number>
+Related Issue: #<release-issue>, #<resolved-issue>
 ```
 
 Google Play production、iOS App Store Connect 上传与 macOS Tauri Updater 资产已接到 `.github/workflows/tauri-release.yml`。不要用旧的 `google-play.yml` / `ios-app-store.yml` / `macos-dmg.yml` 对正式 Tag 发版。

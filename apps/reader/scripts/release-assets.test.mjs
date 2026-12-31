@@ -6,7 +6,15 @@ import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { generateKeyPairSync, randomBytes, sign, createHash } from 'node:crypto'
-import { manifestForAssets, auditManifest, verifyUpdaterSignature, releaseIssuesToClose } from './release-assets.mjs'
+import {
+  manifestForAssets,
+  auditManifest,
+  verifyUpdaterSignature,
+  releaseIssuesToClose,
+  parseReferencedIssueNumbers,
+  detectIssueLanguage,
+  issueReleaseComment,
+} from './release-assets.mjs'
 
 const { privateKey, publicKey } = generateKeyPairSync('ed25519')
 const keyId = randomBytes(8)
@@ -183,4 +191,150 @@ test('releaseIssuesToClose selects current and older release issues only', t => 
   assert.deepEqual(JSON.parse(result.stdout), [
     { number: 99, reason: 'completed', kind: 'current', version: appVersion },
   ])
+})
+
+test('releaseIssuesToClose handles EdgeEver-style multi-issue release notes, language detection, labels, and PR filtering', () => {
+  const notes = [
+    '## 主要更新',
+    '',
+    '- 本地 MCP 服务支持自定义监听地址。',
+    '- 支持批量导出书摘。感谢 @alice（#90）。',
+    '',
+    '关联 Issue：#43, #45, #47, #48, #49, #50',
+    '',
+    '## Key Changes',
+    '',
+    '- Support custom bind address for the local MCP server.',
+    '- Support batch exporting excerpts. Thanks to @alice (#90).',
+    '',
+    'Related Issue: #43, #45, #47, #48, #49, #50',
+    '',
+  ].join('\n')
+
+  assert.deepEqual(parseReferencedIssueNumbers(notes), [43, 45, 47, 48, 49, 50])
+  assert.equal(detectIssueLanguage({ title: '[功能建议] MCP Server 支持自定义监听地址', body: '方便通过 Tailscale 远程访问。' }), 'zh')
+  assert.equal(detectIssueLanguage({ title: 'Support custom bind address for MCP Server', body: 'Allow Tailscale interfaces.' }), 'en')
+  assert.equal(detectIssueLanguage({ title: 'Crash when opening 《三体》 on Android', body: 'Throws an exception on launch.' }), 'en')
+
+  const openIssues = [
+    { number: 43, title: 'Release Leeef Reader 2.21.0', body: '' },
+    {
+      number: 45,
+      title: '[功能建议] MCP Server 支持自定义监听地址',
+      body: '希望支持绑定 Tailscale 地址。',
+      labels: [{ name: 'enhancement' }, { name: 'awaiting-release' }],
+      comments: [],
+    },
+    {
+      number: 47,
+      title: 'Support volume key page turning on Android',
+      body: 'Please allow turning pages with hardware volume buttons.',
+      labels: ['enhancement'],
+      comments: [],
+    },
+    {
+      number: 48,
+      title: '[Bug] 修复目录跳转定位偏差',
+      body: '点击子章节偶发跳到上一页。',
+      comments: [{ body: '已随 https://github.com/tianma-if/leeef-reader/releases/tag/v2.21.0 发布' }],
+    },
+    {
+      number: 49,
+      title: 'Already closed before workflow finished',
+      body: 'Closed manually while build was running.',
+      state: 'CLOSED',
+      labels: [{ name: 'awaiting-release' }],
+      comments: [],
+    },
+    {
+      number: 50,
+      title: 'PR accidentally listed in Related Issue',
+      body: '',
+      url: 'https://github.com/tianma-if/leeef-reader/pull/50',
+    },
+    {
+      number: 90,
+      title: 'Inline contributor PR number in bullet',
+      body: 'Should never be closed unless listed in Related Issue.',
+    },
+  ]
+
+  const actions = releaseIssuesToClose({ tag: 'v2.21.0', releaseNotes: notes, openIssues })
+  assert.deepEqual(actions, [
+    { number: 43, reason: 'completed', kind: 'current', version: '2.21.0' },
+    {
+      number: 45,
+      reason: 'completed',
+      kind: 'resolved',
+      version: '2.21.0',
+      language: 'zh',
+      removeAwaitingRelease: true,
+    },
+    {
+      number: 47,
+      reason: 'completed',
+      kind: 'resolved',
+      version: '2.21.0',
+      language: 'en',
+    },
+    {
+      number: 48,
+      reason: 'completed',
+      kind: 'resolved',
+      version: '2.21.0',
+      language: 'zh',
+      skipComment: true,
+    },
+    {
+      number: 49,
+      reason: 'completed',
+      kind: 'resolved',
+      version: '2.21.0',
+      language: 'en',
+      close: false,
+      removeAwaitingRelease: true,
+    },
+  ])
+
+  const url = 'https://github.com/tianma-if/leeef-reader/releases/tag/v2.21.0'
+  assert.equal(
+    issueReleaseComment({ tag: 'v2.21.0', url, language: 'zh' }),
+    `<!-- leeef-release-issue:v2.21.0 -->\n本问题已在 [v2.21.0](${url}) 发布，发布后的必要审计已通过。`,
+  )
+  assert.equal(
+    issueReleaseComment({ tag: 'v2.21.0', url, language: 'en' }),
+    `<!-- leeef-release-issue:v2.21.0 -->\nReleased in [v2.21.0](${url}). Required post-publication audits passed.`,
+  )
+
+  // Already closed + already backlinked + no awaiting-release label => idempotent no-op
+  assert.deepEqual(
+    releaseIssuesToClose({
+      tag: 'v2.21.0',
+      releaseNotes: '关联 Issue：#49\nRelated Issue: #49',
+      openIssues: [{
+        number: 49,
+        title: 'Already done',
+        body: '',
+        state: 'CLOSED',
+        labels: [],
+        comments: [{ body: issueReleaseComment({ tag: 'v2.21.0', url, language: 'en' }) }],
+      }],
+    }),
+    [],
+  )
+
+  const script = fileURLToPath(new URL('./release-assets.mjs', import.meta.url))
+  const refOut = spawnSync(process.execPath, [script, 'referenced-issues'], {
+    env: { ...process.env, RELEASE_NOTES: notes },
+    encoding: 'utf8',
+  })
+  assert.equal(refOut.status, 0, refOut.stderr)
+  assert.deepEqual(JSON.parse(refOut.stdout), [43, 45, 47, 48, 49, 50])
+
+  const commentOut = spawnSync(process.execPath, [script, 'issue-comment'], {
+    env: { ...process.env, RELEASE_TAG: 'v2.21.0', RELEASE_URL: url, ISSUE_LANG: 'zh' },
+    encoding: 'utf8',
+  })
+  assert.equal(commentOut.status, 0, commentOut.stderr)
+  assert.equal(commentOut.stdout.trim(), issueReleaseComment({ tag: 'v2.21.0', url, language: 'zh' }))
 })

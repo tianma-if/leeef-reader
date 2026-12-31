@@ -17,7 +17,7 @@ const SAMPLE_RELEASE_BODY = `## 主要更新
 - 优化书架返回导航与移动端悬浮菜单边界避让，防止菜单超出屏幕可视范围。
 - 修复 Android 端从后台切回前台时可能出现短暂白屏的问题。
 
-关联 Issue：#56
+关联 Issue：#56, #52, #54
 
 ## Key Changes
 
@@ -25,7 +25,7 @@ const SAMPLE_RELEASE_BODY = `## 主要更新
 - Improve bookshelf back navigation and clamp mobile floating menus within viewport bounds.
 - Eliminate a brief blank screen when resuming from the background on Android.
 
-Related Issue: #56
+Related Issue: #56, #52, #54
 `
 
 test('extracts bilingual release bullets and strips Android-only bullets for App Store', () => {
