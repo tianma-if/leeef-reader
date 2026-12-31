@@ -8,6 +8,14 @@ export default defineConfig({
   site,
   output: 'static',
   trailingSlash: 'always',
+  image: {
+    service: {
+      entrypoint: './src/image-service.mjs',
+      config: {
+        kernel: 'lanczos3',
+      },
+    },
+  },
   i18n: {
     defaultLocale: 'en',
     locales: ['en', 'zh', 'ja', 'de', 'es'],

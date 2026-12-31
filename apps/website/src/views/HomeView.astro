@@ -24,15 +24,13 @@ import {
 } from '@/data/seo'
 import { localePath, pickLocale, type Locale } from '@/i18n/utils'
 
-import heroEn from '@/assets/images/hero-en.webp'
-import heroZh from '@/assets/images/hero-zh.webp'
+import heroImg from '@/assets/images/hero.png'
 
 interface Props {
   locale: Locale
 }
 
 const { locale } = Astro.props
-const heroImg = locale === 'zh' ? heroZh : heroEn
 
 const meta = pickLocale(locale, {
   en: {
@@ -823,7 +821,8 @@ const copy = pickLocale(locale, {
           src={heroImg}
           alt={copy.heroImgAlt}
           priority
-          widths={[768, 1200, 1600]}
+          widths={[920, 1840, 2744]}
+          sizes="(max-width: 960px) 100vw, 920px"
         />
       </div>
     </div>

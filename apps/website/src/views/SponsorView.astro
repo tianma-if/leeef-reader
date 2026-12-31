@@ -262,8 +262,10 @@ const copy = pickLocale(locale, {
             <Image
               src={wechatPayQr}
               alt={copy.wechatPayAlt}
-              widths={[320, 520]}
+              widths={[360, 760]}
+              sizes="240px"
               format="webp"
+              quality={95}
               class="h-60 w-auto rounded-lg object-contain"
             />
           </div>
@@ -278,8 +280,10 @@ const copy = pickLocale(locale, {
             <Image
               src={alipayQr}
               alt={copy.alipayAlt}
-              widths={[320, 520]}
+              widths={[360, 760]}
+              sizes="240px"
               format="webp"
+              quality={95}
               class="h-60 w-auto rounded-lg object-contain"
             />
           </div>
@@ -329,8 +333,10 @@ const copy = pickLocale(locale, {
           <Image
             src={wechatGroupQr}
             alt={copy.wechatGroupAlt}
-            widths={[320, 480]}
+            widths={[360, 760]}
+            sizes="224px"
             format="webp"
+            quality={95}
             class="h-56 w-auto rounded-xl object-contain"
           />
         </div>

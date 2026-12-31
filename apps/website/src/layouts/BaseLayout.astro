@@ -200,11 +200,15 @@ const structuredData =
             el.addEventListener('click', () => {
               const targetImg = el.querySelector('img')
               if (!targetImg) return
-              img.src = targetImg.currentSrc || targetImg.src
+              // Always load the full-resolution master `src` rather than a downscaled `srcset` candidate (`currentSrc`)
+              img.src = targetImg.src || targetImg.currentSrc
               img.alt = targetImg.alt || ''
               if (caption) caption.textContent = el.getAttribute('data-caption') || targetImg.alt || ''
               dialog.showModal()
             })
+          })
+          dialog.addEventListener('close', () => {
+            img.removeAttribute('src')
           })
           closeBtn?.addEventListener('click', () => dialog.close())
           dialog.addEventListener('click', (e) => {

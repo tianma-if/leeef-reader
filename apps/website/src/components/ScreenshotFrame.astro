@@ -8,6 +8,7 @@ interface Props {
   caption?: string
   priority?: boolean
   widths?: number[]
+  sizes?: string
   class?: string
 }
 
@@ -16,7 +17,8 @@ const {
   alt,
   caption,
   priority = false,
-  widths = [640, 1024, 1440],
+  widths = [768, 1280, 1920, 2560, 3840],
+  sizes = '(max-width: 1024px) 100vw, 960px',
   class: className = '',
 } = Astro.props
 ---
@@ -32,9 +34,9 @@ const {
       src={src}
       alt={alt}
       widths={widths}
-      sizes="(max-width: 768px) 100vw, 960px"
+      sizes={sizes}
       format="webp"
-      quality={90}
+      quality={95}
       loading={priority ? 'eager' : 'lazy'}
       decoding={priority ? 'sync' : 'async'}
       fetchpriority={priority ? 'high' : undefined}
