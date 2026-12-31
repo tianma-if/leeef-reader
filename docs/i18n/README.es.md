@@ -71,13 +71,34 @@ Leeef Reader está pensado para lectores intensivos y eclécticos con una **bibl
 
 - **Sincronización cifrada sin cuentas en tu propia nube**: Conecta tu propio almacenamiento compatible con S3 (Cloudflare R2, AWS S3, MinIO, otros proveedores en la nube o tu propio NAS / VPS) o servidor WebDAV. Libros, portadas, progreso, extractos, notas, marcadores y estanterías se cifran de extremo a extremo en el dispositivo antes de subirse: sin suscripciones ni dependencia de proveedores. Con unos ~5 MB por libro, el nivel gratuito de Cloudflare R2 almacena por sí solo alrededor de 2.000 libros sin cargos de tráfico de salida, respaldado por historial local de versiones y paquetes cifrados de recuperación sin conexión.
 - **Configura una vez en escritorio y sincroniza directo con tu nube**: Estar en la misma red Wi-Fi o escanear el código QR solo hace falta una vez para transferir de forma cifrada los ajustes de nube, IA e integraciones al teléfono, sin escribir claves a mano en el móvil. Tras la vinculación, escritorio y móvil sincronizan cada uno directamente con tu nube privada (S3 / WebDAV), de modo que el teléfono sigue sincronizando aunque el ordenador esté apagado; cualquier cambio posterior de modelo, clave o sincronización en escritorio se propaga automáticamente cifrado por la nube sin volver a vincular ([documentación de diseño (zh-CN)](../trusted-device-sync.md)).
-- **Sincronización de notas en tiempo real (EdgeEver / Notion / Obsidian)**: Sincroniza en tiempo real extractos y notas por libro y capítulo con [EdgeEver](https://github.com/tianma-if/edgeever), Notion o una bóveda local de Obsidian con índice estructurado, actualizando solo la sección gestionada sin sobrescribir tus textos ni enlaces bidireccionales, además de sincronización opcional de estadísticas de lectura ([documentación de conectores (zh-CN)](../note-connectors.md)).
 - **Exportación en un clic, libertad total**: En escritorio puedes exportar libros individuales, por lotes o toda la biblioteca (`Ajustes → Datos y copia de seguridad`) como archivos estándar sin DRM organizados por estantería con nombres legibles, notas Markdown y un archivo abierto `library.json`, para migrar a otro lector cuando quieras.
+- **Sincronización de notas en tiempo real (EdgeEver / Notion / Obsidian)**: Sincroniza en tiempo real extractos y notas por libro y capítulo con [EdgeEver](https://github.com/tianma-if/edgeever), Notion o una bóveda local de Obsidian con índice estructurado, actualizando solo la sección gestionada sin sobrescribir tus textos ni enlaces bidireccionales, además de sincronización opcional de estadísticas de lectura ([documentación de conectores (zh-CN)](../note-connectors.md)).
 
 <p align="center">
-  <img src="../../assets/example/sync-edgeever-notes.png" alt="Ejemplo de extractos de Leeef Reader sincronizados automáticamente a EdgeEver, organizados por libro y capítulo con esquema de documento" width="820" />
+  <img src="../../assets/example/sync-notes/edgeever.png" alt="Ejemplo de extractos de Leeef Reader sincronizados automáticamente a EdgeEver, organizados por libro y capítulo con esquema de documento" width="820" />
   <br />
-  <sub>Ejemplo: Extractos y notas sincronizados automáticamente de Leeef Reader a EdgeEver por libro y capítulo</sub>
+  <sub>Ejemplo 1: Extractos y notas sincronizados automáticamente con EdgeEver por libro y capítulo</sub>
+</p>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="../../assets/example/sync-notes/notion1.png" alt="Leeef Reader sincronizado con una base de datos de Notion con columnas de título, autor, número de extractos, valoración y progreso" width="420" />
+      <br />
+      <sub>Ejemplo 2 (Izquierda): Base de datos en Notion con metadatos y conteo de extractos</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="../../assets/example/sync-notes/notion2.png" alt="Página de libro en Notion sincronizada desde Leeef Reader con extractos agrupados por capítulo e índice" width="420" />
+      <br />
+      <sub>Ejemplo 2 (Derecha): Página de libro en Notion con extractos por capítulo e índice</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="../../assets/example/sync-notes/obsidian.png" alt="Ejemplo de extractos de Leeef Reader sincronizados con una bóveda local de Obsidian con propiedades YAML y esquema por capítulos" width="820" />
+  <br />
+  <sub>Ejemplo 3: Sincronización con una bóveda local de Obsidian con propiedades YAML (progreso, total de extractos, etiquetas) y esquema por capítulos</sub>
 </p>
 
 <a id="ai"></a>

@@ -71,13 +71,34 @@ Leeef Reader est conçu pour les grands lecteurs aux goûts variés disposant d'
 
 - **Synchronisation chiffrée sans compte sur votre propre cloud** : Connectez votre propre stockage compatible S3 (Cloudflare R2, AWS S3, MinIO, autres fournisseurs cloud ou votre propre NAS / VPS) ou serveur WebDAV. Livres, couvertures, progression, extraits, notes, marque-pages et étagères sont chiffrés de bout en bout sur l'appareil avant l'envoi — sans abonnement ni verrouillage fournisseur. À environ 5 Mo par livre, l'offre gratuite de Cloudflare R2 suffit à elle seule pour ~2 000 livres sans frais de trafic sortant, avec historique local des versions et packs de récupération hors ligne chiffrés.
 - **Configurez une fois sur ordinateur, synchronisez directement via votre cloud** : Le même réseau Wi-Fi ou le jumelage par QR code n'est requis qu'une seule fois pour transférer vers votre téléphone les configurations cloud, IA et intégrations — sans saisie manuelle de clés sur mobile. Une fois jumelés, ordinateur et mobile se synchronisent chacun directement avec votre cloud privé (S3 / WebDAV), permettant à votre téléphone de rester synchronisé même lorsque votre ordinateur est éteint ; tout changement ultérieur de modèle, de clé ou de synchronisation sur ordinateur est automatiquement propagé de manière chiffrée via votre cloud sans jamais rejumeler ([documentation de conception (zh-CN)](../trusted-device-sync.md)).
-- **Synchronisation de notes en temps réel (EdgeEver / Notion / Obsidian)** : Synchronise en temps réel extraits et notes par livre et par chapitre vers [EdgeEver](https://github.com/tianma-if/edgeever), Notion ou un coffre Obsidian local avec plan structuré, en ne mettant à jour que la zone gérée sans écraser vos notes personnelles ni vos rétroliens, plus une synchronisation optionnelle des statistiques de lecture ([documentation des connecteurs (zh-CN)](../note-connectors.md)).
 - **Export en un clic, liberté totale** : Sur ordinateur, exportez un livre, une sélection ou toute la bibliothèque (`Paramètres → Données et sauvegarde`) en fichiers standards sans DRM classés par étagère avec noms lisibles, extraits Markdown et `library.json` ouvert — libre de migrer vers un autre lecteur à tout moment.
+- **Synchronisation de notes en temps réel (EdgeEver / Notion / Obsidian)** : Synchronise en temps réel extraits et notes par livre et par chapitre vers [EdgeEver](https://github.com/tianma-if/edgeever), Notion ou un coffre Obsidian local avec plan structuré, en ne mettant à jour que la zone gérée sans écraser vos notes personnelles ni vos rétroliens, plus une synchronisation optionnelle des statistiques de lecture ([documentation des connecteurs (zh-CN)](../note-connectors.md)).
 
 <p align="center">
-  <img src="../../assets/example/sync-edgeever-notes.png" alt="Exemple d'extraits Leeef Reader synchronisés automatiquement vers EdgeEver, organisés par livre et chapitre avec table des matières" width="820" />
+  <img src="../../assets/example/sync-notes/edgeever.png" alt="Exemple d'extraits Leeef Reader synchronisés automatiquement vers EdgeEver, organisés par livre et chapitre avec table des matières" width="820" />
   <br />
-  <sub>Exemple : Extraits et notes synchronisés automatiquement de Leeef Reader vers EdgeEver par livre et chapitre</sub>
+  <sub>Exemple 1 : Extraits et notes synchronisés automatiquement vers EdgeEver par livre et chapitre</sub>
+</p>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="../../assets/example/sync-notes/notion1.png" alt="Leeef Reader synchronisé avec une base de données Notion affichant titre, auteur, nombre d'extraits, note et progression" width="420" />
+      <br />
+      <sub>Exemple 2 (Gauche) : Base de données Notion avec métadonnées et compteur d'extraits</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="../../assets/example/sync-notes/notion2.png" alt="Page de livre Notion synchronisée depuis Leeef Reader avec extraits groupés par chapitre et plan" width="420" />
+      <br />
+      <sub>Exemple 2 (Droite) : Page de livre Notion avec extraits par chapitre et plan</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="../../assets/example/sync-notes/obsidian.png" alt="Exemple d'extraits Leeef Reader synchronisés dans un coffre Obsidian local avec propriétés YAML et plan par chapitre" width="820" />
+  <br />
+  <sub>Exemple 3 : Synchronisation vers un coffre Obsidian local avec propriétés YAML (progression, nombre d'extraits, tags) et plan par chapitre</sub>
 </p>
 
 <a id="ai"></a>

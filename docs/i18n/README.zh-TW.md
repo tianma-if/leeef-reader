@@ -71,13 +71,34 @@ Leeef Reader 面向擁有**本機自有書庫**的跨領域重度讀者，專注
 
 - **免帳號自有雲端到端同步**：連接你自己的 S3 相容儲存（Cloudflare R2、AWS S3、MinIO、其他雲端供應商或自有 NAS / VPS）或 WebDAV，書籍、封面、進度、書摘、筆記、書籤與書架皆於本機端到端加密後再上傳——零訂閱費、無平台鎖定；以每本書約 5 MB 估算，僅 Cloudflare R2 的免費額度即可存放約 2,000 本書且免出口流量費，並搭配本機歷史版本回溯與加密離線還原包。
 - **電腦一次設定，手機免密直連雲端同步**：同一個 Wi-Fi 僅需在首次配對時用於掃碼或區域網路探索，即可將雲端儲存、AI 模型與整合設定加密傳送至手機，免去在手機上手動填寫金鑰的麻煩；配對完成後，手機與電腦各自直接連接你的私有雲（S3 / WebDAV）同步，即使電腦關機也能隨時同步，日後於電腦端更換模型、金鑰或偏好設定也會經由私有雲加密自動同步，無需再次配對（[設計文件（簡體中文）](../trusted-device-sync.md)）。
-- **多平台筆記即時同步（EdgeEver / Notion / Obsidian）**：透過統一的筆記連接器將書摘與筆記按書建檔、按章節即時彙整至 [EdgeEver](https://github.com/tianma-if/edgeever)、Notion 或本機 Obsidian 儲存庫並產生目錄大綱，僅增量更新受管書摘區，不覆寫你的手寫內容與雙向連結；亦可選擇開啟（預設關閉）閱讀統計自動同步（[連接器說明（簡體中文）](../note-connectors.md)）。
 - **隨時一鍵匯出遷出，來去自由**：桌面端支援單本、多選或整庫明文匯出（`設定 → 資料與備份`），按書架資料夾與「書名 - 作者」還原標準電子書檔案，並附帶 Markdown 書摘與開放的 `library.json`，輕鬆遷移至其他閱讀軟體。
+- **多平台筆記即時同步（EdgeEver / Notion / Obsidian）**：透過統一的筆記連接器將書摘與筆記按書建檔、按章節即時彙整至 [EdgeEver](https://github.com/tianma-if/edgeever)、Notion 或本機 Obsidian 儲存庫並產生目錄大綱，僅增量更新受管書摘區，不覆寫你的手寫內容與雙向連結；亦可選擇開啟（預設關閉）閱讀統計自動同步（[連接器說明（簡體中文）](../note-connectors.md)）。
 
 <p align="center">
-  <img src="../../assets/example/sync-edgeever-notes.png" alt="Leeef Reader 同步至 EdgeEver 的書摘範例：按書建檔、按章節自動分組並產生目錄大綱" width="820" />
+  <img src="../../assets/example/sync-notes/edgeever.png" alt="Leeef Reader 同步至 EdgeEver 的書摘範例：按書建檔、按章節自動分組並產生目錄大綱" width="820" />
   <br />
-  <sub>範例：書摘與筆記按書、按章自動同步至 EdgeEver，並產生章節大綱</sub>
+  <sub>範例 1：同步至 EdgeEver —— 按書建檔、按章自動彙整並產生章節大綱</sub>
+</p>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="../../assets/example/sync-notes/notion1.png" alt="Leeef Reader 同步至 Notion 資料庫範例：自動維護書名、作者、書摘數、評分與進度欄位" width="420" />
+      <br />
+      <sub>範例 2（左）：同步至 Notion 資料庫（自動維護作者、書摘數與進度）</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="../../assets/example/sync-notes/notion2.png" alt="Leeef Reader 同步至 Notion 單書頁面範例：按章節分組彙整書摘並產生右側目錄大綱" width="420" />
+      <br />
+      <sub>範例 2（右）：Notion 單書頁面按章彙整書摘與目錄大綱</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="../../assets/example/sync-notes/obsidian.png" alt="Leeef Reader 同步至本機 Obsidian 儲存庫的書摘範例：自動維護 YAML 筆記屬性、按章彙整書摘並產生大綱" width="820" />
+  <br />
+  <sub>範例 3：同步至本機 Obsidian 儲存庫 —— 自動維護 YAML 筆記屬性（進度、書摘數、標籤）與章節大綱</sub>
 </p>
 
 <a id="ai"></a>

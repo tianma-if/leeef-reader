@@ -71,13 +71,34 @@ Leeef Reader は、**ローカルに自分の電子書籍ライブラリを持�
 
 - **アカウント不要・独自クラウドでの暗号化同期**：ご自身の S3 互換ストレージ（Cloudflare R2、AWS S3、MinIO、その他のクラウド、自宅 NAS / VPS など）または WebDAV サーバーに接続。書籍、表紙、読書位置、ハイライト、メモ、ブックマーク、本棚はすべて端末上でエンドツーエンド暗号化してからアップロードされます。サブスクリプション料金やベンダーロックインはなく、1 冊あたり約 5 MB とすると Cloudflare R2 の無料枠だけで約 2,000 冊を転送料無料で保存可能。ローカルのバージョン履歴や暗号化オフライン復旧パッケージも備えています。
 - **デスクトップで一度設定すれば、モバイルはクラウドへ直接同期**：同一 Wi-Fi での検出や QR ペアリングが必要なのは初回のみ。クラウド・AI・連携設定を暗号化してスマートフォンへ転送するため、モバイル側での手動キー入力は不要です。ペアリング後はデスクトップとモバイルがそれぞれ直接プライベートクラウド（S3 / WebDAV）と同期するため、PC の電源がオフでもいつでも同期可能。その後のモデル変更、キー更新、同期設定の変更もクラウド経由で自動同期され、再ペアリングは不要です（[設計ドキュメント（zh-CN）](../trusted-device-sync.md)）。
-- **リアルタイムノート同期（EdgeEver / Notion / Obsidian）**：統合ノートコネクタにより、ハイライトとメモを書籍・章ごとに [EdgeEver](https://github.com/tianma-if/edgeever)、Notion、またはローカルの Obsidian Vault へリアルタイム同期し、目次アウトラインを生成。管理対象ブロックのみを更新するため、ご自身の追記やバックリンクは上書きされません。任意の読書統計自動同期にも対応しています（[コネクタ仕様（zh-CN）](../note-connectors.md)）。
 - **ワンクリック書き出し、いつでも出入り自由**：デスクトップ版では単冊・一括・ライブラリ全体の平文書き出し（`設定 → データとバックアップ`）に対応。本棚フォルダと「書名 - 著者名」で標準電子書籍を復元し、Markdown ハイライトとオープンな `library.json` も併せて出力できます。
+- **リアルタイムノート同期（EdgeEver / Notion / Obsidian）**：統合ノートコネクタにより、ハイライトとメモを書籍・章ごとに [EdgeEver](https://github.com/tianma-if/edgeever)、Notion、またはローカルの Obsidian Vault へリアルタイム同期し、目次アウトラインを生成。管理対象ブロックのみを更新するため、ご自身の追記やバックリンクは上書きされません。任意の読書統計自動同期にも対応しています（[コネクタ仕様（zh-CN）](../note-connectors.md)）。
 
 <p align="center">
-  <img src="../../assets/example/sync-edgeever-notes.png" alt="Leeef Reader のハイライトを EdgeEver へ自動同期し、書籍・章ごとに整理してアウトラインを生成した例" width="820" />
+  <img src="../../assets/example/sync-notes/edgeever.png" alt="Leeef Reader のハイライトを EdgeEver へ自動同期し、書籍・章ごとに整理してアウトラインを生成した例" width="820" />
   <br />
-  <sub>例：Leeef Reader のハイライトとメモを書籍・章ごとに EdgeEver へ自動同期</sub>
+  <sub>例 1：EdgeEver への同期 —— 書籍・章ごとにハイライトとメモを自動集約しアウトラインを生成</sub>
+</p>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="../../assets/example/sync-notes/notion1.png" alt="Leeef Reader から Notion データベースへの同期例：書名・著者・ハイライト数・評価・進捗プロパティを自動更新" width="420" />
+      <br />
+      <sub>例 2（左）：Notion データベース（著者・ハイライト数・進捗を自動更新）</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="../../assets/example/sync-notes/notion2.png" alt="Leeef Reader から Notion 書籍ページへの同期例：章ごとのハイライト集約と右側の目次アウトライン" width="420" />
+      <br />
+      <sub>例 2（右）：Notion 書籍ページ（章ごとのハイライト集約とアウトライン）</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="../../assets/example/sync-notes/obsidian.png" alt="Leeef Reader のハイライトをローカルの Obsidian Vault へ同期し、YAML プロパティと章別アウトラインを自動維持している例" width="820" />
+  <br />
+  <sub>例 3：ローカル Obsidian Vault への同期 —— YAML プロパティ（進捗・ハイライト数・タグ）と章別アウトラインを自動維持</sub>
 </p>
 
 <a id="ai"></a>

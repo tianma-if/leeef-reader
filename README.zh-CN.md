@@ -71,13 +71,34 @@ Leeef Reader 面向拥有**本地自有书库**的跨领域重度读者，致力
 
 - **无账号自有云端到端同步**：接入你自己的 S3 兼容存储（Cloudflare R2、AWS S3、MinIO、其他云厂商或自有 NAS / VPS）或 WebDAV，书籍、封面、进度、书摘、批注、书签与书架均在本机端到端加密后同步——零订阅费、无平台锁定；以每本书约 5 MB 估算，仅 Cloudflare R2 的免费额度即可存放约 2,000 本书且免出口流量费，并配合本机历史版本回滚与离线加密恢复包，换机或误删都能安心找回。
 - **电脑一次配置，手机免密直连云端同步**：同一 Wi-Fi 仅用于首次扫码或局域网发现，将云存储、AI 模型与集成配置加密同步至手机，无需在手机端重复填写；配对完成后，手机与电脑各自直接连接你的私有云（S3 / WebDAV）同步，电脑关机也能随时同步，后续电脑端更换模型或密钥均通过私有云加密自动下发，无需二次配对（[设计说明](docs/trusted-device-sync.md)）。
-- **多平台笔记实时同步（EdgeEver / Notion / Obsidian）**：通过统一的笔记连接器将书摘与批注按书建档、按章节实时汇总至 [EdgeEver](https://github.com/tianma-if/edgeever)、Notion 或本地 Obsidian 仓库并生成目录大纲，仅增量更新受管书摘区，绝不覆盖你的手写正文与双链；另可选开启（默认关闭）阅读统计自动同步（[连接器说明](docs/note-connectors.md)）。
 - **随时一键导出迁出，来去自由**：桌面端支持单本、多选或整库明文导出（`设置 → 数据与备份`），按书架目录和「书名 - 作者」还原标准电子书文件，并附带 Markdown 书摘与开放的 `library.json`，轻松迁移至其他阅读软件。
+- **多平台笔记实时同步（EdgeEver / Notion / Obsidian）**：通过统一的笔记连接器将书摘与批注按书建档、按章节实时汇总至 [EdgeEver](https://github.com/tianma-if/edgeever)、Notion 或本地 Obsidian 仓库并生成目录大纲，仅增量更新受管书摘区，绝不覆盖你的手写正文与双链；另可选开启（默认关闭）阅读统计自动同步（[连接器说明](docs/note-connectors.md)）。
 
 <p align="center">
-  <img src="assets/example/sync-edgeever-notes.png" alt="Leeef Reader 同步至 EdgeEver 的书摘示例：按书建档、按章节自动分组并生成目录大纲" width="820" />
+  <img src="assets/example/sync-notes/edgeever.png" alt="Leeef Reader 同步至 EdgeEver 的书摘示例：按书建档、按章节自动分组并生成目录大纲" width="820" />
   <br />
-  <sub>示例：书摘与批注按书、按章自动同步至 EdgeEver，并生成章节大纲</sub>
+  <sub>示例 1：同步至 EdgeEver —— 按书建档、按章自动汇总并生成章节大纲</sub>
+</p>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/example/sync-notes/notion1.png" alt="Leeef Reader 同步至 Notion 数据库示例：自动维护书名、作者、书摘数、评分与进度列" width="420" />
+      <br />
+      <sub>示例 2（左）：同步至 Notion 数据库（自动维护作者、书摘数与进度）</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/example/sync-notes/notion2.png" alt="Leeef Reader 同步至 Notion 单书页面示例：按章节分组汇总书摘并生成右侧目录大纲" width="420" />
+      <br />
+      <sub>示例 2（右）：Notion 单书页面按章汇总书摘与目录大纲</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="assets/example/sync-notes/obsidian.png" alt="Leeef Reader 同步至本地 Obsidian 仓库的书摘示例：自动维护 YAML 笔记属性、按章汇总书摘并生成大纲" width="820" />
+  <br />
+  <sub>示例 3：同步至本地 Obsidian 仓库 —— 自动维护 YAML 笔记属性（进度、书摘数、标签）与章节大纲</sub>
 </p>
 
 <a id="ai"></a>

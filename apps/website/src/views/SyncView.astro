@@ -7,7 +7,10 @@ import { buildBreadcrumbList, buildOrganizationAndWebsite } from '@/data/seo'
 import { localePath, pickLocale, type Locale } from '@/i18n/utils'
 
 import settingSyncShot from '@/assets/images/setting/sync-multi-device.png'
-import edgeeverShot from '@/assets/images/sync-edgeever-notes.png'
+import edgeeverShot from '@/assets/images/sync-notes/edgeever.png'
+import notionDbShot from '@/assets/images/sync-notes/notion1.png'
+import notionPageShot from '@/assets/images/sync-notes/notion2.png'
+import obsidianShot from '@/assets/images/sync-notes/obsidian.png'
 
 interface Props {
   locale: Locale
@@ -63,7 +66,20 @@ const copy = pickLocale(locale, {
       'Configure one or more Note Connectors to sync chapter-outlined highlights per book in real time to open-source EdgeEver, Notion databases/pages, or a local Obsidian vault—updating only the managed excerpt section without overwriting your own prose or backlinks, plus optional reading-stats sync.',
     edgeeverSpec: 'Connector Spec',
     edgeeverImgAlt: 'Leeef Reader excerpts synced to EdgeEver by book and chapter',
-    edgeeverImgCaption: 'Highlights and notes grouped by book and chapter in EdgeEver with generated outlines',
+    edgeeverImgCaption:
+      'Example 1: Highlights and notes synced by book and chapter to EdgeEver with generated outlines',
+    notionDbImgAlt:
+      'Leeef Reader synced to a Notion database with book title, author, excerpt count, rating, and progress columns',
+    notionDbImgCaption:
+      'Example 2 (Left): Notion database view with auto-populated metadata and excerpt counts',
+    notionPageImgAlt:
+      'Leeef Reader Notion book page showing chapter-grouped excerpts and table of contents outline',
+    notionPageImgCaption:
+      'Example 2 (Right): Notion book page with chapter-grouped excerpts and outline',
+    obsidianImgAlt:
+      'Leeef Reader excerpts synced to a local Obsidian vault with YAML frontmatter properties and chapter outline',
+    obsidianImgCaption:
+      'Example 3: Highlights synced to a local Obsidian vault with YAML frontmatter properties (progress, excerpt count, tags) and chapter outline',
   },
   zh: {
     breadcrumb: '私有云同步',
@@ -84,7 +100,14 @@ const copy = pickLocale(locale, {
       '通过统一的笔记连接器，将每本书的书摘与批注按章节实时汇总至开源笔记 EdgeEver、Notion 数据库/页面或本地 Obsidian 仓库并生成目录大纲；仅增量更新受管书摘区，绝不覆盖你的手写读后感与双链，另可选开启阅读统计自动同步。',
     edgeeverSpec: '连接器说明',
     edgeeverImgAlt: 'Leeef Reader 书摘按书按章自动同步至 EdgeEver 示例',
-    edgeeverImgCaption: '示例：书摘与批注按书建档、按章节自动汇总至 EdgeEver 并生成大纲',
+    edgeeverImgCaption: '示例 1：同步至 EdgeEver —— 按书建档、按章节自动汇总并生成目录大纲',
+    notionDbImgAlt: 'Leeef Reader 同步至 Notion 数据库示例：自动维护书名、作者、书摘数、评分与进度列',
+    notionDbImgCaption: '示例 2（左）：同步至 Notion 数据库（自动维护作者、书摘数与进度）',
+    notionPageImgAlt: 'Leeef Reader 同步至 Notion 单书页面示例：按章节分组汇总书摘并生成右侧目录大纲',
+    notionPageImgCaption: '示例 2（右）：Notion 单书页面按章汇总书摘与目录大纲',
+    obsidianImgAlt: 'Leeef Reader 同步至本地 Obsidian 仓库示例：自动维护 YAML 笔记属性与章节大纲',
+    obsidianImgCaption:
+      '示例 3：同步至本地 Obsidian 仓库 —— 自动维护 YAML 笔记属性（进度、书摘数、标签）与章节大纲',
   },
   ja: {
     breadcrumb: 'クラウド同期',
@@ -105,7 +128,17 @@ const copy = pickLocale(locale, {
       '統合ノートコネクタにより、ハイライトのある書籍ごとに章別アウトライン付きノートをオープンソースの EdgeEver、Notion（データベース／ページ）、またはローカルの Obsidian Vault へリアルタイム更新。管理対象エリアのみを更新するためご自身のメモやバックリンクは上書きされず、任意の読書統計同期にも対応しています。',
     edgeeverSpec: 'コネクタ仕様',
     edgeeverImgAlt: 'Leeef Reader のハイライトを EdgeEver へ書籍・章ごとに自動同期した例',
-    edgeeverImgCaption: '例：ハイライトとメモを書籍・章ごとに EdgeEver へ集約しアウトラインを自動生成',
+    edgeeverImgCaption: '例 1：EdgeEver への同期 —— ハイライトとメモを書籍・章ごとに集約しアウトラインを自動生成',
+    notionDbImgAlt:
+      'Leeef Reader から Notion データベースへの同期例：書名・著者・ハイライト数・評価・進捗プロパティを自動更新',
+    notionDbImgCaption: '例 2（左）：Notion データベース（著者・ハイライト数・進捗を自動更新）',
+    notionPageImgAlt:
+      'Leeef Reader から Notion 書籍ページへの同期例：章ごとのハイライト集約と右側の目次アウトライン',
+    notionPageImgCaption: '例 2（右）：Notion 書籍ページ（章ごとのハイライト集約とアウトライン）',
+    obsidianImgAlt:
+      'Leeef Reader のハイライトをローカルの Obsidian Vault へ同期し、YAML プロパティと章別アウトラインを自動維持している例',
+    obsidianImgCaption:
+      '例 3：ローカル Obsidian Vault への同期 —— YAML プロパティ（進捗・ハイライト数・タグ）と章別アウトラインを自動維持',
   },
   de: {
     breadcrumb: 'Cloud-Sync',
@@ -126,7 +159,20 @@ const copy = pickLocale(locale, {
       'Über einheitliche Notiz-Konnektoren pflegt Leeef Reader pro Buch in Echtzeit kapitelweise gegliederte Auszüge im Open-Source-Tool EdgeEver, in Notion oder in einem lokalen Obsidian-Vault – aktualisiert nur den verwalteten Bereich ohne eigene Texte oder Backlinks zu überschreiben, inklusive optionaler Lesestatistik-Synchronisierung.',
     edgeeverSpec: 'Konnektor-Spezifikation',
     edgeeverImgAlt: 'Von Leeef Reader nach Buch und Kapitel zu EdgeEver synchronisierte Auszüge',
-    edgeeverImgCaption: 'Auszüge und Notizen nach Buch und Kapitel gruppiert mit automatischer Gliederung in EdgeEver',
+    edgeeverImgCaption:
+      'Beispiel 1: Auszüge und Notizen nach Buch und Kapitel gruppiert mit automatischer Gliederung in EdgeEver',
+    notionDbImgAlt:
+      'Leeef Reader Synchronisierung mit einer Notion-Datenbank samt Titel, Autor, Auszugsanzahl, Bewertung und Fortschritt',
+    notionDbImgCaption:
+      'Beispiel 2 (Links): Notion-Datenbank mit automatisch gepflegten Metadaten und Auszugszahlen',
+    notionPageImgAlt:
+      'Leeef Reader Notion-Buchseite mit nach Kapiteln gruppierten Auszügen und Inhaltsverzeichnis',
+    notionPageImgCaption:
+      'Beispiel 2 (Rechts): Notion-Buchseite mit Kapitelauszügen und Gliederung',
+    obsidianImgAlt:
+      'In einen lokalen Obsidian-Vault synchronisierte Auszüge aus Leeef Reader mit YAML-Eigenschaften und Kapitelgliederung',
+    obsidianImgCaption:
+      'Beispiel 3: Synchronisierung in einen lokalen Obsidian-Vault mit automatisch gepflegten YAML-Eigenschaften (Fortschritt, Auszugsanzahl, Tags) und Kapitelgliederung',
   },
   es: {
     breadcrumb: 'Sincronización',
@@ -147,7 +193,20 @@ const copy = pickLocale(locale, {
       'Mediante conectores de notas unificados, Leeef Reader sincroniza en tiempo real notas con índice por capítulos en la app abierta EdgeEver, bases de datos o páginas de Notion, o una bóveda local de Obsidian, actualizando solo la sección gestionada sin sobrescribir tus textos ni enlaces bidireccionales, además de estadísticas de lectura opcionales.',
     edgeeverSpec: 'Especificación de conectores',
     edgeeverImgAlt: 'Extractos de Leeef Reader sincronizados con EdgeEver por libro y capítulo',
-    edgeeverImgCaption: 'Extractos y notas agrupados por libro y capítulo en EdgeEver con esquemas generados',
+    edgeeverImgCaption:
+      'Ejemplo 1: Extractos y notas agrupados por libro y capítulo en EdgeEver con esquemas generados',
+    notionDbImgAlt:
+      'Leeef Reader sincronizado con una base de datos de Notion con columnas de título, autor, número de extractos, valoración y progreso',
+    notionDbImgCaption:
+      'Ejemplo 2 (Izquierda): Base de datos en Notion con metadatos y conteo de extractos',
+    notionPageImgAlt:
+      'Página de libro en Notion sincronizada desde Leeef Reader con extractos agrupados por capítulo e índice',
+    notionPageImgCaption:
+      'Ejemplo 2 (Derecha): Página de libro en Notion con extractos por capítulo e índice',
+    obsidianImgAlt:
+      'Extractos de Leeef Reader sincronizados con una bóveda local de Obsidian con propiedades YAML y esquema por capítulos',
+    obsidianImgCaption:
+      'Ejemplo 3: Sincronización con una bóveda local de Obsidian con propiedades YAML (progreso, total de extractos, etiquetas) y esquema por capítulos',
   },
 })
 
@@ -549,11 +608,31 @@ const securitySpecs = pickLocale(locale, {
       </div>
     </div>
 
-    <div class="mt-10">
+    <div class="mt-10 space-y-10">
       <ScreenshotFrame
         src={edgeeverShot}
         alt={copy.edgeeverImgAlt}
         caption={copy.edgeeverImgCaption}
+        widths={[768, 1280, 1600]}
+      />
+      <div class="grid gap-6 md:grid-cols-2">
+        <ScreenshotFrame
+          src={notionDbShot}
+          alt={copy.notionDbImgAlt}
+          caption={copy.notionDbImgCaption}
+          widths={[640, 1024, 1440]}
+        />
+        <ScreenshotFrame
+          src={notionPageShot}
+          alt={copy.notionPageImgAlt}
+          caption={copy.notionPageImgCaption}
+          widths={[640, 1024, 1440]}
+        />
+      </div>
+      <ScreenshotFrame
+        src={obsidianShot}
+        alt={copy.obsidianImgAlt}
+        caption={copy.obsidianImgCaption}
         widths={[768, 1280, 1600]}
       />
     </div>

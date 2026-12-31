@@ -71,13 +71,34 @@ Leeef Reader is built for heavy, wide-ranging readers who own a **local ebook li
 
 - **Zero-account, encrypted own-cloud sync**: Connect your own S3-compatible storage (Cloudflare R2, AWS S3, MinIO, other cloud providers, or your own NAS / VPS) or WebDAV server. Books, covers, progress, excerpts, notes, bookmarks, and shelves are end-to-end encrypted on-device before upload—zero subscription fees or vendor lock-in. At ~5 MB per book, Cloudflare R2's free tier alone holds ~2,000 books with zero egress fees, backed by local version history and encrypted offline recovery packages.
 - **Configure once on desktop, sync directly via your cloud**: Same-Wi-Fi discovery or QR pairing is only needed once to transfer cloud, AI, and integration configs to your phone—no manual key entry on mobile. Once paired, desktop and mobile each sync directly with your private cloud (S3 / WebDAV), so your phone stays in sync even when your computer is off; any later model switches, key rotations, or sync updates on desktop are automatically synced encrypted through your cloud storage with no re-pairing ever needed ([design docs (zh-CN)](docs/trusted-device-sync.md)).
-- **Real-time note sync (EdgeEver / Notion / Obsidian)**: Auto-sync excerpts and notes by book and chapter in real time to [EdgeEver](https://github.com/tianma-if/edgeever), Notion, or a local Obsidian vault with structured outlines—updating only the managed excerpt block without overwriting your handwritten prose or backlinks—plus optional reading statistics sync ([connector docs (zh-CN)](docs/note-connectors.md)).
 - **One-click export, free to come and go**: Desktop supports single-book, batch, and full-library export (`Settings → Data & Backup`) into standard DRM-free ebook files organized by bookshelf with readable filenames, Markdown highlights, and an open `library.json`—easy to migrate to any other reader anytime.
+- **Real-time note sync (EdgeEver / Notion / Obsidian)**: Auto-sync excerpts and notes by book and chapter in real time to [EdgeEver](https://github.com/tianma-if/edgeever), Notion, or a local Obsidian vault with structured outlines—updating only the managed excerpt block without overwriting your handwritten prose or backlinks—plus optional reading statistics sync ([connector docs (zh-CN)](docs/note-connectors.md)).
 
 <p align="center">
-  <img src="assets/example/sync-edgeever-notes.png" alt="Example of Leeef Reader excerpts auto-synced to EdgeEver, organized by book and chapter with a document outline" width="820" />
+  <img src="assets/example/sync-notes/edgeever.png" alt="Example of Leeef Reader excerpts auto-synced to EdgeEver, organized by book and chapter with a document outline" width="820" />
   <br />
-  <sub>Example: Excerpts and notes auto-synced from Leeef Reader to EdgeEver by book and chapter</sub>
+  <sub>Example 1: Excerpts and notes auto-synced to EdgeEver by book and chapter with a document outline</sub>
+</p>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/example/sync-notes/notion1.png" alt="Leeef Reader synced to a Notion database with book title, author, excerpt count, rating, and progress columns" width="420" />
+      <br />
+      <sub>Example 2 (Left): Notion database view with auto-populated metadata &amp; excerpt counts</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/example/sync-notes/notion2.png" alt="Leeef Reader Notion book page showing chapter-grouped excerpts and table of contents outline" width="420" />
+      <br />
+      <sub>Example 2 (Right): Notion book page with chapter-grouped excerpts &amp; outline</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="assets/example/sync-notes/obsidian.png" alt="Example of Leeef Reader excerpts synced to a local Obsidian vault with YAML frontmatter properties and chapter outline" width="820" />
+  <br />
+  <sub>Example 3: Excerpts auto-synced to a local Obsidian vault with YAML frontmatter properties (progress, excerpt count, tags) and chapter outline</sub>
 </p>
 
 <a id="ai"></a>
