@@ -98,6 +98,20 @@ struct McpRuntime {
 struct RunningServer {
     connection: Connection,
     cancel: CancellationToken,
+    done: tokio::sync::watch::Receiver<bool>,
+}
+
+impl RunningServer {
+    fn shutdown(mut self) {
+        self.cancel.cancel();
+        let _ = tauri::async_runtime::block_on(async {
+            tokio::time::timeout(
+                std::time::Duration::from_secs(1),
+                self.done.wait_for(|&done| done),
+            )
+            .await
+        });
+    }
 }
 
 impl Drop for RunningServer {
@@ -192,7 +206,9 @@ impl McpHandle {
                 preferred_port,
             },
         )?;
-        runtime.server = None;
+        if let Some(server) = runtime.server.take() {
+            server.shutdown();
+        }
         runtime.error = None;
         Ok(runtime.status(state))
     }
@@ -242,7 +258,12 @@ impl McpHandle {
             .or_else(|| existing.as_ref().and_then(|s| s.token.clone()));
 
         // Stop active server before rebinding on the new address/port.
-        let retry_rebind = runtime.server.take().is_some();
+        let retry_rebind = if let Some(server) = runtime.server.take() {
+            server.shutdown();
+            true
+        } else {
+            false
+        };
         let next_stored = StoredConnection {
             enabled: true,
             port: normalized_port,
@@ -298,7 +319,12 @@ impl McpHandle {
 
         let stored_bind_host = (bind_host != network::DEFAULT_BIND_HOST).then_some(bind_host);
         let new_token = format!("leeef-{}", Uuid::new_v4());
-        let retry_rebind = runtime.server.take().is_some();
+        let retry_rebind = if let Some(server) = runtime.server.take() {
+            server.shutdown();
+            true
+        } else {
+            false
+        };
 
         let next_stored = StoredConnection {
             enabled: true,
@@ -444,7 +470,7 @@ fn launch_from_stored(
             )?;
         }
         let cancel = CancellationToken::new();
-        let _ = server::serve(
+        let done = server::serve(
             listener,
             state.clone(),
             connection.token.clone(),
@@ -452,7 +478,11 @@ fn launch_from_stored(
             app,
             sync_runtime,
         );
-        Ok(RunningServer { connection, cancel })
+        Ok(RunningServer {
+            connection,
+            cancel,
+            done,
+        })
     })
 }
 
