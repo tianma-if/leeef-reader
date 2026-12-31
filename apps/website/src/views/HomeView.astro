@@ -83,7 +83,7 @@ const faqs: FaqItem[] = pickLocale(locale, {
     {
       question: 'What can I do with the built-in local MCP server?',
       answer:
-        'The desktop app includes a local-only, token-authenticated MCP server for Claude Code, Codex, Antigravity, and Cursor. Your AI agent can bulk-import books, organize multi-level shelves, clean metadata and deduplicate copies with two-phase confirmation, or search your full library and highlights with deep links back to the exact page.',
+        'The desktop app includes a token-authenticated MCP server (bound to 127.0.0.1 by default, with optional custom bind address and fixed port for Tailscale or tunneling) for Claude Code, Codex, Antigravity, and Cursor. Your AI agent can bulk-import books, organize multi-level shelves, clean metadata and deduplicate copies with two-phase confirmation, or search your full library and highlights with deep links back to the exact page.',
     },
     {
       question: 'Can I migrate my ebooks and notes to another reading app later?',
@@ -110,7 +110,7 @@ const faqs: FaqItem[] = pickLocale(locale, {
     {
       question: '桌面端内置的本机 MCP 服务可以用来做什么？',
       answer:
-        '桌面端内置仅本机监听的 MCP Server，一键复制配置即可接入 Claude Code、Codex、Antigravity 或 Cursor。你可以让 AI 批量导入书籍、规划多级书架、清洗书名与去重（写入前需两阶段确认），或在写作研究时检索全库正文与书摘并附带直达原文页的深链接。',
+        '桌面端内置采用 Token 鉴权的 MCP Server（默认仅监听本机 127.0.0.1，也可切换监听地址与固定端口并搭配 Tailscale 或内网穿透远程访问），一键复制配置即可接入 Claude Code、Codex、Antigravity 或 Cursor。你可以让 AI 批量导入书籍、规划多级书架、清洗书名与去重（写入前需两阶段确认），或在写作研究时检索全库正文与书摘并附带直达原文页的深链接。',
     },
     {
       question: '把电子书存到 Leeef Reader 书库后，将来还能迁移到其他阅读软件吗？',
@@ -137,7 +137,7 @@ const faqs: FaqItem[] = pickLocale(locale, {
     {
       question: 'デスクトップ内蔵のローカル MCP サーバーでは何ができますか？',
       answer:
-        'デスクトップ版にはトークン認証付きのローカル専用 MCP サーバーが組み込まれており、Claude Code、Codex、Antigravity、Cursor へワンクリックで接続できます。AI エージェントによる一括インポート、多階層本棚の整理、メタデータ整形や重複排除（書き込み前の 2 段階確認付き）、さらに執筆・調査時の全文・ハイライト検索と該当ページへのディープリンク生成が可能です。',
+        'デスクトップ版にはトークン認証付きの MCP サーバー（既定では 127.0.0.1 のみ待受、Tailscale やトンネリング向けに待受アドレス・固定ポートの変更も可能）が組み込まれており、Claude Code、Codex、Antigravity、Cursor へワンクリックで接続できます。AI エージェントによる一括インポート、多階層本棚の整理、メタデータ整形や重複排除（書き込み前の 2 段階確認付き）、さらに執筆・調査時の全文・ハイライト検索と該当ページへのディープリンク生成が可能です。',
     },
     {
       question: 'Leeef Reader に保存した電子書籍は、将来ほかの読書アプリへ移行できますか？',
@@ -164,7 +164,7 @@ const faqs: FaqItem[] = pickLocale(locale, {
     {
       question: 'Wofür lässt sich der integrierte lokale MCP-Server nutzen?',
       answer:
-        'Die Desktop-App enthält einen rein lokalen, Token-geschützten MCP-Server für Claude Code, Codex, Antigravity und Cursor. Dein KI-Agent kann Bücher gesammelt importieren, mehrstufige Regale anlegen, Metadaten bereinigen und Duplikate mit zweistufiger Bestätigung entfernen – oder deine gesamte Bibliothek samt Auszügen durchsuchen und Direktlinks zur exakten Seite liefern.',
+        'Die Desktop-App enthält einen Token-geschützten MCP-Server (standardmäßig auf 127.0.0.1, optional mit eigener Bind-Adresse und festem Port für Tailscale oder Tunneling) für Claude Code, Codex, Antigravity und Cursor. Dein KI-Agent kann Bücher gesammelt importieren, mehrstufige Regale anlegen, Metadaten bereinigen und Duplikate mit zweistufiger Bestätigung entfernen – oder deine gesamte Bibliothek samt Auszügen durchsuchen und Direktlinks zur exakten Seite liefern.',
     },
     {
       question: 'Kann ich meine E-Books und Notizen später in eine andere Lese-App migrieren?',
@@ -191,7 +191,7 @@ const faqs: FaqItem[] = pickLocale(locale, {
     {
       question: '¿Qué puedo hacer con el servidor MCP local integrado?',
       answer:
-        'La aplicación de escritorio incluye un servidor MCP únicamente local con autenticación por token para Claude Code, Codex, Antigravity y Cursor. Tu agente de IA puede importar libros en lote, organizar estanterías multinivel, limpiar metadatos y deduplicar copias con confirmación en dos fases, o buscar en toda tu biblioteca y extractos con enlaces directos a la página exacta.',
+        'La aplicación de escritorio incluye un servidor MCP autenticado por token (enlazado por defecto a 127.0.0.1, con dirección y puerto fijo configurables para Tailscale o túneles) para Claude Code, Codex, Antigravity y Cursor. Tu agente de IA puede importar libros en lote, organizar estanterías multinivel, limpiar metadatos y deduplicar copias con confirmación en dos fases, o buscar en toda tu biblioteca y extractos con enlaces directos a la página exacta.',
     },
     {
       question: '¿Podré migrar mis libros y notas a otra aplicación de lectura en el futuro?',
@@ -439,12 +439,13 @@ const copy = pickLocale(locale, {
     heroImgAlt: 'Leeef Reader mobile reading and desktop bookshelf preview',
     editorialTitle: 'Read naturally',
     editorialDesc:
-      'Built for heavy readers with a local library of their own. No bookstore clutter, no subscription lock-in—just calm reading, your own cloud, and an AI-ready knowledge base.',
+      'Reading, at its core, is the process of building a personal knowledge system. Leeef Reader is built for heavy readers with a local library of their own—no bookstore clutter, no subscription lock-in, just calm reading, your own cloud, and an AI-ready knowledge base.',
     mcpTitle: 'Native MCP & AI',
     mcpBullets: [
       'Built-in local MCP on desktop—connect Claude Code, Codex, or Antigravity in one click',
       'Bulk import, build shelf hierarchies, and clean metadata with safe two-phase confirmation',
       'Search full text and highlights as external knowledge for writing, with deep links back to the page',
+      'Pair with Tailscale or secure tunneling to access your local MCP server from remote or cloud agents anywhere',
     ],
     mcpCta: 'See 4 real MCP walkthroughs',
     edgeeverImgAlt: 'Leeef Reader excerpts synced to EdgeEver by book and chapter',
@@ -509,12 +510,13 @@ const copy = pickLocale(locale, {
     heroImgAlt: 'Leeef Reader 手机端阅读页与桌面端书架实机预览',
     editorialTitle: '纯粹阅读，无平台锁定',
     editorialDesc:
-      'Leeef Reader 专为拥有本地自有书库的跨领域重度读者打造。没有书城广告、没有订阅捆绑——你的书、阅读进度与多年书摘，永远留在你自己的私有云与本地设备里。',
+      '读书，本质上是构建个人知识体系的过程。Leeef Reader 专为拥有本地自有书库的跨领域重度读者打造——没有书城广告、没有订阅捆绑，你的书、阅读进度与多年书摘，永远留在自己的私有云与本地设备里。',
     mcpTitle: '原生 MCP 与 AI 闭环',
     mcpBullets: [
       '桌面端开箱即用的本机 MCP，一键复制配置接入 Claude Code、Codex、Antigravity',
       '批量导书、规划多级书架、清洗书名与安全去重，所有写入均需两阶段确认',
       '写作与研究时随时检索全库正文与书摘，附带直达桌面端原书页的深链接',
+      '支持切换监听地址与固定端口，搭配 Tailscale 或内网穿透即可跨设备、异地或从云端无障碍访问',
     ],
     mcpCta: '查看 4 组真实 MCP 整理案例',
     edgeeverImgAlt: 'Leeef Reader 书摘按书按章自动同步至 EdgeEver 示例',
@@ -578,12 +580,13 @@ const copy = pickLocale(locale, {
     heroImgAlt: 'Leeef Reader のモバイル読書画面とデスクトップ本棚のプレビュー',
     editorialTitle: '純粋な読書、ロックインなし',
     editorialDesc:
-      'ローカルに自分の蔵書を持つ多読家のために設計。書店広告もサブスクリプションの縛りもなく——静かな読書体験、自分だけのクラウド、AI 対応のナレッジベースがずっと手元に残ります。',
+      '読書とは、本質的に個人の知識体系を構築するプロセスです。Leeef Reader はローカルに自分の蔵書を持つ多読家のために設計されており、書店広告もサブスクリプションの縛りもなく、静かな読書体験と自分だけのクラウド、AI 対応のナレッジベースがずっと手元に残ります。',
     mcpTitle: 'ネイティブ MCP と AI 連携',
     mcpBullets: [
       'デスクトップ内蔵ローカル MCP をワンクリック設定で Claude Code、Codex、Antigravity に接続',
       '一括インポート、多階層本棚の設計、メタデータ整形と重複排除を安全な 2 段階確認で実行',
       '執筆や調査時に全蔵書の本文・ハイライトを検索し、元のページへ直接戻るディープリンクを取得',
+      '待受アドレスと固定ポートを設定でき、Tailscale やトンネリング連携でリモートやクラウドからも自在にアクセス',
     ],
     mcpCta: '4 つの実践 MCP 整理事例を見る',
     edgeeverImgAlt: 'Leeef Reader のハイライトを EdgeEver へ書籍・章ごとに自動同期した例',
@@ -648,12 +651,13 @@ const copy = pickLocale(locale, {
     heroImgAlt: 'Vorschau von Leeef Reader mit mobiler Leseansicht und Desktop-Bücherregal',
     editorialTitle: 'Natürlich lesen, ohne Bindung',
     editorialDesc:
-      'Entwickelt für Vielleser mit einer eigenen lokalen Bibliothek. Keine Buchshop-Werbung, kein Abo-Zwang – nur ruhiges Lesen, deine eigene Cloud und eine KI-fähige Wissensdatenbank.',
+      'Lesen ist im Kern der Prozess, ein persönliches Wissenssystem aufzubauen. Leeef Reader wurde für Vielleser mit eigener lokaler Bibliothek entwickelt – ohne Buchshop-Werbung oder Abo-Zwang, für ruhiges Lesen, deine eigene Cloud und eine KI-fähige Wissensdatenbank.',
     mcpTitle: 'Natives MCP & KI',
     mcpBullets: [
       'Integriertes lokales MCP auf dem Desktop – verbinde Claude Code, Codex oder Antigravity mit einem Klick',
       'Massenimport, mehrstufige Regalstrukturen und Metadaten-Bereinigung mit sicherer zweistufiger Bestätigung',
       'Volltext und Auszüge als externe Wissensquelle beim Schreiben durchsuchen – mit Direktlinks zur exakten Seite',
+      'Über konfigurierbare Bind-Adresse, Tailscale oder sicheres Tunneling auch für Remote- und Cloud-Agenten überall erreichbar',
     ],
     mcpCta: '4 echte MCP-Praxisbeispiele ansehen',
     edgeeverImgAlt: 'Von Leeef Reader nach Buch und Kapitel zu EdgeEver synchronisierte Auszüge',
@@ -718,12 +722,13 @@ const copy = pickLocale(locale, {
     heroImgAlt: 'Vista previa de lectura móvil y estantería de escritorio de Leeef Reader',
     editorialTitle: 'Lectura natural, sin ataduras',
     editorialDesc:
-      'Diseñado para lectores intensivos con una biblioteca local propia. Sin ruido de tiendas ni suscripciones obligatorias: lectura serena, tu propia nube y una base de conocimiento lista para la IA.',
+      'Leer es, en esencia, el proceso de construir un sistema de conocimiento personal. Leeef Reader está diseñado para lectores intensivos con una biblioteca local propia: sin ruido de tiendas ni suscripciones obligatorias, solo lectura serena, tu propia nube y una base de conocimiento lista para la IA.',
     mcpTitle: 'MCP nativo e IA',
     mcpBullets: [
       'MCP local integrado en escritorio: conecta Claude Code, Codex o Antigravity con un clic',
       'Importación masiva, jerarquías de estanterías y limpieza de metadatos con confirmación segura en dos fases',
       'Busca texto completo y extractos como conocimiento externo al escribir, con enlaces directos a la página exacta',
+      'Con dirección de escucha configurable, Tailscale o túneles seguros para conectar agentes remotos o en la nube desde cualquier lugar',
     ],
     mcpCta: 'Ver 4 casos reales de organización con MCP',
     edgeeverImgAlt: 'Extractos de Leeef Reader sincronizados con EdgeEver por libro y capítulo',

@@ -60,8 +60,9 @@ const ui = pickLocale(locale, {
     ctaWalkthroughs: 'See 4 real MCP walkthroughs →',
     stepsHeading: '3 steps to connect your MCP client',
     sampleConfigTitle: 'Sample MCP Config (Copy live port & token in desktop Settings)',
-    arch1Title: 'Localhost-Only Binding',
-    arch1Desc: 'Bearer token authenticated on localhost only—toggle off in Settings anytime.',
+    arch1Title: 'Local by Default · Tailscale Ready',
+    arch1Desc:
+      'Binds to 127.0.0.1 with Bearer token auth by default, with optional custom bind address & fixed port for Tailscale or tunneling.',
     arch2Title: 'Two-Phase Write Safety',
     arch2Desc:
       'Every mutation requires an explicit preview plan (confirm_write) before apply_write.',
@@ -83,8 +84,9 @@ const ui = pickLocale(locale, {
     ctaWalkthroughs: '查看 4 组真实实操截图 →',
     stepsHeading: '3 步接入本机 MCP Server',
     sampleConfigTitle: 'MCP 连接配置示例（桌面端设置页一键复制真实端口与 Token）',
-    arch1Title: '仅监听 127.0.0.1',
-    arch1Desc: '自动生成 Bearer Token 鉴权，仅限本机客户端调用，可在设置页随时停用。',
+    arch1Title: '默认本机 · 支持远程穿透',
+    arch1Desc:
+      '默认仅监听 127.0.0.1 并采用 Bearer Token 鉴权；支持切换监听地址与固定端口，搭配 Tailscale 或内网穿透远程访问。',
     arch2Title: '两阶段确认防护',
     arch2Desc: '写操作先返回可读计划（confirm_write），经你确认后再由 apply_write 执行。',
     arch3Title: '原书页深链接',
@@ -105,8 +107,9 @@ const ui = pickLocale(locale, {
     ctaWalkthroughs: '4 つの実践デモ画面を見る →',
     stepsHeading: '3 ステップでローカル MCP クライアントを接続',
     sampleConfigTitle: 'MCP 接続設定の例（デスクトップ設定画面から実際のポートとトークンをコピー）',
-    arch1Title: '127.0.0.1 のみで待ち受け',
-    arch1Desc: 'ローカル専用で Bearer トークン認証を強制。設定画面からいつでもオフにできます。',
+    arch1Title: '既定ローカル · リモート対応',
+    arch1Desc:
+      '既定では 127.0.0.1 で Bearer トークン認証を強制。待受アドレスと固定ポートを変更し Tailscale やトンネル経由でも利用可能。',
     arch2Title: '2 段階確認による書き込み保護',
     arch2Desc:
       '変更操作は必ず事前に計画プレビュー（confirm_write）を返し、承認後に apply_write で実行されます。',
@@ -130,9 +133,9 @@ const ui = pickLocale(locale, {
     stepsHeading: 'In 3 Schritten deinen MCP-Client verbinden',
     sampleConfigTitle:
       'Beispiel-MCP-Konfiguration (Aktuellen Port & Token in den Desktop-Einstellungen kopieren)',
-    arch1Title: 'Ausschließlich auf 127.0.0.1 gebunden',
+    arch1Title: 'Lokal ab Werk · Tailscale-fähig',
     arch1Desc:
-      'Per Bearer-Token abgesichert und nur lokal erreichbar – jederzeit in den Einstellungen deaktivierbar.',
+      'Standardmäßig per Bearer-Token auf 127.0.0.1 gebunden – optional mit eigener Bind-Adresse und festem Port für Tailscale oder Tunneling.',
     arch2Title: 'Zweistufiger Schreibschutz',
     arch2Desc:
       'Jede Änderung erfordert vor apply_write einen expliziten Vorschauplan (confirm_write).',
@@ -156,9 +159,9 @@ const ui = pickLocale(locale, {
     stepsHeading: '3 pasos para conectar tu cliente MCP',
     sampleConfigTitle:
       'Configuración MCP de ejemplo (Copia el puerto y token reales en los Ajustes de escritorio)',
-    arch1Title: 'Enlace exclusivo en 127.0.0.1',
+    arch1Title: 'Local por defecto · Listo para Tailscale',
     arch1Desc:
-      'Autenticado con token Bearer solo en localhost; puedes desactivarlo en Ajustes en cualquier momento.',
+      'Enlazado a 127.0.0.1 con token Bearer por defecto, con dirección y puerto fijo opcionales para Tailscale o túneles.',
     arch2Title: 'Seguridad de escritura en dos fases',
     arch2Desc:
       'Toda modificación exige revisar antes un plan previo (confirm_write) antes de ejecutar apply_write.',
@@ -176,7 +179,7 @@ const steps: HowToStepInput[] = pickLocale(locale, {
   en: [
     {
       name: 'Verify the local MCP server in desktop Settings',
-      text: 'Open Leeef Reader on Mac, Windows, or Linux and go to Settings → AI & Integrations → Local MCP Server. It binds strictly to 127.0.0.1 with an auto-generated Bearer token and can be toggled off anytime.',
+      text: 'Open Leeef Reader on Mac, Windows, or Linux and go to Settings → AI & Integrations → Local MCP Server. It binds to 127.0.0.1 by default with an auto-generated Bearer token (you can also set a custom bind address and fixed port for Tailscale or tunneling) and can be toggled off anytime.',
     },
     {
       name: 'Paste the live MCP JSON into your AI client',
@@ -190,7 +193,7 @@ const steps: HowToStepInput[] = pickLocale(locale, {
   zh: [
     {
       name: '打开桌面端本机 MCP 服务',
-      text: '在 Mac、Windows 或 Linux 上打开 Leeef Reader，进入「设置 → AI 与集成 → 本机 MCP 服务」。服务仅监听本机 127.0.0.1 回环地址，并自动生成独立的 Bearer Token，不向局域网或公网暴露。',
+      text: '在 Mac、Windows 或 Linux 上打开 Leeef Reader，进入「设置 → AI 与集成 → 本机 MCP 服务」。服务默认仅监听本机 127.0.0.1 回环地址并自动生成 Bearer Token（也可按需切换监听地址与固定端口，搭配 Tailscale 或内网穿透实现跨网/云端访问）。',
     },
     {
       name: '一键复制 JSON 配置到你的 AI 客户端',
@@ -204,7 +207,7 @@ const steps: HowToStepInput[] = pickLocale(locale, {
   ja: [
     {
       name: 'デスクトップ設定でローカル MCP サービスを確認する',
-      text: 'Mac・Windows・Linux で Leeef Reader を開き、「設定 → AI と連携 → ローカル MCP サービス」へ進みます。サービスは本機の 127.0.0.1 のみで待ち受け、自動生成された Bearer トークンで保護されており、いつでも無効化できます。',
+      text: 'Mac・Windows・Linux で Leeef Reader を開き、「設定 → AI と連携 → ローカル MCP サービス」へ進みます。サービスは既定で本機の 127.0.0.1 のみで待ち受け、自動生成された Bearer トークンで保護されています（Tailscale やトンネリング向けに待受アドレス・固定ポートの変更も可能）。',
     },
     {
       name: 'ライブ MCP JSON を AI クライアントに貼り付ける',
@@ -218,7 +221,7 @@ const steps: HowToStepInput[] = pickLocale(locale, {
   de: [
     {
       name: 'Lokalen MCP-Server in den Desktop-Einstellungen prüfen',
-      text: 'Öffne Leeef Reader auf Mac, Windows oder Linux und gehe zu „Einstellungen → KI & Integrationen → Lokaler MCP-Dienst“. Der Dienst bindet sich ausschließlich an 127.0.0.1 mit automatisch erzeugtem Bearer-Token und lässt sich jederzeit abschalten.',
+      text: 'Öffne Leeef Reader auf Mac, Windows oder Linux und gehe zu „Einstellungen → KI & Integrationen → Lokaler MCP-Dienst“. Der Dienst bindet sich standardmäßig an 127.0.0.1 mit automatisch erzeugtem Bearer-Token (optional mit eigener Bind-Adresse und festem Port für Tailscale oder Tunneling) und lässt sich jederzeit abschalten.',
     },
     {
       name: 'Aktuelle MCP-JSON-Konfiguration in deinen KI-Client einfügen',
@@ -232,7 +235,7 @@ const steps: HowToStepInput[] = pickLocale(locale, {
   es: [
     {
       name: 'Verifica el servidor MCP local en los Ajustes de escritorio',
-      text: 'Abre Leeef Reader en Mac, Windows o Linux y entra en «Ajustes → IA e integraciones → Servicio MCP local». Se enlaza estrictamente a 127.0.0.1 con un token Bearer autogenerado y puede desactivarse cuando quieras.',
+      text: 'Abre Leeef Reader en Mac, Windows o Linux y entra en «Ajustes → IA e integraciones → Servicio MCP local». Por defecto se enlaza a 127.0.0.1 con un token Bearer autogenerado (también puedes configurar dirección de escucha y puerto fijo para Tailscale o túneles) y puede desactivarse cuando quieras.',
     },
     {
       name: 'Pega el JSON MCP activo en tu cliente de IA',
@@ -383,7 +386,7 @@ const faqs: FaqItem[] = pickLocale(locale, {
     {
       question: 'Does enabling local MCP upload my ebook library to the cloud?',
       answer:
-        'No. The MCP server binds strictly to localhost (127.0.0.1) on your computer. Only the specific snippets returned in response to your prompts are shared with the AI client you explicitly connect.',
+        'No. The MCP server runs directly on your computer (bound to 127.0.0.1 by default, or reachable over your own Tailscale / tunnel if you opt in) and never uploads your library to any server automatically. Only the specific snippets returned in response to your prompts are shared with the AI client you connect.',
     },
     {
       question: 'Can an AI agent accidentally delete books or overwrite my highlights?',
@@ -400,7 +403,7 @@ const faqs: FaqItem[] = pickLocale(locale, {
     {
       question: '启用本机 MCP 会把我的电子书上传到云端吗？',
       answer:
-        'Leeef Reader 的 MCP Server 仅在你电脑本机 127.0.0.1 运行，不会主动把书库上传到任何服务器。只有在你主动向所连接的 AI 客户端提问时，按需查询到的相关片段才会发送给该 AI 模型。',
+        '不会。Leeef Reader 的 MCP Server 直接运行在你自己的电脑上（默认仅监听本机 127.0.0.1，即使你自行开启 Tailscale 或内网穿透也完全由你掌控），不会主动把书库上传到任何第三方服务器。只有在你主动向所连接的 AI 客户端提问时，按需查询到的相关片段才会发送给该 AI 模型。',
     },
     {
       question: 'AI Agent 会不会误删我的书或覆盖我的书摘？',
@@ -417,7 +420,7 @@ const faqs: FaqItem[] = pickLocale(locale, {
     {
       question: 'ローカル MCP を有効にすると、電子書籍ライブラリがクラウドへアップロードされますか？',
       answer:
-        'いいえ。MCP サーバーはお使いの PC の localhost（127.0.0.1）のみで動作し、蔵書を外部サーバーへ自動送信することはありません。接続先の AI クライアントに共有されるのは、あなたの質問に応じて取得された該当スニペットのみです。',
+        'いいえ。MCP サーバーはお使いの PC 上で直接動作し（既定では localhost 127.0.0.1 のみ待受、任意で自身の Tailscale やトンネル経由のアクセスも設定可能）、蔵書を外部サーバーへ自動送信することはありません。接続先の AI クライアントに共有されるのは、質問に応じて取得された該当スニペットのみです。',
     },
     {
       question: 'AI エージェントが誤って本を削除したりハイライトを上書きしたりしませんか？',
@@ -434,7 +437,7 @@ const faqs: FaqItem[] = pickLocale(locale, {
     {
       question: 'Lädt die Aktivierung des lokalen MCP meine E-Book-Bibliothek in die Cloud hoch?',
       answer:
-        'Nein. Der MCP-Server läuft ausschließlich auf localhost (127.0.0.1) auf deinem Computer. Nur die konkreten Textauszüge, die als Antwort auf deine Prompts abgerufen werden, gelangen an den von dir verbundenen KI-Client.',
+        'Nein. Der MCP-Server läuft direkt auf deinem Computer (standardmäßig auf localhost 127.0.0.1, optional über dein eigenes Tailscale oder Tunneling erreichbar) und lädt deine Bibliothek niemals automatisch hoch. Nur die konkreten Textauszüge, die als Antwort auf deine Prompts abgerufen werden, gelangen an den verbundenen KI-Client.',
     },
     {
       question: 'Kann ein KI-Agent versehentlich Bücher löschen oder meine Auszüge überschreiben?',
@@ -451,7 +454,7 @@ const faqs: FaqItem[] = pickLocale(locale, {
     {
       question: '¿Activar el servidor MCP local sube mi biblioteca de e-books a la nube?',
       answer:
-        'No. El servidor MCP escucha únicamente en localhost (127.0.0.1) dentro de tu ordenador. Solo los fragmentos concretos devueltos en respuesta a tus consultas se comparten con el cliente de IA que conectes explícitamente.',
+        'No. El servidor MCP se ejecuta directamente en tu ordenador (en localhost 127.0.0.1 por defecto, o a través de tu propio Tailscale o túnel si lo configuras) y nunca sube tu biblioteca automáticamente. Solo los fragmentos concretos devueltos en respuesta a tus consultas se comparten con el cliente de IA que conectes.',
     },
     {
       question: '¿Puede un agente de IA borrar libros por accidente o sobrescribir mis extractos?',
