@@ -806,6 +806,8 @@ fn portable_key(key: &str) -> bool {
             | "locale"
             | "theme"
             | "einkMode"
+            | "volumeKeyPageTurn"
+            | "volumeKeyPageTurnReversed"
             | "localNoteConnectors"
     )
 }
@@ -4719,6 +4721,8 @@ mod tests {
             &state,
             serde_json::json!({
                 "einkMode": true,
+                "volumeKeyPageTurn": true,
+                "volumeKeyPageTurnReversed": true,
                 "fontSize": 18
             }),
         )
@@ -4726,11 +4730,15 @@ mod tests {
 
         let captured = capture_configuration(&state).unwrap();
         assert!(!captured.contains_key("einkMode"));
+        assert!(!captured.contains_key("volumeKeyPageTurn"));
+        assert!(!captured.contains_key("volumeKeyPageTurnReversed"));
 
         let trigger_on_eink = save_settings_and_should_sync(
             &state,
             serde_json::json!({
                 "einkMode": false,
+                "volumeKeyPageTurn": false,
+                "volumeKeyPageTurnReversed": false,
                 "fontSize": 18
             }),
         )
@@ -4754,6 +4762,22 @@ mod tests {
                     },
                 ),
                 (
+                    "volumeKeyPageTurn".into(),
+                    ConfigurationEntry {
+                        value: Value::Bool(true),
+                        modified_at: timestamp,
+                        modified_by: "desktop".into(),
+                    },
+                ),
+                (
+                    "volumeKeyPageTurnReversed".into(),
+                    ConfigurationEntry {
+                        value: Value::Bool(true),
+                        modified_at: timestamp,
+                        modified_by: "desktop".into(),
+                    },
+                ),
+                (
                     "fontSize".into(),
                     ConfigurationEntry {
                         value: Value::from(22),
@@ -4767,11 +4791,23 @@ mod tests {
         assert_eq!(merge_configuration(&state, [remote.clone()]).unwrap(), 1);
         let merged = settings_object(&state).unwrap();
         assert_eq!(merged.get("einkMode"), Some(&Value::Bool(false)));
+        assert_eq!(merged.get("volumeKeyPageTurn"), Some(&Value::Bool(false)));
+        assert_eq!(
+            merged.get("volumeKeyPageTurnReversed"),
+            Some(&Value::Bool(false))
+        );
         assert_eq!(merged.get("fontSize"), Some(&Value::from(22)));
 
         let (paired, versions, _) = pairing_configuration(merged, remote);
         assert_eq!(paired.get("einkMode"), Some(&Value::Bool(false)));
+        assert_eq!(paired.get("volumeKeyPageTurn"), Some(&Value::Bool(false)));
+        assert_eq!(
+            paired.get("volumeKeyPageTurnReversed"),
+            Some(&Value::Bool(false))
+        );
         assert!(!versions.contains_key("einkMode"));
+        assert!(!versions.contains_key("volumeKeyPageTurn"));
+        assert!(!versions.contains_key("volumeKeyPageTurnReversed"));
     }
 
     #[derive(Default)]

@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.KeyEvent
 import android.view.PixelCopy
 import android.view.View
 import android.view.ViewGroup
@@ -26,6 +27,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import dev.leeef.native_bridge.ExternalOpenFiles
+import dev.leeef.native_bridge.VolumeKeyPaging
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
@@ -76,6 +78,7 @@ class MainActivity : TauriActivity() {
 
   override fun onPause() {
     // Capture before WryActivity.onPause() pauses WebView rendering.
+    VolumeKeyPaging.clearPressedKeys()
     captureResumeSnapshotIfNeeded()
     super.onPause()
   }
@@ -118,7 +121,10 @@ class MainActivity : TauriActivity() {
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)
     hasWindowFocusNow = hasFocus
-    if (!hasFocus) return
+    if (!hasFocus) {
+      VolumeKeyPaging.clearPressedKeys()
+      return
+    }
     insetWebView?.let { webView ->
       refreshSafeArea(webView, forcePush = true)
       webView.invalidate()
@@ -144,12 +150,20 @@ class MainActivity : TauriActivity() {
   }
 
   override fun onDestroy() {
+    VolumeKeyPaging.reset()
     resumeGeneration += 1L
     snapshotSeq.incrementAndGet()
     mainHandler.removeCallbacksAndMessages(null)
     hideAndRecycleResumeCover()
     snapshotExecutor.shutdownNow()
     super.onDestroy()
+  }
+
+  override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    if (VolumeKeyPaging.handleKeyEvent(event)) {
+      return true
+    }
+    return super.dispatchKeyEvent(event)
   }
 
   override fun onWebViewCreate(webView: WebView) {

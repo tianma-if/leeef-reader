@@ -121,6 +121,8 @@ export type Session = {
 export type Settings = {
   theme?: ThemeName
   einkMode?: boolean
+  volumeKeyPageTurn?: boolean
+  volumeKeyPageTurnReversed?: boolean
   lightFontColor?: string
   darkFontColor?: string
   fontSize?: number

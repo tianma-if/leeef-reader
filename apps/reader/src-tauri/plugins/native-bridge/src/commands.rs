@@ -3,7 +3,7 @@ use tauri::{command, AppHandle, Runtime};
 use crate::models::{
     CaptureWebviewRegionRequest, CoverProgressRequest, ProbeReadyResponse, SaveTextFileRequest,
     SaveTextFileResponse, ScreenBrightnessState, SetScreenBrightnessRequest, SetSystemBarsRequest,
-    TtsMetadataRequest, TtsSpeakRequest, TtsVoicesResponse,
+    SetVolumeKeyPagingRequest, TtsMetadataRequest, TtsSpeakRequest, TtsVoicesResponse,
 };
 use crate::{NativeBridgeExt, Result};
 
@@ -172,4 +172,12 @@ pub(crate) async fn tts_update_metadata<R: Runtime>(
     payload: TtsMetadataRequest,
 ) -> Result<()> {
     app.native_bridge().tts_update_metadata(payload).await
+}
+
+#[command]
+pub(crate) async fn set_volume_key_paging<R: Runtime>(
+    app: AppHandle<R>,
+    payload: SetVolumeKeyPagingRequest,
+) -> Result<()> {
+    app.native_bridge().set_volume_key_paging(payload).await
 }

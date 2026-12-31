@@ -27,6 +27,7 @@ Native capture used by mobile slide turns
 - `allow-tts-resume`
 - `allow-tts-stop`
 - `allow-tts-update-metadata`
+- `allow-set-volume-key-paging`
 
 ## Permission Table
 
@@ -423,6 +424,32 @@ Enables the set_system_bars command without any pre-configured scope.
 <td>
 
 Denies the set_system_bars command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:allow-set-volume-key-paging`
+
+</td>
+<td>
+
+Enables the set_volume_key_paging command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:deny-set-volume-key-paging`
+
+</td>
+<td>
+
+Denies the set_volume_key_paging command without any pre-configured scope.
 
 </td>
 </tr>

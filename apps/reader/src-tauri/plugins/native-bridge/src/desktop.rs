@@ -440,6 +440,13 @@ impl<R: Runtime> NativeBridge<R> {
     ) -> crate::Result<()> {
         Ok(())
     }
+
+    pub async fn set_volume_key_paging(
+        &self,
+        _payload: crate::models::SetVolumeKeyPagingRequest,
+    ) -> crate::Result<()> {
+        Ok(())
+    }
 }
 
 #[cfg(test)]

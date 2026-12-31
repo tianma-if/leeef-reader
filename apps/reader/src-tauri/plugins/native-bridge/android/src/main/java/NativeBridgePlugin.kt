@@ -95,6 +95,11 @@ class SetScreenBrightnessArgs {
 }
 
 @InvokeArg
+class SetVolumeKeyPagingArgs {
+    var enabled: Boolean = false
+}
+
+@InvokeArg
 class ReadStagedFileArgs {
     var token: String = ""
 }
@@ -166,6 +171,11 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
             trigger("externalFilesOpened", JSObject())
         }
         ExternalOpenFiles.handleIntent(activity, activity.intent)
+        VolumeKeyPaging.setEnabled(false)
+        VolumeKeyPaging.clearPressedKeys()
+        VolumeKeyPaging.setListener { key ->
+            trigger("volumeKey", JSObject().put("key", key))
+        }
         super.load(webView)
     }
 
@@ -1340,6 +1350,13 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
                 rate = args.rate,
             )
         )
+        invoke.resolve()
+    }
+
+    @Command
+    fun set_volume_key_paging(invoke: Invoke) {
+        val args = invoke.parseArgs(SetVolumeKeyPagingArgs::class.java)
+        VolumeKeyPaging.setEnabled(args.enabled)
         invoke.resolve()
     }
 

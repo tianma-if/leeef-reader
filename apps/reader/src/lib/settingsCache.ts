@@ -14,6 +14,8 @@ type PersistedReadingSettings = {
 const READING_SETTING_KEYS = [
   'theme',
   'einkMode',
+  'volumeKeyPageTurn',
+  'volumeKeyPageTurnReversed',
   'lightFontColor',
   'darkFontColor',
   'fontSize',

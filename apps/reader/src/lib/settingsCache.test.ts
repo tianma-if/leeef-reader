@@ -131,6 +131,9 @@ describe('settingsCache persistence safety', () => {
   it('extractPersistedReadingSettings whitelists only display keys', () => {
     const extracted = extractPersistedReadingSettings({
       theme: 'sepia',
+      einkMode: true,
+      volumeKeyPageTurn: true,
+      volumeKeyPageTurnReversed: true,
       chinese: 'simplified',
       pdfZoom: 'fit-width',
       pdfCropMargins: false,
@@ -139,6 +142,9 @@ describe('settingsCache persistence safety', () => {
     })
     expect(extracted).toEqual({
       theme: 'sepia',
+      einkMode: true,
+      volumeKeyPageTurn: true,
+      volumeKeyPageTurnReversed: true,
       chinese: 'simplified',
       pdfZoom: 'fit-width',
       pdfCropMargins: false,

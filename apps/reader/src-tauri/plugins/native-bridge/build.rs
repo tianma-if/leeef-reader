@@ -22,6 +22,7 @@ const COMMANDS: &[&str] = &[
     "tts_resume",
     "tts_stop",
     "tts_update_metadata",
+    "set_volume_key_paging",
 ];
 
 fn main() {

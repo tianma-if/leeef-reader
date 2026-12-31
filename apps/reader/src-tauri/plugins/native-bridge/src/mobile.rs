@@ -300,4 +300,19 @@ impl<R: Runtime> NativeBridge<R> {
             .await?;
         Ok(())
     }
+
+    pub async fn set_volume_key_paging(
+        &self,
+        payload: crate::models::SetVolumeKeyPagingRequest,
+    ) -> crate::Result<()> {
+        #[cfg(target_os = "android")]
+        {
+            self.0
+                .run_mobile_plugin_async::<()>("set_volume_key_paging", payload)
+                .await?;
+        }
+        #[cfg(not(target_os = "android"))]
+        let _ = payload;
+        Ok(())
+    }
 }

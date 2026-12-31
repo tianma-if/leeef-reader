@@ -227,6 +227,12 @@ pub struct RemoveListenerPayload {
     pub channel_id: u64,
 }
 
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SetVolumeKeyPagingRequest {
+    pub enabled: bool,
+}
+
 #[cfg(test)]
 mod tests {
     use super::CoverProgressRequest;

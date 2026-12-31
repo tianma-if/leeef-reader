@@ -44,6 +44,7 @@ import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
 import {
   api,
+  isAndroid,
   isMacOS,
   isMobile,
   type NetworkLibraryConfig,
@@ -197,6 +198,8 @@ const SECTIONS: {
 const INSTANT_KEYS: readonly (keyof Settings)[] = [
   'theme',
   'einkMode',
+  'volumeKeyPageTurn',
+  'volumeKeyPageTurnReversed',
   'lightFontColor',
   'darkFontColor',
   'fontFamily',
@@ -260,6 +263,7 @@ export function SettingsScreen({
 } = {}) {
   const { t, locale, preference, setPreference } = useI18n()
   const desktop = !isMobile()
+  const android = isAndroid()
   const macDesktop = isMacOS()
   const desktopViewport = useSyncExternalStore(
     subscribeDesktopViewport,
@@ -999,6 +1003,29 @@ export function SettingsScreen({
                   ] as const}
                 />
               </SettingRow>
+
+              {android && (
+                <>
+                  <SettingSwitchRow
+                    title={t('settings.reading.volumeKeyPageTurn')}
+                    description={t('settings.reading.volumeKeyPageTurnDesc')}
+                    icon={<Volume2 />}
+                    checked={Boolean(value.volumeKeyPageTurn)}
+                    onChange={(volumeKeyPageTurn) => patchInstant({ volumeKeyPageTurn })}
+                  />
+                  {value.volumeKeyPageTurn && (
+                    <SettingSwitchRow
+                      title={t('settings.reading.volumeKeyPageTurnReversed')}
+                      description={t('settings.reading.volumeKeyPageTurnReversedDesc')}
+                      icon={<RefreshCw />}
+                      checked={Boolean(value.volumeKeyPageTurnReversed)}
+                      onChange={(volumeKeyPageTurnReversed) =>
+                        patchInstant({ volumeKeyPageTurnReversed })
+                      }
+                    />
+                  )}
+                </>
+              )}
             </SettingGroup>
 
             <SettingGroup title={t('settings.reading.ttsGroup')}>

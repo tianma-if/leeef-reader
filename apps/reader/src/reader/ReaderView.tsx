@@ -63,6 +63,7 @@ import { ReaderFooter } from './ReaderFooter'
 import { ReaderTtsBar } from './ReaderTtsBar'
 import { ReadingOverlays } from './ReadingOverlays'
 import { useReaderTts } from './useReaderTts'
+import { useVolumeKeyPaging } from './volumeKeyPaging'
 import { ReaderSidebar, type SearchHit } from './ReaderSidebar'
 import { classifyReadingTarget, resolveFootnoteText } from './readingTarget'
 import { DEFAULT_HIGHLIGHT_COLOR, selectionAtRange, SelectionPopup, type SelectionState } from './SelectionPopup'
@@ -516,7 +517,9 @@ export function ReaderView({
         void saveSettingsCached(next)
       }, 280)
       const view = viewRef.current
-      const visualChanged = Object.keys(partial).some((key) => key !== 'ttsRate')
+      const visualChanged = Object.keys(partial).some(
+        (key) => key !== 'ttsRate' && key !== 'volumeKeyPageTurn' && key !== 'volumeKeyPageTurnReversed',
+      )
       if (view && visualChanged) {
         applyViewLayout(view, next, mobile, viewportRef.current)
         void applyReadingFont(view, next, { mobile })
@@ -586,6 +589,24 @@ export function ReaderView({
   }
   const turnRef = useRef(turn)
   turnRef.current = turn
+  const scrollFixedPage = (forward: boolean) => {
+    const view = viewRef.current
+    const renderer = view?.renderer
+    if (!view?.isFixedLayout || !renderer) return false
+    if (renderer.scrollHeight <= renderer.clientHeight + 2) return false
+    const step = Math.max(80, Math.round(renderer.clientHeight * 0.85))
+    if (forward) {
+      if (renderer.scrollTop + renderer.clientHeight >= renderer.scrollHeight - 2) return false
+      renderer.scrollBy({ top: step, behavior: 'smooth' })
+      return true
+    }
+    if (renderer.scrollTop <= 2) return false
+    renderer.scrollBy({ top: -step, behavior: 'smooth' })
+    return true
+  }
+  const stepPage = (forward: boolean) => {
+    if (!scrollFixedPage(forward)) turn(forward)
+  }
   const keyRef = useRef<(event: KeyboardEvent) => void>(() => undefined)
 
   const goTo = (target: string) => {
@@ -1426,6 +1447,23 @@ export function ReaderView({
     overlaySelector: READER_POPUP_OVERLAY_SELECTOR,
   })
 
+  useVolumeKeyPaging({
+    enabled: Boolean(settings.volumeKeyPageTurn),
+    reversed: Boolean(settings.volumeKeyPageTurnReversed),
+    sidebarOpen: chrome.sidebar,
+    hasFooterPanel: chrome.footerTab !== 'none',
+    hasModalOverlay:
+      preview ||
+      Boolean(status) ||
+      footnote !== null ||
+      picture !== null ||
+      table !== null ||
+      externalHref !== null ||
+      aiSource !== null,
+    ttsActive: tts.active,
+    onStepPage: stepPage,
+  })
+
   keyRef.current = (event: KeyboardEvent) => {
     if (chrome.sidebar || event.defaultPrevented) return
     const target = event.target as HTMLElement | null
@@ -1454,21 +1492,6 @@ export function ReaderView({
       }
     }
     if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return
-    const scrollFixedPage = (forward: boolean) => {
-      const view = viewRef.current
-      const renderer = view?.renderer
-      if (!view?.isFixedLayout || !renderer) return false
-      if (renderer.scrollHeight <= renderer.clientHeight + 2) return false
-      const step = Math.max(80, Math.round(renderer.clientHeight * 0.85))
-      if (forward) {
-        if (renderer.scrollTop + renderer.clientHeight >= renderer.scrollHeight - 2) return false
-        renderer.scrollBy({ top: step, behavior: 'smooth' })
-        return true
-      }
-      if (renderer.scrollTop <= 2) return false
-      renderer.scrollBy({ top: -step, behavior: 'smooth' })
-      return true
-    }
     if (event.key === 'ArrowLeft') {
       event.preventDefault()
       turn(false)
@@ -1476,7 +1499,7 @@ export function ReaderView({
     }
     if (event.key === 'PageUp') {
       event.preventDefault()
-      if (!scrollFixedPage(false)) turn(false)
+      stepPage(false)
       return
     }
     if (event.key === 'ArrowRight') {
@@ -1491,12 +1514,12 @@ export function ReaderView({
         return
       }
       event.preventDefault()
-      if (!scrollFixedPage(true)) turn(true)
+      stepPage(true)
       return
     }
     if (event.key === 'PageDown') {
       event.preventDefault()
-      if (!scrollFixedPage(true)) turn(true)
+      stepPage(true)
     }
   }
   useEffect(() => {
