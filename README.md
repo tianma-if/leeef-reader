@@ -85,6 +85,7 @@ Leeef Reader is built for heavy, wide-ranging readers who own a **local ebook li
 
 - **Built-in local MCP server**: Enabled automatically on desktop (can be disabled anytime)—copy the connection config in one click to connect Claude Code, Codex, Antigravity, or any MCP-compatible AI agent. Delegate bulk imports, library cleanup, incremental filing, and S3/WebDAV sync setup (mutations require confirmation), or let your agent query full text, excerpts, and reading stats on demand as **external knowledge for writing and decision-making**.
 - **Bring-your-own AI model**: Configure any OpenAI-compatible API (OpenAI, DeepSeek, OpenRouter, etc.) once on desktop—auto-synced to mobile—for cross-book Q&A and in-reader passage explanation, translation, and chapter summarization.
+- **Remote & cloud access via Tailscale or tunneling**: Supports configurable bind addresses and fixed ports—pair with Tailscale or secure tunneling to expose your local MCP server to remote or cloud agents for seamless access across any device or location.
 
 ### MCP Capabilities
 
@@ -97,7 +98,7 @@ Leeef Reader is built for heavy, wide-ranging readers who own a **local ebook li
 | **Progress, Recaps & Stats** | Query reading progress, spoiler-free recaps up to your saved position (with resume links), streaks, weekday/hourly habits, date-range reviews, and session history; update reading progress. |
 | **Private-Cloud Sync** | Inspect sync status & paired devices (credentials redacted), test S3/WebDAV read/write connectivity without saving, configure S3-compatible/WebDAV sync & scope, and trigger sync on demand. |
 
-> Runs on `127.0.0.1` only with Bearer token auth, exposing both MCP Tools and `leeef://` Resources. Every library or sync-config mutation uses a two-phase confirmation flow (`confirm_write` → `apply_write`) with audit logging; sync credentials are write-only and never returned.
+> Defaults to `127.0.0.1` only (with optional custom bind address and fixed port) with Bearer token auth, exposing both MCP Tools and `leeef://` Resources. Every library or sync-config mutation uses a two-phase confirmation flow (`confirm_write` → `apply_write`) with audit logging; sync credentials are write-only and never returned.
 
 ### Example MCP Prompts
 

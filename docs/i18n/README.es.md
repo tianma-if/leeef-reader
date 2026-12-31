@@ -85,6 +85,7 @@ Leeef Reader está pensado para lectores intensivos y eclécticos con una **bibl
 
 - **Servicio MCP local integrado**: Activado automáticamente en escritorio (se puede desactivar en cualquier momento). Copia la configuración de conexión con un clic para conectar Claude Code, Codex, Antigravity o cualquier agente de IA compatible con MCP: delega importaciones masivas, limpieza de biblioteca, archivo incremental y configuración de sincronización S3/WebDAV (las modificaciones requieren confirmación), o permite que tu agente consulte texto completo, extractos y estadísticas bajo demanda como **conocimiento externo para escribir y tomar decisiones**.
 - **Usa tu propio modelo de IA**: Configura cualquier API compatible con OpenAI (OpenAI, DeepSeek, OpenRouter, etc.) una sola vez en escritorio —sincronizada automáticamente al móvil— para preguntas entre varios libros y explicación de pasajes, traducción y resumen de capítulos durante la lectura.
+- **Acceso remoto y en la nube con Tailscale o túneles**: Permite configurar la dirección de escucha y un puerto fijo; combinado con Tailscale o túneles seguros, incluso puedes exponer tu MCP local a agentes remotos o en la nube para acceder a tu biblioteca sin límites de dispositivo ni ubicación.
 
 ### Capacidades de MCP
 
@@ -97,7 +98,7 @@ Leeef Reader está pensado para lectores intensivos y eclécticos con una **bibl
 | **Progreso, resúmenes y estadísticas** | Consultar progreso de lectura, resúmenes sin spoilers hasta tu posición guardada (con enlace para reanudar), rachas, hábitos por día/hora, repasos por rango de fechas e historial de sesiones; actualizar el progreso de lectura. |
 | **Sincronización en nube privada** | Consultar el estado de sincronización y dispositivos vinculados (credenciales ocultas), probar la conectividad de lectura/escritura S3/WebDAV sin guardar, configurar almacenamiento S3/WebDAV y alcance, y lanzar una sincronización bajo demanda. |
 
-> Se ejecuta solo en `127.0.0.1` con autenticación por token Bearer y expone tanto herramientas MCP como recursos `leeef://`. Toda modificación de la biblioteca o de la configuración de sincronización sigue una confirmación en dos fases (`confirm_write` → `apply_write`) con registro de auditoría; las credenciales de sincronización son de solo escritura y nunca se devuelven.
+> Por defecto escucha solo en `127.0.0.1` (con dirección de escucha y puerto fijo configurables) con autenticación por token Bearer y expone tanto herramientas MCP como recursos `leeef://`. Toda modificación de la biblioteca o de la configuración de sincronización sigue una confirmación en dos fases (`confirm_write` → `apply_write`) con registro de auditoría; las credenciales de sincronización son de solo escritura y nunca se devuelven.
 
 ### Ejemplos de prompts MCP
 

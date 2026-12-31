@@ -85,6 +85,7 @@ Leeef Reader est conçu pour les grands lecteurs aux goûts variés disposant d'
 
 - **Service MCP local intégré** : Activé automatiquement sur ordinateur (désactivable à tout moment) — copiez la configuration de connexion en un clic pour connecter Claude Code, Codex, Antigravity ou tout agent IA compatible MCP : déléguez imports en masse, nettoyage de bibliothèque, classement incrémental et configuration de la synchronisation S3/WebDAV (les modifications exigent une confirmation), ou laissez votre agent consulter texte intégral, extraits et statistiques à la demande comme **source de connaissances externe pour l'écriture et la prise de décision**.
 - **Apportez votre propre modèle d'IA** : Configurez n'importe quelle API compatible OpenAI (OpenAI, DeepSeek, OpenRouter, etc.) une fois sur ordinateur — automatiquement synchronisée sur mobile — pour des questions-réponses inter-livres ainsi que l'explication de passages, la traduction et le résumé de chapitres en cours de lecture.
+- **Accès distant et cloud via Tailscale ou tunnel** : Prend en charge le choix de l'adresse d'écoute et un port fixe ; combiné à Tailscale ou à un tunnel sécurisé, vous pouvez même exposer votre MCP local à des agents distants ou dans le cloud, sans contrainte d'appareil ni de lieu.
 
 ### Capacités MCP
 
@@ -97,7 +98,7 @@ Leeef Reader est conçu pour les grands lecteurs aux goûts variés disposant d'
 | **Progression, récapitulatifs et statistiques** | Consulter la progression, des récapitulatifs sans spoiler jusqu'à la position enregistrée (avec lien de reprise), les séries, les habitudes par jour/heure, les bilans sur une période et l'historique des sessions ; mettre à jour la progression de lecture. |
 | **Synchronisation sur cloud privé** | Consulter l'état de synchronisation et les appareils jumelés (identifiants masqués), tester la lecture/écriture S3/WebDAV sans enregistrer, configurer le stockage S3/WebDAV et sa portée, et déclencher une synchronisation à la demande. |
 
-> Fonctionne uniquement en local sur `127.0.0.1` avec authentification par jeton Bearer, en exposant à la fois des outils MCP et des ressources `leeef://`. Toute modification de la bibliothèque ou de la configuration de synchronisation suit une confirmation en deux étapes (`confirm_write` → `apply_write`) avec journal d'audit ; les identifiants de synchronisation sont en écriture seule et ne sont jamais renvoyés.
+> Écoute par défaut uniquement en local sur `127.0.0.1` (adresse d'écoute et port fixe configurables) avec authentification par jeton Bearer, en exposant à la fois des outils MCP et des ressources `leeef://`. Toute modification de la bibliothèque ou de la configuration de synchronisation suit une confirmation en deux étapes (`confirm_write` → `apply_write`) avec journal d'audit ; les identifiants de synchronisation sont en écriture seule et ne sont jamais renvoyés.
 
 ### Exemples de prompts MCP
 
