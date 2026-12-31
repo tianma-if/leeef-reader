@@ -1,0 +1,318 @@
+---
+import { Image } from 'astro:assets'
+import { BookMarked, ZoomIn } from 'lucide-astro'
+import { pickLocale, type Locale } from '@/i18n/utils'
+
+import edgeeverShot from '@/assets/images/sync-notes/edgeever.png'
+import notionDbShot from '@/assets/images/sync-notes/notion1.png'
+import notionPageShot from '@/assets/images/sync-notes/notion2.png'
+import obsidianShot from '@/assets/images/sync-notes/obsidian.png'
+
+interface Props {
+  locale: Locale
+}
+
+const { locale } = Astro.props
+
+const copy = pickLocale(locale, {
+  en: {
+    header: 'Note Connectors · Real-Time Sync',
+    zoomHint: 'Click image to enlarge',
+    edgeeverAlt: 'Leeef Reader excerpts synced to EdgeEver by book and chapter',
+    edgeeverCaption:
+      'Auto-syncs highlights by book and chapter to open-source EdgeEver with generated outlines.',
+    notionDbTab: 'Database',
+    notionPageTab: 'Book Page',
+    notionDbAlt:
+      'Leeef Reader synced to a Notion database with book title, author, excerpt count, rating, and progress columns',
+    notionDbCaption:
+      'Direct Notion API sync—auto-populates title, author, reading progress, and excerpt counts.',
+    notionPageAlt:
+      'Leeef Reader Notion book page showing chapter-grouped excerpts and table of contents outline',
+    notionPageCaption:
+      'Each Notion book page organizes highlights by chapter with an outline, preserving your own blocks.',
+    obsidianAlt:
+      'Leeef Reader excerpts synced to a local Obsidian vault with YAML frontmatter properties and chapter outline',
+    obsidianCaption:
+      'Writes directly to your local Obsidian vault, merging YAML properties and keeping backlinks intact.',
+  },
+  zh: {
+    header: '笔记连接器 · 实时同步预览',
+    zoomHint: '点击图片可放大',
+    edgeeverAlt: 'Leeef Reader 书摘按书按章自动同步至 EdgeEver 示例',
+    edgeeverCaption: '按书建档、按章节实时汇总至开源笔记 EdgeEver 并生成目录大纲，不覆盖手写正文。',
+    notionDbTab: '数据库总览',
+    notionPageTab: '单书章节页',
+    notionDbAlt: 'Leeef Reader 同步至 Notion 数据库示例：自动维护书名、作者、书摘数、评分与进度列',
+    notionDbCaption: '零中转直连 Notion 官方 API，自动维护书名、作者、阅读进度、评分与书摘数列。',
+    notionPageAlt: 'Leeef Reader 同步至 Notion 单书页面示例：按章节分组汇总书摘并生成右侧目录大纲',
+    notionPageCaption: '点开 Notion 单书页面即按章节汇总全部书摘与右侧目录大纲，保留你的手写内容。',
+    obsidianAlt: 'Leeef Reader 同步至本地 Obsidian 仓库示例：自动维护 YAML 笔记属性与章节大纲',
+    obsidianCaption: '直写本地 Obsidian Vault 的 Markdown 文件，自动合并 YAML 属性与章节大纲，保留双链。',
+  },
+  ja: {
+    header: 'ノートコネクタ · リアルタイム同期',
+    zoomHint: 'クリックで拡大表示',
+    edgeeverAlt: 'Leeef Reader のハイライトを EdgeEver へ書籍・章ごとに自動同期した例',
+    edgeeverCaption: '書籍・章ごとにオープンソースノート EdgeEver へ集約し、目次アウトラインを自動生成。',
+    notionDbTab: 'データベース',
+    notionPageTab: '書籍ページ',
+    notionDbAlt:
+      'Leeef Reader から Notion データベースへの同期例：書名・著者・ハイライト数・評価・進捗を自動更新',
+    notionDbCaption: 'Notion 公式 API に直結し、書名・著者・進捗・ハイライト数プロパティを自動更新。',
+    notionPageAlt:
+      'Leeef Reader から Notion 書籍ページへの同期例：章ごとのハイライト集約と右側の目次アウトライン',
+    notionPageCaption: 'Notion の各書籍ページ内に章別ハイライトとアウトラインを自動構成。追記メモも保持。',
+    obsidianAlt:
+      'Leeef Reader のハイライトをローカルの Obsidian Vault へ同期し、YAML プロパティと章別アウトラインを自動維持している例',
+    obsidianCaption: 'ローカル Obsidian Vault の .md へ直接書き込み、YAML プロパティとバックリンクを維持。',
+  },
+  de: {
+    header: 'Notiz-Konnektoren · Echtzeit-Sync',
+    zoomHint: 'Zum Vergrößern klicken',
+    edgeeverAlt: 'Von Leeef Reader nach Buch und Kapitel zu EdgeEver synchronisierte Auszüge',
+    edgeeverCaption:
+      'Synchronisiert Auszüge nach Buch und Kapitel mit Open-Source EdgeEver samt Kapitelgliederung.',
+    notionDbTab: 'Datenbank',
+    notionPageTab: 'Buchseite',
+    notionDbAlt:
+      'Leeef Reader Synchronisierung mit einer Notion-Datenbank samt Titel, Autor, Auszugsanzahl und Fortschritt',
+    notionDbCaption:
+      'Direkte Notion-API-Anbindung – pflegt automatisch Titel, Autor, Fortschritt und Auszugsanzahl.',
+    notionPageAlt:
+      'Leeef Reader Notion-Buchseite mit nach Kapiteln gruppierten Auszügen und Inhaltsverzeichnis',
+    notionPageCaption:
+      'Jede Notion-Buchseite bündelt Auszüge nach Kapiteln mit Gliederung, ohne eigene Blöcke zu überschreiben.',
+    obsidianAlt:
+      'In einen lokalen Obsidian-Vault synchronisierte Auszüge aus Leeef Reader mit YAML-Eigenschaften und Kapitelgliederung',
+    obsidianCaption:
+      'Schreibt direkt in deinen lokalen Obsidian-Vault, führt YAML-Eigenschaften zusammen und erhält Backlinks.',
+  },
+  es: {
+    header: 'Conectores de notas · Sync en vivo',
+    zoomHint: 'Clic para ampliar',
+    edgeeverAlt: 'Extractos de Leeef Reader sincronizados con EdgeEver por libro y capítulo',
+    edgeeverCaption:
+      'Sincroniza extractos por libro y capítulo con EdgeEver generando índice sin sobrescribir tus notas.',
+    notionDbTab: 'Base de datos',
+    notionPageTab: 'Página de libro',
+    notionDbAlt:
+      'Leeef Reader sincronizado con una base de datos de Notion con título, autor, extractos y progreso',
+    notionDbCaption:
+      'Conexión directa con la API de Notion: mantiene título, autor, progreso y total de extractos.',
+    notionPageAlt:
+      'Página de libro en Notion sincronizada desde Leeef Reader con extractos agrupados por capítulo e índice',
+    notionPageCaption:
+      'Cada página de libro en Notion agrupa los extractos por capítulo con índice, respetando tus bloques.',
+    obsidianAlt:
+      'Extractos de Leeef Reader sincronizados con una bóveda local de Obsidian con propiedades YAML y esquema por capítulos',
+    obsidianCaption:
+      'Escribe directamente en tu bóveda local de Obsidian combinando propiedades YAML y conservando enlaces.',
+  },
+})
+
+const brands = [
+  { id: 'edgeever', label: 'EdgeEver' },
+  { id: 'notion', label: 'Notion' },
+  { id: 'obsidian', label: 'Obsidian' },
+] as const
+---
+
+<div class="bear-window overflow-hidden rounded-2xl bg-surface" data-note-sync-stage>
+  <!-- Top bar with EdgeEver / Notion / Obsidian switcher -->
+  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+    <div class="flex items-center gap-2">
+      <BookMarked class="h-4 w-4 text-accent-plum" />
+      <span class="font-mono text-xs font-medium text-foreground">{copy.header}</span>
+    </div>
+    <div class="flex items-center gap-1 rounded-lg bg-surface-subtle p-0.5" role="tablist">
+      {
+        brands.map((brand, idx) => (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={idx === 0 ? 'true' : 'false'}
+            data-note-tab={brand.id}
+            class:list={[
+              'cursor-pointer rounded-md px-2.5 py-1 text-[11.5px] font-medium transition-colors',
+              idx === 0
+                ? 'bg-surface text-foreground shadow-2xs'
+                : 'text-muted-foreground hover:text-foreground',
+            ]}
+          >
+            {brand.label}
+          </button>
+        ))
+      }
+    </div>
+  </div>
+
+  <!-- EdgeEver Panel -->
+  <div data-note-panel="edgeever">
+    <button
+      type="button"
+      data-zoomable
+      data-caption={copy.edgeeverCaption}
+      class="group relative block w-full cursor-zoom-in overflow-hidden bg-surface-subtle/40 text-left"
+    >
+      <Image
+        src={edgeeverShot}
+        alt={copy.edgeeverAlt}
+        widths={[640, 1024, 1440]}
+        sizes="(max-width: 1024px) 100vw, 580px"
+        format="webp"
+        quality={90}
+        loading="lazy"
+        decoding="async"
+        class="block aspect-[16/8.2] h-auto w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.01]"
+      />
+    </button>
+    <div class="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-[12.5px] text-muted-foreground">
+      <p class="leading-relaxed">{copy.edgeeverCaption}</p>
+      <span class="hidden shrink-0 items-center gap-1 text-[11px] opacity-70 sm:inline-flex">
+        <ZoomIn class="h-3.5 w-3.5" />
+        <span>{copy.zoomHint}</span>
+      </span>
+    </div>
+  </div>
+
+  <!-- Notion Panel (with Database / Book Page toggle) -->
+  <div data-note-panel="notion" class="hidden">
+    <div data-notion-subpanel="db">
+      <button
+        type="button"
+        data-zoomable
+        data-caption={copy.notionDbCaption}
+        class="group relative block w-full cursor-zoom-in overflow-hidden bg-surface-subtle/40 text-left"
+      >
+        <Image
+          src={notionDbShot}
+          alt={copy.notionDbAlt}
+          widths={[640, 1024, 1440]}
+          sizes="(max-width: 1024px) 100vw, 580px"
+          format="webp"
+          quality={90}
+          loading="lazy"
+          decoding="async"
+          class="block aspect-[16/8.2] h-auto w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.01]"
+        />
+      </button>
+    </div>
+    <div data-notion-subpanel="page" class="hidden">
+      <button
+        type="button"
+        data-zoomable
+        data-caption={copy.notionPageCaption}
+        class="group relative block w-full cursor-zoom-in overflow-hidden bg-surface-subtle/40 text-left"
+      >
+        <Image
+          src={notionPageShot}
+          alt={copy.notionPageAlt}
+          widths={[640, 1024, 1440]}
+          sizes="(max-width: 1024px) 100vw, 580px"
+          format="webp"
+          quality={90}
+          loading="lazy"
+          decoding="async"
+          class="block aspect-[16/8.2] h-auto w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.01]"
+        />
+      </button>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2.5 text-[12.5px] text-muted-foreground">
+      <p data-notion-caption="db" class="leading-relaxed">{copy.notionDbCaption}</p>
+      <p data-notion-caption="page" class="hidden leading-relaxed">{copy.notionPageCaption}</p>
+      <div class="flex shrink-0 items-center gap-1 rounded-md bg-surface-subtle p-0.5 text-[11px]">
+        <button
+          type="button"
+          data-notion-subtab="db"
+          class="cursor-pointer rounded px-2 py-0.5 font-medium bg-surface text-foreground shadow-2xs transition-colors"
+        >
+          {copy.notionDbTab}
+        </button>
+        <button
+          type="button"
+          data-notion-subtab="page"
+          class="cursor-pointer rounded px-2 py-0.5 font-medium text-muted-foreground hover:text-foreground transition-colors"
+        >
+          {copy.notionPageTab}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Obsidian Panel -->
+  <div data-note-panel="obsidian" class="hidden">
+    <button
+      type="button"
+      data-zoomable
+      data-caption={copy.obsidianCaption}
+      class="group relative block w-full cursor-zoom-in overflow-hidden bg-surface-subtle/40 text-left"
+    >
+      <Image
+        src={obsidianShot}
+        alt={copy.obsidianAlt}
+        widths={[640, 1024, 1440]}
+        sizes="(max-width: 1024px) 100vw, 580px"
+        format="webp"
+        quality={90}
+        loading="lazy"
+        decoding="async"
+        class="block aspect-[16/8.2] h-auto w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.01]"
+      />
+    </button>
+    <div class="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-[12.5px] text-muted-foreground">
+      <p class="leading-relaxed">{copy.obsidianCaption}</p>
+      <span class="hidden shrink-0 items-center gap-1 text-[11px] opacity-70 sm:inline-flex">
+        <ZoomIn class="h-3.5 w-3.5" />
+        <span>{copy.zoomHint}</span>
+      </span>
+    </div>
+  </div>
+</div>
+
+<script is:inline>
+  (() => {
+    document.querySelectorAll('[data-note-sync-stage]').forEach((stage) => {
+      const tabs = [...stage.querySelectorAll('[data-note-tab]')]
+      const panels = [...stage.querySelectorAll('[data-note-panel]')]
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const id = tab.getAttribute('data-note-tab')
+          tabs.forEach((t) => {
+            const active = t === tab
+            t.setAttribute('aria-selected', active ? 'true' : 'false')
+            t.classList.toggle('bg-surface', active)
+            t.classList.toggle('text-foreground', active)
+            t.classList.toggle('shadow-2xs', active)
+            t.classList.toggle('text-muted-foreground', !active)
+          })
+          panels.forEach((p) => {
+            p.classList.toggle('hidden', p.getAttribute('data-note-panel') !== id)
+          })
+        })
+      })
+
+      const subtabs = [...stage.querySelectorAll('[data-notion-subtab]')]
+      const subpanels = [...stage.querySelectorAll('[data-notion-subpanel]')]
+      const subcaptions = [...stage.querySelectorAll('[data-notion-caption]')]
+      subtabs.forEach((subtab) => {
+        subtab.addEventListener('click', () => {
+          const subId = subtab.getAttribute('data-notion-subtab')
+          subtabs.forEach((st) => {
+            const active = st === subtab
+            st.classList.toggle('bg-surface', active)
+            st.classList.toggle('text-foreground', active)
+            st.classList.toggle('shadow-2xs', active)
+            st.classList.toggle('text-muted-foreground', !active)
+          })
+          subpanels.forEach((sp) => {
+            sp.classList.toggle('hidden', sp.getAttribute('data-notion-subpanel') !== subId)
+          })
+          subcaptions.forEach((sc) => {
+            sc.classList.toggle('hidden', sc.getAttribute('data-notion-caption') !== subId)
+          })
+        })
+      })
+    })
+  })()
+</script>

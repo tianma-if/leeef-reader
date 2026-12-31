@@ -13,6 +13,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro'
 import HeroPlatformSwitcher from '@/components/HeroPlatformSwitcher.astro'
 import FloatingThemeCluster from '@/components/FloatingThemeCluster.astro'
 import InteractiveMcpStage from '@/components/InteractiveMcpStage.astro'
+import InteractiveNoteSyncStage from '@/components/InteractiveNoteSyncStage.astro'
 import ScreenshotFrame from '@/components/ScreenshotFrame.astro'
 import { APP_VERSION, LINKS } from '@/data/site'
 import {
@@ -25,8 +26,6 @@ import { localePath, pickLocale, type Locale } from '@/i18n/utils'
 
 import heroEn from '@/assets/images/hero-en.webp'
 import heroZh from '@/assets/images/hero-zh.webp'
-import edgeeverShot from '@/assets/images/sync-notes/edgeever.png'
-import settingSyncShot from '@/assets/images/setting/sync-multi-device.png'
 
 interface Props {
   locale: Locale
@@ -942,20 +941,7 @@ const copy = pickLocale(locale, {
 
     <div class="relative mx-auto grid max-w-5xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-12">
       <div class="order-2 lg:order-1 lg:col-span-7">
-        <div class="relative pb-10 sm:pb-16">
-          <ScreenshotFrame
-            src={edgeeverShot}
-            alt={copy.edgeeverImgAlt}
-            widths={[600, 1024]}
-          />
-          <div class="mt-4 sm:absolute sm:-bottom-2 sm:right-4 sm:mt-0 sm:w-[230px]">
-            <ScreenshotFrame
-              src={settingSyncShot}
-              alt={copy.syncImgAlt}
-              widths={[360, 560]}
-            />
-          </div>
-        </div>
+        <InteractiveNoteSyncStage locale={locale} />
       </div>
 
       <div class="order-1 lg:order-2 lg:col-span-5">
