@@ -24,7 +24,7 @@ const meta = pickLocale(locale, {
   zh: {
     title: '私有云端到端加密同步（S3 / R2 / WebDAV）— Leeef Reader',
     description:
-      '零账号自有云电子书多端同步：支持 Cloudflare R2、AWS S3、MinIO、NAS 与 WebDAV。离开设备前 AES-256-GCM 加密，手机扫码配对直连云端，可选 EdgeEver 按书按章书摘同步。',
+      '零账号自有云电子书多端同步：支持 Cloudflare R2、AWS S3、MinIO、NAS 与 WebDAV。离开设备前 AES-256-GCM 加密，手机扫码配对直连云端，支持按书按章实时同步书摘至 EdgeEver、Notion、Obsidian。',
   },
   ja: {
     title: 'プライベートクラウド E2EE 電子書籍同期（S3 / R2 / WebDAV）— Leeef Reader',
@@ -58,10 +58,10 @@ const copy = pickLocale(locale, {
     backendsTitle: 'Bring any S3-compatible bucket or WebDAV',
     securityTitle: 'Security & resilience built to last',
     edgeeverEyebrow: 'Completely Optional · Zero Lock-In',
-    edgeeverTitle: 'Structured outlines & stats sync to EdgeEver',
+    edgeeverTitle: 'Real-time note sync to EdgeEver, Notion & Obsidian',
     edgeeverDesc:
-      'When enabled, Leeef Reader maintains one chapter-outlined note per book in open-source EdgeEver without overwriting your own handwritten prose—plus optional daily reading-stats poster notes.',
-    edgeeverSpec: 'Sync Spec',
+      'Configure one or more Note Connectors to sync chapter-outlined highlights per book in real time to open-source EdgeEver, Notion databases/pages, or a local Obsidian vault—updating only the managed excerpt section without overwriting your own prose or backlinks, plus optional reading-stats sync.',
+    edgeeverSpec: 'Connector Spec',
     edgeeverImgAlt: 'Leeef Reader excerpts synced to EdgeEver by book and chapter',
     edgeeverImgCaption: 'Highlights and notes grouped by book and chapter in EdgeEver with generated outlines',
   },
@@ -79,10 +79,10 @@ const copy = pickLocale(locale, {
     backendsTitle: '支持任意 S3 兼容存储或 WebDAV',
     securityTitle: '为长期藏书设计的安全与容灾细节',
     edgeeverEyebrow: '完全可选 · 零捆绑',
-    edgeeverTitle: 'EdgeEver 书摘大纲与阅读统计同步',
+    edgeeverTitle: '实时同步至 EdgeEver、Notion 与 Obsidian',
     edgeeverDesc:
-      '按需开启后，每本有书摘的书都会在开源笔记应用 EdgeEver 中自动按卷/章汇总生成目录大纲，只更新受管书摘区，绝不覆盖你的手写读后感；另可选按天更新「阅读统计」海报笔记。',
-    edgeeverSpec: '同步说明',
+      '通过统一的笔记连接器，将每本书的书摘与批注按章节实时汇总至开源笔记 EdgeEver、Notion 数据库/页面或本地 Obsidian 仓库并生成目录大纲；仅增量更新受管书摘区，绝不覆盖你的手写读后感与双链，另可选开启阅读统计自动同步。',
+    edgeeverSpec: '连接器说明',
     edgeeverImgAlt: 'Leeef Reader 书摘按书按章自动同步至 EdgeEver 示例',
     edgeeverImgCaption: '示例：书摘与批注按书建档、按章节自动汇总至 EdgeEver 并生成大纲',
   },
@@ -100,10 +100,10 @@ const copy = pickLocale(locale, {
     backendsTitle: 'あらゆる S3 互換ストレージ・WebDAV に対応',
     securityTitle: '長期蔵書のためのセキュリティと耐障害設計',
     edgeeverEyebrow: '完全オプション · ロックインなし',
-    edgeeverTitle: 'EdgeEver への章別アウトライン＆読書統計同期',
+    edgeeverTitle: 'EdgeEver・Notion・Obsidian へのリアルタイムノート同期',
     edgeeverDesc:
-      '有効にすると、ハイライトのある書籍ごとにオープンソースノートアプリ EdgeEver へ章別アウトライン付きノートを自動更新。ご自身の感想メモは上書きされず、任意でデイリー読書統計ポスターノートも生成できます。',
-    edgeeverSpec: '同期仕様',
+      '統合ノートコネクタにより、ハイライトのある書籍ごとに章別アウトライン付きノートをオープンソースの EdgeEver、Notion（データベース／ページ）、またはローカルの Obsidian Vault へリアルタイム更新。管理対象エリアのみを更新するためご自身のメモやバックリンクは上書きされず、任意の読書統計同期にも対応しています。',
+    edgeeverSpec: 'コネクタ仕様',
     edgeeverImgAlt: 'Leeef Reader のハイライトを EdgeEver へ書籍・章ごとに自動同期した例',
     edgeeverImgCaption: '例：ハイライトとメモを書籍・章ごとに EdgeEver へ集約しアウトラインを自動生成',
   },
@@ -121,10 +121,10 @@ const copy = pickLocale(locale, {
     backendsTitle: 'Beliebigen S3-kompatiblen Speicher oder WebDAV nutzen',
     securityTitle: 'Sicherheit & Ausfallsicherheit für langlebige Bibliotheken',
     edgeeverEyebrow: 'Völlig optional · Keine Bindung',
-    edgeeverTitle: 'Strukturierte Gliederungen & Statistiken in EdgeEver',
+    edgeeverTitle: 'Echtzeit-Sync zu EdgeEver, Notion & Obsidian',
     edgeeverDesc:
-      'Bei Aktivierung pflegt Leeef Reader im Open-Source-Notiztool EdgeEver pro Buch eine nach Kapiteln gegliederte Notiz, ohne deine eigenen Texte zu überschreiben – plus optionale tägliche Lesestatistik-Posternotizen.',
-    edgeeverSpec: 'Sync-Spezifikation',
+      'Über einheitliche Notiz-Konnektoren pflegt Leeef Reader pro Buch in Echtzeit kapitelweise gegliederte Auszüge im Open-Source-Tool EdgeEver, in Notion oder in einem lokalen Obsidian-Vault – aktualisiert nur den verwalteten Bereich ohne eigene Texte oder Backlinks zu überschreiben, inklusive optionaler Lesestatistik-Synchronisierung.',
+    edgeeverSpec: 'Konnektor-Spezifikation',
     edgeeverImgAlt: 'Von Leeef Reader nach Buch und Kapitel zu EdgeEver synchronisierte Auszüge',
     edgeeverImgCaption: 'Auszüge und Notizen nach Buch und Kapitel gruppiert mit automatischer Gliederung in EdgeEver',
   },
@@ -142,10 +142,10 @@ const copy = pickLocale(locale, {
     backendsTitle: 'Conecta cualquier bucket compatible con S3 o WebDAV',
     securityTitle: 'Seguridad y resiliencia diseñadas para perdurar',
     edgeeverEyebrow: 'Totalmente opcional · Sin ataduras',
-    edgeeverTitle: 'Esquemas estructurados y estadísticas en EdgeEver',
+    edgeeverTitle: 'Sincronización en tiempo real con EdgeEver, Notion y Obsidian',
     edgeeverDesc:
-      'Al activarlo, Leeef Reader mantiene una nota con índice por capítulos para cada libro en la app abierta EdgeEver sin sobrescribir tus propios textos, además de notas póster opcionales con estadísticas diarias.',
-    edgeeverSpec: 'Especificación de sync',
+      'Mediante conectores de notas unificados, Leeef Reader sincroniza en tiempo real notas con índice por capítulos en la app abierta EdgeEver, bases de datos o páginas de Notion, o una bóveda local de Obsidian, actualizando solo la sección gestionada sin sobrescribir tus textos ni enlaces bidireccionales, además de estadísticas de lectura opcionales.',
+    edgeeverSpec: 'Especificación de conectores',
     edgeeverImgAlt: 'Extractos de Leeef Reader sincronizados con EdgeEver por libro y capítulo',
     edgeeverImgCaption: 'Extractos y notas agrupados por libro y capítulo en EdgeEver con esquemas generados',
   },
@@ -538,7 +538,7 @@ const securitySpecs = pickLocale(locale, {
           <ArrowUpRight class="h-4 w-4" />
         </a>
         <a
-          href={LINKS.edgeeverSyncDoc}
+          href={LINKS.noteConnectorsDoc}
           target="_blank"
           rel="noopener noreferrer"
           class="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"

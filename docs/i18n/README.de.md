@@ -54,8 +54,8 @@
 Leeef Reader richtet sich an vielseitig interessierte Vielleser mit einer **eigenen lokalen E-Book-Bibliothek** und löst drei hartnäckige Probleme:
 
 - **Kein Plattform-Lock-in für deine Bibliothek**: Kommerzielle Abos synchronisieren zwar Bücher, sperren jedoch jahrelang gesammelte E-Books, Leseverlauf und Textauszüge in ein geschlossenes Ökosystem ein. Deine Bibliothek gehört in deine eigene private Cloud – ohne Abo und ohne Anbieterbindung.
-- **Zweiseitiger KI-Wissenskreislauf**: Deine Bücher und Auszüge bilden dein persönliches Wissenssystem. Über natives MCP können externe KI-Agenten sowohl eine gewachsene Bibliothek strukturieren und bereinigen als auch deine Bücher und Auszüge als **externe Wissensquelle** für Texte und Entscheidungen heranziehen.
-- **Strukturierte Notizen statt statischer Exporte**: Auszüge und Notizen werden automatisch nach Buch und Kapitel als durchsuchbare Gliederungsnotizen synchronisiert (z. B. über EdgeEver – völlig optional, ohne Bindung), damit du sie dauerhaft nutzen kannst.
+- **Zweiseitiger KI-Wissenskreislauf**: Lesen ist im Kern der Prozess, ein persönliches Wissenssystem aufzubauen. Über natives MCP können externe KI-Agenten sowohl eine gewachsene Bibliothek strukturieren und bereinigen als auch deine Bücher und Auszüge als **externe Wissensquelle** für Texte und Entscheidungen heranziehen.
+- **Strukturierte Notizen statt statischer Exporte**: Auszüge und Notizen werden automatisch nach Buch und Kapitel als durchsuchbare Gliederungsnotizen synchronisiert (Echtzeit-Sync zu [EdgeEver](https://github.com/tianma-if/edgeever), Notion und Obsidian), damit du sie dauerhaft nutzen kannst.
 
 ---
 
@@ -71,7 +71,7 @@ Leeef Reader richtet sich an vielseitig interessierte Vielleser mit einer **eige
 
 - **Kontolose, verschlüsselte Synchronisierung in deiner eigenen Cloud**: Verbinde deinen eigenen S3-kompatiblen Speicher (Cloudflare R2, AWS S3, MinIO, andere Cloud-Anbieter oder dein eigenes NAS / VPS) oder WebDAV-Server. Bücher, Cover, Lesefortschritt, Auszüge, Notizen, Lesezeichen und Regale werden vor dem Upload direkt auf dem Gerät Ende-zu-Ende verschlüsselt – ohne Abo-Gebühren oder Anbieterbindung. Bei durchschnittlich ~5 MB pro Buch fasst allein der kostenlose Tarif von Cloudflare R2 rund 2.000 Bücher ohne Egress-Gebühren, abgesichert durch lokalen Versionsverlauf und verschlüsselte Offline-Wiederherstellungspakete.
 - **Einmal am Desktop einrichten, direkt über deine Cloud synchronisieren**: Dasselbe WLAN oder QR-Kopplung wird nur ein einziges Mal benötigt, um Cloud-, KI- und Integrationskonfigurationen aufs Smartphone zu übertragen – ganz ohne manuelle Schlüsseleingabe am Handy. Nach der Kopplung synchronisieren Desktop und Smartphone jeweils direkt mit deiner privaten Cloud (S3 / WebDAV), sodass dein Handy auch bei ausgeschaltetem Computer aktuell bleibt; spätere Modellwechsel, Schlüsselrotationen oder Sync-Änderungen am Desktop werden automatisch verschlüsselt über deinen Cloud-Speicher verteilt, ohne jemals neu koppeln zu müssen ([Designdokumentation (zh-CN)](../trusted-device-sync.md)).
-- **EdgeEver-Synchronisierung für Auszüge & Statistiken (optional, ohne Bindung)**: Synchronisiert Auszüge und Notizen automatisch nach Buch und Kapitel mit [EdgeEver](https://github.com/tianma-if/edgeever) inklusive generierter Gliederung, ohne deine eigenen Texte zu überschreiben – plus eine optionale (standardmäßig deaktivierte) tägliche Lesestatistik-Posternotiz ([Sync-Dokumentation (zh-CN)](../edgeever-excerpt-sync.md)).
+- **Echtzeit-Notizsynchronisierung (EdgeEver / Notion / Obsidian)**: Synchronisiert Auszüge und Notizen in Echtzeit nach Buch und Kapitel mit [EdgeEver](https://github.com/tianma-if/edgeever), Notion oder einem lokalen Obsidian-Vault inklusive Gliederung – aktualisiert nur den verwalteten Auszugsbereich, ohne eigene Texte oder Backlinks zu überschreiben – plus optionale Lesestatistik-Synchronisierung ([Konnektor-Dokumentation (zh-CN)](../note-connectors.md)).
 - **Ein-Klick-Export, volle Freiheit**: Am Desktop lassen sich einzelne Bücher, Auswahlen oder die gesamte Bibliothek (`Einstellungen → Daten & Backup`) unverschlüsselt als DRM-freie Standard-E-Books samt Regalordnern, Markdown-Notizen und offener `library.json` exportieren – jederzeit frei zu anderen Readern wechseln.
 
 <p align="center">
@@ -93,7 +93,7 @@ Leeef Reader richtet sich an vielseitig interessierte Vielleser mit einer **eige
 | **Bibliothek & Metadaten** | Bücher auflisten/durchsuchen, Metadaten & Bibliotheksstatistiken einsehen; lokale E-Books importieren (EPUB / PDF / TXT / MOBI / AZW3 / FB2), Titel/Autor/Beschreibung/Bewertung bearbeiten und Bücher vorläufig löschen (Soft-Delete). |
 | **Volltext & Suche** | Inhaltsverzeichnis (TOC) prüfen, Kapitel oder PDF-Seitenbereiche lesen (lädt Cloud-synchronisierte Bücher bei Bedarf nach) und im Volltext eines Buchs oder lokal verfügbarer Bücher mit Kontextausschnitten suchen. |
 | **Regale** | Verschachtelte Regalstrukturen einsehen; Regale erstellen, umbenennen, verschieben oder löschen (Bücher bleiben erhalten) sowie Bücher hinzufügen, entfernen oder zwischen Regalen verschieben. |
-| **Auszüge & Lesezeichen** | Auszüge/Notizen buchübergreifend mit Kapitelangabe und `leeef-reader://`-Direktlinks auflisten und durchsuchen; Auszüge (löst bei Aktivierung die EdgeEver-Synchronisierung aus) und Lesezeichen erstellen, bearbeiten oder löschen. |
+| **Auszüge & Lesezeichen** | Auszüge/Notizen buchübergreifend mit Kapitelangabe und `leeef-reader://`-Direktlinks auflisten und durchsuchen; Auszüge (löst bei aktiven Notiz-Konnektoren die Synchronisierung aus) und Lesezeichen erstellen, bearbeiten oder löschen. |
 | **Fortschritt, Rückblick & Statistik** | Lesefortschritt, spoilerfreie Zusammenfassungen bis zur gespeicherten Position (mit Fortsetzen-Link), Leseserien, Wochentags-/Uhrzeitgewohnheiten, zeitraumbezogene Auswertungen und Sitzungsverlauf abfragen; Lesefortschritt aktualisieren. |
 | **Private-Cloud-Synchronisierung** | Sync-Status & gekoppelte Geräte prüfen (Zugangsdaten geschwärzt), S3-/WebDAV-Lese-/Schreibzugriff ohne Speichern testen, S3-kompatible/WebDAV-Synchronisierung samt Umfang konfigurieren und Synchronisierung bei Bedarf auslösen. |
 
@@ -140,7 +140,7 @@ Leeef Reader richtet sich an vielseitig interessierte Vielleser mit einer **eige
 1. **Einmalig am Desktop konfigurieren** (macOS / Windows / Linux):
    - **KI-Agenten verbinden (MCP)**: Öffne `Einstellungen → KI & Integrationen → Lokaler MCP-Dienst` und klicke auf **Konfiguration kopieren**, um sie in Claude Code, Codex oder Antigravity einzufügen (dein Agent kann auch beim Einrichten von Cloudflare R2 / S3 oder WebDAV helfen und die Sync-Konfiguration direkt per MCP schreiben und testen).
    - **Private-Cloud-Synchronisierung aktivieren**: Öffne `Einstellungen → Geräteübergreifende Synchronisierung` (oder delegiere dies per MCP an deinen KI-Agenten), gib deine S3-kompatiblen oder WebDAV-Zugangsdaten ein und stelle `Synchronisierungsumfang` auf **Einstellungen & Bibliothek**.
-   - **Optional KI & EdgeEver**: Füge unter `Einstellungen → KI & Integrationen` einen beliebigen OpenAI-kompatiblen API-Schlüssel hinzu und aktiviere bei Bedarf `EdgeEver-Notizsynchronisierung`.
+   - **Optional KI & Notiz-Konnektoren**: Füge unter `Einstellungen → KI & Integrationen` einen beliebigen OpenAI-kompatiblen API-Schlüssel hinzu und richte bei Bedarf EdgeEver, Notion oder Obsidian unter `Notiz-Konnektoren` ein.
 2. **Smartphone einmalig mit dem Desktop koppeln**:
    - Dasselbe WLAN ist nur für die Erstkopplung nötig: Öffne auf beiden Geräten `Einstellungen → Geräteübergreifende Synchronisierung`, tippe auf **Neues Gerät koppeln**, wähle deinen Computer oder scanne dessen QR-Code und bestätige den Prüfcode, um alle verschlüsselten Konfigurationen zu übernehmen – ohne weitere Einrichtung am Handy (netzwerkübergreifend steht das verschlüsselte Offline-Wiederherstellungspaket zur Verfügung).
 3. **Unabhängig über die eigene Cloud synchronisieren**:
@@ -154,9 +154,9 @@ Leeef Reader richtet sich an vielseitig interessierte Vielleser mit einer **eige
       <sub>Einstellungen → Geräteübergreifende Synchronisierung: Private Cloud &amp; gekoppelte Geräte</sub>
     </td>
     <td align="center" width="50%">
-      <img src="../../assets/example/setting/mcp.png" alt="Leeef Reader Einstellungen für KI & Integrationen mit lokalem MCP-Dienst, eigenem KI-Modell und EdgeEver-Synchronisierung" width="420" />
+      <img src="../../assets/example/setting/mcp.png" alt="Leeef Reader Einstellungen für KI & Integrationen mit lokalem MCP-Dienst, eigenem KI-Modell und Notiz-Konnektoren" width="420" />
       <br />
-      <sub>Einstellungen → KI &amp; Integrationen: Lokaler MCP-Dienst, KI-Modell &amp; EdgeEver-Sync</sub>
+      <sub>Einstellungen → KI &amp; Integrationen: Lokaler MCP-Dienst, KI-Modell &amp; Notiz-Konnektoren</sub>
     </td>
   </tr>
 </table>

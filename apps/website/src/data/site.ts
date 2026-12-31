@@ -38,6 +38,7 @@ export const LINKS = {
   readest: 'https://github.com/readest/readest',
   trustedSyncDoc: 'https://github.com/tianma-if/leeef-reader/blob/main/docs/trusted-device-sync.md',
   edgeeverSyncDoc: 'https://github.com/tianma-if/leeef-reader/blob/main/docs/edgeever-excerpt-sync.md',
+  noteConnectorsDoc: 'https://github.com/tianma-if/leeef-reader/blob/main/docs/note-connectors.md',
   email: 'mailto:1245207870@qq.com',
   emailText: '1245207870@qq.com',
   wechatId: 'm1245207870',

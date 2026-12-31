@@ -54,8 +54,8 @@
 Leeef Reader est conçu pour les grands lecteurs aux goûts variés disposant d'une **bibliothèque numérique locale** et répond à trois problèmes récurrents :
 
 - **Aucun enfermement propriétaire pour votre bibliothèque** : Les abonnements commerciaux synchronisent vos livres, mais verrouillent des années d'e-books, d'historique de lecture et d'extraits dans un écosystème fermé. Votre bibliothèque appartient à votre propre cloud privé — sans abonnement ni verrouillage.
-- **Une boucle de connaissances IA bidirectionnelle** : Vos livres et extraits forment votre base de connaissances personnelle. Grâce au MCP natif, vos agents IA externes peuvent à la fois organiser et nettoyer une bibliothèque foisonnante et puiser dans vos livres et extraits comme **source de connaissances externe** pour écrire et décider.
-- **Des notes structurées plutôt que des exports statiques** : Extraits et annotations peuvent se synchroniser automatiquement par livre et par chapitre sous forme de notes avec plan (ex. via EdgeEver — entièrement optionnel, sans verrouillage) pour être relus et réutilisés facilement.
+- **Une boucle de connaissances IA bidirectionnelle** : Lire est, par essence, le processus de construction d'un système de connaissances personnel. Grâce au MCP natif, vos agents IA externes peuvent à la fois organiser et nettoyer une bibliothèque foisonnante et puiser dans vos livres et extraits comme **source de connaissances externe** pour écrire et décider.
+- **Des notes structurées plutôt que des exports statiques** : Extraits et annotations peuvent se synchroniser automatiquement par livre et par chapitre sous forme de notes avec plan (synchronisation en temps réel vers [EdgeEver](https://github.com/tianma-if/edgeever), Notion et Obsidian) pour être relus et réutilisés facilement.
 
 ---
 
@@ -71,7 +71,7 @@ Leeef Reader est conçu pour les grands lecteurs aux goûts variés disposant d'
 
 - **Synchronisation chiffrée sans compte sur votre propre cloud** : Connectez votre propre stockage compatible S3 (Cloudflare R2, AWS S3, MinIO, autres fournisseurs cloud ou votre propre NAS / VPS) ou serveur WebDAV. Livres, couvertures, progression, extraits, notes, marque-pages et étagères sont chiffrés de bout en bout sur l'appareil avant l'envoi — sans abonnement ni verrouillage fournisseur. À environ 5 Mo par livre, l'offre gratuite de Cloudflare R2 suffit à elle seule pour ~2 000 livres sans frais de trafic sortant, avec historique local des versions et packs de récupération hors ligne chiffrés.
 - **Configurez une fois sur ordinateur, synchronisez directement via votre cloud** : Le même réseau Wi-Fi ou le jumelage par QR code n'est requis qu'une seule fois pour transférer vers votre téléphone les configurations cloud, IA et intégrations — sans saisie manuelle de clés sur mobile. Une fois jumelés, ordinateur et mobile se synchronisent chacun directement avec votre cloud privé (S3 / WebDAV), permettant à votre téléphone de rester synchronisé même lorsque votre ordinateur est éteint ; tout changement ultérieur de modèle, de clé ou de synchronisation sur ordinateur est automatiquement propagé de manière chiffrée via votre cloud sans jamais rejumeler ([documentation de conception (zh-CN)](../trusted-device-sync.md)).
-- **Synchronisation des extraits et statistiques vers EdgeEver (optionnelle, sans verrouillage)** : Synchronise automatiquement extraits et notes par livre et par chapitre vers [EdgeEver](https://github.com/tianma-if/edgeever) avec plan généré, sans écraser vos propres notes manuscrites, plus une note poster quotidienne optionnelle (désactivée par défaut) de statistiques de lecture ([documentation de synchronisation (zh-CN)](../edgeever-excerpt-sync.md)).
+- **Synchronisation de notes en temps réel (EdgeEver / Notion / Obsidian)** : Synchronise en temps réel extraits et notes par livre et par chapitre vers [EdgeEver](https://github.com/tianma-if/edgeever), Notion ou un coffre Obsidian local avec plan structuré, en ne mettant à jour que la zone gérée sans écraser vos notes personnelles ni vos rétroliens, plus une synchronisation optionnelle des statistiques de lecture ([documentation des connecteurs (zh-CN)](../note-connectors.md)).
 - **Export en un clic, liberté totale** : Sur ordinateur, exportez un livre, une sélection ou toute la bibliothèque (`Paramètres → Données et sauvegarde`) en fichiers standards sans DRM classés par étagère avec noms lisibles, extraits Markdown et `library.json` ouvert — libre de migrer vers un autre lecteur à tout moment.
 
 <p align="center">
@@ -93,7 +93,7 @@ Leeef Reader est conçu pour les grands lecteurs aux goûts variés disposant d'
 | **Bibliothèque et métadonnées** | Lister/rechercher les livres, consulter les métadonnées et statistiques de la bibliothèque ; importer des livres locaux (EPUB / PDF / TXT / MOBI / AZW3 / FB2), modifier titre/auteur/description/note et supprimer des livres de façon réversible (soft-delete). |
 | **Texte intégral et recherche** | Consulter la table des matières, lire des chapitres ou plages de pages PDF (télécharge à la demande les livres synchronisés dans le cloud) et effectuer une recherche plein texte dans un livre ou dans les livres disponibles localement avec extraits de contexte. |
 | **Étagères** | Consulter les arborescences d'étagères imbriquées ; créer, renommer, déplacer ou supprimer des étagères (livres conservés), et ajouter, retirer ou déplacer des livres entre étagères. |
-| **Extraits et marque-pages** | Lister et rechercher extraits/notes entre livres avec référence de chapitre et liens directs `leeef-reader://` ; créer, modifier ou supprimer des extraits (déclenche la synchronisation EdgeEver si activée) et des marque-pages. |
+| **Extraits et marque-pages** | Lister et rechercher extraits/notes entre livres avec référence de chapitre et liens directs `leeef-reader://` ; créer, modifier ou supprimer des extraits (déclenche la synchronisation vers les connecteurs de notes actifs) et des marque-pages. |
 | **Progression, récapitulatifs et statistiques** | Consulter la progression, des récapitulatifs sans spoiler jusqu'à la position enregistrée (avec lien de reprise), les séries, les habitudes par jour/heure, les bilans sur une période et l'historique des sessions ; mettre à jour la progression de lecture. |
 | **Synchronisation sur cloud privé** | Consulter l'état de synchronisation et les appareils jumelés (identifiants masqués), tester la lecture/écriture S3/WebDAV sans enregistrer, configurer le stockage S3/WebDAV et sa portée, et déclencher une synchronisation à la demande. |
 
@@ -140,7 +140,7 @@ Leeef Reader est conçu pour les grands lecteurs aux goûts variés disposant d'
 1. **Configurez une fois sur ordinateur** (macOS / Windows / Linux) :
    - **Connectez votre agent IA (MCP)** : Ouvrez `Réglages → IA et intégrations → Service MCP local` et cliquez sur **Copier la configuration** pour la coller dans Claude Code, Codex ou Antigravity (votre agent peut aussi vous aider à configurer Cloudflare R2 / S3 ou WebDAV et écrire/tester la synchronisation directement via MCP).
    - **Activez la synchronisation sur cloud privé** : Ouvrez `Réglages → Synchronisation multi-appareils` (ou déléguez-le à votre agent IA via MCP), renseignez vos identifiants S3 ou WebDAV et réglez `Portée de la synchronisation` sur **Réglages et bibliothèque**.
-   - **IA et EdgeEver en option** : Dans `Réglages → IA et intégrations`, ajoutez une clé API compatible OpenAI et activez au besoin `Synchronisation de notes EdgeEver`.
+   - **IA et connecteurs de notes en option** : Dans `Réglages → IA et intégrations`, ajoutez une clé API compatible OpenAI et configurez au besoin EdgeEver, Notion ou Obsidian dans `Connecteurs de notes`.
 2. **Jumelez votre téléphone avec l'ordinateur (une seule fois)** :
    - Le même Wi-Fi n'est requis que pour le jumelage initial : ouvrez `Réglages → Synchronisation multi-appareils` sur les deux appareils, appuyez sur **Jumeler un nouvel appareil**, sélectionnez votre ordinateur ou scannez son QR code et validez le code de vérification pour recevoir toutes les configurations chiffrées sans configuration supplémentaire sur mobile (ou utilisez un pack de récupération hors ligne chiffré entre réseaux différents).
 3. **Synchronisez indépendamment via votre cloud privé** :
@@ -154,9 +154,9 @@ Leeef Reader est conçu pour les grands lecteurs aux goûts variés disposant d'
       <sub>Réglages → Synchronisation multi-appareils : stockage cloud privé et appareils jumelés</sub>
     </td>
     <td align="center" width="50%">
-      <img src="../../assets/example/setting/mcp.png" alt="Réglages IA et intégrations de Leeef Reader affichant le Service MCP local, le modèle d'IA personnalisé et la synchronisation EdgeEver" width="420" />
+      <img src="../../assets/example/setting/mcp.png" alt="Réglages IA et intégrations de Leeef Reader affichant le Service MCP local, le modèle d'IA personnalisé et les connecteurs de notes" width="420" />
       <br />
-      <sub>Réglages → IA et intégrations : Service MCP local, modèle d'IA et synchronisation EdgeEver</sub>
+      <sub>Réglages → IA et intégrations : Service MCP local, modèle d'IA et connecteurs de notes</sub>
     </td>
   </tr>
 </table>

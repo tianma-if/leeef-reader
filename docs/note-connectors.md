@@ -2,7 +2,7 @@
 
 Leeef Reader 提供统一的**笔记连接器**机制，支持同时配置多个连接器实例，将书摘批注与阅读统计自动同步到不同的知识库：
 
-- **EdgeEver**（云端 · 支持可信设备多端同步）：按书在目标笔记本中维护书摘笔记（受管分隔线内增量更新，保留用户手记），可选按天低频更新 `1080×1440`「阅读统计」海报笔记。
+- **[EdgeEver](https://github.com/tianma-if/edgeever)**（云端 · 支持可信设备多端同步）：按书在目标笔记本中维护书摘笔记（受管分隔线内增量更新，保留用户手记），可选按天低频更新 `1080×1440`「阅读统计」海报笔记。
 - **Obsidian / 本地 Markdown**（本机专属 · 仅当前设备生效）：直接写入本地 Vault 目录的 `.md` 文件，支持自定义子目录与文件名格式（仅书名 / 书名 - 作者），自动合并 YAML Frontmatter（保留你在 Obsidian 中新增的自定义属性）并仅替换 `<!-- leeef-reader:excerpts:start -->` 至 `<!-- leeef-reader:excerpts:end -->` 之间的书摘区，保留双链和个人笔记；阅读统计输出带 Dataview 友好 Frontmatter 的 Markdown 页面。
 - **Notion**（云端 · 支持可信设备多端同步）：使用 Notion Internal Integration Token 零中转直连，支持自动发现已授权的 Database 或父级 Page；写入 Database 时自动适配目标数据库的 Title 列与可选属性（Author / 作者、Progress / 进度、Excerpts / 书摘数、Rating / 评分、Leeef ID / SHA256），正文仅替换受管分隔线区间内的 Block，保留用户在书摘区前后追加的内容。
 
