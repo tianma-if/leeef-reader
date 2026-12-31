@@ -176,12 +176,18 @@ Leeef Reader 面向拥有**本地自有书库**的跨领域重度读者，致力
       <sub>设置 → 多端同步：私有云存储与已配对设备</sub>
     </td>
     <td align="center" width="50%">
-      <img src="assets/example/setting/mcp.png" alt="Leeef Reader AI 与集成设置页：本机 MCP 服务一键复制连接配置、自定义 AI 模型与笔记连接器" width="420" />
+      <img src="assets/example/setting/mcp.png" alt="Leeef Reader AI 与集成设置页：本机 MCP 服务一键复制连接配置与自定义 AI 模型" width="420" />
       <br />
-      <sub>设置 → AI 与集成：本机 MCP 服务、AI 模型与笔记连接器</sub>
+      <sub>设置 → AI 与集成：本机 MCP 服务与自定义 AI 模型</sub>
     </td>
   </tr>
 </table>
+
+<p align="center">
+  <img src="assets/example/sync-notes/sync-setting.png" alt="Leeef Reader AI 与集成设置页：网络书库（OPDS / WebDAV）与多平台笔记连接器（EdgeEver / Notion / Obsidian）" width="840" />
+  <br />
+  <sub>设置 → AI 与集成：网络书库（OPDS / WebDAV）与多平台笔记连接器（EdgeEver / Notion / Obsidian）</sub>
+</p>
 
 ---
 

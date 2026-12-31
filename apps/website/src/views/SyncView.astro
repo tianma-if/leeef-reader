@@ -11,6 +11,7 @@ import edgeeverShot from '@/assets/images/sync-notes/edgeever.png'
 import notionDbShot from '@/assets/images/sync-notes/notion1.png'
 import notionPageShot from '@/assets/images/sync-notes/notion2.png'
 import obsidianShot from '@/assets/images/sync-notes/obsidian.png'
+import syncSettingShot from '@/assets/images/sync-notes/sync-setting.png'
 
 interface Props {
   locale: Locale
@@ -65,6 +66,10 @@ const copy = pickLocale(locale, {
     edgeeverDesc:
       'Configure one or more Note Connectors to sync chapter-outlined highlights per book in real time to open-source EdgeEver, Notion databases/pages, or a local Obsidian vault—updating only the managed excerpt section without overwriting your own prose or backlinks, plus optional reading-stats sync.',
     edgeeverSpec: 'Connector Spec',
+    connectorSettingImgAlt:
+      'Leeef Reader AI & Integrations settings showing OPDS / WebDAV Network Libraries and Note Connectors for EdgeEver, Notion, and Obsidian',
+    connectorSettingImgCaption:
+      'Settings → AI & Integrations: enable multiple cloud and local Note Connectors simultaneously alongside OPDS / WebDAV network libraries',
     edgeeverImgAlt: 'Leeef Reader excerpts synced to EdgeEver by book and chapter',
     edgeeverImgCaption:
       'Example 1: Highlights and notes synced by book and chapter to EdgeEver with generated outlines',
@@ -99,6 +104,10 @@ const copy = pickLocale(locale, {
     edgeeverDesc:
       '通过统一的笔记连接器，将每本书的书摘与批注按章节实时汇总至开源笔记 EdgeEver、Notion 数据库/页面或本地 Obsidian 仓库并生成目录大纲；仅增量更新受管书摘区，绝不覆盖你的手写读后感与双链，另可选开启阅读统计自动同步。',
     edgeeverSpec: '连接器说明',
+    connectorSettingImgAlt:
+      'Leeef Reader AI 与集成设置页：网络书库（OPDS / WebDAV）与多平台笔记连接器（EdgeEver / Notion / Obsidian）',
+    connectorSettingImgCaption:
+      '设置 → AI 与集成：支持同时开启多个云端（EdgeEver / Notion）与本机（Obsidian）笔记连接器，并接入 OPDS / WebDAV 网络书库',
     edgeeverImgAlt: 'Leeef Reader 书摘按书按章自动同步至 EdgeEver 示例',
     edgeeverImgCaption: '示例 1：同步至 EdgeEver —— 按书建档、按章节自动汇总并生成目录大纲',
     notionDbImgAlt: 'Leeef Reader 同步至 Notion 数据库示例：自动维护书名、作者、书摘数、评分与进度列',
@@ -127,6 +136,10 @@ const copy = pickLocale(locale, {
     edgeeverDesc:
       '統合ノートコネクタにより、ハイライトのある書籍ごとに章別アウトライン付きノートをオープンソースの EdgeEver、Notion（データベース／ページ）、またはローカルの Obsidian Vault へリアルタイム更新。管理対象エリアのみを更新するためご自身のメモやバックリンクは上書きされず、任意の読書統計同期にも対応しています。',
     edgeeverSpec: 'コネクタ仕様',
+    connectorSettingImgAlt:
+      'Leeef Reader の AI と連携設定画面：ネットワークライブラリ（OPDS / WebDAV）とノートコネクタ（EdgeEver / Notion / Obsidian）',
+    connectorSettingImgCaption:
+      '設定 → AI と連携：クラウド（EdgeEver / Notion）とローカル（Obsidian）の複数ノートコネクタおよび OPDS / WebDAV ライブラリを一元管理',
     edgeeverImgAlt: 'Leeef Reader のハイライトを EdgeEver へ書籍・章ごとに自動同期した例',
     edgeeverImgCaption: '例 1：EdgeEver への同期 —— ハイライトとメモを書籍・章ごとに集約しアウトラインを自動生成',
     notionDbImgAlt:
@@ -158,6 +171,10 @@ const copy = pickLocale(locale, {
     edgeeverDesc:
       'Über einheitliche Notiz-Konnektoren pflegt Leeef Reader pro Buch in Echtzeit kapitelweise gegliederte Auszüge im Open-Source-Tool EdgeEver, in Notion oder in einem lokalen Obsidian-Vault – aktualisiert nur den verwalteten Bereich ohne eigene Texte oder Backlinks zu überschreiben, inklusive optionaler Lesestatistik-Synchronisierung.',
     edgeeverSpec: 'Konnektor-Spezifikation',
+    connectorSettingImgAlt:
+      'Leeef Reader Einstellungen für KI & Integrationen mit Netzwerkbibliotheken (OPDS / WebDAV) und Notiz-Konnektoren (EdgeEver / Notion / Obsidian)',
+    connectorSettingImgCaption:
+      'Einstellungen → KI & Integrationen: Mehrere Cloud- und lokale Notiz-Konnektoren (EdgeEver / Notion / Obsidian) sowie OPDS-/WebDAV-Bibliotheken gleichzeitig verwalten',
     edgeeverImgAlt: 'Von Leeef Reader nach Buch und Kapitel zu EdgeEver synchronisierte Auszüge',
     edgeeverImgCaption:
       'Beispiel 1: Auszüge und Notizen nach Buch und Kapitel gruppiert mit automatischer Gliederung in EdgeEver',
@@ -192,6 +209,10 @@ const copy = pickLocale(locale, {
     edgeeverDesc:
       'Mediante conectores de notas unificados, Leeef Reader sincroniza en tiempo real notas con índice por capítulos en la app abierta EdgeEver, bases de datos o páginas de Notion, o una bóveda local de Obsidian, actualizando solo la sección gestionada sin sobrescribir tus textos ni enlaces bidireccionales, además de estadísticas de lectura opcionales.',
     edgeeverSpec: 'Especificación de conectores',
+    connectorSettingImgAlt:
+      'Ajustes de IA e integraciones de Leeef Reader mostrando Bibliotecas en red (OPDS / WebDAV) y Conectores de notas (EdgeEver / Notion / Obsidian)',
+    connectorSettingImgCaption:
+      'Ajustes → IA e integraciones: activa simultáneamente múltiples conectores en la nube y locales (EdgeEver / Notion / Obsidian) junto con bibliotecas OPDS / WebDAV',
     edgeeverImgAlt: 'Extractos de Leeef Reader sincronizados con EdgeEver por libro y capítulo',
     edgeeverImgCaption:
       'Ejemplo 1: Extractos y notas agrupados por libro y capítulo en EdgeEver con esquemas generados',
@@ -609,6 +630,12 @@ const securitySpecs = pickLocale(locale, {
     </div>
 
     <div class="mt-10 space-y-10">
+      <ScreenshotFrame
+        src={syncSettingShot}
+        alt={copy.connectorSettingImgAlt}
+        caption={copy.connectorSettingImgCaption}
+        widths={[768, 1280, 1600]}
+      />
       <ScreenshotFrame
         src={edgeeverShot}
         alt={copy.edgeeverImgAlt}

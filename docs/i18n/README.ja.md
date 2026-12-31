@@ -176,12 +176,18 @@ Leeef Reader は、**ローカルに自分の電子書籍ライブラリを持�
       <sub>設定 → マルチデバイス同期：プライベートクラウドとペアリング済みデバイス</sub>
     </td>
     <td align="center" width="50%">
-      <img src="../../assets/example/setting/mcp.png" alt="Leeef Reader の AI と連携設定画面：ローカル MCP サービスのワンクリック JSON 設定、カスタム AI モデル、ノートコネクタ" width="420" />
+      <img src="../../assets/example/setting/mcp.png" alt="Leeef Reader の AI と連携設定画面：ローカル MCP サービスのワンクリック JSON 設定とカスタム AI モデル" width="420" />
       <br />
-      <sub>設定 → AI と連携：ローカル MCP サービス、AI モデル、ノートコネクタ</sub>
+      <sub>設定 → AI と連携：ローカル MCP サービスと AI モデル</sub>
     </td>
   </tr>
 </table>
+
+<p align="center">
+  <img src="../../assets/example/sync-notes/sync-setting.png" alt="Leeef Reader の AI と連携設定画面：ネットワークライブラリ（OPDS / WebDAV）とマルチプラットフォーム対応ノートコネクタ（EdgeEver / Notion / Obsidian）" width="840" />
+  <br />
+  <sub>設定 → AI と連携：ネットワークライブラリ（OPDS / WebDAV）とノートコネクタ（EdgeEver / Notion / Obsidian）</sub>
+</p>
 
 ---
 

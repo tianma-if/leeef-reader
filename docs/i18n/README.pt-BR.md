@@ -176,12 +176,18 @@ O Leeef Reader foi feito para leitores assíduos e ecléticos que mantêm uma **
       <sub>Configurações → Sincronização entre dispositivos: nuvem privada e dispositivos pareados</sub>
     </td>
     <td align="center" width="50%">
-      <img src="../../assets/example/setting/mcp.png" alt="Configurações de IA e integrações do Leeef Reader exibindo Serviço MCP local, modelo de IA personalizado e conectores de notas" width="420" />
+      <img src="../../assets/example/setting/mcp.png" alt="Configurações de IA e integrações do Leeef Reader exibindo Serviço MCP local e modelo de IA personalizado" width="420" />
       <br />
-      <sub>Configurações → IA e integrações: Serviço MCP local, modelo de IA e conectores de notas</sub>
+      <sub>Configurações → IA e integrações: Serviço MCP local e modelo de IA</sub>
     </td>
   </tr>
 </table>
+
+<p align="center">
+  <img src="../../assets/example/sync-notes/sync-setting.png" alt="Configurações de IA e integrações do Leeef Reader exibindo Bibliotecas em rede (OPDS / WebDAV) e Conectores de notas (EdgeEver / Notion / Obsidian)" width="840" />
+  <br />
+  <sub>Configurações → IA e integrações: Bibliotecas em rede (OPDS / WebDAV) e Conectores de notas (EdgeEver / Notion / Obsidian)</sub>
+</p>
 
 ---
 

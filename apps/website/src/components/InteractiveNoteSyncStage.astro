@@ -7,6 +7,7 @@ import edgeeverShot from '@/assets/images/sync-notes/edgeever.png'
 import notionDbShot from '@/assets/images/sync-notes/notion1.png'
 import notionPageShot from '@/assets/images/sync-notes/notion2.png'
 import obsidianShot from '@/assets/images/sync-notes/obsidian.png'
+import syncSettingShot from '@/assets/images/sync-notes/sync-setting.png'
 
 interface Props {
   locale: Locale
@@ -37,6 +38,11 @@ const copy = pickLocale(locale, {
       'Leeef Reader excerpts synced to a local Obsidian vault with YAML frontmatter properties and chapter outline',
     obsidianCaption:
       'Writes directly to your local Obsidian vault, merging YAML properties and keeping backlinks intact.',
+    settingsTab: 'Settings',
+    settingsAlt:
+      'Leeef Reader AI & Integrations settings showing OPDS / WebDAV Network Libraries and Note Connectors for EdgeEver, Notion, and Obsidian',
+    settingsCaption:
+      'Settings → AI & Integrations: manage multiple Note Connectors (cloud & local) and OPDS / WebDAV libraries in one place.',
   },
   zh: {
     header: '笔记连接器 · 实时同步预览',
@@ -53,6 +59,9 @@ const copy = pickLocale(locale, {
     notionPageCaption: '点开 Notion 单书页面即按章节汇总全部书摘与右侧目录大纲，保留你的手写内容。',
     obsidianAlt: 'Leeef Reader 同步至本地 Obsidian 仓库示例：自动维护 YAML 笔记属性与章节大纲',
     obsidianCaption: '直写本地 Obsidian Vault 的 Markdown 文件，自动合并 YAML 属性与章节大纲，保留双链。',
+    settingsTab: '连接器设置',
+    settingsAlt: 'Leeef Reader AI 与集成设置页：网络书库（OPDS / WebDAV）与多平台笔记连接器（EdgeEver / Notion / Obsidian）',
+    settingsCaption: '设置 → AI 与集成：统一管理云端/本机多实例笔记连接器（EdgeEver / Notion / Obsidian）与网络书库。',
   },
   ja: {
     header: 'ノートコネクタ · リアルタイム同期',
@@ -72,6 +81,11 @@ const copy = pickLocale(locale, {
     obsidianAlt:
       'Leeef Reader のハイライトをローカルの Obsidian Vault へ同期し、YAML プロパティと章別アウトラインを自動維持している例',
     obsidianCaption: 'ローカル Obsidian Vault の .md へ直接書き込み、YAML プロパティとバックリンクを維持。',
+    settingsTab: '設定画面',
+    settingsAlt:
+      'Leeef Reader の AI と連携設定画面：ネットワークライブラリ（OPDS / WebDAV）とノートコネクタ（EdgeEver / Notion / Obsidian）',
+    settingsCaption:
+      '設定 → AI と連携：クラウド／ローカル複数のノートコネクタと OPDS / WebDAV ライブラリを一元管理。',
   },
   de: {
     header: 'Notiz-Konnektoren · Echtzeit-Sync',
@@ -95,6 +109,11 @@ const copy = pickLocale(locale, {
       'In einen lokalen Obsidian-Vault synchronisierte Auszüge aus Leeef Reader mit YAML-Eigenschaften und Kapitelgliederung',
     obsidianCaption:
       'Schreibt direkt in deinen lokalen Obsidian-Vault, führt YAML-Eigenschaften zusammen und erhält Backlinks.',
+    settingsTab: 'Einstellungen',
+    settingsAlt:
+      'Leeef Reader Einstellungen für KI & Integrationen mit Netzwerkbibliotheken (OPDS / WebDAV) und Notiz-Konnektoren (EdgeEver / Notion / Obsidian)',
+    settingsCaption:
+      'Einstellungen → KI & Integrationen: Mehrere Notiz-Konnektoren (Cloud & lokal) sowie OPDS-/WebDAV-Bibliotheken verwalten.',
   },
   es: {
     header: 'Conectores de notas · Sync en vivo',
@@ -118,6 +137,11 @@ const copy = pickLocale(locale, {
       'Extractos de Leeef Reader sincronizados con una bóveda local de Obsidian con propiedades YAML y esquema por capítulos',
     obsidianCaption:
       'Escribe directamente en tu bóveda local de Obsidian combinando propiedades YAML y conservando enlaces.',
+    settingsTab: 'Ajustes',
+    settingsAlt:
+      'Ajustes de IA e integraciones de Leeef Reader mostrando Bibliotecas en red (OPDS / WebDAV) y Conectores de notas (EdgeEver / Notion / Obsidian)',
+    settingsCaption:
+      'Ajustes → IA e integraciones: gestiona múltiples conectores de notas (nube y local) y bibliotecas OPDS / WebDAV.',
   },
 })
 
@@ -125,6 +149,7 @@ const brands = [
   { id: 'edgeever', label: 'EdgeEver' },
   { id: 'notion', label: 'Notion' },
   { id: 'obsidian', label: 'Obsidian' },
+  { id: 'settings', label: copy.settingsTab },
 ] as const
 ---
 
@@ -299,6 +324,35 @@ const brands = [
         </span>
       </div>
     </div>
+
+    <!-- Settings Panel -->
+    <div data-note-panel="settings" class="hidden">
+      <button
+        type="button"
+        data-zoomable
+        data-caption={copy.settingsCaption}
+        class="group relative block w-full cursor-zoom-in overflow-hidden bg-surface-subtle/40 text-left"
+      >
+        <Image
+          src={syncSettingShot}
+          alt={copy.settingsAlt}
+          widths={[640, 1024, 1440]}
+          sizes="(max-width: 1024px) 100vw, 580px"
+          format="webp"
+          quality={90}
+          loading="lazy"
+          decoding="async"
+          class="block aspect-[16/8.2] h-auto w-full object-cover object-bottom transition-transform duration-300 group-hover:scale-[1.01]"
+        />
+      </button>
+      <div class="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-[12.5px] text-muted-foreground">
+        <p class="leading-relaxed">{copy.settingsCaption}</p>
+        <span class="hidden shrink-0 items-center gap-1 text-[11px] opacity-70 sm:inline-flex">
+          <ZoomIn class="h-3.5 w-3.5" />
+          <span>{copy.zoomHint}</span>
+        </span>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -309,6 +363,7 @@ const brands = [
       { brand: 'notion', sub: 'db' },
       { brand: 'notion', sub: 'page' },
       { brand: 'obsidian', sub: null },
+      { brand: 'settings', sub: null },
     ]
 
     document.querySelectorAll('[data-note-sync-stage]').forEach((stage) => {

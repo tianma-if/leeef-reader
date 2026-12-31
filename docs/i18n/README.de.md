@@ -176,12 +176,18 @@ Leeef Reader richtet sich an vielseitig interessierte Vielleser mit einer **eige
       <sub>Einstellungen → Geräteübergreifende Synchronisierung: Private Cloud &amp; gekoppelte Geräte</sub>
     </td>
     <td align="center" width="50%">
-      <img src="../../assets/example/setting/mcp.png" alt="Leeef Reader Einstellungen für KI & Integrationen mit lokalem MCP-Dienst, eigenem KI-Modell und Notiz-Konnektoren" width="420" />
+      <img src="../../assets/example/setting/mcp.png" alt="Leeef Reader Einstellungen für KI & Integrationen mit lokalem MCP-Dienst und eigenem KI-Modell" width="420" />
       <br />
-      <sub>Einstellungen → KI &amp; Integrationen: Lokaler MCP-Dienst, KI-Modell &amp; Notiz-Konnektoren</sub>
+      <sub>Einstellungen → KI &amp; Integrationen: Lokaler MCP-Dienst &amp; KI-Modell</sub>
     </td>
   </tr>
 </table>
+
+<p align="center">
+  <img src="../../assets/example/sync-notes/sync-setting.png" alt="Leeef Reader Einstellungen für KI & Integrationen mit Netzwerkbibliotheken (OPDS / WebDAV) und Notiz-Konnektoren (EdgeEver / Notion / Obsidian)" width="840" />
+  <br />
+  <sub>Einstellungen → KI &amp; Integrationen: Netzwerkbibliotheken (OPDS / WebDAV) &amp; Notiz-Konnektoren (EdgeEver / Notion / Obsidian)</sub>
+</p>
 
 ---
 

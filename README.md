@@ -176,12 +176,18 @@ Leeef Reader is built for heavy, wide-ranging readers who own a **local ebook li
       <sub>Settings → Multi-Device Sync: private-cloud storage &amp; paired devices</sub>
     </td>
     <td align="center" width="50%">
-      <img src="assets/example/setting/mcp.png" alt="Leeef Reader AI &amp; Integrations settings showing Local MCP Server one-click JSON config, custom AI model, and Note Connectors" width="420" />
+      <img src="assets/example/setting/mcp.png" alt="Leeef Reader AI &amp; Integrations settings showing Local MCP Server one-click JSON config and custom AI model" width="420" />
       <br />
-      <sub>Settings → AI &amp; Integrations: Local MCP Server, AI model &amp; Note Connectors</sub>
+      <sub>Settings → AI &amp; Integrations: Local MCP Server &amp; AI model</sub>
     </td>
   </tr>
 </table>
+
+<p align="center">
+  <img src="assets/example/sync-notes/sync-setting.png" alt="Leeef Reader AI &amp; Integrations settings showing OPDS / WebDAV Network Libraries and multi-platform Note Connectors (EdgeEver / Notion / Obsidian)" width="840" />
+  <br />
+  <sub>Settings → AI &amp; Integrations: Network Libraries (OPDS / WebDAV) &amp; Note Connectors (EdgeEver / Notion / Obsidian)</sub>
+</p>
 
 ---
 

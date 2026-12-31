@@ -176,12 +176,18 @@ Leeef Reader 面向擁有**本機自有書庫**的跨領域重度讀者，專注
       <sub>設定 → 多裝置同步：私有雲儲存與已配對裝置</sub>
     </td>
     <td align="center" width="50%">
-      <img src="../../assets/example/setting/mcp.png" alt="Leeef Reader AI 與整合設定頁：本機 MCP 服務一鍵複製 JSON 設定、自訂 AI 模型與筆記連接器" width="420" />
+      <img src="../../assets/example/setting/mcp.png" alt="Leeef Reader AI 與整合設定頁：本機 MCP 服務一鍵複製 JSON 設定與自訂 AI 模型" width="420" />
       <br />
-      <sub>設定 → AI 與整合：本機 MCP 服務、AI 模型與筆記連接器</sub>
+      <sub>設定 → AI 與整合：本機 MCP 服務與自訂 AI 模型</sub>
     </td>
   </tr>
 </table>
+
+<p align="center">
+  <img src="../../assets/example/sync-notes/sync-setting.png" alt="Leeef Reader AI 與整合設定頁：網路書庫（OPDS / WebDAV）與多平台筆記連接器（EdgeEver / Notion / Obsidian）" width="840" />
+  <br />
+  <sub>設定 → AI 與整合：網路書庫（OPDS / WebDAV）與多平台筆記連接器（EdgeEver / Notion / Obsidian）</sub>
+</p>
 
 ---
 
