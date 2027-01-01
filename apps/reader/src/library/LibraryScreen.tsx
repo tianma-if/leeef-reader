@@ -2715,7 +2715,7 @@ export function LibraryScreen({
         </ul>
       ) : (
         /* Unified List Layout */
-        <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/60 bg-card/85 shadow-2xs">
+        <div className="grid grid-cols-1 divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/60 bg-card/85 shadow-2xs lg:grid-cols-2 lg:gap-3 lg:divide-y-0 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:shadow-none">
           {displayedFolders.map((folder) => (
             <ShelfFolderListRow
               key={folder.shelf.id}
@@ -2760,14 +2760,14 @@ export function LibraryScreen({
                   }
                   onContextMenu={!desktop ? (event) => event.preventDefault() : undefined}
                   onDragStart={canDragMerge ? (event) => event.preventDefault() : undefined}
-                  className={`flex select-none cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors group-data-[scrolling=true]/library:cursor-default group-data-[scrolling=true]/library:transition-none ${
+                  className={`flex select-none cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors group-data-[scrolling=true]/library:cursor-default group-data-[scrolling=true]/library:transition-none lg:rounded-2xl lg:border lg:border-border/60 lg:shadow-2xs ${
                     isDraggedSource
-                      ? 'opacity-35'
+                      ? 'opacity-35 lg:bg-card/85'
                       : isMergeTarget
                         ? 'bg-primary/12 ring-2 ring-inset ring-primary/70'
                         : selecting && isSelected
                           ? 'bg-primary/10 group-data-[scrolling=false]/library:hover:bg-primary/15'
-                          : 'group-data-[scrolling=false]/library:hover:bg-muted/40'
+                          : 'lg:bg-card/85 group-data-[scrolling=false]/library:hover:bg-muted/40'
                   }`}
                   onClick={() => {
                     if (suppressClickBookIdRef.current === book.id) {
@@ -2841,8 +2841,8 @@ export function LibraryScreen({
                   </div>
 
                   {/* Progress bar and percentage */}
-                  <div className="flex shrink-0 items-center gap-4">
-                    <div className="flex w-24 flex-col items-end gap-1">
+                  <div className="flex shrink-0 items-center gap-3 xl:gap-4">
+                    <div className="flex w-20 flex-col items-end gap-1 xl:w-24">
                       <span className="text-xs text-muted-foreground tabular-nums">
                         {book.progress >= 0.999
                           ? t('library.filter.statusFinished')

@@ -394,12 +394,12 @@ export function ShelfFolderListRow({
       data-drop-label={folder.shelf.name}
       onPointerDown={onPointerDown ? (event) => onPointerDown(folder.shelf, event) : undefined}
       onContextMenu={!desktop ? (event) => event.preventDefault() : undefined}
-      className={`flex select-none cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors group-data-[scrolling=true]/library:cursor-default group-data-[scrolling=true]/library:transition-none ${
+      className={`flex select-none cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors group-data-[scrolling=true]/library:cursor-default group-data-[scrolling=true]/library:transition-none lg:rounded-2xl lg:border lg:border-border/60 lg:shadow-2xs ${
         isDropTarget
           ? 'bg-primary/12 ring-2 ring-inset ring-primary/70'
           : selecting && selected
             ? 'bg-primary/10 group-data-[scrolling=false]/library:hover:bg-primary/15'
-            : 'group-data-[scrolling=false]/library:hover:bg-muted/40'
+            : 'lg:bg-card/85 group-data-[scrolling=false]/library:hover:bg-muted/40'
       }`}
       onClick={() => {
         if (selecting && onSelect) onSelect(folder.shelf)
