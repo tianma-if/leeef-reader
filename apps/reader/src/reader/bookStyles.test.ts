@@ -246,8 +246,18 @@ describe('applyViewLayout', () => {
     expect(attrs.get('margin')).toBe(`${PAGE_MARGIN_PX.desktop}px`)
     expect(attrs.get('gap')).toBe(`${DEFAULT_PAGE_MARGIN}%`)
     expect(attrs.get('max-column-count')).toBe('2')
-    expect(attrs.get('max-inline-size')).toBe('1280px')
+    expect(attrs.get('max-inline-size')).toBe('640px')
     expect(attrs.has('animated')).toBe(true)
+
+    for (const viewport of [
+      { width: 760, height: 500 },
+      { width: 1080, height: 720 },
+      { width: 1280, height: 800 },
+    ]) {
+      applyViewLayout(view, { flow: 'paginated', columns: 2 }, false, viewport)
+      const maxInlineSize = Number.parseFloat(attrs.get('max-inline-size') ?? '0')
+      expect(Math.min(2, Math.ceil(viewport.width / maxInlineSize))).toBe(2)
+    }
   })
 
   it('tightens margins and falls back to single column on compact desktop windows', () => {

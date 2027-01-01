@@ -351,6 +351,7 @@ export const applyViewLayout = (
   const prevMargin = renderer.getAttribute?.('margin')
   const prevGap = renderer.getAttribute?.('gap')
   const prevColumnCount = renderer.getAttribute?.('max-column-count')
+  const prevMaxInlineSize = renderer.getAttribute?.('max-inline-size')
   renderer.setAttribute('flow', flow)
   renderer.setAttribute('max-column-count', String(columnCount))
   renderer.setAttribute('margin', nextMargin)
@@ -368,7 +369,10 @@ export const applyViewLayout = (
     if (isEinkMode(settings)) renderer.removeAttribute('animated')
     else renderer.setAttribute('animated', '')
   } else if (paginated) {
-    renderer.setAttribute('max-inline-size', columnCount === 1 ? '720px' : '1280px')
+    // foliate-js treats max-inline-size as the per-column maximum and sets
+    // --_max-width = max-inline-size * max-column-count, so 640px gives a 1280px
+    // two-column spread while keeping divisor === 2 at every >=760px dual-column width.
+    renderer.setAttribute('max-inline-size', columnCount === 1 ? '720px' : '640px')
     view.removeAttribute('no-swipe')
     renderer.removeAttribute('no-swipe')
     if (isEinkMode(settings)) renderer.removeAttribute('animated')
@@ -379,7 +383,13 @@ export const applyViewLayout = (
     renderer.removeAttribute('no-swipe')
     renderer.removeAttribute('animated')
   }
-  if (prevMargin !== nextMargin || prevGap !== nextGap || prevColumnCount !== String(columnCount)) {
+  const nextMaxInlineSize = renderer.getAttribute?.('max-inline-size')
+  if (
+    prevMargin !== nextMargin
+    || prevGap !== nextGap
+    || prevColumnCount !== String(columnCount)
+    || prevMaxInlineSize !== nextMaxInlineSize
+  ) {
     renderer.render?.()
   }
   renderer.setStyles?.(bookCss(settings, mobile))
