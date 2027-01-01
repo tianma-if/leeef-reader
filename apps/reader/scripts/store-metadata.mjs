@@ -205,36 +205,146 @@ export function prepareAppStoreAssets({
       locale: 'zh-Hans',
       metadataPath: join(rootDir, 'store-assets/app-store/metadata.zh-CN.md'),
       screenshotsDir: join(rootDir, 'store-assets/screenshots/ios/zh-Hans'),
+      nameLabel: 'App 名称',
+      subtitleLabel: '副标题',
       keywordsLabel: '关键词',
       promoLabel: '促销文本',
+      supportUrlLabel: '支持 URL',
+      marketingUrlLabel: '营销 URL',
+      privacyUrlLabel: '隐私政策 URL',
       descriptionHeading: '描述',
+      releaseNotes: zhNotes,
+    },
+    {
+      locale: 'zh-Hant',
+      metadataPath: join(rootDir, 'store-assets/app-store/metadata.zh-TW.md'),
+      nameLabel: 'App name',
+      subtitleLabel: 'Subtitle',
+      keywordsLabel: 'Keywords',
+      promoLabel: 'Promotional text',
+      supportUrlLabel: 'Support URL',
+      marketingUrlLabel: 'Marketing URL',
+      privacyUrlLabel: 'Privacy policy URL',
+      descriptionHeading: 'Description',
+      releaseNotes: enNotes,
     },
     {
       locale: 'en-US',
       metadataPath: join(rootDir, 'store-assets/app-store/metadata.en-US.md'),
       screenshotsDir: join(rootDir, 'store-assets/screenshots/ios/en-US'),
+      nameLabel: 'App name',
+      subtitleLabel: 'Subtitle',
       keywordsLabel: 'Keywords',
       promoLabel: 'Promotional text',
+      supportUrlLabel: 'Support URL',
+      marketingUrlLabel: 'Marketing URL',
+      privacyUrlLabel: 'Privacy policy URL',
       descriptionHeading: 'Description',
+      releaseNotes: enNotes,
+    },
+    {
+      locale: 'ja',
+      metadataPath: join(rootDir, 'store-assets/app-store/metadata.ja.md'),
+      nameLabel: 'App name',
+      subtitleLabel: 'Subtitle',
+      keywordsLabel: 'Keywords',
+      promoLabel: 'Promotional text',
+      supportUrlLabel: 'Support URL',
+      marketingUrlLabel: 'Marketing URL',
+      privacyUrlLabel: 'Privacy policy URL',
+      descriptionHeading: 'Description',
+      releaseNotes: enNotes,
+    },
+    {
+      locale: 'de-DE',
+      metadataPath: join(rootDir, 'store-assets/app-store/metadata.de-DE.md'),
+      nameLabel: 'App name',
+      subtitleLabel: 'Subtitle',
+      keywordsLabel: 'Keywords',
+      promoLabel: 'Promotional text',
+      supportUrlLabel: 'Support URL',
+      marketingUrlLabel: 'Marketing URL',
+      privacyUrlLabel: 'Privacy policy URL',
+      descriptionHeading: 'Description',
+      releaseNotes: enNotes,
+    },
+    {
+      locale: 'es-ES',
+      metadataPath: join(rootDir, 'store-assets/app-store/metadata.es-ES.md'),
+      nameLabel: 'App name',
+      subtitleLabel: 'Subtitle',
+      keywordsLabel: 'Keywords',
+      promoLabel: 'Promotional text',
+      supportUrlLabel: 'Support URL',
+      marketingUrlLabel: 'Marketing URL',
+      privacyUrlLabel: 'Privacy policy URL',
+      descriptionHeading: 'Description',
+      releaseNotes: enNotes,
+    },
+    {
+      locale: 'fr-FR',
+      metadataPath: join(rootDir, 'store-assets/app-store/metadata.fr-FR.md'),
+      nameLabel: 'App name',
+      subtitleLabel: 'Subtitle',
+      keywordsLabel: 'Keywords',
+      promoLabel: 'Promotional text',
+      supportUrlLabel: 'Support URL',
+      marketingUrlLabel: 'Marketing URL',
+      privacyUrlLabel: 'Privacy policy URL',
+      descriptionHeading: 'Description',
+      releaseNotes: enNotes,
+    },
+    {
+      locale: 'pt-BR',
+      metadataPath: join(rootDir, 'store-assets/app-store/metadata.pt-BR.md'),
+      nameLabel: 'App name',
+      subtitleLabel: 'Subtitle',
+      keywordsLabel: 'Keywords',
+      promoLabel: 'Promotional text',
+      supportUrlLabel: 'Support URL',
+      marketingUrlLabel: 'Marketing URL',
+      privacyUrlLabel: 'Privacy policy URL',
+      descriptionHeading: 'Description',
+      releaseNotes: enNotes,
     },
   ]
 
   for (const cfg of locales) {
     const source = readFileSync(cfg.metadataPath, 'utf8')
+    const name = extractMarkdownField(source, cfg.nameLabel, cfg.locale)
+    const subtitle = extractMarkdownField(source, cfg.subtitleLabel, cfg.locale)
     const description = extractMarkdownSection(source, cfg.descriptionHeading, cfg.locale)
     const keywords = extractMarkdownField(source, cfg.keywordsLabel, cfg.locale)
     const promo = extractMarkdownField(source, cfg.promoLabel, cfg.locale)
+    const supportUrl = extractMarkdownField(source, cfg.supportUrlLabel, cfg.locale)
+    const marketingUrl = extractMarkdownField(source, cfg.marketingUrlLabel, cfg.locale)
+    const privacyUrl = extractMarkdownField(source, cfg.privacyUrlLabel, cfg.locale)
 
+    assert(!/[\r\n]/.test(name) && [...name].length <= 30, `App Store name > 30 chars (${cfg.locale})`)
+    assert(!/[\r\n]/.test(subtitle) && [...subtitle].length <= 30, `App Store subtitle > 30 chars (${cfg.locale}): length=${[...subtitle].length}`)
     assert([...description].length <= 4000, `App Store description > 4000 chars (${cfg.locale})`)
     assert(!/\bAndroid\b|\bGoogle Play\b/i.test(description), `App Store description mentions Android (${cfg.locale})`)
-    assert([...keywords].length <= 100, `App Store keywords > 100 chars (${cfg.locale})`)
-    assert([...promo].length <= 170, `App Store promotional text > 170 chars (${cfg.locale})`)
+    assert([...keywords].length <= 100, `App Store keywords > 100 chars (${cfg.locale}): length=${[...keywords].length}`)
+    assert([...promo].length <= 170, `App Store promotional text > 170 chars (${cfg.locale}): length=${[...promo].length}`)
+    assert(supportUrl.startsWith('https://'), `Invalid App Store support URL (${cfg.locale})`)
+    assert(marketingUrl.startsWith('https://'), `Invalid App Store marketing URL (${cfg.locale})`)
+    assert(privacyUrl.startsWith('https://'), `Invalid App Store privacy URL (${cfg.locale})`)
 
     const metaLocaleDir = join(outputDir, 'fastlane/metadata', cfg.locale)
     mkdirSync(metaLocaleDir, { recursive: true })
+    writeFileSync(join(metaLocaleDir, 'name.txt'), `${name}\n`)
+    writeFileSync(join(metaLocaleDir, 'subtitle.txt'), `${subtitle}\n`)
     writeFileSync(join(metaLocaleDir, 'description.txt'), `${description}\n`)
     writeFileSync(join(metaLocaleDir, 'keywords.txt'), `${keywords}\n`)
     writeFileSync(join(metaLocaleDir, 'promotional_text.txt'), `${promo}\n`)
+    writeFileSync(join(metaLocaleDir, 'support_url.txt'), `${supportUrl}\n`)
+    writeFileSync(join(metaLocaleDir, 'marketing_url.txt'), `${marketingUrl}\n`)
+    writeFileSync(join(metaLocaleDir, 'privacy_url.txt'), `${privacyUrl}\n`)
+    writeFileSync(join(metaLocaleDir, 'release_notes.txt'), `${cfg.releaseNotes}\n`)
+
+    if (!cfg.screenshotsDir) {
+      continue
+    }
 
     assert(existsSync(cfg.screenshotsDir), `Missing iOS screenshots directory: ${cfg.screenshotsDir}`)
     const files = readdirSync(cfg.screenshotsDir)
@@ -303,12 +413,60 @@ export function prepareGooglePlayAssets({
       bullets: zhBullets,
     },
     {
+      locale: 'zh-TW',
+      listingPath: join(rootDir, 'store-assets/google-play/listing.zh-TW.md'),
+      titleLabel: 'App name',
+      shortLabel: 'Short description',
+      fullHeading: 'Full Description',
+      bullets: enBullets,
+    },
+    {
       locale: 'en-US',
       listingPath: join(rootDir, 'store-assets/google-play/listing.en-US.md'),
       featureGraphicPath: existsSync(join(rootDir, 'store-assets/google-play/feature-graphic-1024x500.en-US.png'))
         ? join(rootDir, 'store-assets/google-play/feature-graphic-1024x500.en-US.png')
         : join(rootDir, 'store-assets/google-play/feature-graphic-1024x500.png'),
       screenshotsDir: join(rootDir, 'store-assets/screenshots/android/en-US'),
+      titleLabel: 'App name',
+      shortLabel: 'Short description',
+      fullHeading: 'Full Description',
+      bullets: enBullets,
+    },
+    {
+      locale: 'ja-JP',
+      listingPath: join(rootDir, 'store-assets/google-play/listing.ja-JP.md'),
+      titleLabel: 'App name',
+      shortLabel: 'Short description',
+      fullHeading: 'Full Description',
+      bullets: enBullets,
+    },
+    {
+      locale: 'de-DE',
+      listingPath: join(rootDir, 'store-assets/google-play/listing.de-DE.md'),
+      titleLabel: 'App name',
+      shortLabel: 'Short description',
+      fullHeading: 'Full Description',
+      bullets: enBullets,
+    },
+    {
+      locale: 'es-ES',
+      listingPath: join(rootDir, 'store-assets/google-play/listing.es-ES.md'),
+      titleLabel: 'App name',
+      shortLabel: 'Short description',
+      fullHeading: 'Full Description',
+      bullets: enBullets,
+    },
+    {
+      locale: 'fr-FR',
+      listingPath: join(rootDir, 'store-assets/google-play/listing.fr-FR.md'),
+      titleLabel: 'App name',
+      shortLabel: 'Short description',
+      fullHeading: 'Full Description',
+      bullets: enBullets,
+    },
+    {
+      locale: 'pt-BR',
+      listingPath: join(rootDir, 'store-assets/google-play/listing.pt-BR.md'),
       titleLabel: 'App name',
       shortLabel: 'Short description',
       fullHeading: 'Full Description',
@@ -332,10 +490,7 @@ export function prepareGooglePlayAssets({
 
     const localeDir = join(metadataRoot, cfg.locale)
     const changelogsDir = join(localeDir, 'changelogs')
-    const imagesDir = join(localeDir, 'images')
-    const phoneShotsDir = join(imagesDir, 'phoneScreenshots')
     mkdirSync(changelogsDir, { recursive: true })
-    mkdirSync(phoneShotsDir, { recursive: true })
 
     // Important: Supply reads title.txt and short_description.txt verbatim without .strip!
     writeFileSync(join(localeDir, 'title.txt'), title)
@@ -343,6 +498,14 @@ export function prepareGooglePlayAssets({
     writeFileSync(join(localeDir, 'full_description.txt'), fullDesc)
     writeFileSync(join(changelogsDir, `${changelogStem}.txt`), changelog)
     writeFileSync(join(whatsNewDir, `whatsnew-${cfg.locale}`), changelog)
+
+    if (!cfg.featureGraphicPath || !cfg.screenshotsDir) {
+      continue
+    }
+
+    const imagesDir = join(localeDir, 'images')
+    const phoneShotsDir = join(imagesDir, 'phoneScreenshots')
+    mkdirSync(phoneShotsDir, { recursive: true })
 
     const fgInfo = readImageInfo(readFileSync(cfg.featureGraphicPath))
     assert.equal(fgInfo.width, 1024, `Feature graphic width must be 1024 (${cfg.locale})`)

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -57,38 +57,60 @@ test('formats Google Play changelogs within 500 characters', () => {
   assert(text.startsWith('• Improvement item number 1'))
 })
 
-test('validates real repository App Store metadata and bilingual iPhone/iPad screenshots', (t) => {
+test('validates real repository App Store metadata across 8 locales and bilingual iPhone/iPad screenshots', (t) => {
   const out = mkdtempSync(join(tmpdir(), 'leeef-appstore-'))
   t.after(() => rmSync(out, { recursive: true, force: true }))
 
   prepareAppStoreAssets({ outputDir: out, releaseBody: SAMPLE_RELEASE_BODY })
 
-  for (const locale of ['zh-Hans', 'en-US']) {
-    const desc = readFileSync(join(out, 'fastlane/metadata', locale, 'description.txt'), 'utf8')
-    const keywords = readFileSync(join(out, 'fastlane/metadata', locale, 'keywords.txt'), 'utf8')
-    const promo = readFileSync(join(out, 'fastlane/metadata', locale, 'promotional_text.txt'), 'utf8')
+  const allLocales = ['zh-Hans', 'zh-Hant', 'en-US', 'ja', 'de-DE', 'es-ES', 'fr-FR', 'pt-BR']
+  const screenshotLocales = new Set(['zh-Hans', 'en-US'])
+
+  for (const locale of allLocales) {
+    const metaDir = join(out, 'fastlane/metadata', locale)
+    const name = readFileSync(join(metaDir, 'name.txt'), 'utf8').trim()
+    const subtitle = readFileSync(join(metaDir, 'subtitle.txt'), 'utf8').trim()
+    const desc = readFileSync(join(metaDir, 'description.txt'), 'utf8')
+    const keywords = readFileSync(join(metaDir, 'keywords.txt'), 'utf8')
+    const promo = readFileSync(join(metaDir, 'promotional_text.txt'), 'utf8')
+    const supportUrl = readFileSync(join(metaDir, 'support_url.txt'), 'utf8').trim()
+    const marketingUrl = readFileSync(join(metaDir, 'marketing_url.txt'), 'utf8').trim()
+    const privacyUrl = readFileSync(join(metaDir, 'privacy_url.txt'), 'utf8').trim()
+    const releaseNotes = readFileSync(join(metaDir, 'release_notes.txt'), 'utf8').trim()
+
+    assert.equal(name, 'Leeef Reader')
+    assert(subtitle.length > 0 && [...subtitle].length <= 30)
     assert(desc.length > 100 && [...desc].length <= 4000)
     assert(!/Android|Google Play/i.test(desc))
     assert(keywords.trim().length > 10 && [...keywords.trim()].length <= 100)
     assert(promo.trim().length > 10 && [...promo.trim()].length <= 170)
+    assert(supportUrl.startsWith('https://'))
+    assert(marketingUrl.startsWith('https://'))
+    assert(privacyUrl.startsWith('https://'))
+    assert(releaseNotes.length > 10 && !/Android|Google Play/i.test(releaseNotes))
 
-    const shots = readdirSync(join(out, 'fastlane/screenshots', locale)).sort()
-    assert.deepEqual(shots, [
-      '01-library.jpg',
-      '02-reader.jpg',
-      '03-notes.jpg',
-      '04-statistics.jpg',
-      '05-settings.jpg',
-      'ipad-01-library.jpg',
-      'ipad-02-reader.jpg',
-      'ipad-03-notes.jpg',
-      'ipad-04-statistics.jpg',
-      'ipad-05-settings.jpg',
-    ])
+    const shotsDir = join(out, 'fastlane/screenshots', locale)
+    if (screenshotLocales.has(locale)) {
+      const shots = readdirSync(shotsDir).sort()
+      assert.deepEqual(shots, [
+        '01-library.jpg',
+        '02-reader.jpg',
+        '03-notes.jpg',
+        '04-statistics.jpg',
+        '05-settings.jpg',
+        'ipad-01-library.jpg',
+        'ipad-02-reader.jpg',
+        'ipad-03-notes.jpg',
+        'ipad-04-statistics.jpg',
+        'ipad-05-settings.jpg',
+      ])
+    } else {
+      assert.equal(existsSync(shotsDir), false)
+    }
   }
 })
 
-test('validates real repository Google Play listings, feature graphics, and 9:16 screenshots', (t) => {
+test('validates real repository Google Play listings across 8 locales, feature graphics, and 9:16 screenshots', (t) => {
   const out = mkdtempSync(join(tmpdir(), 'leeef-gplay-'))
   t.after(() => rmSync(out, { recursive: true, force: true }))
 
@@ -98,7 +120,10 @@ test('validates real repository Google Play listings, feature graphics, and 9:16
     versionCode: 2031001,
   })
 
-  for (const locale of ['zh-CN', 'en-US']) {
+  const allLocales = ['zh-CN', 'zh-TW', 'en-US', 'ja-JP', 'de-DE', 'es-ES', 'fr-FR', 'pt-BR']
+  const mediaLocales = new Set(['zh-CN', 'en-US'])
+
+  for (const locale of allLocales) {
     const base = join(out, 'metadata/android', locale)
     const title = readFileSync(join(base, 'title.txt'), 'utf8')
     const shortDesc = readFileSync(join(base, 'short_description.txt'), 'utf8')
@@ -111,13 +136,18 @@ test('validates real repository Google Play listings, feature graphics, and 9:16
     assert(fullDesc.length > 100 && [...fullDesc].length <= 4000)
     assert(changelog.length > 10 && [...changelog].length <= 500)
 
-    const shots = readdirSync(join(base, 'images/phoneScreenshots')).sort()
-    assert.deepEqual(shots, [
-      '01-library.jpg',
-      '02-reader.jpg',
-      '03-notes.jpg',
-      '04-statistics.jpg',
-      '05-settings.jpg',
-    ])
+    const imagesDir = join(base, 'images')
+    if (mediaLocales.has(locale)) {
+      const shots = readdirSync(join(imagesDir, 'phoneScreenshots')).sort()
+      assert.deepEqual(shots, [
+        '01-library.jpg',
+        '02-reader.jpg',
+        '03-notes.jpg',
+        '04-statistics.jpg',
+        '05-settings.jpg',
+      ])
+    } else {
+      assert.equal(existsSync(imagesDir), false)
+    }
   }
 })

@@ -14,7 +14,7 @@ on:
         type: boolean
         default: true
       sync_play_listing:
-        description: Sync bilingual store listings, graphics, and screenshots to Google Play
+        description: Sync multilingual store listings, graphics, and screenshots to Google Play
         required: false
         type: boolean
         default: true
@@ -768,6 +768,10 @@ jobs:
               end
 
               upload_screenshots = ENV["UPLOAD_APPSTORE_SCREENSHOTS"] != "false"
+              release_notes_map = Dir.glob(File.join(ENV.fetch("SUBMIT_DIR"), "fastlane/metadata/*/release_notes.txt")).each_with_object({}) do |path, acc|
+                locale = File.basename(File.dirname(path))
+                acc[locale] = File.read(path).strip
+              end
               attempts = 0
               begin
                 attempts += 1
@@ -790,10 +794,7 @@ jobs:
                   reset_ratings: false,
                   run_precheck_before_submit: true,
                   precheck_include_in_app_purchases: false,
-                  release_notes: {
-                    "zh-Hans" => File.read(File.join(ENV.fetch("SUBMIT_DIR"), "release-notes-zh-Hans.txt")).strip,
-                    "en-US" => File.read(File.join(ENV.fetch("SUBMIT_DIR"), "release-notes-en-US.txt")).strip
-                  },
+                  release_notes: release_notes_map,
                   submission_information: {
                     export_compliance_uses_encryption: false
                   }
