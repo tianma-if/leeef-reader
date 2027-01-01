@@ -3,25 +3,15 @@ import { Check, Pencil, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type PairedDevice, type SettingsSyncStatus } from '../api'
 import { DeviceIcon } from './DeviceIcon'
+import { formatDevicePlatform } from './platformDisplay'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { formatDateTime, t as translate, useI18n } from '../i18n'
 import { translateBackendMessage } from '../i18n/backendMessages'
 
-const PLATFORM_LABELS: Record<string, string> = {
-  macos: 'macOS',
-  ios: 'iOS',
-  android: 'Android',
-  windows: 'Windows',
-  linux: 'Linux',
-}
-
 function formatPlatform(device: PairedDevice): string | null {
-  const platform = device.platform?.toLowerCase()
-  if (!platform) return null
-  const label = PLATFORM_LABELS[platform] ?? device.platform!
-  return device.osVersion ? `${label} ${device.osVersion}` : label
+  return formatDevicePlatform(device.platform, device.osVersion)
 }
 
 function formatLastSeen(timestamp: number): string {
