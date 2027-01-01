@@ -449,6 +449,7 @@ export const ptBR = {
   'library.header.viewSwitchAria': 'Alternar visualização da estante',
   'library.header.gridView': 'Visualização em grade',
   'library.header.listView': 'Visualização em lista',
+  'library.header.showGridTitles': 'Mostrar títulos na grade',
   'library.header.newSubfolder': 'Nova subpasta',
   'library.header.newFolder': 'Nova pasta',
   'library.header.finishSelection': 'Concluir seleção',

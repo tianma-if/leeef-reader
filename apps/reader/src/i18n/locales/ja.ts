@@ -449,6 +449,7 @@ export const ja = {
   'library.header.viewSwitchAria': '本棚の表示切り替え',
   'library.header.gridView': 'グリッド表示',
   'library.header.listView': 'リスト表示',
+  'library.header.showGridTitles': 'グリッドで書名を表示',
   'library.header.newSubfolder': '新規サブフォルダ',
   'library.header.newFolder': '新規フォルダ',
   'library.header.finishSelection': '選択を完了',

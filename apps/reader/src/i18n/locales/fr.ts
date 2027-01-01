@@ -449,6 +449,7 @@ export const fr = {
   'library.header.viewSwitchAria': 'Changer l’affichage de la bibliothèque',
   'library.header.gridView': 'Affichage en grille',
   'library.header.listView': 'Affichage en liste',
+  'library.header.showGridTitles': 'Afficher les titres en grille',
   'library.header.newSubfolder': 'Nouveau sous-dossier',
   'library.header.newFolder': 'Nouveau dossier',
   'library.header.finishSelection': 'Terminer la sélection',

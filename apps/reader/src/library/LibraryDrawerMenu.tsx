@@ -73,6 +73,8 @@ export type LibraryFolderMenuActions = {
 type Props = {
   viewMode: LibraryViewMode
   onViewModeChange: (mode: LibraryViewMode) => void
+  showGridTitles?: boolean
+  onShowGridTitlesChange?: (show: boolean) => void
   inFolder?: boolean
   onCreateFolder?: () => void
   folderActions?: LibraryFolderMenuActions | null
@@ -82,6 +84,8 @@ type Props = {
 export function LibraryDrawerMenu({
   viewMode,
   onViewModeChange,
+  showGridTitles = true,
+  onShowGridTitlesChange,
   inFolder = false,
   onCreateFolder,
   folderActions = null,
@@ -231,22 +235,36 @@ export function LibraryDrawerMenu({
   )
 
   const renderViewItems = () => (
-    <DropdownMenuRadioGroup
-      aria-label={t('library.header.viewSwitchAria')}
-      value={viewMode}
-      onValueChange={(next) => {
-        if (next === 'grid' || next === 'list') onViewModeChange(next)
-      }}
-    >
-      <DropdownMenuRadioItem value="grid" className="gap-2 py-1.5">
-        <LayoutGrid className="size-3.5 text-muted-foreground" />
-        {t('library.header.gridView')}
-      </DropdownMenuRadioItem>
-      <DropdownMenuRadioItem value="list" className="gap-2 py-1.5">
-        <ListIcon className="size-3.5 text-muted-foreground" />
-        {t('library.header.listView')}
-      </DropdownMenuRadioItem>
-    </DropdownMenuRadioGroup>
+    <>
+      <DropdownMenuRadioGroup
+        aria-label={t('library.header.viewSwitchAria')}
+        value={viewMode}
+        onValueChange={(next) => {
+          if (next === 'grid' || next === 'list') onViewModeChange(next)
+        }}
+      >
+        <DropdownMenuRadioItem value="grid" className="gap-2 py-1.5">
+          <LayoutGrid className="size-3.5 text-muted-foreground" />
+          {t('library.header.gridView')}
+        </DropdownMenuRadioItem>
+        <DropdownMenuRadioItem value="list" className="gap-2 py-1.5">
+          <ListIcon className="size-3.5 text-muted-foreground" />
+          {t('library.header.listView')}
+        </DropdownMenuRadioItem>
+      </DropdownMenuRadioGroup>
+      {onShowGridTitlesChange ? (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuCheckboxItem
+            className="py-1.5"
+            checked={showGridTitles}
+            onCheckedChange={(checked) => onShowGridTitlesChange(Boolean(checked))}
+          >
+            {t('library.header.showGridTitles')}
+          </DropdownMenuCheckboxItem>
+        </>
+      ) : null}
+    </>
   )
 
   const renderLanguageItems = () => (
@@ -468,7 +486,7 @@ export function LibraryDrawerMenu({
                 <ViewIcon className="size-4 text-muted-foreground" />
                 <span>{viewLabel}</span>
               </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="w-40 p-1">
+              <DropdownMenuSubContent className="w-48 p-1">
                 {renderViewItems()}
               </DropdownMenuSubContent>
             </DropdownMenuSub>

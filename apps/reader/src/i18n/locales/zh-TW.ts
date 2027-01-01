@@ -449,6 +449,7 @@ export const zhTW = {
   'library.header.viewSwitchAria': '書架檢視切換',
   'library.header.gridView': '網格檢視',
   'library.header.listView': '清單檢視',
+  'library.header.showGridTitles': '網格顯示書名',
   'library.header.newSubfolder': '新增子資料夾',
   'library.header.newFolder': '新增資料夾',
   'library.header.finishSelection': '完成選取',

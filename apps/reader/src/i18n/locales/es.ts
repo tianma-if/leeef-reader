@@ -449,6 +449,7 @@ export const es = {
   'library.header.viewSwitchAria': 'Cambiar vista de biblioteca',
   'library.header.gridView': 'Vista de cuadrícula',
   'library.header.listView': 'Vista de lista',
+  'library.header.showGridTitles': 'Mostrar títulos en cuadrícula',
   'library.header.newSubfolder': 'Nueva subcarpeta',
   'library.header.newFolder': 'Nueva carpeta',
   'library.header.finishSelection': 'Terminar selección',

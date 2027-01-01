@@ -449,6 +449,7 @@ export const de = {
   'library.header.viewSwitchAria': 'Bibliotheksansicht wechseln',
   'library.header.gridView': 'Rasteransicht',
   'library.header.listView': 'Listenansicht',
+  'library.header.showGridTitles': 'Titel im Raster anzeigen',
   'library.header.newSubfolder': 'Neuer Unterordner',
   'library.header.newFolder': 'Neuer Ordner',
   'library.header.finishSelection': 'Auswahl beenden',

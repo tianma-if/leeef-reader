@@ -449,6 +449,7 @@ export const en = {
   'library.header.viewSwitchAria': 'Switch library view',
   'library.header.gridView': 'Grid view',
   'library.header.listView': 'List view',
+  'library.header.showGridTitles': 'Show titles in grid',
   'library.header.newSubfolder': 'New Subfolder',
   'library.header.newFolder': 'New Folder',
   'library.header.finishSelection': 'Done Selecting',

@@ -240,6 +240,13 @@ export function LibraryScreen({
   const [viewMode, setViewMode] = useState<LibraryViewMode>(() => {
     return localStorage.getItem('leeef_library_view') === 'list' ? 'list' : 'grid'
   })
+  const [showGridTitles, setShowGridTitles] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('leeef_library_grid_titles') !== 'false'
+    } catch {
+      return true
+    }
+  })
   const [editing, setEditing] = useState<Book | null>(null)
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -411,6 +418,15 @@ export function LibraryScreen({
   const setViewModeAndSave = (mode: LibraryViewMode) => {
     setViewMode(mode)
     localStorage.setItem('leeef_library_view', mode)
+  }
+
+  const setShowGridTitlesAndSave = (show: boolean) => {
+    setShowGridTitles(show)
+    try {
+      localStorage.setItem('leeef_library_grid_titles', show ? 'true' : 'false')
+    } catch {
+      // Ignore storage errors in restricted environments.
+    }
   }
 
   const openShelfById = (shelfId: string | null) => {
@@ -2147,6 +2163,8 @@ export function LibraryScreen({
               <LibraryDrawerMenu
                 viewMode={viewMode}
                 onViewModeChange={setViewModeAndSave}
+                showGridTitles={showGridTitles}
+                onShowGridTitlesChange={setShowGridTitlesAndSave}
                 inFolder={Boolean(activeShelf)}
                 onCreateFolder={() => openCreateShelfDialog()}
                 folderActions={
@@ -2648,8 +2666,24 @@ export function LibraryScreen({
                     ) : null}
                   </div>
 
+                  {showGridTitles ? (
+                    <p
+                      className={cn(
+                        'mt-2 line-clamp-2 px-0.5 font-sans font-medium leading-snug text-foreground/90',
+                        desktop ? 'text-[13px]' : 'text-xs',
+                      )}
+                    >
+                      {book.title}
+                    </p>
+                  ) : null}
+
                   {/* Minimal hairline progress below cover */}
-                  <div className="mt-2 flex items-center gap-2 px-0.5 text-[11px] leading-none">
+                  <div
+                    className={cn(
+                      'flex items-center gap-2 px-0.5 text-[11px] leading-none',
+                      showGridTitles ? 'mt-1.5' : 'mt-2',
+                    )}
+                  >
                     {started ? (
                       <>
                         <span className="h-[3px] flex-1 overflow-hidden rounded-full bg-border/65">

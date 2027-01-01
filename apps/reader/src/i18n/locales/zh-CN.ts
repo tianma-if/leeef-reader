@@ -447,6 +447,7 @@ export const zhCN = {
   'library.header.viewSwitchAria': '书架视图切换',
   'library.header.gridView': '网格视图',
   'library.header.listView': '列表视图',
+  'library.header.showGridTitles': '网格显示书名',
   'library.header.newSubfolder': '新建子目录',
   'library.header.newFolder': '新建目录',
   'library.header.finishSelection': '完成选择',
