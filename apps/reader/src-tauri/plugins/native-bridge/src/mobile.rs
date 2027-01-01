@@ -6,7 +6,8 @@ use tauri::{
 
 use crate::models::{
     CaptureWebviewRegionRequest, CaptureWebviewRegionResponse, CoverProgressRequest,
-    ProbeReadyResponse, SaveTextFileRequest, SaveTextFileResponse,
+    PickSingleFileResponse, ProbeReadyResponse, SaveStagedFileRequest, SaveTextFileRequest,
+    SaveTextFileResponse,
 };
 
 #[cfg(target_os = "ios")]
@@ -125,6 +126,16 @@ impl<R: Runtime> NativeBridge<R> {
         Ok(response.files)
     }
 
+    pub async fn pick_backup_file(
+        &self,
+        _options: Option<crate::models::PickDialogOptions>,
+    ) -> crate::Result<PickSingleFileResponse> {
+        Ok(self
+            .0
+            .run_mobile_plugin_async("pick_backup_file", ())
+            .await?)
+    }
+
     pub async fn pick_book_folder(
         &self,
         _options: Option<crate::models::PickDialogOptions>,
@@ -179,6 +190,16 @@ impl<R: Runtime> NativeBridge<R> {
         Ok(self
             .0
             .run_mobile_plugin_async("save_text_file", payload)
+            .await?)
+    }
+
+    pub async fn save_staged_file(
+        &self,
+        payload: SaveStagedFileRequest,
+    ) -> crate::Result<SaveTextFileResponse> {
+        Ok(self
+            .0
+            .run_mobile_plugin_async("save_staged_file", payload)
             .await?)
     }
 

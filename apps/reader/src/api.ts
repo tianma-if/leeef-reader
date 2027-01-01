@@ -749,10 +749,34 @@ export const api = {
       replaceExisting,
     }),
   libraryBackupExport: (password: string) => call<string>('library_backup_export', { password }),
+  libraryBackupExportToFile: async (password: string, filename: string) => ({
+    saved: await call<boolean>('library_backup_export_to_file', {
+      password,
+      filename,
+      title: t('nativeDialog.saveBackupTitle'),
+      filterLabel: t('nativeDialog.backupFileFilter'),
+    }),
+  }),
   libraryBackupPreview: (packageText: string, password: string) =>
     call<BackupPreview>('library_backup_preview', { package: packageText, password }),
+  libraryBackupPreviewStaged: (token: string, password: string) =>
+    call<BackupPreview>('library_backup_preview_staged', { token, password }),
   libraryBackupRestore: (packageText: string, password: string, preferBackup: boolean) =>
     call<number>('library_backup_restore', { package: packageText, password, preferBackup }),
+  libraryBackupRestoreStaged: (token: string, password: string, preferBackup: boolean) =>
+    call<number>('library_backup_restore_staged', { token, password, preferBackup }),
+  pickBackupFile: async () => {
+    const result = await call<{ file: { name: string; token?: string | null } | null }>(
+      'plugin:native-bridge|pick_backup_file',
+      {
+        payload: {
+          title: t('nativeDialog.pickBackupTitle'),
+          filterLabel: t('nativeDialog.backupFileFilter'),
+        },
+      },
+    )
+    return result.file?.token ? { name: result.file.name, token: result.file.token } : null
+  },
   pickBooks: () =>
     call<PickedFolderFile[]>('plugin:native-bridge|pick_books', {
       payload: {

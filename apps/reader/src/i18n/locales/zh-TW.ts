@@ -36,6 +36,9 @@ export const zhTW = {
   'nativeDialog.exportBookFileTitle': '匯出電子書檔案',
   'nativeDialog.exportPortableLibraryTitle': '選擇可遷移書庫匯出目錄',
   'nativeDialog.textFileFilter': '文字檔案',
+  'nativeDialog.saveBackupTitle': '儲存書庫加密備份',
+  'nativeDialog.pickBackupTitle': '選擇書庫備份檔案',
+  'nativeDialog.backupFileFilter': 'Leeef 備份檔案',
 
   // Highlight colors
   'highlight.gold': '金色',

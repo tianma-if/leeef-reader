@@ -36,6 +36,9 @@ export const de = {
   'nativeDialog.exportBookFileTitle': 'E-Book-Datei exportieren',
   'nativeDialog.exportPortableLibraryTitle': 'Zielordner für portablen Bibliotheksexport wählen',
   'nativeDialog.textFileFilter': 'Textdateien',
+  'nativeDialog.saveBackupTitle': 'Verschlüsselte Sicherung speichern',
+  'nativeDialog.pickBackupTitle': 'Sicherungsdatei auswählen',
+  'nativeDialog.backupFileFilter': 'Leeef-Sicherungsdateien',
 
   // Highlight colors
   'highlight.gold': 'Gold',

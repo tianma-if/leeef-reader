@@ -8,8 +8,8 @@ use serde::de::DeserializeOwned;
 use tauri::{plugin::PluginApi, AppHandle, Manager, Runtime};
 
 use crate::models::{
-    CaptureWebviewRegionRequest, DroppedImportGroup, PickedBookFolder, PickedFolderFile,
-    SaveTextFileRequest, SaveTextFileResponse,
+    CaptureWebviewRegionRequest, DroppedImportGroup, PickSingleFileResponse, PickedBookFolder,
+    PickedFolderFile, SaveStagedFileRequest, SaveTextFileRequest, SaveTextFileResponse,
 };
 
 const BOOK_EXTENSIONS: &[&str] = &["epub", "txt", "mobi", "azw3", "azw", "fb2", "pdf"];
@@ -290,6 +290,36 @@ impl<R: Runtime> NativeBridge<R> {
         Ok(self.stage_paths(paths))
     }
 
+    pub async fn pick_backup_file(
+        &self,
+        options: Option<crate::models::PickDialogOptions>,
+    ) -> crate::Result<PickSingleFileResponse> {
+        let window = self.app.get_webview_window("main");
+        let title = options
+            .as_ref()
+            .and_then(|item| item.title.as_deref())
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or("选择备份文件");
+        let filter_label = options
+            .as_ref()
+            .and_then(|item| item.filter_label.as_deref())
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or("Leeef 备份文件");
+        let mut dialog = rfd::AsyncFileDialog::new()
+            .set_title(title)
+            .add_filter(filter_label, &["leeef-backup"]);
+        if let Some(window) = window.as_ref() {
+            dialog = dialog.set_parent(window);
+        }
+        let Some(file) = dialog.pick_file().await else {
+            return Ok(PickSingleFileResponse { file: None });
+        };
+        let mut staged = self.stage_paths(vec![file.path().to_path_buf()]);
+        Ok(PickSingleFileResponse {
+            file: staged.pop(),
+        })
+    }
+
     pub async fn pick_book_folder(
         &self,
         options: Option<crate::models::PickDialogOptions>,
@@ -357,6 +387,50 @@ impl<R: Runtime> NativeBridge<R> {
         std::fs::write(file.path(), payload.content.as_bytes()).map_err(|error| {
             crate::Error::NativeBridgeError(format!("无法保存导出文件：{error}"))
         })?;
+        Ok(SaveTextFileResponse { saved: true })
+    }
+
+    pub async fn save_staged_file(
+        &self,
+        payload: SaveStagedFileRequest,
+    ) -> crate::Result<SaveTextFileResponse> {
+        let window = self.app.get_webview_window("main");
+        let extension = std::path::Path::new(&payload.filename)
+            .extension()
+            .and_then(|value| value.to_str())
+            .unwrap_or("bin");
+        let title = payload
+            .title
+            .as_deref()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or("保存导出文件");
+        let filter_label = payload
+            .filter_label
+            .as_deref()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or("备份文件");
+        let mut dialog = rfd::AsyncFileDialog::new()
+            .set_title(title)
+            .set_file_name(&payload.filename)
+            .add_filter(filter_label, &[extension]);
+        if let Some(window) = window.as_ref() {
+            dialog = dialog.set_parent(window);
+        }
+        let Some(file) = dialog.save_file().await else {
+            return Ok(SaveTextFileResponse { saved: false });
+        };
+        let source_path = PathBuf::from(&payload.source_path);
+        let dest_path = file.path().to_path_buf();
+        tauri::async_runtime::spawn_blocking(move || -> std::io::Result<()> {
+            let mut src = std::io::BufReader::new(std::fs::File::open(&source_path)?);
+            let mut dst = std::io::BufWriter::new(std::fs::File::create(&dest_path)?);
+            std::io::copy(&mut src, &mut dst)?;
+            std::io::Write::flush(&mut dst)?;
+            Ok(())
+        })
+        .await
+        .map_err(|error| crate::Error::NativeBridgeError(format!("无法保存导出文件：{error}")))?
+        .map_err(|error| crate::Error::NativeBridgeError(format!("无法保存导出文件：{error}")))?;
         Ok(SaveTextFileResponse { saved: true })
     }
 

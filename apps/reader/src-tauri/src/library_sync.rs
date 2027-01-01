@@ -5,7 +5,13 @@ use crate::db::{self, AppState};
 use rusqlite::{params, params_from_iter, types::Value as SqlValue, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use std::{collections::BTreeMap, fs, path::PathBuf};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::BTreeMap,
+    fs,
+    io::{Read, Write},
+    path::{Path, PathBuf},
+};
 
 struct Table {
     name: &'static str,
@@ -325,6 +331,36 @@ pub fn store_asset(state: &AppState, hash: &str, bytes: &[u8]) -> Result<(), Str
     let temp = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
     fs::write(&temp, bytes).map_err(|e| e.to_string())?;
     fs::rename(&temp, path).map_err(|e| e.to_string())
+}
+
+/// Verify and store an asset directly from disk in fixed-size chunks without loading the whole file.
+pub fn store_asset_from_path(state: &AppState, hash: &str, src: &Path) -> Result<(), String> {
+    let dest = asset_path(state, hash)?;
+    fs::create_dir_all(dest.parent().unwrap()).map_err(|e| e.to_string())?;
+    let temp = dest.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
+    let result = (|| -> Result<(), String> {
+        let mut reader = fs::File::open(src).map_err(|e| e.to_string())?;
+        let mut writer = fs::File::create(&temp).map_err(|e| e.to_string())?;
+        let mut hasher = Sha256::new();
+        let mut buf = [0u8; 64 * 1024];
+        loop {
+            let n = reader.read(&mut buf).map_err(|e| e.to_string())?;
+            if n == 0 {
+                break;
+            }
+            hasher.update(&buf[..n]);
+            writer.write_all(&buf[..n]).map_err(|e| e.to_string())?;
+        }
+        writer.flush().map_err(|e| e.to_string())?;
+        if hex::encode(hasher.finalize()) != hash {
+            return Err("下载的书库文件校验失败".into());
+        }
+        fs::rename(&temp, &dest).map_err(|e| e.to_string())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    result
 }
 
 /// Collect paths under the database lock, then read bytes without blocking reading mutations.

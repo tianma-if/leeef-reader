@@ -36,6 +36,9 @@ export const ptBR = {
   'nativeDialog.exportBookFileTitle': 'Exportar arquivo do livro',
   'nativeDialog.exportPortableLibraryTitle': 'Escolher pasta para exportação portátil da biblioteca',
   'nativeDialog.textFileFilter': 'Arquivo de texto',
+  'nativeDialog.saveBackupTitle': 'Salvar backup criptografado da biblioteca',
+  'nativeDialog.pickBackupTitle': 'Selecionar arquivo de backup',
+  'nativeDialog.backupFileFilter': 'Backups Leeef',
 
   // Highlight colors
   'highlight.gold': 'Dourado',

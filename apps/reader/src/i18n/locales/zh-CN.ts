@@ -34,6 +34,9 @@ export const zhCN = {
   'nativeDialog.exportBookFileTitle': '导出电子书文件',
   'nativeDialog.exportPortableLibraryTitle': '选择可迁移书库导出目录',
   'nativeDialog.textFileFilter': '文本文件',
+  'nativeDialog.saveBackupTitle': '保存书库加密备份',
+  'nativeDialog.pickBackupTitle': '选择书库备份文件',
+  'nativeDialog.backupFileFilter': 'Leeef 备份文件',
 
   // Highlight colors
   'highlight.gold': '金色',

@@ -9,6 +9,7 @@ Native capture used by mobile slide turns
 - `allow-uncover-webview`
 - `allow-probe-webview-ready`
 - `allow-pick-books`
+- `allow-pick-backup-file`
 - `allow-pick-book-folder`
 - `allow-read-staged-import-file`
 - `allow-save-text-file`
@@ -164,6 +165,32 @@ Enables the open_mobile_store command without any pre-configured scope.
 <td>
 
 Denies the open_mobile_store command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:allow-pick-backup-file`
+
+</td>
+<td>
+
+Enables the pick_backup_file command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:deny-pick-backup-file`
+
+</td>
+<td>
+
+Denies the pick_backup_file command without any pre-configured scope.
 
 </td>
 </tr>

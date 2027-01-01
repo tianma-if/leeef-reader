@@ -43,6 +43,13 @@ pub struct CaptureWebviewRegionResponse {
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PickSingleFileResponse {
+    pub file: Option<PickedFolderFile>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PickBooksResponse {
     pub files: Vec<PickedFolderFile>,
 }
@@ -107,6 +114,17 @@ pub struct PickDialogOptions {
 pub struct SaveTextFileRequest {
     pub filename: String,
     pub content: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filter_label: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveStagedFileRequest {
+    pub source_path: String,
+    pub filename: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

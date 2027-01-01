@@ -4,6 +4,7 @@ const COMMANDS: &[&str] = &[
     "uncover_webview",
     "probe_webview_ready",
     "pick_books",
+    "pick_backup_file",
     "pick_book_folder",
     "read_staged_import_file",
     "save_text_file",

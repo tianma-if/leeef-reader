@@ -36,6 +36,9 @@ export const ja = {
   'nativeDialog.exportBookFileTitle': '電子書籍ファイルを書き出す',
   'nativeDialog.exportPortableLibraryTitle': '移行用ライブラリの書き出し先フォルダを選択',
   'nativeDialog.textFileFilter': 'テキストファイル',
+  'nativeDialog.saveBackupTitle': '暗号化ライブラリバックアップを保存',
+  'nativeDialog.pickBackupTitle': 'ライブラリバックアップを選択',
+  'nativeDialog.backupFileFilter': 'Leeef バックアップ',
 
   // Highlight colors
   'highlight.gold': 'ゴールド',

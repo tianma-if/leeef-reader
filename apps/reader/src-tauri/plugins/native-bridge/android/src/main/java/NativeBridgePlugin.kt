@@ -84,6 +84,12 @@ class SaveTextFileArgs {
 }
 
 @InvokeArg
+class SaveStagedFileArgs {
+    var sourcePath: String = ""
+    var filename: String = "library.leeef-backup"
+}
+
+@InvokeArg
 class SetSystemBarsArgs {
     var background: String = "#fbf8f1"
     var dark: Boolean = false
@@ -145,6 +151,7 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
     private var preparedRect: Rect? = null
     private var coverWidth = 0
     private var pendingTextExport: String? = null
+    private var pendingStagedExportPath: String? = null
     private val stagedImportUris = ConcurrentHashMap<String, Uri>()
     private val stagedImportSeq = AtomicLong(1L)
     private val appUpdateManager: AppUpdateManager by lazy {
@@ -538,6 +545,48 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
         startActivityForResult(invoke, intent, "onPickBooks")
     }
 
+    @Command
+    fun pick_backup_file(invoke: Invoke) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        startActivityForResult(invoke, intent, "onPickBackupFile")
+    }
+
+    @ActivityCallback
+    private fun onPickBackupFile(invoke: Invoke, result: ActivityResult) {
+        val uri = if (result.resultCode == Activity.RESULT_OK) result.data?.data else null
+        if (uri == null) {
+            invoke.resolve(JSObject().put("file", JSObject.NULL))
+            return
+        }
+        Thread {
+            try {
+                try {
+                    activity.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    )
+                } catch (_: SecurityException) {
+                    // Some providers only grant a one-shot read.
+                }
+                val name = queryDisplayName(uri)
+                val token = stageImportUri(uri)
+                invoke.resolve(
+                    JSObject().put(
+                        "file",
+                        JSObject()
+                            .put("name", name)
+                            .put("token", token),
+                    ),
+                )
+            } catch (error: Exception) {
+                invoke.reject("读取所选备份文件失败：${error.message}")
+            }
+        }.start()
+    }
+
     @ActivityCallback
     private fun onPickBooks(invoke: Invoke, result: ActivityResult) {
         if (result.resultCode != Activity.RESULT_OK) {
@@ -744,6 +793,55 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
         } catch (error: Exception) {
             invoke.reject("无法保存导出文件：${error.message}")
         }
+    }
+
+    @Command
+    fun save_staged_file(invoke: Invoke) {
+        val args = invoke.parseArgs(SaveStagedFileArgs::class.java)
+        pendingStagedExportPath = args.sourcePath
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/octet-stream"
+            putExtra(Intent.EXTRA_TITLE, args.filename)
+        }
+        startActivityForResult(invoke, intent, "onSaveStagedFile")
+    }
+
+    @ActivityCallback
+    private fun onSaveStagedFile(invoke: Invoke, result: ActivityResult) {
+        val sourcePath = pendingStagedExportPath
+        pendingStagedExportPath = null
+        val uri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || uri == null || sourcePath == null) {
+            if (sourcePath != null) {
+                runCatching { java.io.File(sourcePath).delete() }
+            }
+            invoke.resolve(JSObject().put("saved", false))
+            return
+        }
+        Thread {
+            try {
+                val sourceFile = java.io.File(sourcePath)
+                sourceFile.inputStream().use { input ->
+                    val output = activity.contentResolver.openOutputStream(uri, "wt")
+                        ?: throw IllegalStateException("Unable to open destination")
+                    output.use { stream ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            stream.write(buffer, 0, read)
+                        }
+                        stream.flush()
+                    }
+                }
+                invoke.resolve(JSObject().put("saved", true))
+            } catch (error: Exception) {
+                invoke.reject("无法保存导出文件：${error.message}")
+            } finally {
+                runCatching { java.io.File(sourcePath).delete() }
+            }
+        }.start()
     }
 
     @Command

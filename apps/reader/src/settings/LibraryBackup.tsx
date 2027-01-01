@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Check, Download, FileArchive, KeyRound, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type BackupPreview } from '../api'
@@ -12,19 +12,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { PasswordInput, SettingChoices, SettingGroup, SettingRow } from './SettingControls'
 import { useI18n } from '../i18n'
 
 export function LibraryBackup() {
   const { t } = useI18n()
   const [password, setPassword] = useState('')
-  const [packageText, setPackageText] = useState('')
+  const [backupToken, setBackupToken] = useState('')
   const [fileName, setFileName] = useState('')
   const [preview, setPreview] = useState<BackupPreview | null>(null)
   const [preferBackup, setPreferBackup] = useState(false)
   const [busy, setBusy] = useState(false)
-  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const passwordValid = [...password].length >= 12
 
@@ -86,10 +84,9 @@ export function LibraryBackup() {
             disabled={busy || !passwordValid}
             onClick={() =>
               void run(async () => {
-                const content = await api.libraryBackupExport(password)
-                const { saved } = await api.saveTextFile(
+                const { saved } = await api.libraryBackupExportToFile(
+                  password,
                   `Leeef-${new Date().toISOString().slice(0, 10)}.leeef-backup`,
-                  content,
                 )
                 if (saved) toast.success(t('settings.backup.savedToast'))
               })
@@ -105,30 +102,6 @@ export function LibraryBackup() {
           icon={<Upload />}
           vertical={Boolean(fileName)}
         >
-          <Input
-            ref={fileInputRef}
-            id="library-backup-file"
-            type="file"
-            accept=".leeef-backup"
-            disabled={busy}
-            className="hidden"
-            aria-label={t('settings.backup.selectRestoreAria')}
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              event.target.value = ''
-              setPreview(null)
-              setPackageText('')
-              setFileName('')
-              if (file) {
-                void run(async () => {
-                  if (file.size > 384 * 1024 * 1024) throw new Error(t('backend.backup.fileTooLarge'))
-                  const content = await file.text()
-                  setPackageText(content)
-                  setFileName(file.name)
-                })
-              }
-            }}
-          />
           <div className="flex flex-wrap items-center gap-2">
             {fileName && (
               <Badge variant="secondary" className="max-w-full gap-1.5 py-1 font-normal">
@@ -140,17 +113,25 @@ export function LibraryBackup() {
               variant="outline"
               size="sm"
               disabled={busy}
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() =>
+                void run(async () => {
+                  const picked = await api.pickBackupFile()
+                  if (!picked) return
+                  setPreview(null)
+                  setBackupToken(picked.token)
+                  setFileName(picked.name)
+                })
+              }
             >
               <Upload className="size-3.5" />
               {fileName ? t('settings.backup.reselectFile') : t('settings.backup.selectBackupFile')}
             </Button>
-            {packageText && (
+            {backupToken && (
               <Button
                 size="sm"
                 disabled={busy || !passwordValid}
                 onClick={() =>
-                  void run(async () => setPreview(await api.libraryBackupPreview(packageText, password)))
+                  void run(async () => setPreview(await api.libraryBackupPreviewStaged(backupToken, password)))
                 }
               >
                 {t('settings.backup.verifyAndPreview')}
@@ -206,9 +187,9 @@ export function LibraryBackup() {
               disabled={busy}
               onClick={() =>
                 void run(async () => {
-                  await api.libraryBackupRestore(packageText, password, preferBackup)
+                  await api.libraryBackupRestoreStaged(backupToken, password, preferBackup)
                   setPreview(null)
-                  setPackageText('')
+                  setBackupToken('')
                   setFileName('')
                   toast.success(t('settings.backup.restoredToast'))
                 })

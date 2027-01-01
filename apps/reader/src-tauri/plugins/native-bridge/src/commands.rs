@@ -49,6 +49,14 @@ pub(crate) async fn pick_books<R: Runtime>(
 }
 
 #[command]
+pub(crate) async fn pick_backup_file<R: Runtime>(
+    app: AppHandle<R>,
+    payload: Option<crate::models::PickDialogOptions>,
+) -> Result<crate::models::PickSingleFileResponse> {
+    app.native_bridge().pick_backup_file(payload).await
+}
+
+#[command]
 pub(crate) async fn pick_book_folder<R: Runtime>(
     app: AppHandle<R>,
     payload: Option<crate::models::PickDialogOptions>,

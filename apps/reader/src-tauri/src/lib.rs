@@ -1231,6 +1231,48 @@ async fn library_backup_export(
 }
 
 #[tauri::command]
+async fn library_backup_export_to_file(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    password: String,
+    filename: String,
+    title: Option<String>,
+    filter_label: Option<String>,
+) -> Result<bool, String> {
+    use tauri_plugin_native_bridge::NativeBridgeExt;
+    let cache_dir = app
+        .path()
+        .app_cache_dir()
+        .unwrap_or_else(|_| state.root.clone());
+    let export_path = cache_dir
+        .join("backup-exports")
+        .join(format!("{}.leeef-backup.tmp", uuid::Uuid::new_v4()));
+    let guard = TempImportFileGuard {
+        path: export_path.clone(),
+        delete_after_import: true,
+    };
+    let state = state.inner().clone();
+    let export_target = export_path.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        backup::export_v2_to_path(&state, &password, &export_target)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    let response = app
+        .native_bridge()
+        .save_staged_file(tauri_plugin_native_bridge::SaveStagedFileRequest {
+            source_path: export_path.to_string_lossy().into_owned(),
+            filename,
+            title,
+            filter_label,
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+    drop(guard);
+    Ok(response.saved)
+}
+
+#[tauri::command]
 async fn library_backup_preview(
     state: State<'_, AppState>,
     package: String,
@@ -1240,6 +1282,46 @@ async fn library_backup_preview(
     tauri::async_runtime::spawn_blocking(move || backup::preview(&state, &package, &password))
         .await
         .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn library_backup_preview_staged(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    token: String,
+    password: String,
+) -> Result<backup::Preview, String> {
+    use tauri_plugin_native_bridge::NativeBridgeExt;
+    let staged = app
+        .native_bridge()
+        .resolve_staged_import_file(&token)
+        .await
+        .map_err(|e| e.to_string())?;
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let guard = TempImportFileGuard {
+            path: std::path::PathBuf::from(staged.path),
+            delete_after_import: staged.delete_after_import,
+        };
+        backup::preview_path(&state, &guard.path, &password)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn emit_backup_restore_outcome(
+    app: &tauri::AppHandle,
+    runtime: &trusted_sync::SyncRuntime,
+    outcome: &library_sync::MergeOutcome,
+) {
+    let _ = app.emit("library-synced", ());
+    if outcome.marks_changed {
+        let _ = app.emit("library-marks-synced", ());
+    }
+    if !outcome.updated_progress.is_empty() {
+        let _ = app.emit("reading-progress-synced", &outcome.updated_progress);
+    }
+    runtime.trigger();
 }
 
 #[tauri::command]
@@ -1257,14 +1339,36 @@ async fn library_backup_restore(
     })
     .await
     .map_err(|e| e.to_string())??;
-    let _ = app.emit("library-synced", ());
-    if outcome.marks_changed {
-        let _ = app.emit("library-marks-synced", ());
-    }
-    if !outcome.updated_progress.is_empty() {
-        let _ = app.emit("reading-progress-synced", &outcome.updated_progress);
-    }
-    runtime.trigger();
+    emit_backup_restore_outcome(&app, &runtime, &outcome);
+    Ok(outcome.changed)
+}
+
+#[tauri::command]
+async fn library_backup_restore_staged(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    runtime: State<'_, trusted_sync::SyncRuntime>,
+    token: String,
+    password: String,
+    prefer_backup: bool,
+) -> Result<usize, String> {
+    use tauri_plugin_native_bridge::NativeBridgeExt;
+    let staged = app
+        .native_bridge()
+        .resolve_staged_import_file(&token)
+        .await
+        .map_err(|e| e.to_string())?;
+    let state = state.inner().clone();
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
+        let guard = TempImportFileGuard {
+            path: std::path::PathBuf::from(staged.path),
+            delete_after_import: staged.delete_after_import,
+        };
+        backup::restore_path_with_outcome(&state, &guard.path, &password, prefer_backup)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    emit_backup_restore_outcome(&app, &runtime, &outcome);
     Ok(outcome.changed)
 }
 
@@ -1451,8 +1555,11 @@ pub fn run() {
             settings_recovery_export,
             settings_recovery_import,
             library_backup_export,
+            library_backup_export_to_file,
             library_backup_preview,
-            library_backup_restore
+            library_backup_preview_staged,
+            library_backup_restore,
+            library_backup_restore_staged
         ])
         .build(tauri::generate_context!())
         .expect("error while building Leeef Reader")

@@ -30,6 +30,11 @@ class SaveTextFileArgs: Decodable {
   let content: String
 }
 
+class SaveStagedFileArgs: Decodable {
+  let sourcePath: String
+  let filename: String
+}
+
 class SetSystemBarsArgs: Decodable {
   let background: String
   let dark: Bool
@@ -57,6 +62,7 @@ class NativeBridgePlugin: Plugin {
   private var appStoreURL = URL(string: "https://apps.apple.com/app/id6805425493")!
   private var activeFolderPickerDelegate: FolderPickerDelegate?
   private var activeBooksPickerDelegate: MultiDocumentPickerDelegate?
+  private var activeBackupPickerDelegate: FolderPickerDelegate?
   private let stagedImportLock = NSLock()
   private var stagedImportURLs: [String: URL] = [:]
   private var stagedSecurityScopedURLs: [URL] = []
@@ -377,6 +383,36 @@ class NativeBridgePlugin: Plugin {
     }
   }
 
+  @objc public func pick_backup_file(_ invoke: Invoke) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self, var presenter = self.webView?.window?.rootViewController else {
+        return invoke.reject("无法打开文件选择器。")
+      }
+      while let presented = presenter.presentedViewController { presenter = presented }
+      let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data, .item], asCopy: false)
+      picker.allowsMultipleSelection = false
+      let delegate = FolderPickerDelegate { [weak self] url in
+        self?.activeBackupPickerDelegate = nil
+        guard let self, let url else {
+          invoke.resolve(["file": NSNull()])
+          return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+          let granted = url.startAccessingSecurityScopedResource()
+          let scopedRoots = granted ? [url] : []
+          let staged = self.replaceStagedImports(
+            securityScopedRoots: scopedRoots,
+            entries: [(name: url.lastPathComponent, relativePath: [], url: url)]
+          )
+          invoke.resolve(["file": staged.first as Any? ?? NSNull()])
+        }
+      }
+      self.activeBackupPickerDelegate = delegate
+      picker.delegate = delegate
+      presenter.present(picker, animated: true)
+    }
+  }
+
   @objc public func pick_book_folder(_ invoke: Invoke) {
     DispatchQueue.main.async { [weak self] in
       guard let self, var presenter = self.webView?.window?.rootViewController else {
@@ -462,6 +498,39 @@ class NativeBridgePlugin: Plugin {
       }
       activity.completionWithItemsHandler = { _, completed, _, _ in
         try? FileManager.default.removeItem(at: url)
+        invoke.resolve(["saved": completed])
+      }
+      controller.present(activity, animated: true)
+    }
+  }
+
+  @objc public func save_staged_file(_ invoke: Invoke) {
+    guard let args = try? invoke.parseArgs(SaveStagedFileArgs.self) else {
+      return invoke.reject("Failed to parse arguments")
+    }
+    let sourceURL = URL(fileURLWithPath: args.sourcePath)
+    let destURL = FileManager.default.temporaryDirectory.appendingPathComponent(args.filename)
+    do {
+      if FileManager.default.fileExists(atPath: destURL.path) {
+        try FileManager.default.removeItem(at: destURL)
+      }
+      try FileManager.default.moveItem(at: sourceURL, to: destURL)
+    } catch {
+      try? FileManager.default.removeItem(at: sourceURL)
+      return invoke.reject("无法准备导出文件：\(error.localizedDescription)")
+    }
+    DispatchQueue.main.async { [weak self] in
+      guard let controller = self?.webView?.window?.rootViewController else {
+        try? FileManager.default.removeItem(at: destURL)
+        return invoke.reject("View controller not available")
+      }
+      let activity = UIActivityViewController(activityItems: [destURL], applicationActivities: nil)
+      if let popover = activity.popoverPresentationController {
+        popover.sourceView = self?.webView
+        popover.sourceRect = self?.webView?.bounds ?? .zero
+      }
+      activity.completionWithItemsHandler = { _, completed, _, _ in
+        try? FileManager.default.removeItem(at: destURL)
         invoke.resolve(["saved": completed])
       }
       controller.present(activity, animated: true)
