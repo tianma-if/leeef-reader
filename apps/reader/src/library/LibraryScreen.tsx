@@ -2767,7 +2767,7 @@ export function LibraryScreen({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <strong className="font-heading block truncate text-[15px] font-semibold leading-snug">
+                        <strong className="font-sans block truncate text-[15px] font-semibold leading-snug">
                           {book.title}
                         </strong>
                         {isPlaceholder ? (
@@ -2858,7 +2858,7 @@ export function LibraryScreen({
               <div className="h-12 w-8 shrink-0 overflow-hidden rounded-[3px] shadow-xs">
                 <CoverImage book={bookDrag.book} compact />
               </div>
-              <span className="font-heading truncate text-sm font-semibold">
+              <span className="font-sans truncate text-sm font-semibold">
                 {bookDrag.book.title}
               </span>
             </div>

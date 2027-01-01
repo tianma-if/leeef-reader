@@ -430,7 +430,7 @@ export function ShelfFolderListRow({
           <FolderThumbnailGrid folder={folder} compact />
         </div>
         <div className="min-w-0 flex-1">
-          <strong className="font-heading flex items-center gap-1.5 truncate text-[15px] font-semibold leading-snug">
+          <strong className="font-sans flex items-center gap-1.5 truncate text-[15px] font-semibold leading-snug">
             <Folder className="size-3.5 shrink-0 text-muted-foreground" />
             <span className="truncate">{folder.shelf.name}</span>
           </strong>
