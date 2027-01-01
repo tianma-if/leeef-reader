@@ -642,6 +642,9 @@ fn complete_pairing(
         incoming_profile.name = device_name.clone();
     }
     incoming_profile.last_seen_at = Some(now);
+    super::unrevoke_device(&host.app_state, &space, device_id).map_err(internal)?;
+    let mut revoked_devices = super::load_revoked_devices(&host.app_state).unwrap_or_default();
+    revoked_devices.remove(device_id);
     let response = update_roster(&host.app_state, &space, |devices, names, profiles| {
         devices.extend([host.app_state.device_id.clone(), device_id.into()]);
         if let Some(name) = incoming_profile.name.clone().or(device_name) {
@@ -663,6 +666,7 @@ fn complete_pairing(
                 device_id: host.app_state.device_id.clone(),
                 device_names: names.clone(),
                 device_profiles: profiles.clone(),
+                revoked_devices,
                 entries,
             },
         };

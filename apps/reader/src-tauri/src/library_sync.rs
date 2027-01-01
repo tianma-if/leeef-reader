@@ -176,6 +176,8 @@ pub struct Snapshot {
     pub assets: Vec<Asset>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cover_assets: Vec<CoverAsset>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub revoked_devices: BTreeMap<String, u64>,
 }
 
 fn expression(table: &Table, column: &str, row: &str) -> String {

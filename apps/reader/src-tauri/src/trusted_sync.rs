@@ -39,6 +39,7 @@ pub use pairing::{
 
 const SPACE_KEY: &str = "trusted_sync_space";
 const DEVICES_KEY: &str = "trusted_sync_devices";
+const REVOKED_DEVICES_KEY: &str = "trusted_sync_revoked_devices";
 const DEVICE_NAMES_KEY: &str = "trusted_sync_device_names";
 const DEVICE_PROFILES_KEY: &str = "trusted_sync_device_profiles";
 const LOCAL_DEVICE_NAME_KEY: &str = "trusted_sync_local_device_name";
@@ -247,6 +248,8 @@ struct ConfigurationDocument {
     device_names: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     device_profiles: BTreeMap<String, DeviceProfile>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    revoked_devices: BTreeMap<String, u64>,
     entries: BTreeMap<String, ConfigurationEntry>,
 }
 
@@ -1014,13 +1017,35 @@ fn apply_trusted_snapshot(
             return Err("当前设备已加入另一个同步空间，请确认替换后重试。".into());
         }
         db::kv_delete_on(&tx, PREVIOUS_BACKEND_KEY)?;
+        db::kv_delete_on(&tx, REVOKED_DEVICES_KEY)?;
     }
+    let mut revoked = if same_space {
+        load_revoked_devices_on(&tx)?
+    } else {
+        BTreeMap::new()
+    };
+    for (id, &ts) in &snapshot.configuration.revoked_devices {
+        if uuid::Uuid::parse_str(id).is_err() {
+            continue;
+        }
+        let entry = revoked.entry(id.clone()).or_insert(ts);
+        if ts > *entry {
+            *entry = ts;
+        }
+    }
+    revoked.remove(&state.device_id);
     let mut devices = if same_space {
         load_devices_on(&tx)?
     } else {
         BTreeSet::new()
     };
-    devices.extend(snapshot.devices);
+    devices.extend(
+        snapshot
+            .devices
+            .into_iter()
+            .filter(|id| !revoked.contains_key(id)),
+    );
+    devices.retain(|id| id == &state.device_id || !revoked.contains_key(id));
     devices.insert(state.device_id.clone());
     let mut names = if same_space {
         load_device_names(&tx)?
@@ -1032,8 +1057,10 @@ fn apply_trusted_snapshot(
     } else {
         BTreeMap::new()
     };
+    names.retain(|id, _| id == &state.device_id || !revoked.contains_key(id));
+    profiles.retain(|id, _| id == &state.device_id || !revoked.contains_key(id));
     for (id, name) in &snapshot.configuration.device_names {
-        if devices.contains(id) {
+        if devices.contains(id) && !revoked.contains_key(id) {
             if let Some(name) = clean_device_name(name) {
                 names.insert(id.clone(), name.clone());
                 profiles.entry(id.clone()).or_default().name = Some(name);
@@ -1041,7 +1068,7 @@ fn apply_trusted_snapshot(
         }
     }
     for (id, profile) in &snapshot.configuration.device_profiles {
-        if devices.contains(id) {
+        if devices.contains(id) && !revoked.contains_key(id) {
             let cleaned = clean_device_profile(profile);
             let entry = profiles.entry(id.clone()).or_default();
             merge_device_profile(entry, &cleaned, id == &snapshot.configuration.device_id);
@@ -1057,6 +1084,7 @@ fn apply_trusted_snapshot(
         SPACE_KEY,
         &serde_json::to_string(&snapshot.space).map_err(|error| error.to_string())?,
     )?;
+    write_revoked_devices_on(&tx, &revoked)?;
     write_roster(&tx, &devices, &names, &profiles)?;
     db::kv_set_on(&tx, "settings", &Value::Object(settings).to_string())?;
     db::kv_set_on(
@@ -1104,15 +1132,26 @@ async fn synchronize(state: &AppState) -> Result<usize, String> {
         }
     }
 
-    let devices = load_devices(state)?;
+    let known_devices: BTreeSet<String> = load_devices(state)?.into_iter().collect();
+    let mut revoked = load_revoked_devices(state)?;
+    let discovered = backend
+        .list_device_ids(&format!("trusted/{}/config/", space.id))
+        .await?;
+    let mut candidates: BTreeSet<String> = known_devices.clone();
+    candidates.extend(discovered);
+
     let mut peer_etags = load_peer_etags(state)?;
     let mut etags_dirty = false;
     let mut pending_etags = Vec::new();
     let mut documents = Vec::new();
-    for device_id in devices {
-        if device_id == state.device_id {
+    for device_id in candidates {
+        if device_id == state.device_id
+            || uuid::Uuid::parse_str(&device_id).is_err()
+            || revoked.contains_key(&device_id)
+        {
             continue;
         }
+        let is_known = known_devices.contains(&device_id);
         let path = configuration_path(&space.id, &device_id);
         let etag_key = peer_etag_key("config", &space.id, &fingerprint, &device_id);
         let cached_etag = peer_etags.get(&etag_key).map(String::as_str);
@@ -1124,11 +1163,22 @@ async fn synchronize(state: &AppState) -> Result<usize, String> {
                 }
             }
             ConditionalGet::Data { bytes, etag } => {
-                let document: ConfigurationDocument = decrypt_document(&bytes, &key)?;
+                let document: ConfigurationDocument = match decrypt_document(&bytes, &key) {
+                    Ok(doc) => doc,
+                    Err(err) if is_known => return Err(err),
+                    Err(_) => continue,
+                };
                 if document.version == 1
                     && document.space_id == space.id
                     && document.device_id == device_id
                 {
+                    merge_revoked_map(&mut revoked, &document.revoked_devices, &state.device_id);
+                    if revoked.contains_key(&device_id) {
+                        if peer_etags.remove(&etag_key).is_some() {
+                            etags_dirty = true;
+                        }
+                        continue;
+                    }
                     documents.push(document);
                     if let Some(etag) = etag {
                         pending_etags.push((etag_key, etag));
@@ -1137,9 +1187,13 @@ async fn synchronize(state: &AppState) -> Result<usize, String> {
             }
         }
     }
+    documents.retain(|document| !revoked.contains_key(&document.device_id));
+    if !revoked.is_empty() {
+        merge_revoked_devices(state, &space, &revoked)?;
+    }
     let had_documents = !documents.is_empty();
     let changed = if had_documents {
-        remember_configuration_devices(state, &space, &documents)?;
+        remember_configuration_devices(state, &space, &documents, &revoked)?;
         merge_configuration(state, documents)?
     } else {
         0
@@ -1147,6 +1201,12 @@ async fn synchronize(state: &AppState) -> Result<usize, String> {
     for (etag_key, etag) in pending_etags {
         if peer_etags.get(&etag_key) != Some(&etag) {
             peer_etags.insert(etag_key, etag);
+            etags_dirty = true;
+        }
+    }
+    for revoked_id in revoked.keys() {
+        let etag_key = peer_etag_key("config", &space.id, &fingerprint, revoked_id);
+        if peer_etags.remove(&etag_key).is_some() {
             etags_dirty = true;
         }
     }
@@ -1503,6 +1563,7 @@ async fn put_library_snapshot_inner(
         records: queue.records.clone(),
         assets: published_assets.clone(),
         cover_assets: published_covers,
+        revoked_devices: load_revoked_devices(state)?,
     };
     let plaintext = serde_json::to_vec(&snapshot).map_err(|e| e.to_string())?;
     let snapshot_digest = db::sha256_hex(&plaintext);
@@ -1610,8 +1671,16 @@ async fn synchronize_library_with_progress(
     let mut queue = publish_library(state, &space, &backend, report).await?;
     let mut remote_failures = Vec::new();
     progress(report, "discovering", 0, 0, None, None);
-    let mut devices: BTreeSet<String> = load_devices(state)?.into_iter().collect();
+    let known_devices: BTreeSet<String> = load_devices(state)?.into_iter().collect();
+    let mut revoked = load_revoked_devices(state)?;
+    let discovered = backend
+        .list_device_ids(&format!("trusted/{}/library/devices/", space.id))
+        .await?;
+    let mut devices: BTreeSet<String> = known_devices.clone();
+    devices.extend(discovered);
     devices.insert(state.device_id.clone());
+    let mut vouched_devices: BTreeSet<String> = known_devices.clone();
+    vouched_devices.insert(state.device_id.clone());
     let mut visited = BTreeSet::new();
     let mut snapshots = Vec::new();
     let mut peer_etags = load_peer_etags(state)?;
@@ -1624,11 +1693,15 @@ async fn synchronize_library_with_progress(
     {
         visited.insert(device.clone());
         if uuid::Uuid::parse_str(&device).is_err() {
-            return Err("同步设备标识无效".into());
-        }
-        if device == state.device_id {
+            if known_devices.contains(&device) {
+                return Err("同步设备标识无效".into());
+            }
             continue;
         }
+        if device == state.device_id || revoked.contains_key(&device) {
+            continue;
+        }
+        let is_known = known_devices.contains(&device) || vouched_devices.contains(&device);
         let path = format!("trusted/{}/library/devices/{device}.json", space.id);
         let etag_key = peer_etag_key("library", &space.id, &fingerprint, &device);
         let cached_etag = peer_etags.get(&etag_key).map(String::as_str);
@@ -1641,15 +1714,35 @@ async fn synchronize_library_with_progress(
                 continue;
             }
             ConditionalGet::Data { bytes, etag } => {
-                let snapshot: Snapshot = decrypt_document(&bytes, &key)?;
+                let snapshot: Snapshot = match decrypt_document(&bytes, &key) {
+                    Ok(snapshot) => snapshot,
+                    Err(err) if is_known => return Err(err),
+                    Err(_) => continue,
+                };
                 if snapshot.version != 1
                     || snapshot.space_id != space.id
                     || snapshot.device_id != device
                 {
-                    return Err("书库同步文档版本或身份不匹配".into());
+                    if is_known {
+                        return Err("书库同步文档版本或身份不匹配".into());
+                    }
+                    continue;
                 }
-                devices.extend(snapshot.devices.iter().cloned());
-                if devices.len() > 256 {
+                merge_revoked_map(&mut revoked, &snapshot.revoked_devices, &state.device_id);
+                if revoked.contains_key(&device) {
+                    if peer_etags.remove(&etag_key).is_some() {
+                        etags_dirty = true;
+                    }
+                    continue;
+                }
+                vouched_devices.insert(device.clone());
+                for peer_id in &snapshot.devices {
+                    if uuid::Uuid::parse_str(peer_id).is_ok() && !revoked.contains_key(peer_id) {
+                        devices.insert(peer_id.clone());
+                        vouched_devices.insert(peer_id.clone());
+                    }
+                }
+                if vouched_devices.len() > 256 {
                     return Err("同步设备数量超出支持范围".into());
                 }
                 if let Some(etag) = etag {
@@ -1659,8 +1752,23 @@ async fn synchronize_library_with_progress(
             }
         }
     }
+    snapshots.retain(|snapshot| !revoked.contains_key(&snapshot.device_id));
+    if !revoked.is_empty() {
+        merge_revoked_devices(state, &space, &revoked)?;
+    }
+    for revoked_id in revoked.keys() {
+        let etag_key = peer_etag_key("library", &space.id, &fingerprint, revoked_id);
+        if peer_etags.remove(&etag_key).is_some() {
+            etags_dirty = true;
+        }
+    }
     update_roster(state, &space, |known, _, _| {
-        known.extend(devices);
+        known.extend(
+            vouched_devices
+                .into_iter()
+                .filter(|id| id == &state.device_id || !revoked.contains_key(id)),
+        );
+        known.retain(|id| id == &state.device_id || !revoked.contains_key(id));
         Ok(())
     })?;
 
@@ -2457,6 +2565,221 @@ impl RemoteBackend {
             Ok(Some(Vec::new()))
         }
     }
+
+    async fn list_device_ids(&self, dir_prefix: &str) -> Result<Vec<String>, String> {
+        within_transfer_deadline(self.list_device_ids_inner(dir_prefix)).await
+    }
+
+    async fn list_device_ids_inner(&self, dir_prefix: &str) -> Result<Vec<String>, String> {
+        let normalized_dir = format!("{}/", dir_prefix.trim_matches('/'));
+        match self {
+            Self::WebDav {
+                client,
+                endpoint,
+                username,
+                password,
+            } => {
+                let url = join_url(endpoint, &normalized_dir)?;
+                let method = Method::from_bytes(b"PROPFIND").map_err(|e| e.to_string())?;
+                let mut request = client
+                    .request(method, url)
+                    .header("Depth", "1")
+                    .header("Content-Type", "application/xml; charset=utf-8")
+                    .body(
+                        r#"<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>"#,
+                    );
+                if let Some(username) = username {
+                    request = request.basic_auth(username, password.as_deref());
+                }
+                let response = send_webdav_request(request).await?;
+                let status = response.status();
+                if matches!(
+                    status,
+                    StatusCode::NOT_FOUND | StatusCode::METHOD_NOT_ALLOWED | StatusCode::NOT_IMPLEMENTED
+                ) {
+                    return Ok(Vec::new());
+                }
+                if !(status == StatusCode::MULTI_STATUS || status.is_success()) {
+                    return Err(format!("WebDAV 列举目录失败：{status}"));
+                }
+                let xml = response.text().await.map_err(request_error)?;
+                parse_webdav_device_listing(&xml)
+            }
+            Self::S3 {
+                client,
+                endpoint,
+                bucket,
+                region,
+                access_key,
+                secret_key,
+                prefix,
+            } => {
+                let object_prefix = [prefix.trim_matches('/'), normalized_dir.trim_start_matches('/')]
+                    .into_iter()
+                    .filter(|part| !part.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("/");
+                let mut all_ids = BTreeSet::new();
+                let mut continuation_token: Option<String> = None;
+                for _ in 0..20 {
+                    let mut url = join_url(endpoint, bucket.trim_matches('/'))?;
+                    let mut params = Vec::new();
+                    if let Some(token) = continuation_token.as_deref() {
+                        params.push(("continuation-token", token));
+                    }
+                    params.push(("list-type", "2"));
+                    params.push(("prefix", &object_prefix));
+                    let query = encode_sigv4_query(&params);
+                    url.set_query(Some(&query));
+
+                    let (authorization, amz_date, payload_hash) =
+                        sign_s3(&Method::GET, &url, &[], region, access_key, secret_key)?;
+                    let response = client
+                        .request(Method::GET, url)
+                        .header("x-amz-date", amz_date)
+                        .header("x-amz-content-sha256", payload_hash)
+                        .header("authorization", authorization)
+                        .send()
+                        .await
+                        .map_err(request_error)?;
+                    let status = response.status();
+                    let body_text = response.text().await.map_err(request_error)?;
+                    if status == StatusCode::NOT_FOUND && extract_s3_error_code(&body_text).is_none()
+                    {
+                        return Ok(Vec::new());
+                    }
+                    if !status.is_success() {
+                        return match extract_s3_error_code(&body_text) {
+                            Some(code) => Err(format!("S3 请求失败：{status} ({code})")),
+                            None => Err(format!("S3 请求失败：{status}")),
+                        };
+                    }
+                    let (page_ids, next_token) =
+                        parse_s3_list_objects_v2(&body_text, &object_prefix)?;
+                    all_ids.extend(page_ids);
+                    match next_token {
+                        Some(token) => continuation_token = Some(token),
+                        None => break,
+                    }
+                }
+                Ok(all_ids.into_iter().collect())
+            }
+        }
+    }
+}
+
+fn encode_sigv4_component(value: &str) -> String {
+    let mut encoded = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                encoded.push(byte as char);
+            }
+            _ => {
+                encoded.push('%');
+                encoded.push_str(&format!("{byte:02X}"));
+            }
+        }
+    }
+    encoded
+}
+
+fn encode_sigv4_query(params: &[(&str, &str)]) -> String {
+    params
+        .iter()
+        .map(|(k, v)| format!("{}={}", encode_sigv4_component(k), encode_sigv4_component(v)))
+        .collect::<Vec<_>>()
+        .join("&")
+}
+
+fn extract_uuid_json_stem(name: &str) -> Option<String> {
+    let stem = name.strip_suffix(".json")?;
+    uuid::Uuid::parse_str(stem).ok()?;
+    Some(stem.to_string())
+}
+
+fn parse_s3_list_objects_v2(
+    xml: &str,
+    expected_prefix: &str,
+) -> Result<(Vec<String>, Option<String>), String> {
+    let trimmed = xml.trim_start_matches('\u{feff}').trim();
+    let doc = roxmltree::Document::parse(trimmed)
+        .map_err(|_| "无法解析 S3 对象列表响应（XML 格式无效）".to_string())?;
+    let mut ids = Vec::new();
+    for node in doc
+        .descendants()
+        .filter(|n| n.is_element() && n.tag_name().name() == "Contents")
+    {
+        let Some(key) = node
+            .children()
+            .find(|c| c.is_element() && c.tag_name().name() == "Key")
+            .and_then(|c| c.text())
+            .map(str::trim)
+        else {
+            continue;
+        };
+        let Some(rel) = key.strip_prefix(expected_prefix) else {
+            continue;
+        };
+        if rel.contains('/') {
+            continue;
+        }
+        if let Some(stem) = extract_uuid_json_stem(rel) {
+            ids.push(stem);
+        }
+    }
+    let truncated = doc
+        .descendants()
+        .find(|n| n.is_element() && n.tag_name().name() == "IsTruncated")
+        .and_then(|n| n.text())
+        .is_some_and(|v| v.trim().eq_ignore_ascii_case("true"));
+    let next_token = if truncated {
+        doc.descendants()
+            .find(|n| n.is_element() && n.tag_name().name() == "NextContinuationToken")
+            .and_then(|n| n.text())
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .map(str::to_owned)
+    } else {
+        None
+    };
+    Ok((ids, next_token))
+}
+
+fn parse_webdav_device_listing(xml: &str) -> Result<Vec<String>, String> {
+    let trimmed = xml.trim_start_matches('\u{feff}').trim();
+    let doc = roxmltree::Document::parse(trimmed)
+        .map_err(|_| "无法解析 WebDAV 目录响应（XML 格式无效）".to_string())?;
+    let mut ids = BTreeSet::new();
+    for response in doc
+        .descendants()
+        .filter(|n| n.is_element() && n.tag_name().name() == "response")
+    {
+        let Some(raw_href) = response
+            .children()
+            .find(|c| c.is_element() && c.tag_name().name() == "href")
+            .and_then(|c| c.text())
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+        else {
+            continue;
+        };
+        let path_part = raw_href
+            .split(['?', '#'])
+            .next()
+            .unwrap_or("")
+            .trim_end_matches('/');
+        let Some(segment) = path_part.rsplit('/').next().filter(|s| !s.is_empty()) else {
+            continue;
+        };
+        let decoded = urlencoding::decode(segment)
+            .map(|v| v.into_owned())
+            .unwrap_or_else(|_| segment.to_string());
+        if let Some(stem) = extract_uuid_json_stem(&decoded) {
+            ids.insert(stem);
+        }
+    }
+    Ok(ids.into_iter().collect())
 }
 
 fn extract_s3_error_code(xml: &str) -> Option<String> {
@@ -3088,6 +3411,7 @@ fn configuration_document(
         device_id: state.device_id.clone(),
         device_names,
         device_profiles,
+        revoked_devices: load_revoked_devices(state)?,
         entries: capture_configuration(state)?,
     })
 }
@@ -3141,6 +3465,100 @@ fn refresh_paired_devices(state: &AppState, status: &mut SyncStatus) {
     });
 }
 
+fn load_revoked_devices_on(
+    db: &rusqlite::Connection,
+) -> Result<BTreeMap<String, u64>, String> {
+    Ok(db::kv_get_on(db, REVOKED_DEVICES_KEY)?
+        .and_then(|value| serde_json::from_str(&value).ok())
+        .unwrap_or_default())
+}
+
+pub(in crate::trusted_sync) fn load_revoked_devices(state: &AppState) -> Result<BTreeMap<String, u64>, String> {
+    let db = state.db.lock().map_err(|error| error.to_string())?;
+    load_revoked_devices_on(&db)
+}
+
+fn write_revoked_devices_on(
+    db: &rusqlite::Connection,
+    revoked: &BTreeMap<String, u64>,
+) -> Result<(), String> {
+    db::kv_set_on(
+        db,
+        REVOKED_DEVICES_KEY,
+        &serde_json::to_string(revoked).map_err(|e| e.to_string())?,
+    )
+}
+
+fn merge_revoked_map(
+    target: &mut BTreeMap<String, u64>,
+    incoming: &BTreeMap<String, u64>,
+    own_device_id: &str,
+) {
+    for (id, &ts) in incoming {
+        if id == own_device_id || uuid::Uuid::parse_str(id).is_err() {
+            continue;
+        }
+        let entry = target.entry(id.clone()).or_insert(ts);
+        if ts > *entry {
+            *entry = ts;
+        }
+    }
+}
+
+fn merge_revoked_devices(
+    state: &AppState,
+    space: &SpaceState,
+    incoming: &BTreeMap<String, u64>,
+) -> Result<(), String> {
+    if incoming.is_empty() {
+        return Ok(());
+    }
+    let mut db = state.db.lock().map_err(|error| error.to_string())?;
+    let tx = db.transaction().map_err(|error| error.to_string())?;
+    check_roster_space(&tx, space)?;
+    let mut revoked = load_revoked_devices_on(&tx)?;
+    let before = revoked.clone();
+    merge_revoked_map(&mut revoked, incoming, &state.device_id);
+    if revoked != before {
+        write_revoked_devices_on(&tx, &revoked)?;
+    }
+    let mut devices = load_devices_on(&tx)?;
+    let mut names = load_device_names(&tx)?;
+    let mut profiles = load_device_profiles(&tx)?;
+    devices.retain(|id| id == &state.device_id || !revoked.contains_key(id));
+    names.retain(|id, _| id == &state.device_id || !revoked.contains_key(id));
+    profiles.retain(|id, _| id == &state.device_id || !revoked.contains_key(id));
+    write_roster(&tx, &devices, &names, &profiles)?;
+    tx.commit().map_err(|error| error.to_string())
+}
+
+pub(in crate::trusted_sync) fn unrevoke_device(
+    state: &AppState,
+    space: &SpaceState,
+    device_id: &str,
+) -> Result<(), String> {
+    let mut db = state.db.lock().map_err(|error| error.to_string())?;
+    let tx = db.transaction().map_err(|error| error.to_string())?;
+    check_roster_space(&tx, space)?;
+    let mut revoked = load_revoked_devices_on(&tx)?;
+    if revoked.remove(device_id).is_some() {
+        write_revoked_devices_on(&tx, &revoked)?;
+    }
+    tx.commit().map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+pub(crate) fn revoke_device(state: &AppState, device_id: &str) -> Result<(), String> {
+    if device_id == state.device_id || uuid::Uuid::parse_str(device_id).is_err() {
+        return Err("同步设备标识无效".into());
+    }
+    let Some(space) = load_space(state)? else {
+        return Err("尚未加入同步空间".into());
+    };
+    let incoming = BTreeMap::from([(device_id.to_string(), now_millis())]);
+    merge_revoked_devices(state, &space, &incoming)
+}
+
 fn write_roster(
     db: &rusqlite::Connection,
     devices: &BTreeSet<String>,
@@ -3192,11 +3610,21 @@ fn remember_configuration_devices(
     state: &AppState,
     space: &SpaceState,
     documents: &[ConfigurationDocument],
+    revoked: &BTreeMap<String, u64>,
 ) -> Result<(), String> {
     update_roster(state, space, |devices, names, profiles| {
         for document in documents {
+            if document.device_id != state.device_id
+                && uuid::Uuid::parse_str(&document.device_id).is_ok()
+                && !revoked.contains_key(&document.device_id)
+            {
+                devices.insert(document.device_id.clone());
+            }
             for (id, name) in &document.device_names {
-                if id == &state.device_id || uuid::Uuid::parse_str(id).is_err() {
+                if id == &state.device_id
+                    || uuid::Uuid::parse_str(id).is_err()
+                    || revoked.contains_key(id)
+                {
                     continue;
                 }
                 if let Some(name) = clean_device_name(name) {
@@ -3214,7 +3642,10 @@ fn remember_configuration_devices(
                 }
             }
             for (id, profile) in &document.device_profiles {
-                if id == &state.device_id || uuid::Uuid::parse_str(id).is_err() {
+                if id == &state.device_id
+                    || uuid::Uuid::parse_str(id).is_err()
+                    || revoked.contains_key(id)
+                {
                     continue;
                 }
                 let cleaned = clean_device_profile(profile);
@@ -3379,6 +3810,7 @@ mod tests {
             device_id: "remote".into(),
             device_names: BTreeMap::new(),
             device_profiles: BTreeMap::new(),
+            revoked_devices: BTreeMap::new(),
             entries: BTreeMap::from([
                 (
                     "theme".into(),
@@ -3459,6 +3891,7 @@ mod tests {
             device_id: "desktop".into(),
             device_names: BTreeMap::new(),
             device_profiles: BTreeMap::new(),
+            revoked_devices: BTreeMap::new(),
             entries: BTreeMap::from([(
                 "networkLibraries".into(),
                 ConfigurationEntry {
@@ -3503,6 +3936,7 @@ mod tests {
             device_id: "device".into(),
             device_names: BTreeMap::new(),
             device_profiles: BTreeMap::new(),
+            revoked_devices: BTreeMap::new(),
             entries: BTreeMap::new(),
         };
         let bytes = encrypt_document(&document, &[7; 32]).unwrap();
@@ -3652,6 +4086,7 @@ mod tests {
                 device_id: desktop.device_id.clone(),
                 device_names: BTreeMap::new(),
                 device_profiles: BTreeMap::new(),
+                revoked_devices: BTreeMap::new(),
                 entries: capture_configuration(&desktop).unwrap(),
             },
         )
@@ -4389,7 +4824,7 @@ mod tests {
         assert!(published_profile.last_seen_at.is_some());
 
         db::kv_set(&peer, SPACE_KEY, &serde_json::to_string(&space).unwrap()).unwrap();
-        remember_configuration_devices(&peer, &space, &[doc]).unwrap();
+        remember_configuration_devices(&peer, &space, &[doc], &BTreeMap::new()).unwrap();
         let peer_status = SyncRuntime::default().status(&peer);
         assert_eq!(peer_status.paired_devices.len(), 1);
         assert_eq!(peer_status.paired_devices[0].id, local.device_id);
@@ -4585,6 +5020,7 @@ mod tests {
             device_id: "remote".into(),
             device_names: BTreeMap::new(),
             device_profiles: BTreeMap::new(),
+            revoked_devices: BTreeMap::new(),
             entries: BTreeMap::from([
                 (
                     "fontSize".into(),
@@ -4684,6 +5120,7 @@ mod tests {
             device_id: "mobile".into(),
             device_names: BTreeMap::new(),
             device_profiles: BTreeMap::new(),
+            revoked_devices: BTreeMap::new(),
             entries: BTreeMap::from([
                 (
                     "theme".into(),
@@ -4752,6 +5189,7 @@ mod tests {
             device_id: "desktop".into(),
             device_names: BTreeMap::new(),
             device_profiles: BTreeMap::new(),
+            revoked_devices: BTreeMap::new(),
             entries: BTreeMap::from([
                 (
                     "einkMode".into(),
@@ -5115,5 +5553,291 @@ mod tests {
         let guard = store.lock().unwrap();
         assert!(guard.gets_ok.is_empty());
         assert_eq!(guard.gets_not_modified.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn s3_list_objects_discovers_device_joined_via_recovery_and_pulls_new_books() {
+        use axum::{
+            extract::Query,
+            http::{header, HeaderMap},
+            response::{IntoResponse, Response},
+        };
+        use std::collections::HashMap;
+
+        #[derive(Default)]
+        struct S3Store {
+            objects: HashMap<String, (Vec<u8>, String)>,
+        }
+
+        async fn read_or_list(
+            AxumState(store): AxumState<Arc<Mutex<S3Store>>>,
+            Path(path): Path<String>,
+            Query(params): Query<HashMap<String, String>>,
+            headers: HeaderMap,
+        ) -> Response {
+            let guard = store.lock().unwrap();
+            if params.get("list-type").map(String::as_str) == Some("2") {
+                let bucket_prefix = format!("{}/", path.trim_matches('/'));
+                let req_prefix = params.get("prefix").cloned().unwrap_or_default();
+                let mut matching: Vec<String> = guard
+                    .objects
+                    .keys()
+                    .filter_map(|full_path| {
+                        let key = full_path.strip_prefix(&bucket_prefix)?;
+                        key.starts_with(&req_prefix).then(|| key.to_string())
+                    })
+                    .collect();
+                matching.sort();
+                // Paginate with 1 item per page to verify continuation-token handling.
+                let start: usize = params
+                    .get("continuation-token")
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(0);
+                let end = (start + 1).min(matching.len());
+                let is_truncated = end < matching.len();
+                let mut xml = String::from(
+                    r#"<?xml version="1.0" encoding="UTF-8"?><ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">"#,
+                );
+                xml.push_str(&format!(
+                    "<IsTruncated>{}</IsTruncated>",
+                    if is_truncated { "true" } else { "false" }
+                ));
+                if is_truncated {
+                    xml.push_str(&format!("<NextContinuationToken>{end}</NextContinuationToken>"));
+                }
+                for key in &matching[start..end] {
+                    xml.push_str(&format!("<Contents><Key>{key}</Key></Contents>"));
+                }
+                xml.push_str("</ListBucketResult>");
+                return (StatusCode::OK, xml).into_response();
+            }
+            let Some((bytes, etag)) = guard.objects.get(&path).cloned() else {
+                return StatusCode::NOT_FOUND.into_response();
+            };
+            if headers
+                .get(header::IF_NONE_MATCH)
+                .and_then(|v| v.to_str().ok())
+                .is_some_and(|v| v.trim() == etag)
+            {
+                return (StatusCode::NOT_MODIFIED, [(header::ETAG, etag)]).into_response();
+            }
+            ([(header::ETAG, etag)], bytes).into_response()
+        }
+
+        async fn write_obj(
+            AxumState(store): AxumState<Arc<Mutex<S3Store>>>,
+            Path(path): Path<String>,
+            body: Bytes,
+        ) -> Response {
+            let bytes = body.to_vec();
+            let etag = format!("\"{}\"", db::sha256_hex(&bytes));
+            store.lock().unwrap().objects.insert(path, (bytes, etag.clone()));
+            (StatusCode::OK, [(header::ETAG, etag)]).into_response()
+        }
+
+        let store = Arc::new(Mutex::new(S3Store::default()));
+        let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .await
+            .unwrap();
+        let address = listener.local_addr().unwrap();
+        let router = Router::new()
+            .route("/{*path}", get(read_or_list).put(write_obj))
+            .with_state(store.clone());
+        tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+        let endpoint = format!("http://{address}");
+        let device_a = state("s3-discovery-a");
+        let device_b = state("s3-discovery-b");
+        let device_c = state("s3-discovery-c");
+        let base_settings = serde_json::json!({
+            "syncBackend": "s3",
+            "syncEndpoint": endpoint,
+            "syncBucket": "bucket",
+            "syncRegion": "auto",
+            "syncAccessKey": "ak",
+            "syncSecretKey": "sk",
+            "syncPrefix": "leeef",
+            "syncLibrary": true
+        });
+        save_settings(&device_a, base_settings.clone()).unwrap();
+        let space = ensure_space(&device_a).unwrap();
+        let initial_devices =
+            serde_json::to_string(&[&device_a.device_id, &device_b.device_id]).unwrap();
+        db::kv_set(&device_a, DEVICES_KEY, &initial_devices).unwrap();
+        let recovery = export_recovery(&device_a, "recovery password long").unwrap();
+
+        import_recovery(&device_c, &recovery, "recovery password long", false).unwrap();
+        save_settings(&device_c, base_settings).unwrap();
+        db::import_book(
+            &device_c,
+            "recovered.txt",
+            b"book from device c",
+            "Recovered Book",
+            Some("Author C"),
+            "text/plain",
+            None,
+        )
+        .unwrap();
+        synchronize(&device_c).await.unwrap();
+        synchronize_library(&device_c).await.unwrap();
+
+        // Inject a bogus/unauthenticated UUID file in both config and library prefixes:
+        // discovery must ignore it and never admit it to trusted_sync_devices.
+        let rogue_id = uuid::Uuid::new_v4().to_string();
+        {
+            let mut guard = store.lock().unwrap();
+            guard.objects.insert(
+                format!("bucket/leeef/trusted/{}/config/{rogue_id}.json", space.id),
+                (b"not-valid-ciphertext".to_vec(), "\"bad1\"".into()),
+            );
+            guard.objects.insert(
+                format!(
+                    "bucket/leeef/trusted/{}/library/devices/{rogue_id}.json",
+                    space.id
+                ),
+                (b"not-valid-ciphertext".to_vec(), "\"bad2\"".into()),
+            );
+        }
+
+        // Device A has never seen device_c in its local DEVICES_KEY yet.
+        assert!(!load_devices(&device_a).unwrap().contains(&device_c.device_id));
+        synchronize(&device_a).await.unwrap();
+        assert!(synchronize_library(&device_a).await.unwrap() > 0);
+
+        let devices_a = load_devices(&device_a).unwrap();
+        assert!(devices_a.contains(&device_c.device_id));
+        assert!(!devices_a.contains(&rogue_id));
+        let books_a = db::list_books(&device_a).unwrap();
+        assert_eq!(books_a.len(), 1);
+        assert_eq!(books_a[0].title, "Recovered Book");
+        assert!(books_a[0].is_available_locally);
+    }
+
+    #[tokio::test]
+    async fn webdav_propfind_discovers_device_joined_via_recovery_and_revocation_prevents_reflow() {
+        use axum::{extract::Request, http::Method as HttpMethod, response::{IntoResponse, Response}};
+        use std::collections::HashMap;
+
+        #[derive(Default)]
+        struct DavStore {
+            objects: HashMap<String, Vec<u8>>,
+        }
+
+        async fn handle_dav(
+            AxumState(store): AxumState<Arc<Mutex<DavStore>>>,
+            req: Request,
+        ) -> Response {
+            let path = req.uri().path().trim_start_matches('/').to_string();
+            let method = req.method().clone();
+            if method.as_str() == "MKCOL" {
+                return StatusCode::CREATED.into_response();
+            }
+            if method.as_str() == "PROPFIND" {
+                let prefix = if path.is_empty() || path.ends_with('/') {
+                    path.clone()
+                } else {
+                    format!("{path}/")
+                };
+                let guard = store.lock().unwrap();
+                let mut xml = String::from(
+                    r#"<?xml version="1.0" encoding="utf-8"?><d:multistatus xmlns:d="DAV:">"#,
+                );
+                xml.push_str(&format!("<d:response><d:href>/{prefix}</d:href></d:response>"));
+                for key in guard.objects.keys() {
+                    if let Some(rest) = key.strip_prefix(&prefix) {
+                        if !rest.contains('/') {
+                            xml.push_str(&format!("<d:response><d:href>/{key}</d:href></d:response>"));
+                        }
+                    }
+                }
+                xml.push_str("</d:multistatus>");
+                return (StatusCode::MULTI_STATUS, xml).into_response();
+            }
+            if method == HttpMethod::GET {
+                let guard = store.lock().unwrap();
+                return match guard.objects.get(&path) {
+                    Some(bytes) => (StatusCode::OK, bytes.clone()).into_response(),
+                    None => StatusCode::NOT_FOUND.into_response(),
+                };
+            }
+            if method == HttpMethod::PUT {
+                let body = axum::body::to_bytes(req.into_body(), usize::MAX)
+                    .await
+                    .unwrap()
+                    .to_vec();
+                store.lock().unwrap().objects.insert(path, body);
+                return StatusCode::NO_CONTENT.into_response();
+            }
+            StatusCode::METHOD_NOT_ALLOWED.into_response()
+        }
+
+        let store = Arc::new(Mutex::new(DavStore::default()));
+        let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .await
+            .unwrap();
+        let address = listener.local_addr().unwrap();
+        let router = Router::new()
+            .fallback(handle_dav)
+            .with_state(store.clone());
+        tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+        let endpoint = format!("http://{address}/dav");
+        let device_a = state("dav-discovery-a");
+        let device_b = state("dav-discovery-b");
+        let device_c = state("dav-discovery-c");
+        let base_settings = serde_json::json!({
+            "syncBackend": "webdav",
+            "syncEndpoint": endpoint,
+            "syncLibrary": true
+        });
+        save_settings(&device_a, base_settings.clone()).unwrap();
+        let space = ensure_space(&device_a).unwrap();
+        let ab = serde_json::to_string(&[&device_a.device_id, &device_b.device_id]).unwrap();
+        db::kv_set(&device_a, DEVICES_KEY, &ab).unwrap();
+        db::kv_set(&device_b, SPACE_KEY, &serde_json::to_string(&space).unwrap()).unwrap();
+        db::kv_set(&device_b, DEVICES_KEY, &ab).unwrap();
+        save_settings(&device_b, base_settings.clone()).unwrap();
+
+        // Device B uploads config and library snapshots, so stale files remain on WebDAV.
+        synchronize(&device_b).await.unwrap();
+        synchronize_library(&device_b).await.unwrap();
+
+        // Device C joins via recovery package from Device A and uploads a book.
+        let recovery = export_recovery(&device_a, "recovery password long").unwrap();
+        import_recovery(&device_c, &recovery, "recovery password long", false).unwrap();
+        save_settings(&device_c, base_settings).unwrap();
+        db::import_book(
+            &device_c,
+            "dav.txt",
+            b"webdav recovered content",
+            "WebDAV Book",
+            None,
+            "text/plain",
+            None,
+        )
+        .unwrap();
+        synchronize(&device_c).await.unwrap();
+        synchronize_library(&device_c).await.unwrap();
+
+        // Device A discovers Device C over WebDAV PROPFIND and pulls its book.
+        synchronize(&device_a).await.unwrap();
+        assert!(synchronize_library(&device_a).await.unwrap() > 0);
+        assert!(load_devices(&device_a).unwrap().contains(&device_c.device_id));
+        assert_eq!(db::list_books(&device_a).unwrap()[0].title, "WebDAV Book");
+
+        // Now Device A revokes Device B while Device B's objects linger on WebDAV.
+        revoke_device(&device_a, &device_b.device_id).unwrap();
+        synchronize(&device_a).await.unwrap();
+        synchronize_library(&device_a).await.unwrap();
+        assert!(!load_devices(&device_a).unwrap().contains(&device_b.device_id));
+
+        // Device C syncs, receives the revocation tombstone, removes Device B, and never
+        // re-admits Device B during subsequent PROPFIND discovery.
+        synchronize(&device_c).await.unwrap();
+        synchronize_library(&device_c).await.unwrap();
+        assert!(!load_devices(&device_c).unwrap().contains(&device_b.device_id));
+        assert!(load_revoked_devices(&device_c)
+            .unwrap()
+            .contains_key(&device_b.device_id));
     }
 }
