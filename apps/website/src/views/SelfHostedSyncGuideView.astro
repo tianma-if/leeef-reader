@@ -30,6 +30,11 @@ const meta = pickLocale(locale, {
     description:
       '手把手教你用 Cloudflare R2 免费额度、AWS S3、MinIO 或群晖 / 飞牛 NAS WebDAV 为 Leeef Reader 配置零账号、端到端加密的跨平台电子书与书摘同步。',
   },
+  'zh-tw': {
+    title: '私有雲電子書同步指南：Cloudflare R2、S3 與 WebDAV — Leeef Reader',
+    description:
+      '逐步教學：使用 Cloudflare R2 免費額度、AWS S3、MinIO 或家用 NAS WebDAV，透過端對端加密在 Mac、Windows、Linux、Android 與 iOS 間同步 EPUB、PDF 書庫與書摘。',
+  },
   ja: {
     title: 'プライベートクラウド電子書籍同期ガイド：Cloudflare R2・S3・WebDAV — Leeef Reader',
     description:
@@ -44,6 +49,16 @@ const meta = pickLocale(locale, {
     title: 'Guía de sincronización privada de e-books: Cloudflare R2, S3 y WebDAV — Leeef Reader',
     description:
       'Guía paso a paso para sincronizar tu biblioteca de EPUB y PDF entre Mac, Windows, Linux, Android e iOS con Cloudflare R2, AWS S3, MinIO o NAS WebDAV mediante cifrado de extremo a extremo.',
+  },
+  fr: {
+    title: 'Guide de synchronisation d’e-books auto-hébergée : Cloudflare R2, S3 et WebDAV — Leeef Reader',
+    description:
+      'Guide pas à pas pour synchroniser votre bibliothèque EPUB et PDF entre Mac, Windows, Linux, Android et iOS avec Cloudflare R2, AWS S3, MinIO ou un NAS WebDAV grâce au chiffrement de bout en bout.',
+  },
+  'pt-br': {
+    title: 'Guia de sincronização auto-hospedada de e-books: Cloudflare R2, S3 e WebDAV — Leeef Reader',
+    description:
+      'Guia passo a passo para sincronizar sua biblioteca de EPUB e PDF entre Mac, Windows, Linux, Android e iOS com Cloudflare R2, AWS S3, MinIO ou NAS WebDAV usando criptografia de ponta a ponta.',
   },
 })
 
@@ -107,6 +122,33 @@ const ui = pickLocale(locale, {
     footerTitle: '还在对比不同开源阅读器？',
     footerSubtitle: '看看 Leeef Reader 与 Kindle、Readest、Calibre、KOReader 的真实差异。',
     footerCta: '查看阅读器对比',
+  },
+  'zh-tw': {
+    breadcrumb: '私有雲電子書同步指南',
+    howToName: '如何在 Leeef Reader 設定 Cloudflare R2、S3 或 WebDAV 端對端加密同步',
+    eyebrow: '設定指南 · S3 / Cloudflare R2 / WebDAV',
+    h1: '以 Cloudflare R2、S3 或 WebDAV 打造私有雲電子書同步',
+    lead: '無需註冊廠商帳號，也無需支付雲端月費。將你的 EPUB 與 PDF 書庫、書摘、書架與閱讀進度，在 Mac、Windows、Linux、Android 與 iOS 之間以端對端加密安全同步。',
+    ctaDownload: '下載 Leeef Reader',
+    ctaArchOverview: '查看同步架構總覽 →',
+    backendHeading: '選擇你的私有雲儲存後端',
+    backendLead: '以下三種方案皆提供完全相同的裝置端 AES-256-GCM 加密與全書庫同步能力：',
+    stepsHeading: '4 步驟完成端對端加密跨裝置同步',
+    mcpEyebrow: '進階技巧 · 透過 MCP 讓 AI 代理幫你設定同步',
+    mcpLead:
+      '已經連接桌面版 MCP 用戶端了嗎？直接請 AI 代理驗證讀寫連通性，並以兩階段確認套用設定（憑證全程遮罩）：',
+    mcpPromptTitle: 'MCP 提示詞範例',
+    mcpGuideLink: '閱讀完整的 MCP 設定指南',
+    guarantee1Title: 'AES-256-GCM 密文儲存',
+    guarantee1Desc: '書籍依 SHA-256 內容定址，在離開裝置前即完成加密，雲端服務商無法窺視書單與書摘。',
+    guarantee2Title: '裝置撤銷與金鑰紀元輪換',
+    guarantee2Desc: '遺失裝置時可撤銷信任並輪換群組金鑰紀元（Epoch），僅重新封裝給剩餘的受信任裝置。',
+    guarantee3Title: '明確的本機邊界',
+    guarantee3Desc: '裝置私鑰與本機路徑絕不離開你的裝置；遭覆蓋或刪除的筆記皆保留於本機版本歷史。',
+    faqHeading: '私有雲同步常見問題',
+    footerTitle: '正在比較跨平台電子書閱讀器？',
+    footerSubtitle: '查看 Leeef Reader 與 Kindle、Readest、Calibre、KOReader 的客觀比較。',
+    footerCta: '查看閱讀器比較',
   },
   ja: {
     breadcrumb: 'プライベートクラウド電子書籍同期ガイド',
@@ -207,6 +249,72 @@ const ui = pickLocale(locale, {
       'Consulta nuestra comparativa objetiva entre Leeef Reader, Kindle, Readest, Calibre y KOReader.',
     footerCta: 'Ver comparativa',
   },
+  fr: {
+    breadcrumb: 'Guide de synchronisation auto-hébergée',
+    howToName:
+      'Comment configurer la synchronisation chiffrée de bout en bout Cloudflare R2, S3 ou WebDAV dans Leeef Reader',
+    eyebrow: 'Guide de configuration · S3 / Cloudflare R2 / WebDAV',
+    h1: 'Synchronisation auto-hébergée d’e-books avec Cloudflare R2, S3 ou WebDAV',
+    lead: 'Synchronisez votre bibliothèque EPUB et PDF, vos extraits, étagères et progression de lecture sur Mac, Windows, Linux, Android et iOS — sans compte éditeur ni abonnement cloud mensuel.',
+    ctaDownload: 'Télécharger Leeef Reader',
+    ctaArchOverview: 'Voir l’architecture de synchronisation →',
+    backendHeading: 'Choisir votre stockage cloud privé',
+    backendLead:
+      'Ces trois options offrent exactement le même chiffrement AES-256-GCM sur l’appareil et la synchronisation complète de la bibliothèque :',
+    stepsHeading: '4 étapes vers une synchronisation multi-appareils chiffrée de bout en bout',
+    mcpEyebrow: 'Astuce · Laissez votre agent IA configurer la synchronisation via MCP',
+    mcpLead:
+      'Vous avez déjà connecté un client MCP sur ordinateur ? Demandez à votre agent de tester l’accès lecture/écriture et d’appliquer la configuration avec confirmation en deux étapes (les identifiants restent masqués) :',
+    mcpPromptTitle: 'Exemple de prompt MCP',
+    mcpGuideLink: 'Lire le guide complet de configuration MCP',
+    guarantee1Title: 'Texte chiffré AES-256-GCM',
+    guarantee1Desc:
+      'Les livres sont adressés par contenu SHA-256 et chiffrés avant de quitter votre appareil.',
+    guarantee2Title: 'Révocation d’appareil et époques de clé',
+    guarantee2Desc:
+      'La révocation d’un appareil perdu fait tourner l’époque de la clé de groupe, chiffrée uniquement pour les appareils de confiance restants.',
+    guarantee3Title: 'Limites locales explicites',
+    guarantee3Desc:
+      'Les clés privées d’appareil et les chemins locaux ne quittent jamais votre appareil ; les notes remplacées restent dans l’historique local.',
+    faqHeading: 'Questions fréquentes sur la synchronisation cloud privé',
+    footerTitle: 'Vous comparez les lecteurs d’e-books multiplateformes ?',
+    footerSubtitle:
+      'Consultez notre comparatif objectif entre Leeef Reader, Kindle, Readest, Calibre et KOReader.',
+    footerCta: 'Voir le comparatif',
+  },
+  'pt-br': {
+    breadcrumb: 'Guia de sincronização auto-hospedada',
+    howToName:
+      'Como configurar a sincronização criptografada de ponta a ponta com Cloudflare R2, S3 ou WebDAV no Leeef Reader',
+    eyebrow: 'Guia de configuração · S3 / Cloudflare R2 / WebDAV',
+    h1: 'Sincronização auto-hospedada de e-books com Cloudflare R2, S3 ou WebDAV',
+    lead: 'Sincronize sua biblioteca de EPUB e PDF, destaques, estantes e progresso de leitura entre Mac, Windows, Linux, Android e iOS — sem conta em servidor proprietário nem assinatura mensal de nuvem.',
+    ctaDownload: 'Baixar Leeef Reader',
+    ctaArchOverview: 'Ver visão geral da arquitetura de sincronização →',
+    backendHeading: 'Escolhendo seu backend de armazenamento em nuvem privada',
+    backendLead:
+      'Todas as três opções oferecem exatamente a mesma criptografia AES-256-GCM no dispositivo e sincronização completa da biblioteca:',
+    stepsHeading: '4 passos para sincronização entre dispositivos com criptografia de ponta a ponta',
+    mcpEyebrow: 'Dica avançada · Deixe seu agente de IA configurar a sincronização via MCP',
+    mcpLead:
+      'Já conectou um cliente MCP no desktop? Peça ao seu agente para testar o acesso de leitura/escrita e aplicar a configuração com confirmação em duas etapas (as credenciais permanecem ocultas):',
+    mcpPromptTitle: 'Exemplo de prompt MCP',
+    mcpGuideLink: 'Ler o guia completo de configuração MCP',
+    guarantee1Title: 'Criptografia AES-256-GCM',
+    guarantee1Desc:
+      'Os livros são endereçados por conteúdo via SHA-256 e criptografados antes de sair do seu dispositivo.',
+    guarantee2Title: 'Revogação de dispositivos e épocas de chave',
+    guarantee2Desc:
+      'Revogar um dispositivo perdido rotaciona a época da chave do grupo, encapsulada apenas para os dispositivos confiáveis restantes.',
+    guarantee3Title: 'Limites locais explícitos',
+    guarantee3Desc:
+      'Chaves privadas do dispositivo e caminhos locais nunca saem do seu equipamento; notas substituídas ficam salvas no histórico local.',
+    faqHeading: 'Perguntas frequentes sobre sincronização em nuvem privada',
+    footerTitle: 'Comparando leitores de e-books multiplataforma?',
+    footerSubtitle:
+      'Veja um comparativo objetivo entre Leeef Reader, Kindle, Readest, Calibre e KOReader.',
+    footerCta: 'Ver comparativo',
+  },
 })
 
 const storageComparison = pickLocale(locale, {
@@ -248,6 +356,26 @@ const storageComparison = pickLocale(locale, {
       cost: '按量计费或自建 MinIO',
       capacity: '按需扩展',
       bestFor: '已有云对象存储账户、或团队 / 个人自建 S3 协议服务的用户。',
+    },
+  ],
+  'zh-tw': [
+    {
+      provider: 'Cloudflare R2（最推薦）',
+      cost: '10 GB 免費 + 0 出口流量費',
+      capacity: '約 2,000 本書（以每本 5 MB 計算）',
+      bestFor: '適合絕大多數跨裝置讀者：免維運伺服器、全球同步迅速，免費額度十分充裕。',
+    },
+    {
+      provider: '家用 NAS / WebDAV（Synology、Nextcloud、Caddy）',
+      cost: '既有硬體，零雲端月費',
+      capacity: '僅受限於你的硬碟容量',
+      bestFor: '適合希望所有加密檔案嚴格保存在家中自有硬體上的自架玩家。',
+    },
+    {
+      provider: 'AWS S3 / Backblaze B2 / MinIO',
+      cost: '按用量計費或自架 MinIO',
+      capacity: '幾乎無上限',
+      bestFor: '適合已經使用 S3 相容儲存桶或自建私有 MinIO 實例的讀者。',
     },
   ],
   ja: [
@@ -310,6 +438,46 @@ const storageComparison = pickLocale(locale, {
       bestFor: 'Para lectores que ya gestionan un bucket compatible con S3 o una instancia privada de MinIO.',
     },
   ],
+  fr: [
+    {
+      provider: 'Cloudflare R2 (Recommandé)',
+      cost: '10 Go gratuits + 0 $ de frais de sortie',
+      capacity: '~2 000 e-books (~5 Mo chacun)',
+      bestFor: 'Idéal pour la majorité des lecteurs : aucun serveur à administrer, synchronisation rapide partout et offre gratuite généreuse.',
+    },
+    {
+      provider: 'NAS domestique / WebDAV (Synology, Nextcloud, Caddy)',
+      cost: 'Matériel déjà en votre possession',
+      capacity: 'Limitée uniquement par vos disques',
+      bestFor: 'Pour les adeptes d’auto-hébergement souhaitant garder chaque fichier chiffré strictement sur leur matériel domestique.',
+    },
+    {
+      provider: 'AWS S3 / Backblaze B2 / MinIO',
+      cost: 'Facturation à l’usage ou auto-hébergé',
+      capacity: 'Quasi illimitée',
+      bestFor: 'Pour les lecteurs disposant déjà d’un bucket compatible S3 ou d’une instance MinIO privée.',
+    },
+  ],
+  'pt-br': [
+    {
+      provider: 'Cloudflare R2 (Recomendado)',
+      cost: '10 GB grátis + US$ 0 em taxas de saída',
+      capacity: '~2.000 e-books (~5 MB cada)',
+      bestFor: 'Ideal para a maioria dos leitores: sem servidor para manter, sincronização global rápida e plano gratuito generoso.',
+    },
+    {
+      provider: 'NAS doméstico / WebDAV (Synology, Nextcloud, Caddy)',
+      cost: 'Hardware que você já possui',
+      capacity: 'Limitada apenas pelo seu disco',
+      bestFor: 'Para quem prefere auto-hospedagem e quer cada arquivo criptografado guardado estritamente no próprio hardware.',
+    },
+    {
+      provider: 'AWS S3 / Backblaze B2 / MinIO',
+      cost: 'Pagamento conforme o uso ou auto-hospedado',
+      capacity: 'Praticamente ilimitada',
+      bestFor: 'Para leitores que já operam um bucket compatível com S3 ou uma instância privada do MinIO.',
+    },
+  ],
 })
 
 const steps: HowToStepInput[] = pickLocale(locale, {
@@ -347,6 +515,24 @@ const steps: HowToStepInput[] = pickLocale(locale, {
     {
       name: '导出 .leeef-recovery 离线加密恢复包',
       text: '在「设置 → 设备配对」中导出 .leeef-recovery 恢复包并设置独立恢复密码（采用 Argon2id 派生密钥 + AES-256-GCM 加密）。把恢复包与密码分开存放在密码管理器或加密硬盘中，跨网络换机或所有设备丢失时均可独立还原整个同步空间。',
+    },
+  ],
+  'zh-tw': [
+    {
+      name: '建立私有 S3 儲存桶或 WebDAV 資料夾',
+      text: '在 Cloudflare R2 建立一個私有儲存桶（例如 leeef-reader-books）並簽發僅限該儲存桶權限的 S3 API Token（Access Key ID 與 Secret Access Key）；或者在你的 NAS、Nextcloud 或 WebDAV 伺服器上建立專用資料夾與帳號。',
+    },
+    {
+      name: '在 Mac、Windows 或 Linux 桌面版完成一次性設定',
+      text: '開啟桌面版「設定 → 多裝置同步」，填入端點、儲存桶與憑證，執行連通性測試後將同步範圍設為「設定、書籍與閱讀資料」。若已啟用內建本機 MCP 伺服器，也可以請 AI 代理代為執行 test_sync_connection 與 update_sync_config。',
+    },
+    {
+      name: '透過一次性 X25519 QR Code 或區域網路配對手機',
+      text: '在桌面版開啟「設定 → 裝置配對」，啟動 5 分鐘的一次性 X25519 臨時工作階段。在 Android 或 iOS 掃描 QR Code 或選擇附近裝置並核對驗證碼一致。完成傳送後，各裝置皆直接與你的 S3 或 WebDAV 同步，即使電腦關機也能正常使用。',
+    },
+    {
+      name: '匯出 Argon2id 加密的 .leeef-recovery 還原備份包',
+      text: '匯出由獨立還原密碼保護的 .leeef-recovery 檔案（Argon2id + AES-256-GCM）。將檔案與密碼分開保存，以便跨網路加入新裝置，或在遺失所有現有裝置時完整還原整個同步空間。',
     },
   ],
   ja: [
@@ -403,14 +589,55 @@ const steps: HowToStepInput[] = pickLocale(locale, {
       text: 'Exporta un archivo .leeef-recovery protegido con una frase de recuperación independiente (Argon2id + AES-256-GCM). Guarda el archivo y la frase por separado para añadir nuevos dispositivos entre redes distintas o recuperar todo tu espacio si pierdes tus equipos.',
     },
   ],
+  fr: [
+    {
+      name: 'Créez un bucket S3 privé ou un dossier WebDAV',
+      text: 'Dans Cloudflare R2, créez un bucket privé (par exemple leeef-reader-books) et générez un jeton API S3 limité à ce bucket (Access Key ID + Secret Access Key). Vous pouvez aussi créer un dossier dédié et un compte utilisateur sur votre NAS, Nextcloud ou serveur WebDAV.',
+    },
+    {
+      name: 'Configurez la synchronisation une fois sur Mac, Windows ou Linux',
+      text: 'Ouvrez « Paramètres → Synchronisation multi-appareils » sur ordinateur, saisissez votre point de terminaison, bucket et identifiants, lancez un test de connectivité et réglez la portée sur « Paramètres, livres et données de lecture ». Avec le serveur MCP local intégré, votre agent IA peut aussi exécuter test_sync_connection et update_sync_config pour vous.',
+    },
+    {
+      name: 'Associez votre téléphone via un QR code X25519 à usage unique ou en réseau local',
+      text: 'Sur ordinateur, ouvrez « Paramètres → Association d’appareils » et lancez une session éphémère X25519 de 5 minutes. Scannez le QR code ou sélectionnez l’appareil à proximité sur Android/iOS et vérifiez le code de confirmation. Une fois transférée, chaque appareil synchronise directement avec votre stockage S3 ou WebDAV — même ordinateur éteint.',
+    },
+    {
+      name: 'Exportez une sauvegarde de récupération .leeef-recovery chiffrée par Argon2id',
+      text: 'Exportez un fichier .leeef-recovery protégé par une phrase secrète dédiée (Argon2id + AES-256-GCM). Conservez le fichier et la phrase séparément afin d’ajouter un nouvel appareil à distance ou de tout restaurer si vous perdez vos appareils existants.',
+    },
+  ],
+  'pt-br': [
+    {
+      name: 'Crie um bucket S3 privado ou uma pasta WebDAV',
+      text: 'No Cloudflare R2, crie um bucket privado (por exemplo, leeef-reader-books) e gere um token de API S3 restrito a esse bucket (Access Key ID + Secret Access Key). Como alternativa, crie uma pasta dedicada e um usuário no seu NAS, Nextcloud ou servidor WebDAV.',
+    },
+    {
+      name: 'Configure a sincronização uma única vez no Mac, Windows ou Linux',
+      text: 'Abra “Configurações → Sincronização entre dispositivos” no desktop, preencha o endpoint, o bucket e as credenciais, execute o teste de conectividade e defina o escopo como “Configurações, livros e dados de leitura”. Se você usa o servidor MCP local integrado, seu agente de IA também pode executar test_sync_connection e update_sync_config para você.',
+    },
+    {
+      name: 'Pareie seu celular por QR code X25519 de uso único ou descoberta na rede local',
+      text: 'No desktop, abra “Configurações → Pareamento de dispositivos” e inicie uma sessão efêmera X25519 de 5 minutos. Escaneie o QR code ou selecione o dispositivo próximo no Android/iOS e confirme o código de verificação. Após a transferência, cada dispositivo sincroniza diretamente com seu armazenamento S3 ou WebDAV — mesmo com o computador desligado.',
+    },
+    {
+      name: 'Exporte um pacote de recuperação .leeef-recovery criptografado com Argon2id',
+      text: 'Exporte um arquivo .leeef-recovery protegido por uma frase de recuperação separada (Argon2id + AES-256-GCM). Guarde o arquivo e a frase separadamente para configurar novos dispositivos em redes diferentes ou recuperar tudo caso perca os dispositivos atuais.',
+    },
+  ],
 })
 
 const mcpSyncPrompt = pickLocale(locale, {
   en: 'Configure my Cloudflare R2 bucket in Leeef Reader multi-device sync, run test_sync_connection first to verify read/write access, and enable full library sync once confirmed.',
   zh: '请帮我把 Cloudflare R2 写入 Leeef Reader 多端同步配置，先调用 test_sync_connection 验证读写连通性，确认无误后开启全书库同步。',
+  'zh-tw':
+    '請協助將我的 Cloudflare R2 儲存桶設定至 Leeef Reader 多裝置同步，先執行 test_sync_connection 驗證讀寫存取權限，確認無誤後再啟用全書庫同步。',
   ja: 'Leeef Reader のマルチデバイス同期に Cloudflare R2 バケットを設定してください。まず test_sync_connection で読み書きの疎通確認を行い、問題なければ全ライブラリの同期を有効にしてください。',
   de: 'Konfiguriere meinen Cloudflare-R2-Bucket für die geräteübergreifende Synchronisierung in Leeef Reader, führe zuerst test_sync_connection aus, um Lese-/Schreibzugriff zu prüfen, und aktiviere nach meiner Bestätigung die vollständige Bibliothekssynchronisierung.',
   es: 'Configura mi bucket de Cloudflare R2 en la sincronización multidispositivo de Leeef Reader, ejecuta primero test_sync_connection para verificar el acceso de lectura/escritura y activa la sincronización completa de la biblioteca tras mi confirmación.',
+  fr: 'Configure mon bucket Cloudflare R2 dans la synchronisation multi-appareils de Leeef Reader, lance d’abord test_sync_connection pour vérifier l’accès lecture/écriture, puis active la synchronisation complète de la bibliothèque après ma confirmation.',
+  'pt-br':
+    'Configure meu bucket do Cloudflare R2 na sincronização entre dispositivos do Leeef Reader, execute test_sync_connection primeiro para verificar o acesso de leitura e escrita e ative a sincronização completa da biblioteca após minha confirmação.',
 })
 
 const faqs: FaqItem[] = pickLocale(locale, {
@@ -466,6 +693,33 @@ const faqs: FaqItem[] = pickLocale(locale, {
       question: '云端（R2 / WebDAV）里存的都是密文，将来换软件怎么把电子书导出来？',
       answer:
         '云端加密是为了保护隐私，换软件时只需在桌面端同步后打开「设置 → 数据与备份 → 可迁移书库导出」，即可一键导出明文标准电子书、书架目录、Markdown 书摘与开放的 library.json。',
+    },
+  ],
+  'zh-tw': [
+    {
+      question: '我的電子書與書摘在 Cloudflare R2 或 WebDAV 上是明文儲存的嗎？',
+      answer:
+        '不是。書籍依 SHA-256 內容定址，並連同封面、閱讀進度、書架、書摘、筆記與可攜式設定在內，於上傳前全部在裝置端以 AES-256-GCM 加密。你的儲存後端只會看到密文。',
+    },
+    {
+      question: '手機同步時，電腦需要保持開機嗎？',
+      answer:
+        '不需要。桌面版僅在初次輸入儲存憑證與配對手機時使用；配對完成後，電腦與手機各自獨立直連你的 S3 或 WebDAV 儲存空間。',
+    },
+    {
+      question: '如果在兩台裝置離線閱讀同一本書，或不慎刪除了書摘怎麼辦？',
+      answer:
+        '同步衝突會依時間戳與裝置 ID 確定性合併；任何遭覆蓋或刪除的書摘與閱讀進度都會歸檔於本機的「版本歷史」，隨時可檢視並一鍵還原。',
+    },
+    {
+      question: '電腦與手機不在同一個區域網路時，要怎麼完成配對？',
+      answer:
+        '從桌面版匯出以 Argon2id 加密的 .leeef-recovery 還原檔，傳到手機並在「設定 → 裝置配對」中匯入，即可跨任何網路加入同一個同步空間。',
+    },
+    {
+      question: '既然 R2 / WebDAV 存的都是密文，將來換閱讀軟體時要怎麼匯出明文電子書？',
+      answer:
+        '雲端加密是為了保護存放於第三方空間的隱私；切換軟體時，只需在桌面版同步完成後前往「設定 → 資料與備份 → 可攜式書庫匯出」，即可一鍵匯出標準明文電子書、書架資料夾、Markdown 筆記與開放的 library.json。',
     },
   ],
   ja: [
@@ -547,6 +801,60 @@ const faqs: FaqItem[] = pickLocale(locale, {
       question: 'Si R2/WebDAV guarda datos cifrados, ¿cómo exporto mis libros en texto plano si cambio de aplicación?',
       answer:
         'El cifrado en la nube protege tu privacidad en almacenamiento externo. Al cambiar de app, sincroniza en escritorio y usa «Ajustes → Datos y copia de seguridad → Exportación portable de biblioteca» para exportar tus libros estándar en texto plano, carpetas de estanterías, notas Markdown y library.json.',
+    },
+  ],
+  fr: [
+    {
+      question: 'Mes e-books et extraits sont-ils stockés en clair sur R2 ou WebDAV ?',
+      answer:
+        'Non. Les livres sont adressés par contenu SHA-256 et chiffrés sur l’appareil en AES-256-GCM avant tout envoi, tout comme les couvertures, positions de lecture, étagères, extraits, notes et paramètres portables. Votre stockage ne voit que des données chiffrées.',
+    },
+    {
+      question: 'Mon ordinateur doit-il rester allumé pour que la synchronisation mobile fonctionne ?',
+      answer:
+        'Non. L’ordinateur sert uniquement une fois pour saisir les identifiants de stockage et associer votre téléphone. Ensuite, ordinateur et mobile communiquent directement et indépendamment avec votre stockage S3 ou WebDAV.',
+    },
+    {
+      question: 'Que se passe-t-il si je lis hors ligne sur deux appareils ou si je supprime un extrait par erreur ?',
+      answer:
+        'Les conflits sont fusionnés de manière déterministe par horodatage et identifiant d’appareil, et tout extrait ou position remplacé ou supprimé est archivé localement dans l’Historique des versions afin que vous puissiez le consulter et le restaurer à tout moment.',
+    },
+    {
+      question: 'Comment associer un téléphone si l’ordinateur et le mobile ne sont pas sur le même réseau local ?',
+      answer:
+        'Exportez un fichier .leeef-recovery chiffré par Argon2id depuis l’ordinateur et importez-le sur votre téléphone dans « Paramètres → Association d’appareils » pour rejoindre le même espace de synchronisation depuis n’importe quel réseau.',
+    },
+    {
+      question: 'Puisque R2/WebDAV stocke des données chiffrées, comment exporter mes livres en clair si je change d’application ?',
+      answer:
+        'Le chiffrement cloud protège votre vie privée sur un stockage tiers. Depuis votre bibliothèque synchronisée sur ordinateur, « Paramètres → Données et sauvegarde → Export portable de la bibliothèque » exporte en un clic des e-books standard en clair, les dossiers d’étagères, vos notes Markdown et un fichier ouvert library.json.',
+    },
+  ],
+  'pt-br': [
+    {
+      question: 'Meus e-books e destaques ficam armazenados sem criptografia no R2 ou WebDAV?',
+      answer:
+        'Não. Os livros são endereçados por conteúdo via SHA-256 e criptografados no dispositivo com AES-256-GCM antes do upload, junto com capas, posições de leitura, estantes, destaques, notas e configurações portáteis. Seu backend de armazenamento só recebe texto cifrado.',
+    },
+    {
+      question: 'Meu computador precisa ficar ligado para a sincronização no celular funcionar?',
+      answer:
+        'Não. O desktop é usado apenas uma vez para inserir as credenciais de armazenamento e parear o celular. Após o pareamento, desktop e celular se comunicam de forma independente diretamente com o seu armazenamento S3 ou WebDAV.',
+    },
+    {
+      question: 'O que acontece se eu ler offline em dois dispositivos ou apagar um destaque por engano?',
+      answer:
+        'Os conflitos são mesclados de forma determinística por carimbo de data/hora e ID do dispositivo, e quaisquer destaques ou posições substituídos ou excluídos ficam arquivados localmente no Histórico de Versões para consulta e restauração a qualquer momento.',
+    },
+    {
+      question: 'Como parear um celular quando o computador e o telefone não estão na mesma rede local?',
+      answer:
+        'Exporte um arquivo .leeef-recovery criptografado com Argon2id no desktop e importe-o no celular em “Configurações → Pareamento de dispositivos” para ingressar no mesmo espaço de sincronização por qualquer rede.',
+    },
+    {
+      question: 'Como o R2/WebDAV armazena dados criptografados, de que forma exporto meus livros em formato comum se trocar de app?',
+      answer:
+        'A criptografia na nuvem protege sua privacidade no armazenamento externo. Já no desktop sincronizado, você pode exportar tudo em um clique em “Configurações → Dados e backup → Exportação Portátil de Biblioteca”, gerando e-books padrão sem criptografia, pastas de estantes, notas em Markdown e um arquivo aberto library.json.',
     },
   ],
 })

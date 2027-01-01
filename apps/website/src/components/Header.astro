@@ -31,6 +31,12 @@ const navItems = pickLocale(locale, {
     { label: '下载', route: '/download' },
     { label: '赞助与社区', route: '/sponsor' },
   ],
+  'zh-tw': [
+    { label: '私有雲同步', route: '/sync' },
+    { label: 'MCP 與 AI', route: '/mcp' },
+    { label: '下載', route: '/download' },
+    { label: '贊助與社群', route: '/sponsor' },
+  ],
   ja: [
     { label: 'クラウド同期', route: '/sync' },
     { label: 'MCP と AI', route: '/mcp' },
@@ -49,38 +55,62 @@ const navItems = pickLocale(locale, {
     { label: 'Descargas', route: '/download' },
     { label: 'Comunidad', route: '/sponsor' },
   ],
+  fr: [
+    { label: 'Sync cloud', route: '/sync' },
+    { label: 'MCP & IA', route: '/mcp' },
+    { label: 'Télécharger', route: '/download' },
+    { label: 'Communauté', route: '/sponsor' },
+  ],
+  'pt-br': [
+    { label: 'Sync na nuvem', route: '/sync' },
+    { label: 'MCP e IA', route: '/mcp' },
+    { label: 'Download', route: '/download' },
+    { label: 'Comunidade', route: '/sponsor' },
+  ],
 })
 
 const primaryNavAria = pickLocale(locale, {
   en: 'Primary',
   zh: '主导航',
+  'zh-tw': '主導覽',
   ja: 'メインナビゲーション',
   de: 'Hauptnavigation',
   es: 'Navegación principal',
+  fr: 'Navigation principale',
+  'pt-br': 'Navegação principal',
 })
 
 const langAria = pickLocale(locale, {
   en: 'Switch language',
   zh: '切换语言',
+  'zh-tw': '切換語言',
   ja: '言語を切り替え',
   de: 'Sprache wechseln',
   es: 'Cambiar idioma',
+  fr: 'Changer de langue',
+  'pt-br': 'Mudar idioma',
 })
 
 const themeAria = pickLocale(locale, {
   en: 'Toggle light or dark theme',
   zh: '切换亮色或深色主题',
+  'zh-tw': '切換淺色或深色主題',
   ja: 'ライトテーマ・ダークテーマを切り替え',
   de: 'Helles oder dunkles Design umschalten',
   es: 'Cambiar tema claro u oscuro',
+  fr: 'Basculer entre thème clair et sombre',
+  'pt-br': 'Alternar tema claro ou escuro',
 })
 
 const menuAria = pickLocale(locale, {
   en: 'Open navigation menu',
   zh: '打开导航菜单',
+  'zh-tw': '開啟導覽選單',
   ja: 'ナビゲーションメニューを開く',
   de: 'Navigationsmenü öffnen',
   es: 'Abrir menú de navegación',
+  fr: 'Ouvrir le menu de navigation',
+  'pt-br': 'Abrir menu de navegação',
 })
 ---
 
@@ -141,7 +171,7 @@ const menuAria = pickLocale(locale, {
           <ChevronDown class="h-3 w-3 transition-transform duration-150 group-open:rotate-180" />
         </summary>
         <div
-          class="absolute right-0 mt-2 w-36 rounded-xl border border-border bg-surface p-1 shadow-lg"
+          class="absolute right-0 mt-2 w-44 rounded-xl border border-border bg-surface p-1 shadow-lg"
           aria-label={langAria}
         >
           {

@@ -74,6 +74,38 @@ const tabs = pickLocale(locale, {
       ],
     },
   ],
+  'zh-tw': [
+    {
+      id: 'clean',
+      label: '整理書庫',
+      prompt: '把書庫裡散亂的 300 本書依主題分好書架，規範書名並安全去重。',
+      steps: [
+        { tool: 'list_books', summary: '已讀取 348 本藏書與 22 個現有書架' },
+        { tool: 'confirm_write', summary: '計畫：規範 106 本書名作者 · 安全去重 22 本（保留全部書摘）' },
+        { tool: 'apply_write', summary: '確認後執行完畢 · 零書摘遺失' },
+      ],
+    },
+    {
+      id: 'cite',
+      label: '寫作引用',
+      prompt: '檢索我所有書摘裡關於「長期複利決策」的段落，附跳回原文的連結。',
+      steps: [
+        { tool: 'search_excerpts', summary: '在 4 本書中命中 9 條相關書摘與筆記' },
+        { tool: 'get_book_content', summary: '已補全上下文段落與章節出處' },
+        { tool: 'deep_link', summary: 'leeef-reader://excerpt/7c9e… → 點擊直達桌面端原書頁' },
+      ],
+    },
+    {
+      id: 'sync',
+      label: '設定同步',
+      prompt: '幫我把 Cloudflare R2 寫入多端同步設定，測試連通性並開啟全書庫同步。',
+      steps: [
+        { tool: 'test_sync_connection', summary: 'R2 讀寫回讀探針通過（憑證全程脫敏）' },
+        { tool: 'confirm_write', summary: '計畫：寫入 S3 同步設定並開啟全書庫同步' },
+        { tool: 'trigger_sync', summary: '已加密發布同步快照 · 手機掃碼即可直連同步' },
+      ],
+    },
+  ],
   ja: [
     {
       id: 'clean',
@@ -170,30 +202,103 @@ const tabs = pickLocale(locale, {
       ],
     },
   ],
+  fr: [
+    {
+      id: 'clean',
+      label: 'Organiser',
+      prompt: 'Classe mes 300+ ebooks par thèmes, normalise les titres et déduplique sans perte.',
+      steps: [
+        { tool: 'list_books', summary: '348 livres audités sur 22 étagères' },
+        { tool: 'confirm_write', summary: 'Plan : normaliser 106 titres et supprimer 22 doublons (extraits préservés)' },
+        { tool: 'apply_write', summary: 'Appliqué après confirmation · zéro extrait perdu' },
+      ],
+    },
+    {
+      id: 'cite',
+      label: 'Citer',
+      prompt: 'Retrouve mes extraits sur les décisions à effet composé avec des liens directs vers les pages.',
+      steps: [
+        { tool: 'search_excerpts', summary: '9 extraits et annotations trouvés dans 4 livres' },
+        { tool: 'get_book_content', summary: 'Contexte du chapitre et citations exactes récupérés' },
+        { tool: 'deep_link', summary: 'leeef-reader://excerpt/7c9e… → ouvre directement la page sur ordinateur' },
+      ],
+    },
+    {
+      id: 'sync',
+      label: 'Cloud',
+      prompt: 'Configure mon bucket Cloudflare R2, teste l’accès et active la synchro complète de la bibliothèque.',
+      steps: [
+        { tool: 'test_sync_connection', summary: 'Test lecture/écriture R2 réussi (identifiants masqués)' },
+        { tool: 'confirm_write', summary: 'Plan : enregistrer le backend S3 et activer la synchro complète' },
+        { tool: 'trigger_sync', summary: 'Instantané chiffré publié · prêt pour l’appairage mobile' },
+      ],
+    },
+  ],
+  'pt-br': [
+    {
+      id: 'clean',
+      label: 'Organizar',
+      prompt: 'Organize meus 300+ e-books em estantes por tema, padronize títulos e remova duplicatas com segurança.',
+      steps: [
+        { tool: 'list_books', summary: '348 livros auditados em 22 estantes' },
+        { tool: 'confirm_write', summary: 'Plano: padronizar 106 títulos e remover 22 duplicatas (destaques preservados)' },
+        { tool: 'apply_write', summary: 'Aplicado após confirmação · zero destaques perdidos' },
+      ],
+    },
+    {
+      id: 'cite',
+      label: 'Citar',
+      prompt: 'Encontre meus destaques sobre decisões compostas de longo prazo com links diretos para as páginas.',
+      steps: [
+        { tool: 'search_excerpts', summary: '9 destaques e anotações encontrados em 4 livros' },
+        { tool: 'get_book_content', summary: 'Contexto do capítulo e citações exatas recuperados' },
+        { tool: 'deep_link', summary: 'leeef-reader://excerpt/7c9e… → abre direto a página no desktop' },
+      ],
+    },
+    {
+      id: 'sync',
+      label: 'Nuvem',
+      prompt: 'Configure meu bucket Cloudflare R2 para sincronização, teste a conexão e ative o sync completo.',
+      steps: [
+        { tool: 'test_sync_connection', summary: 'Teste de leitura/escrita no R2 concluído (credenciais ocultas)' },
+        { tool: 'confirm_write', summary: 'Plano: salvar backend S3 e ativar sincronização completa da biblioteca' },
+        { tool: 'trigger_sync', summary: 'Snapshot criptografado publicado · pronto para parear o celular' },
+      ],
+    },
+  ],
 })
 
 const copyMcpLabel = pickLocale(locale, {
   en: 'Copy MCP JSON',
   zh: '复制 MCP JSON',
+  'zh-tw': '複製 MCP JSON',
   ja: 'MCP JSON をコピー',
   de: 'MCP-JSON kopieren',
   es: 'Copiar MCP JSON',
+  fr: 'Copier le JSON MCP',
+  'pt-br': 'Copiar JSON MCP',
 })
 
 const copiedMcpLabel = pickLocale(locale, {
   en: 'Config Copied',
   zh: '已复制配置',
+  'zh-tw': '已複製設定',
   ja: '設定をコピー済み',
   de: 'Konfiguration kopiert',
   es: 'Configuración copiada',
+  fr: 'Config copiée',
+  'pt-br': 'Config copiada',
 })
 
 const quotes = pickLocale(locale, {
   en: ['“', '”'],
   zh: ['“', '”'],
+  'zh-tw': ['「', '」'],
   ja: ['「', '」'],
   de: ['„', '“'],
   es: ['«', '»'],
+  fr: ['« ', ' »'],
+  'pt-br': ['“', '”'],
 })
 ---
 

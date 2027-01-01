@@ -27,6 +27,11 @@ const meta = pickLocale(locale, {
     description:
       '支持 Leeef Reader 开源项目持续演进：通过微信支付或支付宝自愿赞助、加入天马 AI 交流群，或在 GitHub 提交 Star 与反馈。',
   },
+  'zh-tw': {
+    title: '贊助與社群 — Leeef Reader',
+    description:
+      '支持 Leeef Reader 開源專案持續演進：透過微信支付或支付寶自願贊助、加入天馬 AI 交流群，或在 GitHub 送出 Star 與回饋。',
+  },
   ja: {
     title: 'コミュニティとスポンサー — Leeef Reader',
     description:
@@ -42,14 +47,27 @@ const meta = pickLocale(locale, {
     description:
       'Apoya el desarrollo continuo de código abierto de Leeef Reader en macOS, Windows, Linux, Android e iOS, únete a la comunidad o dale una estrella en GitHub.',
   },
+  fr: {
+    title: 'Communauté & Soutien — Leeef Reader',
+    description:
+      'Soutenez le développement open source continu de Leeef Reader sur macOS, Windows, Linux, Android et iOS, rejoignez la communauté ou ajoutez une étoile sur GitHub.',
+  },
+  'pt-br': {
+    title: 'Comunidade e Apoio — Leeef Reader',
+    description:
+      'Apoie o desenvolvimento contínuo em código aberto do Leeef Reader para macOS, Windows, Linux, Android e iOS, participe da comunidade ou dê uma estrela no GitHub.',
+  },
 })
 
 const breadcrumbTitle = pickLocale(locale, {
   en: 'Community & Sponsor',
   zh: '赞助与社区',
+  'zh-tw': '贊助與社群',
   ja: 'コミュニティとスポンサー',
   de: 'Community & Sponsor',
   es: 'Comunidad y patrocinio',
+  fr: 'Communauté & Soutien',
+  'pt-br': 'Comunidade e Apoio',
 })
 
 const sponsorJsonLd = [
@@ -123,6 +141,39 @@ const copy = pickLocale(locale, {
     ackRuntimeSuffix: '',
     ackUiPrefix: '界面布局与交互参考了 ',
     ackUiSuffix: ' 与 iReader。',
+  },
+  'zh-tw': {
+    eyebrow: '免費開源 · 社群驅動',
+    heading: '贊助與社群交流',
+    intro:
+      'Leeef Reader 完全免費開源。持續維護 macOS、Windows、Linux、Android 與 iOS 五大平台開發、實機回歸測試與簽章公證，都離不開長期投入與社群支持。',
+    wechatPayTitle: '微信支付贊助',
+    wechatPaySub: '掃碼自願贊助，歡迎備註您的 GitHub ID',
+    wechatPayAlt: '微信支付贊助 QR Code',
+    alipayTitle: '支付寶贊助',
+    alipaySub: '掃碼自願贊助，感謝每一份溫暖支持',
+    alipayAlt: '支付寶贊助 QR Code',
+    groupEyebrow: '微信交流群',
+    groupTitle: '加入天馬 AI 交流群',
+    groupBody:
+      '聚集了眾多 Vibe Coding、AI 生產力與個人知識管理愛好者，一起交流 Leeef Reader、EdgeEver、MCP 工作流與內容創作實務。',
+    wechatBefore: '掃碼或加入微信 ',
+    wechatAfter: '（備註「Leeef 進群」）。',
+    starBtn: 'GitHub 點 Star',
+    issuesBtn: '提交 Issue 與回饋',
+    wechatGroupAlt: '微信聯絡人 QR Code',
+    relatedTitle: '關聯專案與友站連結',
+    edgeeverDesc:
+      '開源 AI 原生筆記與個人知識庫（支援 Cloudflare 免費託管或 Docker 自託管），Leeef Reader 原生支援依書依章同步書摘與閱讀統計。',
+    linuxDoDesc: '技術交流與開源專案分享社群。',
+    ackTitle: '開源致謝',
+    ackFoliatePrefix: 'EPUB 分頁與格式解析採用 ',
+    ackFoliateSuffix: '',
+    ackRuntimePrefix: '跨平台框架與介面元件採用 ',
+    ackRuntimeMid: ' 與 ',
+    ackRuntimeSuffix: '',
+    ackUiPrefix: '介面版面與互動靈感參考自 ',
+    ackUiSuffix: ' 與 iReader。',
   },
   ja: {
     eyebrow: '無料オープンソース · コミュニティ支援',
@@ -221,6 +272,72 @@ const copy = pickLocale(locale, {
     ackRuntimeMid: ' y ',
     ackRuntimeSuffix: '',
     ackUiPrefix: 'El diseño de la interfaz y las interacciones se inspiran en ',
+    ackUiSuffix: ' e iReader.',
+  },
+  fr: {
+    eyebrow: 'Gratuit & Open Source · Soutenu par la communauté',
+    heading: 'Soutien & Communauté',
+    intro:
+      'Leeef Reader est entièrement gratuit et open source sous licence AGPL-3.0. Poursuivre le développement multiplateforme sur macOS, Windows, Linux, Android et iOS, les tests sur appareils réels et la signature de code repose sur le soutien continu de la communauté.',
+    wechatPayTitle: 'WeChat Pay',
+    wechatPaySub: 'Don volontaire via WeChat Pay',
+    wechatPayAlt: 'Code QR WeChat Pay',
+    alipayTitle: 'Alipay',
+    alipaySub: 'Don volontaire via Alipay',
+    alipayAlt: 'Code QR Alipay',
+    groupEyebrow: 'Communauté WeChat',
+    groupTitle: 'Rejoindre le groupe Tianma IA & Lecture',
+    groupBody:
+      'Rejoignez des créateurs IA et grands lecteurs qui partagent leurs flux de connaissances autour de Leeef Reader, EdgeEver et MCP.',
+    wechatBefore: 'Scannez le code QR ou ajoutez sur WeChat ',
+    wechatAfter: ' (mentionnez « Leeef »).',
+    starBtn: 'Mettre une étoile sur GitHub',
+    issuesBtn: 'GitHub Issues',
+    wechatGroupAlt: 'Code QR de contact WeChat',
+    relatedTitle: 'Projets associés & amis',
+    edgeeverDesc:
+      'Application de prise de notes native IA et base de connaissances personnelle open source, nativement compatible avec la synchronisation d’extraits par chapitre.',
+    linuxDoDesc: 'Une communauté dédiée au partage technique et aux projets open source.',
+    ackTitle: 'Remerciements',
+    ackFoliatePrefix: 'La pagination EPUB s’appuie sur ',
+    ackFoliateSuffix: '',
+    ackRuntimePrefix: 'L’exécution bureau et mobile ainsi que l’interface reposent sur ',
+    ackRuntimeMid: ' et ',
+    ackRuntimeSuffix: '',
+    ackUiPrefix: 'Le soin de l’interface et des interactions s’inspire de ',
+    ackUiSuffix: ' et iReader.',
+  },
+  'pt-br': {
+    eyebrow: 'Grátis e Código Aberto · Mantido pela Comunidade',
+    heading: 'Apoio e Comunidade',
+    intro:
+      'O Leeef Reader é totalmente gratuito e de código aberto sob a licença AGPL-3.0. Manter o desenvolvimento multiplataforma no macOS, Windows, Linux, Android e iOS, os testes em dispositivos reais e a assinatura de código depende do apoio contínuo da comunidade.',
+    wechatPayTitle: 'WeChat Pay',
+    wechatPaySub: 'Doação voluntária via WeChat Pay',
+    wechatPayAlt: 'QR Code do WeChat Pay',
+    alipayTitle: 'Alipay',
+    alipaySub: 'Doação voluntária via Alipay',
+    alipayAlt: 'QR Code do Alipay',
+    groupEyebrow: 'Comunidade no WeChat',
+    groupTitle: 'Entre no grupo Tianma IA e Leitura',
+    groupBody:
+      'Junte-se a criadores de IA e leitores intensivos que compartilham fluxos de conhecimento com Leeef Reader, EdgeEver e MCP.',
+    wechatBefore: 'Escaneie o QR Code ou adicione no WeChat ',
+    wechatAfter: ' (informe «Leeef»).',
+    starBtn: 'Dar estrela no GitHub',
+    issuesBtn: 'GitHub Issues',
+    wechatGroupAlt: 'QR Code de contato no WeChat',
+    relatedTitle: 'Projetos relacionados e amigos',
+    edgeeverDesc:
+      'App de notas nativo para IA e base pessoal de conhecimento em código aberto, com suporte nativo para sincronização de destaques organizados por capítulo.',
+    linuxDoDesc: 'Uma comunidade para compartilhar tecnologia e projetos de código aberto.',
+    ackTitle: 'Agradecimentos',
+    ackFoliatePrefix: 'A paginação de EPUB utiliza ',
+    ackFoliateSuffix: '',
+    ackRuntimePrefix: 'O runtime desktop e mobile e a interface são construídos com ',
+    ackRuntimeMid: ' e ',
+    ackRuntimeSuffix: '',
+    ackUiPrefix: 'O acabamento da interface e das interações é inspirado em ',
     ackUiSuffix: ' e iReader.',
   },
 })

@@ -45,6 +45,21 @@ const meta = pickLocale(locale, {
     description:
       'Sincronización multidispositivo de e-books sin cuenta con Cloudflare R2, AWS S3, MinIO, NAS o WebDAV, cifrada en el dispositivo con AES-256-GCM antes de subir.',
   },
+  'zh-tw': {
+    title: '私有雲端對端加密同步（S3 / R2 / WebDAV）— Leeef Reader',
+    description:
+      '免帳號自有雲電子書多裝置同步：支援 Cloudflare R2、AWS S3、MinIO、NAS 與 WebDAV。離開裝置前以 AES-256-GCM 加密，手機掃描 QR Code 配對直連雲端，並支援依書依章即時同步書摘至 EdgeEver、Notion、Obsidian。',
+  },
+  fr: {
+    title: 'Synchronisation E2EE en cloud privé (S3, R2 et WebDAV) — Leeef Reader',
+    description:
+      'Synchronisation multi-appareils d’e-books sans compte avec Cloudflare R2, AWS S3, MinIO, NAS ou WebDAV — chiffrée sur l’appareil en AES-256-GCM avant l’envoi.',
+  },
+  'pt-br': {
+    title: 'Sincronização E2EE em nuvem privada (S3, R2 e WebDAV) — Leeef Reader',
+    description:
+      'Sincronização multidispositivo de e-books sem conta usando Cloudflare R2, AWS S3, MinIO, NAS ou WebDAV — criptografada no dispositivo com AES-256-GCM antes do envio.',
+  },
 })
 
 const copy = pickLocale(locale, {
@@ -229,6 +244,114 @@ const copy = pickLocale(locale, {
     obsidianImgCaption:
       'Ejemplo 3: Sincronización con una bóveda local de Obsidian con propiedades YAML (progreso, total de extractos, etiquetas) y esquema por capítulos',
   },
+  'zh-tw': {
+    breadcrumb: '私有雲同步',
+    heroEyebrow: '免帳號 · 零訂閱 · 端對端加密',
+    heroTitle: '你的雲端，你的書庫，始終由你掌控',
+    heroDesc:
+      'Leeef Reader 不營運集中式官方書庫雲端。連接你自己的 S3 相容儲存或 WebDAV，在桌面端設定一次、手機掃描 QR Code 配對一次，即可在 Mac、Windows、Linux、Android、iOS 間獨立直連同步。',
+    ctaDownload: '下載用戶端開始設定',
+    ctaGuide: 'R2 / WebDAV 實作教學 →',
+    ctaDoc: '完整技術設計文件（簡體中文）',
+    syncImgAlt: 'Leeef Reader 多裝置同步設定頁面',
+    syncImgCaption: '設定 → 多裝置同步：私有雲儲存與已配對裝置',
+    backendsTitle: '支援任意 S3 相容儲存或 WebDAV',
+    securityTitle: '為長期藏書打造的安全與容錯細節',
+    edgeeverEyebrow: '完全可選 · 零鎖定',
+    edgeeverTitle: '即時同步至 EdgeEver、Notion 與 Obsidian',
+    edgeeverDesc:
+      '透過統一的筆記連接器，將每本書的書摘與註記依章節即時彙整至開源筆記 EdgeEver、Notion 資料庫/頁面或本機 Obsidian 儲存庫並產生目錄大綱；僅增量更新受管書摘區，絕不覆寫你親手撰寫的心得與反向連結，另可選開啟閱讀統計自動同步。',
+    edgeeverSpec: '連接器規格說明',
+    connectorSettingImgAlt:
+      'Leeef Reader AI 與整合設定頁：網路書庫（OPDS / WebDAV）與多平台筆記連接器（EdgeEver / Notion / Obsidian）',
+    connectorSettingImgCaption:
+      '設定 → AI 與整合：可同時啟用多個雲端（EdgeEver / Notion）與本機（Obsidian）筆記連接器，並接入 OPDS / WebDAV 網路書庫',
+    edgeeverImgAlt: 'Leeef Reader 書摘依書籍與章節自動同步至 EdgeEver 範例',
+    edgeeverImgCaption: '範例 1：同步至 EdgeEver —— 依書建檔、依章節自動彙整並產生目錄大綱',
+    notionDbImgAlt: 'Leeef Reader 同步至 Notion 資料庫範例：自動維護書名、作者、書摘數、評分與進度欄位',
+    notionDbImgCaption: '範例 2（左）：同步至 Notion 資料庫（自動維護作者、書摘數與進度）',
+    notionPageImgAlt: 'Leeef Reader 同步至 Notion 單書頁面範例：依章節分組彙整書摘並產生右側目錄大綱',
+    notionPageImgCaption: '範例 2（右）：Notion 單書頁面依章節彙整書摘與目錄大綱',
+    obsidianImgAlt: 'Leeef Reader 同步至本機 Obsidian 儲存庫範例：自動維護 YAML 筆記屬性與章節大綱',
+    obsidianImgCaption:
+      '範例 3：同步至本機 Obsidian 儲存庫 —— 自動維護 YAML 筆記屬性（進度、書摘數、標籤）與章節大綱',
+  },
+  fr: {
+    breadcrumb: 'Synchronisation',
+    heroEyebrow: 'Sans compte · Sans abonnement · E2EE',
+    heroTitle: 'Votre cloud. Vos livres. Toujours chiffrés.',
+    heroDesc:
+      'Leeef Reader n’exploite aucun cloud propriétaire stockant vos livres. Connectez votre propre bucket S3 ou serveur WebDAV une seule fois sur ordinateur, associez votre téléphone une fois et restez synchronisé partout.',
+    ctaDownload: 'Télécharger pour commencer',
+    ctaGuide: 'Guide pas à pas R2 / WebDAV →',
+    ctaDoc: 'Document de conception technique (zh-CN)',
+    syncImgAlt: 'Paramètres de synchronisation multi-appareils dans Leeef Reader',
+    syncImgCaption: 'Paramètres → Synchronisation multi-appareils',
+    backendsTitle: 'Connectez n’importe quel bucket compatible S3 ou WebDAV',
+    securityTitle: 'Sécurité et résilience pensées pour durer',
+    edgeeverEyebrow: 'Totalement optionnel · Aucun verrouillage',
+    edgeeverTitle: 'Synchronisation en temps réel vers EdgeEver, Notion et Obsidian',
+    edgeeverDesc:
+      'Configurez un ou plusieurs connecteurs de notes pour synchroniser en temps réel les extraits structurés par chapitre de chaque livre vers l’application open source EdgeEver, des bases de données ou pages Notion, ou un coffre local Obsidian — en ne mettant à jour que la section gérée sans jamais écraser vos propres textes ni liens retour, avec synchronisation optionnelle des statistiques de lecture.',
+    edgeeverSpec: 'Spécification des connecteurs',
+    connectorSettingImgAlt:
+      'Paramètres IA et intégrations de Leeef Reader affichant les bibliothèques réseau OPDS / WebDAV et les connecteurs de notes EdgeEver, Notion et Obsidian',
+    connectorSettingImgCaption:
+      'Paramètres → IA et intégrations : activez simultanément plusieurs connecteurs de notes cloud et locaux aux côtés des bibliothèques réseau OPDS / WebDAV',
+    edgeeverImgAlt: 'Extraits Leeef Reader synchronisés par livre et par chapitre vers EdgeEver',
+    edgeeverImgCaption:
+      'Exemple 1 : Surlignages et notes synchronisés par livre et par chapitre dans EdgeEver avec plan généré automatiquement',
+    notionDbImgAlt:
+      'Leeef Reader synchronisé avec une base de données Notion affichant titre, auteur, nombre d’extraits, note et progression',
+    notionDbImgCaption:
+      'Exemple 2 (Gauche) : Vue base de données Notion avec métadonnées et compteur d’extraits alimentés automatiquement',
+    notionPageImgAlt:
+      'Page de livre Notion de Leeef Reader affichant les extraits regroupés par chapitre et la table des matières',
+    notionPageImgCaption:
+      'Exemple 2 (Droite) : Page de livre Notion avec extraits regroupés par chapitre et plan',
+    obsidianImgAlt:
+      'Extraits Leeef Reader synchronisés dans un coffre Obsidian local avec propriétés YAML et plan par chapitre',
+    obsidianImgCaption:
+      'Exemple 3 : Surlignages synchronisés dans un coffre Obsidian local avec propriétés YAML (progression, nombre d’extraits, tags) et plan par chapitre',
+  },
+  'pt-br': {
+    breadcrumb: 'Sincronização',
+    heroEyebrow: 'Sem conta · Sem assinatura · E2EE',
+    heroTitle: 'Sua nuvem. Seus livros. Sempre criptografados.',
+    heroDesc:
+      'O Leeef Reader não mantém uma nuvem proprietária com os seus livros. Conecte seu próprio bucket S3 ou servidor WebDAV uma vez no computador, pareie seu celular uma vez e mantenha tudo sincronizado em qualquer dispositivo.',
+    ctaDownload: 'Baixar para começar',
+    ctaGuide: 'Guia passo a passo R2 / WebDAV →',
+    ctaDoc: 'Documento de design técnico (zh-CN)',
+    syncImgAlt: 'Configurações de sincronização multidispositivo no Leeef Reader',
+    syncImgCaption: 'Configurações → Sincronização multidispositivo',
+    backendsTitle: 'Use qualquer bucket compatível com S3 ou WebDAV',
+    securityTitle: 'Segurança e resiliência feitas para durar',
+    edgeeverEyebrow: 'Totalmente opcional · Sem aprisionamento',
+    edgeeverTitle: 'Sincronização em tempo real com EdgeEver, Notion e Obsidian',
+    edgeeverDesc:
+      'Configure um ou mais Conectores de Notas para sincronizar em tempo real os destaques organizados por capítulo de cada livro no EdgeEver de código aberto, em bancos de dados ou páginas do Notion, ou em um cofre local do Obsidian — atualizando apenas a seção gerenciada sem sobrescrever suas próprias anotações ou backlinks, além da sincronização opcional de estatísticas de leitura.',
+    edgeeverSpec: 'Especificação dos conectores',
+    connectorSettingImgAlt:
+      'Configurações de IA e Integrações do Leeef Reader exibindo Bibliotecas de Rede OPDS / WebDAV e Conectores de Notas para EdgeEver, Notion e Obsidian',
+    connectorSettingImgCaption:
+      'Configurações → IA e Integrações: ative vários conectores de notas na nuvem e locais simultaneamente junto com bibliotecas de rede OPDS / WebDAV',
+    edgeeverImgAlt: 'Trechos do Leeef Reader sincronizados com o EdgeEver por livro e capítulo',
+    edgeeverImgCaption:
+      'Exemplo 1: Destaques e notas sincronizados por livro e capítulo no EdgeEver com sumário gerado',
+    notionDbImgAlt:
+      'Leeef Reader sincronizado com um banco de dados do Notion exibindo título, autor, contagem de trechos, avaliação e progresso',
+    notionDbImgCaption:
+      'Exemplo 2 (Esquerda): Visualização de banco de dados no Notion com metadados e contagem de trechos preenchidos automaticamente',
+    notionPageImgAlt:
+      'Página de livro no Notion sincronizada pelo Leeef Reader exibindo trechos agrupados por capítulo e índice lateral',
+    notionPageImgCaption:
+      'Exemplo 2 (Direita): Página de livro no Notion com trechos agrupados por capítulo e índice',
+    obsidianImgAlt:
+      'Trechos do Leeef Reader sincronizados com um cofre local do Obsidian com propriedades YAML e índice de capítulos',
+    obsidianImgCaption:
+      'Exemplo 3: Destaques sincronizados com um cofre local do Obsidian com propriedades YAML (progresso, total de trechos, tags) e índice de capítulos',
+  },
 })
 
 const syncJsonLd = [
@@ -320,6 +443,57 @@ const backends = pickLocale(locale, {
       name: 'WebDAV / NAS autoalojado',
       tag: 'Autoalojado',
       detail: 'Conecta tu NAS doméstico, Nextcloud o VPS mediante WebDAV estándar para conservar cada byte en tu propio hardware.',
+    },
+  ],
+  'zh-tw': [
+    {
+      name: 'Cloudflare R2（推薦）',
+      tag: '免流出流量費',
+      detail: '10 GB 免費儲存空間加上免流出流量費。以每本書約 5 MB 估算，免費額度即可存放約 2,000 本書與所有封面及書摘。',
+    },
+    {
+      name: 'AWS S3 / 相容物件儲存',
+      tag: '標準 S3 API',
+      detail: '相容 AWS S3、Backblaze B2、MinIO 等任意支援標準 S3 協定的物件儲存服務。',
+    },
+    {
+      name: 'WebDAV / 自架 NAS / VPS',
+      tag: '完全自託管',
+      detail: '支援 Synology、Nextcloud、Caddy 或自架 VPS 的標準 WebDAV，讓每個位元組都留在自家硬體中。',
+    },
+  ],
+  fr: [
+    {
+      name: 'Cloudflare R2 (Recommandé)',
+      tag: 'Zéro frais de sortie',
+      detail: '10 Go de stockage gratuit sans frais de trafic sortant — environ 2 000 e-books (~5 Mo chacun) avec couvertures et extraits sur l’offre gratuite.',
+    },
+    {
+      name: 'AWS S3 et compatibles S3',
+      tag: 'API S3 standard',
+      detail: 'Fonctionne sans friction avec AWS S3, Backblaze B2, MinIO ou tout autre fournisseur compatible S3 auquel vous faites déjà confiance.',
+    },
+    {
+      name: 'WebDAV / NAS auto-hébergé',
+      tag: 'Auto-hébergé',
+      detail: 'Connectez votre NAS domestique, Nextcloud ou VPS via WebDAV standard pour conserver chaque octet sur votre propre matériel.',
+    },
+  ],
+  'pt-br': [
+    {
+      name: 'Cloudflare R2 (Recomendado)',
+      tag: 'Zero taxa de saída',
+      detail: '10 GB de armazenamento gratuito sem cobrança de tráfego de saída — cerca de 2.000 e-books (~5 MB cada), além de capas e trechos no plano gratuito.',
+    },
+    {
+      name: 'AWS S3 e compatíveis com S3',
+      tag: 'API S3 padrão',
+      detail: 'Funciona perfeitamente com AWS S3, Backblaze B2, MinIO ou qualquer provedor compatível com S3 em que você já confia.',
+    },
+    {
+      name: 'WebDAV / NAS próprio',
+      tag: 'Auto-hospedado',
+      detail: 'Conecte seu NAS doméstico, Nextcloud ou VPS via WebDAV padrão para manter cada byte no seu próprio hardware.',
     },
   ],
 })
@@ -483,6 +657,102 @@ const securitySpecs = pickLocale(locale, {
       icon: 'shield',
       title: 'Revocación de dispositivos y épocas',
       desc: 'Revocar un dispositivo rota la época de la clave de grupo, envolviéndola solo para los dispositivos de confianza restantes.',
+    },
+  ],
+  'zh-tw': [
+    {
+      icon: 'lock',
+      title: '離開裝置前即完成加密',
+      desc: '書籍以 SHA-256 內容定址，連同封面、進度、書摘、書架與可攜設定在上傳前全面於本機以 AES-256-GCM 端對端加密。',
+    },
+    {
+      icon: 'qr',
+      title: 'X25519 一次性 QR Code 配對',
+      desc: '每次配對均產生臨時 X25519 金鑰對與核對碼，確認傳輸完成後即刻關閉探索連線。',
+    },
+    {
+      icon: 'key',
+      title: 'Argon2id 離線加密復原套件',
+      desc: '可匯出以個人復原密碼保護的 .leeef-recovery 離線復原套件，跨網路換機或極端情況下也能獨立還原同步空間。',
+    },
+    {
+      icon: 'history',
+      title: '本機版本紀錄與誤刪還原',
+      desc: '遭取代或刪除的書摘與閱讀位置都會歸檔於本機，隨時可檢視並還原先前版本。',
+    },
+    {
+      icon: 'refresh',
+      title: '電腦關機也能直連同步',
+      desc: '完成配對後，手機與電腦各自直連 S3 或 WebDAV 私有雲，不需電腦開機中繼；桌面端更新設定也會自動加密同步。',
+    },
+    {
+      icon: 'shield',
+      title: '裝置撤銷與金鑰輪替',
+      desc: '撤銷已配對裝置時會輪替群組金鑰世代（epoch），僅為其餘受信任裝置重新封裝金鑰。',
+    },
+  ],
+  fr: [
+    {
+      icon: 'lock',
+      title: 'Chiffré avant l’envoi',
+      desc: 'Les livres sont adressés par contenu en SHA-256 et chiffrés localement en AES-256-GCM avec leurs couvertures, la progression, les extraits et les paramètres.',
+    },
+    {
+      icon: 'qr',
+      title: 'Appairage QR unique X25519',
+      desc: 'Chaque session d’appairage utilise une paire de clés X25519 éphémère et un code de vérification, puis ferme immédiatement la découverte après transfert.',
+    },
+    {
+      icon: 'key',
+      title: 'Récupération hors ligne Argon2id',
+      desc: 'Exportez une archive .leeef-recovery protégée par votre propre phrase secrète pour une configuration inter-réseaux ou une reprise après sinistre.',
+    },
+    {
+      icon: 'history',
+      title: 'Historique local des versions',
+      desc: 'Les extraits et positions remplacés ou supprimés sont archivés localement afin que vous puissiez consulter et restaurer d’anciennes versions à tout moment.',
+    },
+    {
+      icon: 'refresh',
+      title: 'Synchronisation directe indépendante',
+      desc: 'Une fois appairés, téléphone et ordinateur se synchronisent directement avec votre stockage S3 ou WebDAV — même lorsque l’ordinateur est éteint.',
+    },
+    {
+      icon: 'shield',
+      title: 'Révocation d’appareil et époques de clés',
+      desc: 'La révocation d’un appareil fait tourner l’époque de la clé de groupe, qui n’est ré-encapsulée que pour les appareils de confiance restants.',
+    },
+  ],
+  'pt-br': [
+    {
+      icon: 'lock',
+      title: 'Criptografado antes do envio',
+      desc: 'Os livros são endereçados por conteúdo via SHA-256 e criptografados no dispositivo com AES-256-GCM junto com capas, progresso, trechos e configurações.',
+    },
+    {
+      icon: 'qr',
+      title: 'Pareamento único por QR Code com X25519',
+      desc: 'Cada sessão de pareamento usa um par de chaves X25519 efêmero e um código de verificação, encerrando a descoberta logo após a transferência.',
+    },
+    {
+      icon: 'key',
+      title: 'Recuperação offline com Argon2id',
+      desc: 'Exporte um pacote .leeef-recovery protegido pela sua própria senha de recuperação para configurar em outra rede ou recuperar dados em emergências.',
+    },
+    {
+      icon: 'history',
+      title: 'Histórico local de versões',
+      desc: 'Trechos e posições de leitura substituídos ou excluídos são arquivados localmente para você inspecionar e restaurar versões anteriores quando quiser.',
+    },
+    {
+      icon: 'refresh',
+      title: 'Sincronização direta independente',
+      desc: 'Depois de pareados, celular e computador sincronizam diretamente com seu S3 ou WebDAV — mesmo com o computador desligado.',
+    },
+    {
+      icon: 'shield',
+      title: 'Revogação de dispositivos e épocas de chave',
+      desc: 'Revogar um dispositivo rotaciona a época da chave de grupo, encapsulando-a apenas para os dispositivos confiáveis restantes.',
     },
   ],
 })

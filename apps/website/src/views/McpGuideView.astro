@@ -31,6 +31,11 @@ const meta = pickLocale(locale, {
     description:
       '教你如何用 Leeef Reader 桌面端内置本机 MCP Server 接入 Claude Code、Codex、Antigravity 与 Cursor：安全批量归架、清洗去重、全库书摘检索与原文深链接引用。',
   },
+  'zh-tw': {
+    title: 'MCP 電子書庫指南：連接 Claude Code、Codex 與 AI 代理 — Leeef Reader',
+    description:
+      '透過 Leeef Reader 桌面版內建的本機 Rust MCP 伺服器，將 Claude Code、Codex、Antigravity 或 Cursor 連接至本機 EPUB 與 PDF 書庫，安全執行兩階段確認整理與原文深層連結引用。',
+  },
   ja: {
     title: 'MCP 電子書籍ライブラリガイド：Claude Code・Codex・AI エージェント連携 — Leeef Reader',
     description:
@@ -45,6 +50,16 @@ const meta = pickLocale(locale, {
     title: 'Guía MCP para tu biblioteca de e-books: conecta Claude Code, Codex y agentes de IA — Leeef Reader',
     description:
       'Conecta Claude Code, Codex, Antigravity o Cursor a tu biblioteca local de EPUB y PDF mediante el servidor MCP local en Rust integrado en Leeef Reader, con confirmación en dos fases y enlaces profundos a pasajes.',
+  },
+  fr: {
+    title: 'Guide MCP pour bibliothèque d’e-books : connecter Claude Code, Codex et agents IA — Leeef Reader',
+    description:
+      'Connectez Claude Code, Codex, Antigravity ou Cursor à votre bibliothèque locale EPUB et PDF grâce au serveur MCP local en Rust intégré à Leeef Reader, avec confirmation en deux étapes et liens profonds vers les passages.',
+  },
+  'pt-br': {
+    title: 'Guia MCP para biblioteca de e-books: conecte Claude Code, Codex e agentes de IA — Leeef Reader',
+    description:
+      'Conecte Claude Code, Codex, Antigravity ou Cursor à sua biblioteca local de EPUB e PDF usando o servidor MCP local em Rust integrado ao Leeef Reader, com confirmação em duas etapas e links profundos para trechos.',
   },
 })
 
@@ -95,6 +110,28 @@ const ui = pickLocale(locale, {
     copiedLabel: '已复制',
     copyPromptLabel: '复制提示词',
     faqHeading: 'MCP 与隐私常见问题',
+  },
+  'zh-tw': {
+    breadcrumb: 'MCP 本機書庫實戰指南',
+    howToName: '如何透過本機 MCP 將 Leeef Reader 連接至 Claude Code、Codex 或 Antigravity',
+    eyebrow: '實戰指南 · 原生本機 MCP',
+    h1: '透過本機 MCP 將 Claude Code、Codex 與 AI 代理安全連接到你的電子書庫',
+    lead: '無需將私人 EPUB 與 PDF 上傳至第三方 RAG 雲端。Leeef Reader 桌面版內建基於官方 Rust SDK（rmcp）的本機 MCP 伺服器，讓 AI 安全協助整理書架與中繼資料，並在寫作研究時即時引用原文與書摘。',
+    ctaDownload: '下載桌面版',
+    ctaWalkthroughs: '查看 4 個真實 MCP 操作範例 →',
+    stepsHeading: '3 步驟連接你的 MCP 用戶端',
+    sampleConfigTitle: 'MCP 連線設定範例（請至桌面版「設定」一鍵複製實際連接埠與 Token）',
+    arch1Title: '預設本機 · 支援 Tailscale',
+    arch1Desc:
+      '預設僅綁定 127.0.0.1 並啟用 Bearer Token 驗證；可選配自訂監聽位址與固定連接埠，搭配 Tailscale 或通道進行遠端存取。',
+    arch2Title: '兩階段寫入安全防護',
+    arch2Desc: '所有變更操作都必須先產生可檢視的預覽計畫（confirm_write），確認後才由 apply_write 執行。',
+    arch3Title: '原文頁面深層連結',
+    arch3Desc: '透過 leeef-reader:// 深層連結，一鍵從 AI 回覆直接跳回桌面版原書頁位置。',
+    workflowsHeading: '4 個實用的 MCP 書庫工作流程',
+    copiedLabel: '已複製',
+    copyPromptLabel: '複製提示詞',
+    faqHeading: 'MCP 與隱私常見問題',
   },
   ja: {
     breadcrumb: 'MCP 電子書籍ライブラリガイド',
@@ -173,6 +210,58 @@ const ui = pickLocale(locale, {
     copyPromptLabel: 'Copiar prompt',
     faqHeading: 'Preguntas frecuentes sobre MCP y privacidad',
   },
+  fr: {
+    breadcrumb: 'Guide MCP de bibliothèque locale',
+    howToName:
+      'Comment connecter Leeef Reader à Claude Code, Codex ou Antigravity via MCP local',
+    eyebrow: 'Guide pratique · MCP local natif',
+    h1: 'Connectez Claude Code, Codex et vos agents IA à votre bibliothèque locale d’e-books avec MCP',
+    lead: 'Transformez votre collection locale d’EPUB et de PDF en base de connaissances privée accessible par l’IA sans envoyer vos livres sur des clouds tiers, grâce au serveur MCP en Rust intégré à Leeef Reader.',
+    ctaDownload: 'Télécharger l’app bureau',
+    ctaWalkthroughs: 'Voir 4 exemples réels de MCP →',
+    stepsHeading: '3 étapes pour connecter votre client MCP',
+    sampleConfigTitle:
+      'Exemple de configuration MCP (Copiez le port et le jeton actifs dans les Paramètres bureau)',
+    arch1Title: 'Local par défaut · Prêt pour Tailscale',
+    arch1Desc:
+      'Écoute par défaut sur 127.0.0.1 avec authentification par jeton Bearer, avec adresse d’écoute et port fixe en option pour Tailscale ou un tunnel.',
+    arch2Title: 'Sécurité d’écriture en deux étapes',
+    arch2Desc:
+      'Chaque modification exige un plan d’aperçu explicite (confirm_write) avant l’exécution par apply_write.',
+    arch3Title: 'Liens profonds vers les passages',
+    arch3Desc:
+      'Revenez directement des réponses de l’IA à la page exacte du livre via les liens leeef-reader://.',
+    workflowsHeading: '4 flux pratiques de bibliothèque avec MCP',
+    copiedLabel: 'Copié',
+    copyPromptLabel: 'Copier le prompt',
+    faqHeading: 'Questions fréquentes sur MCP et confidentialité',
+  },
+  'pt-br': {
+    breadcrumb: 'Guia MCP de biblioteca local',
+    howToName:
+      'Como conectar o Leeef Reader ao Claude Code, Codex ou Antigravity via MCP local',
+    eyebrow: 'Guia prático · MCP local nativo',
+    h1: 'Conecte Claude Code, Codex e agentes de IA à sua biblioteca local de e-books com MCP',
+    lead: 'Transforme sua coleção local de EPUB e PDF em uma base de conhecimento privada acessível por IA sem enviar seus livros para nuvens de terceiros, usando o servidor MCP em Rust integrado ao Leeef Reader.',
+    ctaDownload: 'Baixar app para desktop',
+    ctaWalkthroughs: 'Ver 4 demonstrações reais de MCP →',
+    stepsHeading: '3 passos para conectar seu cliente MCP',
+    sampleConfigTitle:
+      'Exemplo de configuração MCP (Copie a porta e o token ativos nas Configurações do desktop)',
+    arch1Title: 'Local por padrão · Pronto para Tailscale',
+    arch1Desc:
+      'Vinculado a 127.0.0.1 com autenticação via token Bearer por padrão, com endereço personalizado e porta fixa opcionais para Tailscale ou túneis.',
+    arch2Title: 'Segurança de escrita em duas etapas',
+    arch2Desc:
+      'Toda alteração exige uma prévia explícita do plano (confirm_write) antes de executar apply_write.',
+    arch3Title: 'Links profundos para trechos',
+    arch3Desc:
+      'Pule diretamente das respostas da IA de volta à página exata do livro usando links leeef-reader://.',
+    workflowsHeading: '4 fluxos práticos de biblioteca com MCP',
+    copiedLabel: 'Copiado',
+    copyPromptLabel: 'Copiar prompt',
+    faqHeading: 'Perguntas frequentes sobre MCP e privacidade',
+  },
 })
 
 const steps: HowToStepInput[] = pickLocale(locale, {
@@ -202,6 +291,20 @@ const steps: HowToStepInput[] = pickLocale(locale, {
     {
       name: '通过两阶段确认安全执行批量操作',
       text: '任何会修改书库的操作（导入书籍、建书架、改书名作者、安全去重或更新云同步配置）都会先经过 confirm_write 生成变更预览计划，等你核对确认后才由 apply_write 落地执行，彻底避免 AI 误删数据。',
+    },
+  ],
+  'zh-tw': [
+    {
+      name: '在桌面版設定中確認本機 MCP 伺服器',
+      text: '在 Mac、Windows 或 Linux 上開啟 Leeef Reader，前往「設定 → AI 與整合 → 本機 MCP 伺服器」。服務預設僅綁定 127.0.0.1 並自動產生 Bearer Token（也可依需求設定自訂監聽位址與固定連接埠以搭配 Tailscale 或通道），且可隨時關閉。',
+    },
+    {
+      name: '將即時 MCP JSON 設定貼入 AI 用戶端',
+      text: '點擊「複製連線設定」，貼到 Claude Code、Codex、Antigravity、Cursor 或任何支援 Streamable HTTP 的 MCP 用戶端設定中，重新載入工具即可使用。',
+    },
+    {
+      name: '執行唯讀查詢或兩階段確認的寫入計畫',
+      text: '唯讀檢索可立即使用；任何會更動書庫的操作（批次匯入、重建書架、清理中繼資料、去除重複或變更同步設定）都會先透過 confirm_write 產生預覽計畫，待你核對確認後才由 apply_write 執行。',
     },
   ],
   ja: [
@@ -244,6 +347,34 @@ const steps: HowToStepInput[] = pickLocale(locale, {
     {
       name: 'Ejecuta consultas de lectura o planes de escritura confirmados',
       text: 'Las búsquedas de solo lectura funcionan al instante. Cualquier cambio (importación masiva, reorganización de estanterías, limpieza de metadatos, deduplicación o configuración de sincronización) pasa primero por confirm_write para que revises el plan exacto antes de ejecutar apply_write.',
+    },
+  ],
+  fr: [
+    {
+      name: 'Vérifiez le serveur MCP local dans les Paramètres bureau',
+      text: 'Ouvrez Leeef Reader sur Mac, Windows ou Linux et allez dans « Paramètres → IA et intégrations → Serveur MCP local ». Il écoute par défaut sur 127.0.0.1 avec un jeton Bearer généré automatiquement (adresse d’écoute et port fixe configurables pour Tailscale ou un tunnel) et peut être désactivé à tout moment.',
+    },
+    {
+      name: 'Collez la configuration JSON MCP active dans votre client IA',
+      text: 'Cliquez sur « Copier la configuration de connexion », collez-la dans Claude Code, Codex, Antigravity, Cursor ou tout client MCP Streamable HTTP, puis rechargez les outils.',
+    },
+    {
+      name: 'Exécutez des recherches ou des plans d’écriture confirmés',
+      text: 'Les recherches en lecture seule fonctionnent immédiatement. Toute modification (importation par lots, réorganisation d’étagères, nettoyage des métadonnées, déduplication ou configuration de synchronisation) passe d’abord par confirm_write afin que vous validiez le plan exact avant l’exécution par apply_write.',
+    },
+  ],
+  'pt-br': [
+    {
+      name: 'Verifique o servidor MCP local nas Configurações do desktop',
+      text: 'Abra o Leeef Reader no Mac, Windows ou Linux e acesse “Configurações → IA e integrações → Servidor MCP local”. Por padrão ele escuta apenas em 127.0.0.1 com um token Bearer gerado automaticamente (também é possível definir endereço personalizado e porta fixa para Tailscale ou túneis) e pode ser desativado a qualquer momento.',
+    },
+    {
+      name: 'Cole o JSON MCP ativo no seu cliente de IA',
+      text: 'Clique em “Copiar configuração de conexão”, cole no Claude Code, Codex, Antigravity, Cursor ou em qualquer cliente MCP Streamable HTTP e recarregue as ferramentas.',
+    },
+    {
+      name: 'Execute buscas de leitura ou planos de escrita confirmados',
+      text: 'Consultas somente leitura funcionam imediatamente. Qualquer alteração (importação em lote, reorganização de estantes, limpeza de metadados, remoção de duplicatas ou configuração de sincronização) passa primeiro por confirm_write para você revisar o plano exato antes que apply_write o execute.',
     },
   ],
 })
@@ -299,6 +430,32 @@ const workflows = pickLocale(locale, {
       desc: '通过 get_sync_status 与 test_sync_connection 快速定位同步报错或配置对象存储（所有密钥自动脱敏）。',
       prompt:
         '检查我当前的 Leeef Reader 多端同步状态；如果有同步错误请帮我定位原因，并测试存储后端的读写连通性。',
+    },
+  ],
+  'zh-tw': [
+    {
+      title: '1. 將數百本未分類電子書整理成清晰書架樹',
+      desc: '讓 AI 代理先檢視現有藏書目錄，提出乾淨的兩層主題書架架構，待你審核後再開始歸類。',
+      prompt:
+        '請先檢視我 Leeef Reader 書庫中的所有書籍與現有書架，提出一份清晰的兩層主題書架架構供我審閱，待我核准後再批次歸類。',
+    },
+    {
+      title: '2. 清理凌亂檔名並安全去除重複（不遺失任何書摘）',
+      desc: '移除下載浮水印、補齊缺少的作者資訊，並在完整保留所有書摘與書籤的前提下清理重複版本。',
+      prompt:
+        '請找出我 Leeef Reader 書庫中書名凌亂、缺少作者或有重複版本的電子書，擬定一份能完整保留所有書摘與書籤的清理與去重複計畫，並等待我確認後再執行。',
+    },
+    {
+      title: '3. 寫作研究時跨書檢索並附上原文深層連結',
+      desc: '不必將書籍上傳至第三方 RAG 雲端，直接把私有電子書庫當成可由 AI 檢索的知識庫，並附帶 leeef-reader:// 深層連結。',
+      prompt:
+        '請搜尋我 Leeef Reader 書籍與書摘中關於「有意識的生活」與「複利決策」的段落，將最具說服力的引文整理成文章大綱，並為每段引文附上返回出處的 leeef-reader:// 深層連結。',
+    },
+    {
+      title: '4. 診斷或設定私有雲 S3 / WebDAV 同步',
+      desc: '透過唯讀狀態檢查與讀寫連通性測試，在不外洩憑證的情況下驗證 Cloudflare R2 或 WebDAV 連線狀態。',
+      prompt:
+        '請檢查我目前的 Leeef Reader 同步狀態，診斷任何失敗的檔案，並對我已設定的儲存後端執行讀寫連通性測試。',
     },
   ],
   ja: [
@@ -379,6 +536,58 @@ const workflows = pickLocale(locale, {
         'Comprueba el estado de sincronización de mi Leeef Reader, diagnostica cualquier archivo con error y ejecuta una prueba de conectividad contra mi backend de almacenamiento configurado.',
     },
   ],
+  fr: [
+    {
+      title: '1. Classer des centaines d’e-books non triés dans une arborescence d’étagères',
+      desc: 'Demandez à votre agent d’inspecter votre catalogue actuel et de proposer une hiérarchie thématique propre sur deux niveaux avant de modifier quoi que ce soit.',
+      prompt:
+        'Inspecte tous les livres et étagères de ma bibliothèque Leeef Reader, propose une hiérarchie thématique claire sur deux niveaux pour validation, et ne classe les livres qu’après mon accord.',
+    },
+    {
+      title: '2. Nettoyer les titres désordonnés et dédupliquer sans perdre d’extraits',
+      desc: 'Supprimez les mentions de téléchargement, complétez les auteurs manquants et éliminez les doublons tout en préservant chaque extrait et marque-page.',
+      prompt:
+        'Trouve dans ma bibliothèque Leeef Reader les livres aux titres désordonnés, sans auteur ou en double. Prépare un plan de nettoyage et de déduplication qui préserve tous les extraits et marque-pages, puis attends ma confirmation.',
+    },
+    {
+      title: '3. Rechercher et citer des passages avec liens profonds pendant la rédaction',
+      desc: 'Utilisez votre bibliothèque privée d’e-books comme base de connaissances IA sans envoyer vos livres vers des clouds RAG tiers, avec des liens leeef-reader://.',
+      prompt:
+        'Recherche dans mes livres et extraits Leeef Reader des passages sur la vie intentionnelle et les décisions à effet cumulatif. Regroupe les meilleures citations dans un plan d’essai avec des liens profonds leeef-reader:// vers chaque source.',
+    },
+    {
+      title: '4. Diagnostiquer ou configurer la synchronisation privée S3 / WebDAV',
+      desc: 'Utilisez l’inspection en lecture seule et le test de connectivité pour vérifier Cloudflare R2 ou WebDAV sans exposer vos identifiants.',
+      prompt:
+        'Vérifie l’état de synchronisation de mon Leeef Reader, diagnostique les éventuels fichiers en échec et lance un test de connectivité sur mon backend de stockage configuré.',
+    },
+  ],
+  'pt-br': [
+    {
+      title: '1. Organizar centenas de e-books soltos em uma árvore de estantes',
+      desc: 'Peça ao seu agente para inspecionar o catálogo atual e propor uma hierarquia temática limpa em dois níveis antes de alterar qualquer coisa.',
+      prompt:
+        'Inspecione todos os livros e estantes da minha biblioteca no Leeef Reader, proponha uma hierarquia temática limpa em dois níveis para minha revisão e organize os livros somente depois da minha aprovação.',
+    },
+    {
+      title: '2. Limpar nomes de arquivos bagunçados e remover duplicatas sem perder destaques',
+      desc: 'Remova marcas de sites de download, preencha autores ausentes e elimine edições duplicadas mantendo intactos todos os destaques e marcadores.',
+      prompt:
+        'Encontre na minha biblioteca do Leeef Reader livros com títulos bagunçados, autores ausentes ou edições duplicadas. Prepare um plano de limpeza e remoção de duplicatas que preserve todos os destaques e marcadores, e aguarde minha confirmação.',
+    },
+    {
+      title: '3. Pesquisar e citar trechos com links profundos enquanto escreve',
+      desc: 'Use sua biblioteca privada de e-books como base de conhecimento pronta para IA sem enviar livros a nuvens RAG de terceiros, com links leeef-reader://.',
+      prompt:
+        'Pesquise nos meus livros e destaques do Leeef Reader trechos sobre vida intencional e decisões de efeito composto. Agrupe as citações mais fortes em um roteiro de ensaio com links profundos leeef-reader:// de volta a cada fonte.',
+    },
+    {
+      title: '4. Diagnosticar ou configurar a sincronização privada S3 / WebDAV',
+      desc: 'Use a inspeção somente leitura e o teste de conectividade para validar Cloudflare R2 ou WebDAV sem expor credenciais.',
+      prompt:
+        'Verifique o status de sincronização do meu Leeef Reader, diagnostique arquivos com falha e execute um teste de conectividade no meu backend de armazenamento configurado.',
+    },
+  ],
 })
 
 const faqs: FaqItem[] = pickLocale(locale, {
@@ -414,6 +623,23 @@ const faqs: FaqItem[] = pickLocale(locale, {
       question: '支持哪些 MCP 客户端？',
       answer:
         '基于官方 Rust MCP SDK（rmcp）实现标准 Streamable HTTP 协议，原生兼容 Claude Code、Codex、Antigravity、Cursor 以及其他支持 HTTP MCP 的客户端。',
+    },
+  ],
+  'zh-tw': [
+    {
+      question: '啟用本機 MCP 會把我的電子書庫上傳到雲端嗎？',
+      answer:
+        '不會。MCP 伺服器直接執行於你的電腦上（預設僅綁定 127.0.0.1，若自行啟用 Tailscale 或通道亦完全由你掌控），絕不會自動將書庫上傳到任何伺服器。只有在你提問時，回應查詢所需的特定片段才會傳送給你連接的 AI 用戶端。',
+    },
+    {
+      question: 'AI 代理會不小心刪掉我的書或覆寫書摘嗎？',
+      answer:
+        '所有寫入操作皆強制經過兩階段確認流程（先由 confirm_write 產生預覽，再明確呼叫 apply_write 執行），同步憑證全程遮罩，且撤銷受信任裝置等高風險操作嚴格限制在應用程式介面內完成。',
+    },
+    {
+      question: '支援哪些 AI 代理與 MCP 用戶端？',
+      answer:
+        '基於官方 Rust MCP SDK（rmcp）與標準 Streamable HTTP 協定打造，Leeef Reader 支援 Claude Code、Codex、Antigravity、Cursor 及任何相容標準 HTTP MCP 的用戶端。',
     },
   ],
   ja: [
@@ -465,6 +691,40 @@ const faqs: FaqItem[] = pickLocale(locale, {
       question: '¿Qué agentes de IA y clientes MCP son compatibles?',
       answer:
         'Desarrollado sobre el SDK oficial de MCP para Rust (rmcp) mediante Streamable HTTP, Leeef Reader funciona con Claude Code, Codex, Antigravity, Cursor y cualquier cliente MCP HTTP estándar.',
+    },
+  ],
+  fr: [
+    {
+      question: 'Activer le serveur MCP local envoie-t-il ma bibliothèque d’e-books dans le cloud ?',
+      answer:
+        'Non. Le serveur MCP s’exécute directement sur votre ordinateur (lié à 127.0.0.1 par défaut, ou joignable via votre propre Tailscale / tunnel si vous l’activez) et ne téléverse jamais votre bibliothèque automatiquement. Seuls les extraits précis retournés en réponse à vos requêtes sont transmis au client IA connecté.',
+    },
+    {
+      question: 'Un agent IA peut-il supprimer des livres par erreur ou écraser mes extraits ?',
+      answer:
+        'Toutes les opérations d’écriture imposent une confirmation en deux étapes (aperçu confirm_write suivi d’un apply_write explicite), les identifiants sont masqués et les actions sensibles comme la révocation d’appareils restent strictement réservées à l’interface de l’application.',
+    },
+    {
+      question: 'Quels agents IA et clients MCP sont pris en charge ?',
+      answer:
+        'Basé sur le SDK MCP officiel en Rust (rmcp) via Streamable HTTP, Leeef Reader fonctionne avec Claude Code, Codex, Antigravity, Cursor et tout client MCP HTTP standard.',
+    },
+  ],
+  'pt-br': [
+    {
+      question: 'Ativar o MCP local envia minha biblioteca de e-books para a nuvem?',
+      answer:
+        'Não. O servidor MCP roda diretamente no seu computador (vinculado a 127.0.0.1 por padrão, ou acessível via seu próprio Tailscale ou túnel se você optar por isso) e nunca faz upload automático da sua biblioteca. Apenas os trechos específicos retornados em resposta aos seus prompts são compartilhados com o cliente de IA conectado.',
+    },
+    {
+      question: 'Um agente de IA pode apagar livros por acidente ou sobrescrever meus destaques?',
+      answer:
+        'Todas as operações de escrita exigem confirmação em duas etapas (prévia com confirm_write seguida de um apply_write explícito), as credenciais ficam ocultas e ações sensíveis de confiança, como revogar dispositivos, permanecem estritamente na interface do aplicativo.',
+    },
+    {
+      question: 'Quais agentes de IA e clientes MCP são compatíveis?',
+      answer:
+        'Construído sobre o SDK oficial de MCP para Rust (rmcp) com Streamable HTTP, o Leeef Reader funciona com Claude Code, Codex, Antigravity, Cursor e qualquer cliente MCP HTTP padrão.',
     },
   ],
 })

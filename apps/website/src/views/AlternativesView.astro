@@ -28,6 +28,11 @@ const meta = pickLocale(locale, {
     description:
       '客观对比 Leeef Reader 与 Kindle、Readest、Calibre、KOReader 在跨平台支持、私有云端到端同步（S3 / WebDAV）、原生 MCP 与使用场景上的核心差异。',
   },
+  'zh-tw': {
+    title: '開源跨平台電子書閱讀器比較：Leeef Reader vs Kindle、Readest、Calibre、KOReader',
+    description:
+      '客觀比較 Leeef Reader 與 Kindle、Readest、Calibre、KOReader 在跨平台支援、私有雲端對端加密同步（S3 / WebDAV）、離線自主權與原生 MCP AI 工作流程上的核心差異。',
+  },
   ja: {
     title: 'オープンソース電子書籍リーダー比較：Leeef Reader vs Kindle・Readest・Calibre・KOReader',
     description:
@@ -42,6 +47,16 @@ const meta = pickLocale(locale, {
     title: 'Comparativa de lectores de e-books de código abierto: Leeef Reader vs Kindle, Readest, Calibre y KOReader',
     description:
       'Comparativa objetiva entre Leeef Reader, Kindle, Readest, Calibre y KOReader en plataformas, sincronización cifrada de extremo a extremo en nube privada (S3/WebDAV), control sin conexión y flujos de IA con MCP nativo.',
+  },
+  fr: {
+    title: 'Comparatif des lecteurs d’e-books open source : Leeef Reader vs Kindle, Readest, Calibre et KOReader',
+    description:
+      'Comparatif objectif de Leeef Reader, Kindle, Readest, Calibre et KOReader : plateformes, synchronisation chiffrée de bout en bout sur cloud privé (S3/WebDAV), propriété hors ligne et flux IA natifs via MCP.',
+  },
+  'pt-br': {
+    title: 'Comparativo de leitores de e-books de código aberto: Leeef Reader vs Kindle, Readest, Calibre e KOReader',
+    description:
+      'Comparativo objetivo entre Leeef Reader, Kindle, Readest, Calibre e KOReader em plataformas, sincronização criptografada de ponta a ponta em nuvem privada (S3/WebDAV), controle offline e fluxos de IA com MCP nativo.',
   },
 })
 
@@ -69,6 +84,18 @@ const ui = pickLocale(locale, {
     ctaSubtitle: '免费下载全平台客户端，2 分钟配好私有云同步与本机 MCP。',
     ctaDownload: '立即下载',
     ctaSyncGuide: '私有云同步教程',
+  },
+  'zh-tw': {
+    breadcrumb: '開源電子書閱讀器比較',
+    eyebrow: '客觀選型比較 · 2026',
+    h1: '開源跨平台電子書閱讀器比較：Leeef Reader vs Readest、KOReader、Calibre、Kindle',
+    lead: '每款電子書閱讀器都針對不同的閱讀工作流程最佳化。以下從支援平台、私有雲端對端加密同步、格式相容性與 AI / MCP 知識庫整合出發，協助你挑出最適合本機書庫的工具。',
+    dimensionCol: '比較面向',
+    faqHeading: '選型常見問題',
+    ctaTitle: '準備好全面掌控自己的本機電子書庫了嗎？',
+    ctaSubtitle: '免費下載全平台開源用戶端，輕鬆配置私有雲同步與本機 MCP。',
+    ctaDownload: '立即下載',
+    ctaSyncGuide: '私有雲同步指南',
   },
   ja: {
     breadcrumb: 'オープンソース電子書籍リーダー比較',
@@ -105,6 +132,30 @@ const ui = pickLocale(locale, {
     ctaSubtitle: 'Descárgalo gratis y en código abierto para Mac, Windows, Linux, Android o iOS.',
     ctaDownload: 'Descargar',
     ctaSyncGuide: 'Guía de sincronización privada',
+  },
+  fr: {
+    breadcrumb: 'Comparatif de lecteurs d’e-books',
+    eyebrow: 'Comparatif objectif · 2026',
+    h1: 'Comparatif des lecteurs d’e-books open source : Leeef Reader vs Readest, KOReader, Calibre et Kindle',
+    lead: 'Chaque lecteur d’e-books répond à un flux de lecture différent. Voici une comparaison claire de Leeef Reader sur les plateformes, la synchronisation chiffrée sur cloud privé, les formats et l’intégration des agents IA.',
+    dimensionCol: 'Critère',
+    faqHeading: 'Questions fréquentes sur le comparatif',
+    ctaTitle: 'Prêt à reprendre le contrôle de votre bibliothèque locale d’e-books ?',
+    ctaSubtitle: 'Téléchargez-le gratuitement et en open source sur Mac, Windows, Linux, Android ou iOS.',
+    ctaDownload: 'Télécharger',
+    ctaSyncGuide: 'Guide de synchronisation cloud',
+  },
+  'pt-br': {
+    breadcrumb: 'Comparativo de leitores de e-books',
+    eyebrow: 'Comparativo objetivo · 2026',
+    h1: 'Comparativo de leitores de e-books de código aberto: Leeef Reader vs Readest, KOReader, Calibre e Kindle',
+    lead: 'Cada leitor de livros digitais otimiza um fluxo de trabalho diferente. Veja uma análise direta de como o Leeef Reader se compara em plataformas, sincronização criptografada em nuvem privada, formatos e integração com agentes de IA.',
+    dimensionCol: 'Critério',
+    faqHeading: 'Perguntas frequentes sobre o comparativo',
+    ctaTitle: 'Pronto para ter controle total da sua biblioteca local de e-books?',
+    ctaSubtitle: 'Baixe gratuitamente e em código aberto para Mac, Windows, Linux, Android ou iOS.',
+    ctaDownload: 'Baixar',
+    ctaSyncGuide: 'Guia de sincronização privada',
   },
 })
 
@@ -207,6 +258,56 @@ const comparisonRows = pickLocale(locale, {
       koreader: '高亮导出插件',
       calibre: '桌面标注管理',
       kindle: 'My Clippings / Readwise 付费接入',
+    },
+  ],
+  'zh-tw': [
+    {
+      feature: '支援平台',
+      leeef: 'macOS / Windows / Linux / Android / iOS',
+      readest: '桌面與行動裝置',
+      koreader: '電子紙（Kindle / Kobo）與 Android',
+      calibre: '以桌面書庫管理為主',
+      kindle: 'Kindle 裝置 + 手機 / 桌面應用程式',
+    },
+    {
+      feature: '授權條款',
+      leeef: '開源（AGPL-3.0）',
+      readest: '開源（官方雲端服務另計）',
+      koreader: '開源（AGPL-3.0）',
+      calibre: '開源（GPL-3.0）',
+      kindle: '閉源專有平台',
+    },
+    {
+      feature: '跨裝置同步',
+      leeef: '零帳號自有雲（S3 / R2 / WebDAV），裝置端 AES-256-GCM 端對端加密',
+      readest: '官方帳號雲端同步',
+      koreader: '閱讀進度同步（KOSync / 外掛）',
+      calibre: '內容伺服器 / 第三方同步',
+      kindle: 'Amazon 帳號封閉雲端',
+    },
+    {
+      feature: '核心格式',
+      leeef: 'EPUB / PDF（重排）/ TXT / MOBI / AZW3 / FB2',
+      readest: 'EPUB / MOBI / KF8 / PDF 等',
+      koreader: 'EPUB / PDF / DJVU / CBZ 等多元格式',
+      calibre: '最完整的格式轉檔與中繼資料工具',
+      kindle: 'Kindle 書城 + Send to Kindle',
+    },
+    {
+      feature: '原生 MCP 與 AI 代理',
+      leeef: '內建本機 Rust MCP 伺服器，支援兩階段確認寫入與原文深層連結',
+      readest: '無內建本機 MCP',
+      koreader: '無內建 MCP',
+      calibre: '需透過外部腳本或外掛',
+      kindle: '封閉生態系',
+    },
+    {
+      feature: '書摘與個人知識管理',
+      leeef: '全書庫檢索、Markdown／金句卡匯出、即時同步 EdgeEver / Notion / Obsidian',
+      readest: '應用程式內筆記與匯出',
+      koreader: '劃線匯出外掛',
+      calibre: '桌面註解檢視器',
+      kindle: 'My Clippings / 付費第三方同步',
     },
   ],
   ja: [
@@ -359,6 +460,106 @@ const comparisonRows = pickLocale(locale, {
       kindle: 'My Clippings / sincronización de pago de terceros',
     },
   ],
+  fr: [
+    {
+      feature: 'Plateformes',
+      leeef: 'macOS, Windows, Linux, Android, iOS',
+      readest: 'Ordinateur et mobile',
+      koreader: 'Liseuses e-ink (Kindle/Kobo) et Android',
+      calibre: 'Gestionnaire de bibliothèque sur ordinateur',
+      kindle: 'Liseuses Kindle + applications mobiles/bureau',
+    },
+    {
+      feature: 'Licence',
+      leeef: 'Open source (AGPL-3.0)',
+      readest: 'Open source (offres cloud hébergées)',
+      koreader: 'Open source (AGPL-3.0)',
+      calibre: 'Open source (GPL-3.0)',
+      kindle: 'Propriétaire',
+    },
+    {
+      feature: 'Synchronisation multi-appareils',
+      leeef: 'Sans compte, S3/R2/WebDAV personnel avec chiffrement E2EE sur l’appareil',
+      readest: 'Synchronisation cloud par compte',
+      koreader: 'Synchronisation de progression (KOSync / extensions)',
+      calibre: 'Serveur de contenu / synchronisation tierce',
+      kindle: 'Cloud fermé via compte Amazon',
+    },
+    {
+      feature: 'Formats principaux',
+      leeef: 'EPUB, PDF (recomposition), TXT, MOBI, AZW3, FB2',
+      readest: 'EPUB, MOBI, KF8, PDF, etc.',
+      koreader: 'EPUB, PDF, DJVU, CBZ et bien d’autres',
+      calibre: 'Outils de conversion et de métadonnées les plus complets',
+      kindle: 'Boutique Kindle + Send to Kindle',
+    },
+    {
+      feature: 'MCP natif pour agents IA',
+      leeef: 'Serveur MCP local intégré en Rust avec confirmation en deux étapes et liens profonds',
+      readest: 'Aucun MCP local intégré',
+      koreader: 'Aucun MCP intégré',
+      calibre: 'Nécessite des scripts ou extensions externes',
+      kindle: 'Écosystème fermé',
+    },
+    {
+      feature: 'Extraits et gestion des connaissances',
+      leeef: 'Recherche dans toute la bibliothèque, export Markdown/cartes de citation, sync temps réel EdgeEver / Notion / Obsidian',
+      readest: 'Notes intégrées et exportation',
+      koreader: 'Extensions d’export des surlignages',
+      calibre: 'Visionneuse d’annotations sur ordinateur',
+      kindle: 'My Clippings / synchronisation tierce payante',
+    },
+  ],
+  'pt-br': [
+    {
+      feature: 'Plataformas',
+      leeef: 'macOS, Windows, Linux, Android, iOS',
+      readest: 'Desktop e dispositivos móveis',
+      koreader: 'Leitores e-ink (Kindle/Kobo) e Android',
+      calibre: 'Gerenciador de biblioteca para desktop',
+      kindle: 'Kindle + aplicativos móveis/desktop',
+    },
+    {
+      feature: 'Licença',
+      leeef: 'Código aberto (AGPL-3.0)',
+      readest: 'Código aberto (planos de nuvem hospedada)',
+      koreader: 'Código aberto (AGPL-3.0)',
+      calibre: 'Código aberto (GPL-3.0)',
+      kindle: 'Proprietário',
+    },
+    {
+      feature: 'Sincronização entre dispositivos',
+      leeef: 'Sem conta, com seu próprio S3/R2/WebDAV e criptografia E2EE no dispositivo',
+      readest: 'Sincronização em nuvem baseada em conta',
+      koreader: 'Sincronização de progresso (KOSync / plugins)',
+      calibre: 'Servidor de conteúdo / sincronização de terceiros',
+      kindle: 'Nuvem fechada da conta Amazon',
+    },
+    {
+      feature: 'Formatos principais',
+      leeef: 'EPUB, PDF (refluxo), TXT, MOBI, AZW3, FB2',
+      readest: 'EPUB, MOBI, KF8, PDF etc.',
+      koreader: 'EPUB, PDF, DJVU, CBZ e muitos outros',
+      calibre: 'Mais amplo conjunto de conversão e edição de metadados',
+      kindle: 'Loja Kindle + Send to Kindle',
+    },
+    {
+      feature: 'MCP nativo para agentes de IA',
+      leeef: 'Servidor MCP local integrado em Rust com confirmação em duas etapas e links profundos',
+      readest: 'Sem MCP local integrado',
+      koreader: 'Sem MCP integrado',
+      calibre: 'Exige scripts ou plugins externos',
+      kindle: 'Ecossistema fechado',
+    },
+    {
+      feature: 'Destaques e gestão do conhecimento',
+      leeef: 'Busca em toda a biblioteca, Markdown/cartões de citação, sync em tempo real com EdgeEver / Notion / Obsidian',
+      readest: 'Notas no app e exportação',
+      koreader: 'Plugins para exportar destaques',
+      calibre: 'Visualizador de anotações no desktop',
+      kindle: 'My Clippings / sincronização paga de terceiros',
+    },
+  ],
 })
 
 const scenarios = pickLocale(locale, {
@@ -399,6 +600,26 @@ const scenarios = pickLocale(locale, {
         '如果你主力设备是墨水屏阅读器（Kindle 越狱、Kobo、PocketBook），KOReader 依然是墨水屏生态里的标杆选择。',
         '如果你需要批量格式转换（例如大批量转码、去 DRM、抓取 ISBN 元数据、搭建 OPDS 书库服务器），Calibre 与 Leeef Reader 可以很好互补。',
         '如果你只从官方书城买书且满足于单生态闭环，Kindle 或 Apple Books 的购书体验依然最省心。',
+      ],
+    },
+  ],
+  'zh-tw': [
+    {
+      title: '什麼時候最適合選擇 Leeef Reader？',
+      accent: 'text-accent-forest',
+      points: [
+        '你擁有本機 EPUB、PDF、TXT、MOBI、AZW3 或 FB2 電子書庫，希望在 Mac、Windows、Linux、Android 與 iOS 之間穩定快速地同步，且不想支付雲端訂閱費。',
+        '你重視資料自主權與隱私——零帳號、零遙測，所有檔案在送往自己的 Cloudflare R2、AWS S3 或家用 NAS WebDAV 前皆先以 AES-256-GCM 加密。',
+        '你日常使用 Claude Code、Codex、Antigravity 或 Cursor，希望透過安全且原生的本機 MCP 伺服器，讓 AI 整理書架或在寫作研究時直接引用本機書籍與書摘。',
+      ],
+    },
+    {
+      title: '什麼時候其他工具可能更合適？',
+      accent: 'text-accent-blue',
+      points: [
+        '如果你的主力裝置是專用電子紙閱讀器（Kobo、PocketBook、越獄 Kindle），KOReader 仍是電子紙硬體的首選標竿。',
+        '如果你需要大量批次轉檔、DRM 處理工具或架設 OPDS 書庫伺服器，Calibre 與 Leeef Reader 搭配使用效果極佳。',
+        '如果你只在單一商業書城購書，且不需要本機檔案管理或 AI 工作流程，Kindle 或 Apple Books 開箱即用最省事。',
       ],
     },
   ],
@@ -462,6 +683,46 @@ const scenarios = pickLocale(locale, {
       ],
     },
   ],
+  fr: [
+    {
+      title: 'Quand Leeef Reader est le meilleur choix',
+      accent: 'text-accent-forest',
+      points: [
+        'Vous possédez une bibliothèque locale de fichiers EPUB, PDF, TXT, MOBI, AZW3 ou FB2 et souhaitez une synchronisation fluide et rapide entre Mac, Windows, Linux, Android et iOS, sans abonnement.',
+        'Vous exigez une maîtrise stricte de vos données : aucun compte, aucune télémétrie et un chiffrement AES-256-GCM avant tout envoi vers votre Cloudflare R2, AWS S3 ou NAS WebDAV.',
+        'Vous travaillez avec Claude Code, Codex, Antigravity ou Cursor et voulez rendre votre bibliothèque locale et vos extraits accessibles via un serveur MCP local sûr et natif.',
+      ],
+    },
+    {
+      title: 'Quand un autre outil peut mieux convenir',
+      accent: 'text-accent-blue',
+      points: [
+        'Si votre appareil principal est une liseuse e-ink dédiée (Kobo, PocketBook, Kindle débridée), KOReader reste la référence sur ce matériel.',
+        'Si vous avez besoin de conversions par lots poussées, d’outils de gestion des DRM ou d’un serveur OPDS, Calibre complète parfaitement Leeef Reader.',
+        'Si vous achetez vos livres exclusivement dans une seule boutique commerciale sans gérer de fichiers locaux ni de flux IA, Kindle ou Apple Books fonctionnent immédiatement.',
+      ],
+    },
+  ],
+  'pt-br': [
+    {
+      title: 'Quando o Leeef Reader é a melhor escolha',
+      accent: 'text-accent-forest',
+      points: [
+        'Você possui uma biblioteca local de arquivos EPUB, PDF, TXT, MOBI, AZW3 ou FB2 e quer uma sincronização rápida e tranquila entre Mac, Windows, Linux, Android e iOS sem pagar mensalidade.',
+        'Você valoriza total controle sobre seus dados: sem conta, sem telemetria e com criptografia AES-256-GCM antes de os arquivos chegarem ao seu Cloudflare R2, AWS S3 ou NAS WebDAV.',
+        'Você trabalha com Claude Code, Codex, Antigravity ou Cursor e quer conectar sua biblioteca local de e-books e destaques por meio de um servidor MCP local seguro e nativo.',
+      ],
+    },
+    {
+      title: 'Quando outra ferramenta pode fazer mais sentido',
+      accent: 'text-accent-blue',
+      points: [
+        'Se o seu dispositivo principal for um leitor dedicado de tinta eletrônica (Kobo, PocketBook ou Kindle com jailbreak), o KOReader continua sendo a referência para hardware e-ink.',
+        'Se você precisa de conversão pesada em lote, ferramentas de DRM ou um servidor OPDS, o Calibre funciona muito bem em conjunto com o Leeef Reader.',
+        'Se você compra livros exclusivamente em uma única loja comercial e não precisa de arquivos locais nem fluxos com IA, o Kindle ou o Apple Books atendem direto de fábrica.',
+      ],
+    },
+  ],
 })
 
 const faqs: FaqItem[] = pickLocale(locale, {
@@ -507,6 +768,28 @@ const faqs: FaqItem[] = pickLocale(locale, {
       question: 'Leeef Reader 支持哪些手机和电脑系统？',
       answer:
         '支持 macOS（Apple Silicon & Intel 通用版）、Windows x64、Linux（x64 AppImage）、Android（Google Play）以及 iOS / iPadOS（App Store）。',
+    },
+  ],
+  'zh-tw': [
+    {
+      question: 'Leeef Reader 和 Readest 有什麼差別？',
+      answer:
+        'Leeef Reader 在閱讀排版與互動細節上參考並致敬 Readest 與 iReader 的工藝，但在架構上堅持零帳號路線：採用自備 S3 / R2 / WebDAV 儲存空間與裝置端端對端加密同步，並內建專為 AI 代理打造的本機 Rust MCP 伺服器，不營運收費的集中式官方雲端。',
+    },
+    {
+      question: '可以把現有的 Calibre 書庫匯入 Leeef Reader 嗎？',
+      answer:
+        '可以。你可以直接在桌面版批次匯入本機資料夾中的 EPUB、PDF、TXT、MOBI、AZW3 或 FB2 檔案；也可以透過本機 MCP 伺服器連接 Claude Code 或 Codex，安全地協助匯入、建立分類書架、整理凌亂書名與去除重複版本。',
+    },
+    {
+      question: '以後如果想把書庫遷回 Calibre、Readest 或其他閱讀軟體，可以完整匯出嗎？',
+      answer:
+        '隨時都能乾淨匯出。桌面版提供一鍵可攜式書庫匯出（亦支援書架單本與批次匯出），依書架資料夾還原標準無 DRM 電子書檔案，並附上 Markdown 書摘與開放格式的 library.json，絕不鎖死資料。',
+    },
+    {
+      question: 'Leeef Reader 真的免費且沒有雲端同步容量上限嗎？',
+      answer:
+        '是的。Leeef Reader 採 AGPL-3.0 授權開源，不收取任何同步訂閱費。儲存容量僅取決於你自己的雲端儲存桶或 NAS——例如 Cloudflare R2 提供 10 GB 免費額度且零出口流量費，約可存放 2,000 本電子書。',
     },
   ],
   ja: [
@@ -573,6 +856,50 @@ const faqs: FaqItem[] = pickLocale(locale, {
       question: '¿Es Leeef Reader realmente gratuito y sin límites de sincronización en la nube?',
       answer:
         'Sí. Leeef Reader es software de código abierto bajo licencia AGPL-3.0 y no cobra suscripciones de sincronización. Tu capacidad depende únicamente de tu propio bucket en la nube o NAS; por ejemplo, el nivel gratuito de 10 GB de Cloudflare R2 almacena alrededor de 2.000 libros sin cargos de salida.',
+    },
+  ],
+  fr: [
+    {
+      question: 'En quoi Leeef Reader diffère-t-il de Readest ?',
+      answer:
+        'Leeef Reader s’inspire de Readest et d’iReader pour le soin apporté à la lecture, tout en privilégiant une architecture sans compte : stockage personnel S3/R2/WebDAV avec chiffrement de bout en bout sur l’appareil, et serveur MCP local natif en Rust pour les agents IA.',
+    },
+    {
+      question: 'Puis-je transférer ma bibliothèque Calibre existante vers Leeef Reader ?',
+      answer:
+        'Oui. Importez directement vos dossiers locaux EPUB, PDF, TXT, MOBI, AZW3 ou FB2 sur ordinateur, ou connectez Claude Code / Codex au serveur MCP local de Leeef Reader pour importer, organiser vos étagères, nettoyer les titres et supprimer les doublons en toute sécurité.',
+    },
+    {
+      question: 'Et si je décide plus tard de migrer vers Calibre, Readest ou un autre lecteur ?',
+      answer:
+        'Vous pouvez exporter proprement votre bibliothèque à tout moment. L’application de bureau propose un export portable en un clic (ainsi que l’export unitaire ou par lots depuis l’étagère) produisant des e-books standard sans DRM rangés par étagère, des notes Markdown et un fichier ouvert library.json.',
+    },
+    {
+      question: 'Leeef Reader est-il vraiment gratuit et sans limite de synchronisation cloud ?',
+      answer:
+        'Oui. Leeef Reader est open source sous licence AGPL-3.0 et ne facture aucun abonnement de synchronisation. Votre capacité dépend uniquement de votre propre bucket cloud ou NAS : par exemple, l’offre gratuite de 10 Go de Cloudflare R2 stocke environ 2 000 livres sans frais de trafic sortant.',
+    },
+  ],
+  'pt-br': [
+    {
+      question: 'Qual é a diferença entre o Leeef Reader e o Readest?',
+      answer:
+        'O Leeef Reader se inspira no Readest e no iReader pelo cuidado com a experiência de leitura, mas adota uma arquitetura sem conta: armazenamento próprio S3/R2/WebDAV com criptografia de ponta a ponta no dispositivo e servidor MCP local nativo em Rust para agentes de IA.',
+    },
+    {
+      question: 'Posso migrar minha biblioteca atual do Calibre para o Leeef Reader?',
+      answer:
+        'Sim. Importe suas pastas locais de EPUB, PDF, TXT, MOBI, AZW3 ou FB2 diretamente no desktop — ou conecte o Claude Code ou o Codex via servidor MCP local do Leeef Reader para importar, organizar estantes, limpar títulos bagunçados e remover duplicatas com segurança.',
+    },
+    {
+      question: 'E se eu decidir levar minha biblioteca para o Calibre, Readest ou outro leitor no futuro?',
+      answer:
+        'Você pode exportar sua biblioteca de forma limpa a qualquer momento. O app para desktop inclui a Exportação Portátil de Biblioteca em um clique (além de exportação individual e em lote na estante), gerando e-books padrão sem DRM organizados por estante, destaques em Markdown e um arquivo aberto library.json.',
+    },
+    {
+      question: 'O Leeef Reader é realmente gratuito e sem limites de sincronização na nuvem?',
+      answer:
+        'Sim. O Leeef Reader é open source sob licença AGPL-3.0 e não cobra assinatura de sincronização. Sua capacidade depende apenas do seu próprio bucket na nuvem ou NAS — por exemplo, a camada gratuita de 10 GB do Cloudflare R2 comporta cerca de 2.000 livros sem cobrança de tráfego de saída.',
     },
   ],
 })

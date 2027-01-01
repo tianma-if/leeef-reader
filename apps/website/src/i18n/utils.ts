@@ -1,4 +1,4 @@
-export const LOCALES = ['en', 'zh', 'ja', 'de', 'es'] as const
+export const LOCALES = ['en', 'zh', 'zh-tw', 'ja', 'de', 'es', 'fr', 'pt-br'] as const
 export type Locale = (typeof LOCALES)[number]
 
 export interface LocaleMeta {
@@ -30,6 +30,15 @@ export const LOCALE_META: Record<Locale, LocaleMeta> = {
     shortLabel: '中文',
     prefix: '/zh',
   },
+  'zh-tw': {
+    code: 'zh-tw',
+    htmlLang: 'zh-TW',
+    hreflang: 'zh-Hant',
+    ogLocale: 'zh_TW',
+    label: '繁體中文',
+    shortLabel: '繁中',
+    prefix: '/zh-tw',
+  },
   ja: {
     code: 'ja',
     htmlLang: 'ja',
@@ -57,9 +66,27 @@ export const LOCALE_META: Record<Locale, LocaleMeta> = {
     shortLabel: 'ES',
     prefix: '/es',
   },
+  fr: {
+    code: 'fr',
+    htmlLang: 'fr',
+    hreflang: 'fr',
+    ogLocale: 'fr_FR',
+    label: 'Français',
+    shortLabel: 'FR',
+    prefix: '/fr',
+  },
+  'pt-br': {
+    code: 'pt-br',
+    htmlLang: 'pt-BR',
+    hreflang: 'pt-BR',
+    ogLocale: 'pt_BR',
+    label: 'Português (BR)',
+    shortLabel: 'PT',
+    prefix: '/pt-br',
+  },
 }
 
-const LOCALE_PREFIX_RE = /^\/(zh|ja|de|es)(?=\/|$)/
+const LOCALE_PREFIX_RE = /^\/(zh-tw|pt-br|zh|ja|de|es|fr)(?=\/|$)/
 
 export function pickLocale<T>(locale: Locale, map: Record<Locale, T>): T {
   return map[locale]

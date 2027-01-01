@@ -27,6 +27,11 @@ const meta = pickLocale(locale, {
     description:
       '免费下载 Leeef Reader 全平台客户端：macOS 通用安装包、Windows x64 安装包、Linux x64 AppImage、Google Play Android 版与 App Store iOS / iPadOS 版。',
   },
+  'zh-tw': {
+    title: `下載 Leeef Reader v${APP_VERSION} — macOS / Windows / Linux / Android / iOS`,
+    description:
+      '免費下載 Leeef Reader 全平台用戶端：macOS 通用安裝檔、Windows x64 安裝檔、Linux x64 AppImage、Google Play Android 版與 App Store iOS / iPadOS 版。',
+  },
   ja: {
     title: `Leeef Reader v${APP_VERSION} ダウンロード — Mac・Windows・Linux・Android・iOS`,
     description:
@@ -41,6 +46,16 @@ const meta = pickLocale(locale, {
     title: `Descargar Leeef Reader v${APP_VERSION} — Mac, Windows, Linux, Android e iOS`,
     description:
       'Descarga gratis Leeef Reader para macOS (Universal), Windows (x64), Linux (x64 AppImage), Android (Google Play) e iOS / iPadOS (App Store). Código abierto y sin cuenta.',
+  },
+  fr: {
+    title: `Télécharger Leeef Reader v${APP_VERSION} — Mac, Windows, Linux, Android & iOS`,
+    description:
+      'Téléchargez gratuitement Leeef Reader pour macOS (Universal), Windows (x64), Linux (x64 AppImage), Android (Google Play) et iOS / iPadOS (App Store). Open source et sans compte.',
+  },
+  'pt-br': {
+    title: `Baixar Leeef Reader v${APP_VERSION} — Mac, Windows, Linux, Android e iOS`,
+    description:
+      'Baixe gratuitamente o Leeef Reader para macOS (Universal), Windows (x64), Linux (x64 AppImage), Android (Google Play) e iOS / iPadOS (App Store). Código aberto e sem conta.',
   },
 })
 
@@ -90,6 +105,29 @@ const copy = pickLocale(locale, {
       '基于 Tauri 2、React 19、Rust 与 Bun 构建。所有加密同步与本机 MCP 源码均在 GitHub 公开可审计。',
     allReleases: '所有历史版本 →',
     fontsComment: '# Fetch bundled reading fonts on first run',
+  },
+  'zh-tw': {
+    breadcrumb: '下載',
+    heading: '下載 Leeef Reader',
+    subtitle:
+      '全平台免費開源。建議先在 Mac、Windows 或 Linux 桌面版完成私有雲與 AI 一次性設定，再用手機掃碼配對同步。',
+    detected: '目前裝置',
+    desktopTipTitle: '桌面優先設定提示：',
+    desktopTipBody:
+      '物件儲存（S3 / R2 / WebDAV）、AI 金鑰與雲端筆記連接器（EdgeEver / Notion）僅需在 macOS / Windows / Linux 桌面版填寫，配對後即會加密同步至行動端。',
+    desktopTipLink: '查看同步說明',
+    desktopTipSpace: false,
+    formatsTitle: '支援的電子書格式',
+    formatsDesc:
+      '本機離線解析與封面擷取，無需上傳至任何第三方轉檔伺服器。PDF 支援行動端重排與自動裁邊，TXT 支援智慧分章。',
+    languagesTitle: '8 種內建介面語言',
+    languagesDesc:
+      '自動跟隨系統語言或於應用程式內自由切換，同時支援閱讀正文繁簡中文即時互轉。',
+    sourceTitle: '從原始碼編譯執行',
+    sourceDesc:
+      '基於 Tauri 2、React 19、Rust 與 Bun 打造。所有加密同步與本機 MCP 原始碼均於 GitHub 公開供稽核。',
+    allReleases: '所有歷史版本 →',
+    fontsComment: '# 首次執行時下載內建閱讀字型',
   },
   ja: {
     breadcrumb: 'ダウンロード',
@@ -160,6 +198,52 @@ const copy = pickLocale(locale, {
     allReleases: 'Todas las versiones →',
     fontsComment: '# Descargar las fuentes de lectura incluidas la primera vez',
   },
+  fr: {
+    breadcrumb: 'Télécharger',
+    heading: 'Télécharger Leeef Reader',
+    subtitle:
+      'Gratuit et open source sur ordinateur et mobile. Configurez la synchronisation et l’IA une fois sur Mac, Windows ou Linux, puis associez votre téléphone en quelques secondes.',
+    detected: 'Appareil détecté',
+    desktopTipTitle: 'Configuration sur ordinateur d’abord :',
+    desktopTipBody:
+      'Le stockage (S3 / R2 / WebDAV), les clés IA et les connecteurs de notes cloud (EdgeEver / Notion) sont saisis une seule fois sur macOS, Windows ou Linux puis synchronisés de façon chiffrée vers le mobile.',
+    desktopTipLink: 'Lire le guide Sync',
+    desktopTipSpace: true,
+    formatsTitle: 'Formats pris en charge',
+    formatsDesc:
+      'Analysés entièrement hors ligne avec extraction automatique des couvertures. Le PDF inclut le réagencement mobile et le rognage des marges ; le TXT détecte automatiquement les chapitres.',
+    languagesTitle: '8 langues intégrées',
+    languagesDesc:
+      'S’adapte à la langue de votre système ou change à tout moment, avec conversion en direct entre chinois simplifié et traditionnel.',
+    sourceTitle: 'Compiler depuis les sources',
+    sourceDesc:
+      'Conçu avec Tauri 2, React 19, Rust et Bun. Auditez chaque ligne du code de chiffrement et MCP sur GitHub.',
+    allReleases: 'Toutes les versions →',
+    fontsComment: '# Télécharger les polices de lecture intégrées au premier lancement',
+  },
+  'pt-br': {
+    breadcrumb: 'Download',
+    heading: 'Baixar Leeef Reader',
+    subtitle:
+      'Gratuito e de código aberto no desktop e no celular. Configure a sincronização e a IA uma vez no Mac, Windows ou Linux e pareie seu telefone em segundos.',
+    detected: 'Seu dispositivo',
+    desktopTipTitle: 'Configuração primeiro no desktop:',
+    desktopTipBody:
+      'Armazenamento (S3 / R2 / WebDAV), chaves de IA e conectores de notas na nuvem (EdgeEver / Notion) são informados uma única vez no macOS, Windows ou Linux e sincronizados com criptografia para o celular.',
+    desktopTipLink: 'Ler o guia de Sync',
+    desktopTipSpace: true,
+    formatsTitle: 'Formatos suportados',
+    formatsDesc:
+      'Processados totalmente offline com extração automática de capas. PDF inclui refluxo mobile e corte de margens; TXT detecta capítulos automaticamente.',
+    languagesTitle: '8 idiomas integrados',
+    languagesDesc:
+      'Acompanha o idioma do sistema ou alterna quando quiser, junto com conversão ao vivo entre chinês simplificado e tradicional.',
+    sourceTitle: 'Compilar a partir do código-fonte',
+    sourceDesc:
+      'Construído com Tauri 2, React 19, Rust e Bun. Audite cada linha do código de criptografia e MCP no GitHub.',
+    allReleases: 'Todas as versões →',
+    fontsComment: '# Baixar as fontes de leitura incluídas na primeira execução',
+  },
 })
 
 const platforms = [
@@ -169,23 +253,32 @@ const platforms = [
     badge: pickLocale(locale, {
       en: 'Universal (Apple Silicon & Intel)',
       zh: 'Apple Silicon & Intel 通用',
+      'zh-tw': 'Apple Silicon & Intel 通用',
       ja: 'ユニバーサル（Apple Silicon & Intel）',
       de: 'Universal (Apple Silicon & Intel)',
       es: 'Universal (Apple Silicon e Intel)',
+      fr: 'Universel (Apple Silicon & Intel)',
+      'pt-br': 'Universal (Apple Silicon e Intel)',
     }),
     desc: pickLocale(locale, {
       en: 'Signed & notarized universal installer with automatic updates, local MCP server, and full sync setup.',
       zh: '已签名公证的 Universal DMG 安装包，内置自动更新、本机 MCP Server 与完整同步配置入口。',
+      'zh-tw': '已簽章公證的 Universal DMG 安裝檔，內建自動更新、本機 MCP Server 與完整同步設定入口。',
       ja: '署名・公証済みのユニバーサル DMG インストーラー。自動アップデート、ローカル MCP サーバー、同期設定機能を内蔵。',
       de: 'Signiertes und beglaubigtes Universal-Installationspaket mit automatischen Updates, lokalem MCP-Server und vollständiger Sync-Einrichtung.',
       es: 'Instalador universal firmado y notarizado con actualizaciones automáticas, servidor MCP local y configuración completa de sincronización.',
+      fr: 'Installateur universel signé et notarié avec mises à jour automatiques, serveur MCP local et configuration complète de synchronisation.',
+      'pt-br': 'Instalador universal assinado e notarizado com atualizações automáticas, servidor MCP local e configuração completa de sincronização.',
     }),
     cta: pickLocale(locale, {
       en: 'Download on GitHub Releases',
       zh: '前往 GitHub Releases 下载',
+      'zh-tw': '前往 GitHub Releases 下載',
       ja: 'GitHub Releases でダウンロード',
       de: 'Auf GitHub Releases herunterladen',
       es: 'Descargar en GitHub Releases',
+      fr: 'Télécharger sur GitHub Releases',
+      'pt-br': 'Baixar no GitHub Releases',
     }),
     href: LINKS.releasesLatest,
     iconLight: '/platforms/macos.svg',
@@ -193,9 +286,12 @@ const platforms = [
     note: pickLocale(locale, {
       en: 'Includes .dmg, .zip & updater signature',
       zh: '含 .dmg / .zip 与更新签名',
+      'zh-tw': '含 .dmg / .zip 與更新簽章',
       ja: '.dmg・.zip と更新署名を同梱',
       de: 'Enthält .dmg, .zip & Update-Signatur',
       es: 'Incluye .dmg, .zip y firma de actualización',
+      fr: 'Inclut .dmg, .zip et signature de mise à jour',
+      'pt-br': 'Inclui .dmg, .zip e assinatura de atualização',
     }),
   },
   {
@@ -205,16 +301,22 @@ const platforms = [
     desc: pickLocale(locale, {
       en: 'x64 NSIS installer with verified Tauri Updater signatures, SHA256SUMS, and local MCP server.',
       zh: 'x64 NSIS 安装包，支持签名更新包校验与 SHA256SUMS，内置本机 MCP Server 与桌面端同步配置。',
+      'zh-tw': 'x64 NSIS 安裝檔，支援簽章更新驗證與 SHA256SUMS，內建本機 MCP Server 與桌面版同步設定。',
       ja: '署名検証済みアップデートと SHA256SUMS に対応した x64 NSIS インストーラー。ローカル MCP サーバーと同期設定を内蔵。',
       de: 'x64-NSIS-Installer mit verifizierten Tauri-Updater-Signaturen, SHA256SUMS und lokalem MCP-Server.',
       es: 'Instalador NSIS x64 con firmas verificadas de Tauri Updater, SHA256SUMS y servidor MCP local.',
+      fr: 'Installateur NSIS x64 avec signatures Tauri Updater vérifiées, SHA256SUMS et serveur MCP local.',
+      'pt-br': 'Instalador NSIS x64 com assinaturas verificadas do Tauri Updater, SHA256SUMS e servidor MCP local.',
     }),
     cta: pickLocale(locale, {
       en: 'Download on GitHub Releases',
       zh: '前往 GitHub Releases 下载',
+      'zh-tw': '前往 GitHub Releases 下載',
       ja: 'GitHub Releases でダウンロード',
       de: 'Auf GitHub Releases herunterladen',
       es: 'Descargar en GitHub Releases',
+      fr: 'Télécharger sur GitHub Releases',
+      'pt-br': 'Baixar no GitHub Releases',
     }),
     href: LINKS.releasesLatest,
     iconLight: '/platforms/windows.svg',
@@ -222,9 +324,12 @@ const platforms = [
     note: pickLocale(locale, {
       en: 'x64 NSIS installer · SHA256SUMS',
       zh: 'x64 NSIS 安装器 · SHA256SUMS',
+      'zh-tw': 'x64 NSIS 安裝程式 · SHA256SUMS',
       ja: 'x64 NSIS インストーラー · SHA256SUMS',
       de: 'x64-NSIS-Installer · SHA256SUMS',
       es: 'Instalador NSIS x64 · SHA256SUMS',
+      fr: 'Installateur NSIS x64 · SHA256SUMS',
+      'pt-br': 'Instalador NSIS x64 · SHA256SUMS',
     }),
   },
   {
@@ -234,16 +339,22 @@ const platforms = [
     desc: pickLocale(locale, {
       en: 'Portable x64 AppImage built on Ubuntu 22.04 with verified Tauri Updater signatures, SHA256SUMS, and local MCP server.',
       zh: '基于 Ubuntu 22.04 构建的 x64 AppImage，支持签名自动更新校验与 SHA256SUMS，内置本机 MCP Server 与完整同步配置。',
+      'zh-tw': '基於 Ubuntu 22.04 建置的 x64 AppImage，支援簽章自動更新驗證與 SHA256SUMS，內建本機 MCP Server 與完整同步設定。',
       ja: 'Ubuntu 22.04 ベースでビルドした x64 AppImage。署名検証済み自動アップデート、SHA256SUMS、ローカル MCP サーバーに対応。',
       de: 'Portables x64-AppImage auf Ubuntu-22.04-Basis mit verifizierten Tauri-Updater-Signaturen, SHA256SUMS und lokalem MCP-Server.',
       es: 'AppImage x64 portátil compilado en Ubuntu 22.04 con firmas verificadas de Tauri Updater, SHA256SUMS y servidor MCP local.',
+      fr: 'AppImage x64 portable compilée sous Ubuntu 22.04 avec signatures Tauri Updater vérifiées, SHA256SUMS et serveur MCP local.',
+      'pt-br': 'AppImage x64 portátil compilado no Ubuntu 22.04 com assinaturas verificadas do Tauri Updater, SHA256SUMS e servidor MCP local.',
     }),
     cta: pickLocale(locale, {
       en: 'Download on GitHub Releases',
       zh: '前往 GitHub Releases 下载',
+      'zh-tw': '前往 GitHub Releases 下載',
       ja: 'GitHub Releases でダウンロード',
       de: 'Auf GitHub Releases herunterladen',
       es: 'Descargar en GitHub Releases',
+      fr: 'Télécharger sur GitHub Releases',
+      'pt-br': 'Baixar no GitHub Releases',
     }),
     href: LINKS.releasesLatest,
     iconLight: '/platforms/tux.svg',
@@ -251,9 +362,12 @@ const platforms = [
     note: pickLocale(locale, {
       en: 'x64 AppImage · SHA256SUMS',
       zh: 'x64 AppImage · SHA256SUMS',
+      'zh-tw': 'x64 AppImage · SHA256SUMS',
       ja: 'x64 AppImage · SHA256SUMS',
       de: 'x64-AppImage · SHA256SUMS',
       es: 'AppImage x64 · SHA256SUMS',
+      fr: 'AppImage x64 · SHA256SUMS',
+      'pt-br': 'AppImage x64 · SHA256SUMS',
     }),
   },
   {
@@ -263,16 +377,22 @@ const platforms = [
     desc: pickLocale(locale, {
       en: 'Installed via Google Play with Flexible Updates. Native slide page turns, PDF reflow, and QR pairing.',
       zh: '通过 Google Play 安装并支持应用内更新。原生跟手滑动翻页、PDF 重排、扫码一次性接收桌面端加密配置。',
+      'zh-tw': '透過 Google Play 安裝並支援應用程式內更新。原生跟手滑動翻頁、PDF 重排、掃碼一次接收桌面版加密設定。',
       ja: 'Google Play からインストール可能でアプリ内更新に対応。指に追従するスライドめくり、PDF リフロー、QR ペアリングを搭載。',
       de: 'Installation über Google Play mit In-App-Updates. Natives Gleit-Umblättern, PDF-Reflow und QR-Kopplung.',
       es: 'Instalación mediante Google Play con actualizaciones integradas. Paso de página nativo, reflujo de PDF y vinculación por QR.',
+      fr: 'Installation via Google Play avec mises à jour intégrées. Changement de page natif par glissement, réagencement PDF et appairage QR.',
+      'pt-br': 'Instalado pelo Google Play com atualizações integradas. Virada de página nativa por deslize, refluxo de PDF e pareamento por QR Code.',
     }),
     cta: pickLocale(locale, {
       en: 'Get it on Google Play',
       zh: '在 Google Play 获取',
+      'zh-tw': '前往 Google Play 取得',
       ja: 'Google Play で入手',
       de: 'Bei Google Play holen',
       es: 'Obtener en Google Play',
+      fr: 'Télécharger sur Google Play',
+      'pt-br': 'Baixar no Google Play',
     }),
     href: LINKS.googlePlay,
     iconLight: '/platforms/google-play.svg',
@@ -286,16 +406,22 @@ const platforms = [
     desc: pickLocale(locale, {
       en: 'Built for iPhone and iPad with slide turns, PDF reflow, and stats. Not yet on the China mainland App Store.',
       zh: '专为 iPhone 与 iPad 打造，支持跟手滑动翻页、PDF 重排与阅读统计。暂未上架中国大陆 App Store，需非国区 Apple ID。',
+      'zh-tw': '專為 iPhone 與 iPad 打造，支援跟手滑動翻頁、PDF 重排與閱讀統計。暫未上架中國大陸 App Store，需使用非中國大陸區 Apple ID。',
       ja: 'iPhone・iPad 向けに設計。スライドめくり、PDF リフロー、読書統計に対応（中国本土の App Store では未配信）。',
       de: 'Für iPhone und iPad entwickelt – mit Gleit-Umblättern, PDF-Reflow und Statistiken. Im chinesischen Festland-App-Store noch nicht verfügbar.',
       es: 'Diseñado para iPhone y iPad con paso de página fluido, reflujo de PDF y estadísticas. Aún no disponible en la App Store de China continental.',
+      fr: 'Conçu pour iPhone et iPad avec changement de page fluide, réagencement PDF et statistiques. Pas encore disponible sur l’App Store de Chine continentale.',
+      'pt-br': 'Feito para iPhone e iPad com virada de página fluida, refluxo de PDF e estatísticas. Ainda não disponível na App Store da China continental.',
     }),
     cta: pickLocale(locale, {
       en: 'Download on the App Store',
       zh: '前往 App Store 下载',
+      'zh-tw': '前往 App Store 下載',
       ja: 'App Store でダウンロード',
       de: 'Im App Store laden',
       es: 'Descargar en el App Store',
+      fr: 'Télécharger dans l’App Store',
+      'pt-br': 'Baixar na App Store',
     }),
     href: LINKS.appStore,
     iconLight: '/platforms/app-store.svg',

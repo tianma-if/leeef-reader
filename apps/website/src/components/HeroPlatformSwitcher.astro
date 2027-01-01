@@ -11,9 +11,12 @@ const { locale } = Astro.props
 const choosePlatformAria = pickLocale(locale, {
   en: 'Choose platform',
   zh: '选择平台',
+  'zh-tw': '選擇平台',
   ja: 'プラットフォームを選択',
   de: 'Plattform wählen',
   es: 'Elegir plataforma',
+  fr: 'Choisir une plateforme',
+  'pt-br': 'Escolher plataforma',
 })
 
 const platforms = [
@@ -32,6 +35,11 @@ const platforms = [
         title: '下载 macOS 客户端',
         note: '支持 Apple Silicon 与 Intel · 内置自动更新',
       },
+      'zh-tw': {
+        sub: 'Universal 通用安裝檔',
+        title: '下載 macOS 用戶端',
+        note: '支援 Apple Silicon 與 Intel · 內建自動更新',
+      },
       ja: {
         sub: 'ダウンロード',
         title: 'macOS ユニバーサル版',
@@ -46,6 +54,16 @@ const platforms = [
         sub: 'Descargar para',
         title: 'macOS Universal',
         note: 'Apple Silicon e Intel · Firmado y notarizado',
+      },
+      fr: {
+        sub: 'Télécharger pour',
+        title: 'macOS Universel',
+        note: 'Apple Silicon & Intel · Signé et notarié',
+      },
+      'pt-br': {
+        sub: 'Baixar para',
+        title: 'macOS Universal',
+        note: 'Apple Silicon e Intel · Assinado e notarizado',
       },
     }),
   },
@@ -64,6 +82,11 @@ const platforms = [
         title: '下载 Windows 客户端',
         note: 'GitHub Releases 安装包 · 含校验和与自动更新',
       },
+      'zh-tw': {
+        sub: 'Windows 10 / 11 (x64)',
+        title: '下載 Windows 用戶端',
+        note: 'GitHub Releases 安裝檔 · 含校驗碼與自動更新',
+      },
       ja: {
         sub: 'ダウンロード',
         title: 'Windows x64',
@@ -78,6 +101,16 @@ const platforms = [
         sub: 'Descargar para',
         title: 'Windows x64',
         note: 'Instalador NSIS en GitHub Releases · Actualizaciones verificadas',
+      },
+      fr: {
+        sub: 'Télécharger pour',
+        title: 'Windows x64',
+        note: 'Installateur NSIS sur GitHub Releases · Mises à jour vérifiées',
+      },
+      'pt-br': {
+        sub: 'Baixar para',
+        title: 'Windows x64',
+        note: 'Instalador NSIS no GitHub Releases · Atualizações verificadas',
       },
     }),
   },
@@ -96,6 +129,11 @@ const platforms = [
         title: '下载 Linux 客户端',
         note: '适配主流 x86_64 发行版 · 含校验和与自动更新',
       },
+      'zh-tw': {
+        sub: 'Linux x64 AppImage',
+        title: '下載 Linux 用戶端',
+        note: '適配主流 x86_64 發行版 · 含校驗碼與自動更新',
+      },
       ja: {
         sub: 'ダウンロード',
         title: 'Linux x64 AppImage',
@@ -110,6 +148,16 @@ const platforms = [
         sub: 'Descargar para',
         title: 'Linux x64 AppImage',
         note: 'Ubuntu 22.04+ / Debian 12+ / Fedora · Actualizaciones verificadas',
+      },
+      fr: {
+        sub: 'Télécharger pour',
+        title: 'Linux x64 AppImage',
+        note: 'Ubuntu 22.04+ / Debian 12+ / Fedora · Mises à jour vérifiées',
+      },
+      'pt-br': {
+        sub: 'Baixar para',
+        title: 'Linux x64 AppImage',
+        note: 'Ubuntu 22.04+ / Debian 12+ / Fedora · Atualizações verificadas',
       },
     }),
   },
@@ -128,6 +176,11 @@ const platforms = [
         title: 'Google Play',
         note: '原生跟手滑动翻页 · 扫码配对同步桌面配置',
       },
+      'zh-tw': {
+        sub: 'Google Play 官方商店',
+        title: 'Google Play',
+        note: '原生跟手滑動翻頁 · 掃碼配對同步桌面設定',
+      },
       ja: {
         sub: 'Google Play で入手',
         title: 'Google Play',
@@ -142,6 +195,16 @@ const platforms = [
         sub: 'Disponible en',
         title: 'Google Play',
         note: 'Paso de página deslizante nativo · Vinculación QR única',
+      },
+      fr: {
+        sub: 'Disponible sur',
+        title: 'Google Play',
+        note: 'Glissement de page natif · Appairage QR en une étape',
+      },
+      'pt-br': {
+        sub: 'Disponível no',
+        title: 'Google Play',
+        note: 'Virada de página nativa · Pareamento único por QR code',
       },
     }),
   },
@@ -160,6 +223,11 @@ const platforms = [
         title: 'App Store',
         note: '暂未上架中国大陆 App Store，需非国区 Apple ID',
       },
+      'zh-tw': {
+        sub: 'iPhone 與 iPad',
+        title: 'App Store',
+        note: '支援 iPhone 與 iPad · 暫未上架中國大陸 App Store',
+      },
       ja: {
         sub: 'App Store からダウンロード',
         title: 'App Store',
@@ -174,6 +242,16 @@ const platforms = [
         sub: 'Descárgalo en el',
         title: 'App Store',
         note: 'iPhone y iPad · Aún no disponible en la App Store de China continental',
+      },
+      fr: {
+        sub: 'Télécharger dans l’',
+        title: 'App Store',
+        note: 'iPhone & iPad · Pas encore sur l’App Store de Chine continentale',
+      },
+      'pt-br': {
+        sub: 'Baixar na',
+        title: 'App Store',
+        note: 'iPhone e iPad · Ainda não disponível na App Store da China continental',
       },
     }),
   },

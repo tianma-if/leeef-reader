@@ -43,6 +43,11 @@ const meta = pickLocale(locale, {
     description:
       '免费开源跨平台本地电子书阅读器，支持 EPUB、PDF、TXT、MOBI、AZW3、FB2；零账号私有云端到端加密同步（Cloudflare R2 / S3 / WebDAV），内置本机 MCP 连接 Claude Code 等 AI 工具。',
   },
+  'zh-tw': {
+    title: 'Leeef Reader — 開源跨平台本機電子書閱讀器 · S3/WebDAV 同步與 MCP',
+    description:
+      '免費開源跨平台本機電子書閱讀器，支援 EPUB、PDF、TXT、MOBI、AZW3、FB2；免帳號私有雲端對端加密同步（Cloudflare R2 / S3 / WebDAV），內建本機 MCP 連接 Claude Code 等 AI 工具。',
+  },
   ja: {
     title: 'Leeef Reader — オープンソース EPUB・PDF リーダー · S3/WebDAV 同期と MCP',
     description:
@@ -57,6 +62,16 @@ const meta = pickLocale(locale, {
     title: 'Leeef Reader — Lector de EPUB y PDF Open Source con Sync y MCP',
     description:
       'Lector de libros electrónicos local, gratuito y de código abierto para EPUB, PDF, TXT, MOBI, AZW3 y FB2. Sincronización cifrada de extremo a extremo por S3/WebDAV y MCP local nativo en Mac, Windows, Linux, Android e iOS.',
+  },
+  fr: {
+    title: 'Leeef Reader — Liseuse EPUB & PDF open source avec Sync & MCP',
+    description:
+      'Liseuse d’ebooks locale, gratuite et open source pour EPUB, PDF, TXT, MOBI, AZW3 et FB2. Synchronisation chiffrée de bout en bout via S3/WebDAV et MCP local natif sur Mac, Windows, Linux, Android et iOS.',
+  },
+  'pt-br': {
+    title: 'Leeef Reader — Leitor de EPUB e PDF open source com Sync e MCP',
+    description:
+      'Leitor de e-books local, gratuito e de código aberto para EPUB, PDF, TXT, MOBI, AZW3 e FB2. Sincronização criptografada de ponta a ponta via S3/WebDAV e MCP local nativo no Mac, Windows, Linux, Android e iOS.',
   },
 })
 
@@ -113,6 +128,33 @@ const faqs: FaqItem[] = pickLocale(locale, {
       question: '把电子书存到 Leeef Reader 书库后，将来还能迁移到其他阅读软件吗？',
       answer:
         '完全可以，没有任何格式锁死或 DRM。桌面端支持单本、多选或整库一键明文导出（设置 → 数据与备份），按书架目录和「书名 - 作者」还原标准电子书文件，并附带 Markdown 书摘与开放的 library.json，随时放心迁移。',
+    },
+  ],
+  'zh-tw': [
+    {
+      question: 'Leeef Reader 是免費的嗎？需要註冊帳號嗎？',
+      answer:
+        'Leeef Reader 採用 AGPL-3.0 授權，完全免費開源，沒有任何訂閱費、廣告或遙測 SDK。軟體無需註冊或登入帳號，書籍、閱讀進度與書摘預設全部儲存在你的裝置本機中。',
+    },
+    {
+      question: '不依賴官方伺服器，跨裝置同步是如何運作的？',
+      answer:
+        '你可以連接自己的 Cloudflare R2（免費額度即可存放約 2,000 本書且免傳出流量費）、AWS S3、MinIO、NAS 或 WebDAV。資料在離開裝置前會透過 AES-256-GCM 進行端對端加密；在電腦端設定一次後，手機掃碼配對即可獨立直連雲端同步。',
+    },
+    {
+      question: '支援哪些電子書格式與作業系統？',
+      answer:
+        '支援 macOS（Apple Silicon & Intel 通用版）、Windows x64、Linux（x64 AppImage）、Android（Google Play）以及 iOS / iPadOS（App Store）。原生離線支援 EPUB、PDF（含行動端重排與自動裁邊）、TXT 智慧分章、MOBI、AZW3 與 FB2。',
+    },
+    {
+      question: '桌面版內建的本機 MCP 服務可以用來做什麼？',
+      answer:
+        '桌面版內建採用 Token 驗證的 MCP Server（預設僅監聽本機 127.0.0.1，也可切換監聽位址與固定埠號，並搭配 Tailscale 或內網穿透遠端存取），一鍵複製設定即可接入 Claude Code、Codex、Antigravity 或 Cursor。你可以讓 AI 批次匯入書籍、規劃多層書架、整理中繼資料與安全去重（寫入前皆須兩階段確認），或在寫作研究時檢索全庫正文與書摘，並附上直達原書頁面的深層連結。',
+    },
+    {
+      question: '把電子書存到 Leeef Reader 書庫後，將來還能移轉到其他閱讀軟體嗎？',
+      answer:
+        '完全可以，沒有任何格式鎖定或 DRM。桌面版支援單本、多選或整庫一鍵明文匯出（設定 → 資料與備份），依照書架目錄與「書名 - 作者」還原標準電子書檔案，並附帶 Markdown 書摘與開放的 library.json，隨時安心移轉。',
     },
   ],
   ja: [
@@ -196,6 +238,60 @@ const faqs: FaqItem[] = pickLocale(locale, {
         'Sí, sin DRM ni bloqueo de formato. En escritorio puedes exportar libros individuales, selecciones o la biblioteca completa desde «Ajustes → Datos y copia de seguridad» en archivos estándar organizados por estantería con nombres legibles, notas Markdown y un archivo abierto library.json.',
     },
   ],
+  fr: [
+    {
+      question: 'Leeef Reader est-il gratuit et nécessite-t-il un compte ?',
+      answer:
+        'Oui. Leeef Reader est entièrement gratuit et open source sous licence AGPL-3.0, sans abonnement, publicité ni télémétrie. Aucun compte n’est requis : vos livres, votre progression et vos surlignages restent par défaut en local sur votre appareil.',
+    },
+    {
+      question: 'Comment fonctionne la synchronisation multi-appareils sans cloud central Leeef ?',
+      answer:
+        'Connectez votre propre Cloudflare R2 (dont l’offre gratuite stocke environ 2 000 ebooks sans frais de sortie), AWS S3, MinIO, NAS ou WebDAV. Tout est chiffré sur l’appareil en AES-256-GCM avant l’envoi ; configurez une fois sur ordinateur, associez votre téléphone par code QR, et chaque appareil se synchronise directement avec votre cloud.',
+    },
+    {
+      question: 'Quels formats d’ebooks et quelles plateformes sont pris en charge ?',
+      answer:
+        'Leeef Reader fonctionne sur macOS (Universal), Windows (x64), Linux (x64 AppImage), Android (Google Play) et iOS / iPadOS (App Store). Il lit entièrement hors ligne les formats EPUB, PDF (avec réagencement mobile et rognage automatique des marges), TXT avec détection intelligente des chapitres, MOBI, AZW3 et FB2.',
+    },
+    {
+      question: 'Que permet le serveur MCP local intégré ?',
+      answer:
+        'L’application de bureau intègre un serveur MCP authentifié par jeton (lié par défaut à 127.0.0.1, avec adresse d’écoute et port fixe configurables pour Tailscale ou un tunnel) pour Claude Code, Codex, Antigravity et Cursor. Votre agent IA peut importer des livres en lot, organiser des étagères hiérarchiques, nettoyer les métadonnées et supprimer les doublons avec confirmation en deux étapes, ou rechercher dans toute votre bibliothèque et vos extraits avec des liens profonds vers la page exacte.',
+    },
+    {
+      question: 'Puis-je migrer mes ebooks et mes notes vers une autre liseuse plus tard ?',
+      answer:
+        'Oui, sans DRM ni enfermement propriétaire. Sur ordinateur, exportez des livres individuels, une sélection ou toute la bibliothèque depuis « Paramètres → Données et sauvegarde » en fichiers standard classés par étagère avec des noms lisibles, des notes Markdown et un fichier ouvert library.json.',
+    },
+  ],
+  'pt-br': [
+    {
+      question: 'O Leeef Reader é gratuito e exige criação de conta?',
+      answer:
+        'Sim. O Leeef Reader é totalmente gratuito e de código aberto sob a licença AGPL-3.0, sem assinaturas, anúncios ou telemetria. Não é preciso criar conta: seus livros, progresso de leitura e destaques ficam armazenados localmente no seu dispositivo por padrão.',
+    },
+    {
+      question: 'Como funciona a sincronização entre dispositivos sem uma nuvem central do Leeef?',
+      answer:
+        'Conecte seu próprio Cloudflare R2 (cujo plano gratuito armazena cerca de 2.000 e-books sem taxas de tráfego de saída), AWS S3, MinIO, NAS ou WebDAV. Tudo é criptografado no dispositivo com AES-256-GCM antes do envio; configure uma vez no computador, pareie o celular via QR Code e cada dispositivo sincroniza diretamente com a sua nuvem.',
+    },
+    {
+      question: 'Quais formatos de e-book e plataformas são suportados?',
+      answer:
+        'O Leeef Reader roda em macOS (Universal), Windows (x64), Linux (x64 AppImage), Android (Google Play) e iOS / iPadOS (App Store). Ele abre totalmente offline EPUB, PDF (com refluxo mobile e corte automático de margens), TXT com detecção inteligente de capítulos, MOBI, AZW3 e FB2.',
+    },
+    {
+      question: 'O que posso fazer com o servidor MCP local integrado?',
+      answer:
+        'O app desktop traz um servidor MCP autenticado por token (vinculado por padrão a 127.0.0.1, com endereço de escuta e porta fixa opcionais para Tailscale ou túneis) para Claude Code, Codex, Antigravity e Cursor. Seu agente de IA pode importar livros em lote, organizar estantes em vários níveis, limpar metadados e remover duplicatas com confirmação em duas etapas, ou pesquisar em toda a biblioteca e nos destaques com links diretos para a página exata.',
+    },
+    {
+      question: 'Posso migrar meus e-books e anotações para outro aplicativo de leitura no futuro?',
+      answer:
+        'Sim — sem DRM nem aprisionamento de formato. No desktop, exporte livros individuais, seleções ou toda a biblioteca em «Configurações → Dados e backup» como arquivos padrão organizados por estante com nomes legíveis, notas em Markdown e um library.json aberto.',
+    },
+  ],
 })
 
 const homeJsonLd = [
@@ -215,6 +311,11 @@ const laurels = pickLocale(locale, {
     { top: '零账号 · 自有云', bottom: 'S3 & WebDAV' },
     { top: '原生本机 MCP', bottom: `v${APP_VERSION}` },
   ],
+  'zh-tw': [
+    { top: '免費開源', bottom: 'AGPL-3.0' },
+    { top: '免帳號 · 私有雲', bottom: 'S3 & WebDAV' },
+    { top: '原生本機 MCP', bottom: `v${APP_VERSION}` },
+  ],
   ja: [
     { top: '無料オープンソース', bottom: 'AGPL-3.0' },
     { top: 'アカウント不要・独自クラウド', bottom: 'S3 & WebDAV' },
@@ -228,6 +329,16 @@ const laurels = pickLocale(locale, {
   es: [
     { top: 'Código abierto', bottom: 'AGPL-3.0' },
     { top: 'Sin cuenta · Nube propia', bottom: 'S3 & WebDAV' },
+    { top: 'MCP nativo', bottom: `v${APP_VERSION}` },
+  ],
+  fr: [
+    { top: 'Open source', bottom: 'AGPL-3.0' },
+    { top: 'Sans compte · Cloud privé', bottom: 'S3 & WebDAV' },
+    { top: 'MCP natif', bottom: `v${APP_VERSION}` },
+  ],
+  'pt-br': [
+    { top: 'Código aberto', bottom: 'AGPL-3.0' },
+    { top: 'Sem conta · Nuvem própria', bottom: 'S3 & WebDAV' },
     { top: 'MCP nativo', bottom: `v${APP_VERSION}` },
   ],
 })
@@ -307,6 +418,44 @@ const moreFeatures = pickLocale(locale, {
       color: 'text-accent-blue',
       title: '自带模型全端问答与朗读',
       desc: '接入任意 OpenAI 兼容模型（配对后自动同步至手机），支持划词解释、翻译、总结与 TTS 朗读。',
+    },
+  ],
+  'zh-tw': [
+    {
+      icon: 'file',
+      color: 'text-accent-forest',
+      title: '6 大格式與 PDF 重排',
+      desc: '原生支援 EPUB、PDF（支援行動端重排與自動裁邊）、TXT 智慧分章、MOBI、AZW3 與 FB2。',
+    },
+    {
+      icon: 'bookmark',
+      color: 'text-accent-blue',
+      title: '整頁下拉快速書籤',
+      desc: '閱讀時整頁輕拉即可新增或取消書籤，無需喚出選單打斷心流。',
+    },
+    {
+      icon: 'image',
+      color: 'text-accent-plum',
+      title: '金句圖片卡片與匯出',
+      desc: '跨書檢索書摘與筆記，一鍵產生精美金句分享卡片或匯出 Markdown / TXT。',
+    },
+    {
+      icon: 'flame',
+      color: 'text-accent-coral',
+      title: '16 週閱讀熱力圖與統計',
+      desc: '記錄閱讀時長、連續閱讀天數與閱讀時段習慣，沉澱看得見的閱讀軌跡。',
+    },
+    {
+      icon: 'history',
+      color: 'text-accent-gold',
+      title: '歷史版本與離線復原套件',
+      desc: '本機歸檔修改與衝突快照支援一鍵還原，並可匯出 Argon2id 加密離線復原套件。',
+    },
+    {
+      icon: 'sparkles',
+      color: 'text-accent-blue',
+      title: '自帶模型跨裝置問答與朗讀',
+      desc: '接入任意 OpenAI 相容模型（配對後自動同步至手機），支援選字解釋、翻譯、摘要與 TTS 朗讀。',
     },
   ],
   ja: [
@@ -421,6 +570,82 @@ const moreFeatures = pickLocale(locale, {
       color: 'text-accent-blue',
       title: 'Tu propia IA y lectura en voz alta',
       desc: 'Conecta cualquier modelo compatible con OpenAI (sincronizado al móvil) para explicaciones, traducciones, resúmenes y TTS.',
+    },
+  ],
+  fr: [
+    {
+      icon: 'file',
+      color: 'text-accent-forest',
+      title: '6 formats & réagencement PDF',
+      desc: 'Lisez EPUB, PDF (avec réagencement mobile et rognage automatique des marges), TXT, MOBI, AZW3 et FB2 hors ligne.',
+    },
+    {
+      icon: 'bookmark',
+      color: 'text-accent-blue',
+      title: 'Marque-pages par glissement',
+      desc: 'Tirez simplement la page vers le bas pour ajouter ou retirer un marque-page sans interrompre votre lecture.',
+    },
+    {
+      icon: 'image',
+      color: 'text-accent-plum',
+      title: 'Cartes de citations & exports',
+      desc: 'Recherchez vos surlignages dans toute la bibliothèque, exportez en Markdown ou TXT et partagez des cartes visuelles soignées.',
+    },
+    {
+      icon: 'flame',
+      color: 'text-accent-coral',
+      title: 'Séries & carte thermique',
+      desc: 'Suivez votre temps de lecture, vos jours actifs et vos habitudes grâce à une carte thermique apaisante sur 16 semaines.',
+    },
+    {
+      icon: 'history',
+      color: 'text-accent-gold',
+      title: 'Historique & récupération',
+      desc: 'Restaurez des extraits écrasés depuis l’historique local et conservez des paquets de récupération hors ligne chiffrés avec Argon2id.',
+    },
+    {
+      icon: 'sparkles',
+      color: 'text-accent-blue',
+      title: 'Votre IA & lecture audio',
+      desc: 'Connectez tout modèle compatible OpenAI (synchronisé sur mobile) pour les explications, traductions, résumés et la synthèse vocale.',
+    },
+  ],
+  'pt-br': [
+    {
+      icon: 'file',
+      color: 'text-accent-forest',
+      title: '6 formatos e refluxo de PDF',
+      desc: 'Leia EPUB, PDF (com refluxo mobile e corte automático de margens), TXT, MOBI, AZW3 e FB2 totalmente offline.',
+    },
+    {
+      icon: 'bookmark',
+      color: 'text-accent-blue',
+      title: 'Marcadores ao puxar a página',
+      desc: 'Puxe qualquer ponto da página para baixo para adicionar ou remover um marcador sem quebrar o ritmo da leitura.',
+    },
+    {
+      icon: 'image',
+      color: 'text-accent-plum',
+      title: 'Cartões de citação e exportação',
+      desc: 'Pesquise destaques em toda a biblioteca, exporte em Markdown ou TXT e compartilhe belos cartões de citação.',
+    },
+    {
+      icon: 'flame',
+      color: 'text-accent-coral',
+      title: 'Sequências e mapa de calor',
+      desc: 'Acompanhe tempo de leitura, dias ativos e hábitos em um mapa de calor sereno de 16 semanas.',
+    },
+    {
+      icon: 'history',
+      color: 'text-accent-gold',
+      title: 'Histórico e recuperação offline',
+      desc: 'Restaure trechos sobrescritos pelo histórico local e guarde pacotes de recuperação offline criptografados com Argon2id.',
+    },
+    {
+      icon: 'sparkles',
+      color: 'text-accent-blue',
+      title: 'Sua própria IA e leitura em voz alta',
+      desc: 'Conecte qualquer modelo compatível com OpenAI (sincronizado com o celular) para explicações, traduções, resumos e TTS.',
     },
   ],
 })
@@ -566,6 +791,76 @@ const copy = pickLocale(locale, {
     finalDesc: '2 分钟在电脑端完成一次性配置，手机扫码配对，开启属于你自己的跨端阅读与 AI 知识工作流。',
     finalDownload: '下载 Leeef Reader',
     finalGithub: '在 GitHub 查看源码 →',
+  },
+  'zh-tw': {
+    heroBefore: '真正屬於你的',
+    heroSpaceBefore: false,
+    heroHighlight: '本機電子書庫',
+    heroBrushViewBox: '0 0 220 14',
+    heroBrushPath: 'M3 10.5C58 4 152 3.5 217 9.5',
+    heroSubtitle: '私有雲端對端同步，原生 MCP 連接 AI —— 支援 Mac、Windows、Linux、Android 與 iOS',
+    heroImgAlt: 'Leeef Reader 手機端閱讀頁與桌面版書架實機預覽',
+    editorialTitle: '純粹閱讀，無平台鎖定',
+    editorialDesc:
+      '閱讀，本質上是建構個人知識體系的過程。Leeef Reader 專為擁有本機自有書庫的跨領域重度讀者打造——沒有書城廣告、沒有訂閱綁定，你的書、閱讀進度與多年書摘，永遠留在自己的私有雲與本機裝置裡。',
+    mcpTitle: '原生 MCP 與 AI 閉環',
+    mcpBullets: [
+      '桌面版開箱即用的本機 MCP，一鍵複製設定接入 Claude Code、Codex、Antigravity',
+      '批次匯入書籍、規劃多層書架、整理中繼資料與安全去重，所有寫入均須兩階段確認',
+      '寫作與研究時隨時檢索全庫正文與書摘，附帶直達桌面版原書頁面的深層連結',
+      '支援切換監聽位址與固定埠號，搭配 Tailscale 或內網穿透即可跨裝置、異地或從雲端無礙存取',
+    ],
+    mcpCta: '查看 4 組真實 MCP 整理案例',
+    edgeeverImgAlt: 'Leeef Reader 書摘依書依章自動同步至 EdgeEver 範例',
+    syncImgAlt: '跨裝置同步設定頁：S3 / WebDAV 與已配對裝置',
+    syncTitle: '私有雲同步，零訂閱費',
+    syncBullets: [
+      '連接 Cloudflare R2、AWS S3、MinIO、NAS 或 WebDAV，離開裝置前全部端對端加密',
+      '僅 Cloudflare R2 免費額度即可存放約 2,000 本書且免傳出流量費',
+      '電腦一次設定、手機掃碼配對；之後各裝置直連雲端，電腦關機照常同步',
+      '依書依章即時同步書摘大綱與閱讀統計到 EdgeEver、Notion、Obsidian',
+    ],
+    syncCta: '了解端對端加密與可信配對架構',
+    craftTitle: '為專注與流暢而打磨',
+    craftBullets: [
+      'GPU 與 iOS / Android 雙平台原生渲染驅動，支援連滑打斷與章節預先載入，久翻不卡頓',
+      '精選字型與 9 種紙張 / 護眼 / 深色主題，點擊右側書頁卡片可預覽層疊質感',
+      '支援 8 種介面語言與繁簡即時轉換，把所有介面干擾悄悄收進背景',
+    ],
+    moreTitle: '還有更多貼心細節',
+    moreDesc: '沒有冗餘功能堆砌，每一項都圍繞重度本機閱讀者的真實日常打磨。',
+    guidesTitle: '深度指南與閱讀器選型',
+    guides: [
+      {
+        href: '/self-hosted-ebook-sync',
+        tagColor: 'text-accent-plum',
+        hoverColor: 'group-hover:text-accent-plum',
+        tag: '私有雲教學',
+        title: 'Cloudflare R2、S3 與 NAS WebDAV 同步指南',
+        desc: '4 步配好免傳出流量費的加密跨裝置同步與離線復原套件。',
+      },
+      {
+        href: '/mcp-ebook-library-guide',
+        tagColor: 'text-accent-blue',
+        hoverColor: 'group-hover:text-accent-blue',
+        tag: 'MCP 實戰',
+        title: '用 Claude Code / Codex 管理本機電子書庫',
+        desc: '兩階段確認整理多層書架、清洗去重與附帶深層連結的寫作檢索。',
+      },
+      {
+        href: '/alternatives',
+        tagColor: 'text-accent-forest',
+        hoverColor: 'group-hover:text-accent-forest',
+        tag: '客觀比較',
+        title: 'Leeef Reader vs Readest / KOReader / Calibre / Kindle',
+        desc: '從平台、私有雲加密、格式與 AI 工作流看哪款更適合你。',
+      },
+    ],
+    faqTitle: '常見問題',
+    finalTitle: '免費、開源、永無訂閱',
+    finalDesc: '2 分鐘在電腦端完成一次性設定，手機掃碼配對，開啟屬於你自己的跨裝置閱讀與 AI 知識工作流。',
+    finalDownload: '下載 Leeef Reader',
+    finalGithub: '在 GitHub 查看原始碼 →',
   },
   ja: {
     heroBefore: '真に自分のものになる',
@@ -779,6 +1074,148 @@ const copy = pickLocale(locale, {
       'Configúralo una vez en escritorio en dos minutos, escanea con tu teléfono y recupera el control de tu biblioteca.',
     finalDownload: 'Descargar Leeef Reader',
     finalGithub: 'Ver código fuente en GitHub →',
+  },
+  fr: {
+    heroBefore: 'Des livres & notes',
+    heroSpaceBefore: true,
+    heroHighlight: 'vraiment à vous',
+    heroBrushViewBox: '0 0 220 14',
+    heroBrushPath: 'M3 10.5C58 4 152 3.5 217 9.5',
+    heroSubtitle: 'Synchronisation sur cloud privé & MCP natif sur Mac, Windows, Linux, Android & iOS',
+    heroImgAlt: 'Aperçu de la lecture mobile et de la bibliothèque de bureau Leeef Reader',
+    editorialTitle: 'Lire naturellement, sans enfermement',
+    editorialDesc:
+      'Lire, au fond, c’est bâtir son propre système de connaissances. Leeef Reader est conçu pour les grands lecteurs qui possèdent leur bibliothèque locale : sans boutique envahissante ni abonnement forcé, juste une lecture apaisée, votre propre cloud et une base de connaissances prête pour l’IA.',
+    mcpTitle: 'MCP natif & IA',
+    mcpBullets: [
+      'MCP local intégré sur ordinateur : connectez Claude Code, Codex ou Antigravity en un clic',
+      'Import en lot, arborescence d’étagères et nettoyage des métadonnées avec confirmation sûre en deux étapes',
+      'Recherchez dans tout le texte et vos surlignages comme source externe pour écrire, avec liens directs vers la page',
+      'Adresse d’écoute configurable, Tailscale ou tunnel sécurisé pour accéder à votre serveur MCP depuis des agents distants ou cloud',
+    ],
+    mcpCta: 'Voir 4 cas concrets d’organisation MCP',
+    edgeeverImgAlt: 'Extraits Leeef Reader synchronisés vers EdgeEver par livre et chapitre',
+    syncImgAlt: 'Paramètres de synchronisation multi-appareils : S3/WebDAV et appareils associés',
+    syncTitle: 'Sync sur cloud privé, zéro frais',
+    syncBullets: [
+      'Connectez Cloudflare R2, AWS S3, MinIO, NAS ou WebDAV avec chiffrement de bout en bout sur l’appareil',
+      'L’offre gratuite de Cloudflare R2 suffit à elle seule pour ~2 000 livres sans frais de sortie',
+      'Associez votre téléphone une fois par Wi-Fi ou code QR, puis ordinateur et mobile synchronisent directement avec votre cloud',
+      'Synchronisez en temps réel vos plans de chapitres et statistiques vers EdgeEver, Notion ou Obsidian',
+    ],
+    syncCta: 'Découvrir l’architecture de chiffrement et d’appairage',
+    craftTitle: 'Le soin de la lecture sur chaque écran',
+    craftBullets: [
+      'Composition GPU et rendu natif iOS & Android pour des changements de page fluides même en défilement rapide',
+      'Polices de lecture soignées et neuf thèmes papier et sombres — cliquez sur une carte flottante pour l’inspecter',
+      'Interface sobre en 8 langues avec conversion en direct entre chinois simplifié et traditionnel',
+    ],
+    moreTitle: 'Et bien plus encore',
+    moreDesc: 'Aucun superflu — uniquement des détails pensés pour celles et ceux qui passent des heures dans leurs livres.',
+    guidesTitle: 'Guides & comparatifs',
+    guides: [
+      {
+        href: '/self-hosted-ebook-sync',
+        tagColor: 'text-accent-plum',
+        hoverColor: 'group-hover:text-accent-plum',
+        tag: 'Guide Sync',
+        title: 'Guide de sync auto-hébergée R2, S3 & WebDAV',
+        desc: 'Configurez une sync E2EE sans frais de sortie et la récupération Argon2id en 4 étapes.',
+      },
+      {
+        href: '/mcp-ebook-library-guide',
+        tagColor: 'text-accent-blue',
+        hoverColor: 'group-hover:text-accent-blue',
+        tag: 'Guide MCP',
+        title: 'Connecter Claude Code & Codex via MCP local',
+        desc: 'Organisez vos étagères, nettoyez les métadonnées sereinement et citez des passages avec des liens leeef-reader://.',
+      },
+      {
+        href: '/alternatives',
+        tagColor: 'text-accent-forest',
+        hoverColor: 'group-hover:text-accent-forest',
+        tag: 'Comparatif',
+        title: 'Leeef vs Readest, KOReader, Calibre & Kindle',
+        desc: 'Découvrez où Leeef Reader excelle et quand une liseuse e-ink ou un outil de conversion convient mieux.',
+      },
+    ],
+    faqTitle: 'Questions fréquentes',
+    finalTitle: 'Gratuit, open source, à vous pour toujours',
+    finalDesc:
+      'Configurez une fois sur ordinateur en deux minutes, scannez avec votre téléphone et reprenez la pleine maîtrise de votre bibliothèque.',
+    finalDownload: 'Télécharger Leeef Reader',
+    finalGithub: 'Voir le code source sur GitHub →',
+  },
+  'pt-br': {
+    heroBefore: 'Livros e notas',
+    heroSpaceBefore: true,
+    heroHighlight: 'realmente seus',
+    heroBrushViewBox: '0 0 220 14',
+    heroBrushPath: 'M3 10.5C58 4 152 3.5 217 9.5',
+    heroSubtitle: 'Sincronização em nuvem privada e MCP nativo no Mac, Windows, Linux, Android e iOS',
+    heroImgAlt: 'Prévia da leitura mobile e estante desktop do Leeef Reader',
+    editorialTitle: 'Leitura natural, sem amarras',
+    editorialDesc:
+      'Ler, em essência, é construir um sistema pessoal de conhecimento. O Leeef Reader foi feito para leitores intensivos com biblioteca local própria — sem poluição de loja nem assinaturas obrigatórias, apenas leitura tranquila, sua própria nuvem e uma base de conhecimento pronta para IA.',
+    mcpTitle: 'MCP nativo e IA',
+    mcpBullets: [
+      'MCP local integrado no desktop: conecte Claude Code, Codex ou Antigravity com um clique',
+      'Importação em lote, hierarquias de estantes e limpeza de metadados com confirmação segura em duas etapas',
+      'Pesquise texto completo e destaques como base externa ao escrever, com links diretos para a página exata',
+      'Combine com endereço de escuta configurável, Tailscale ou túnel seguro para acessar seu MCP de agentes remotos ou na nuvem',
+    ],
+    mcpCta: 'Ver 4 casos reais de organização com MCP',
+    edgeeverImgAlt: 'Destaques do Leeef Reader sincronizados com o EdgeEver por livro e capítulo',
+    syncImgAlt: 'Configurações de sincronização entre dispositivos: S3/WebDAV e dispositivos pareados',
+    syncTitle: 'Sync em nuvem privada, custo zero',
+    syncBullets: [
+      'Conecte Cloudflare R2, AWS S3, MinIO, NAS ou WebDAV com criptografia de ponta a ponta no dispositivo',
+      'Só o plano gratuito do Cloudflare R2 já armazena cerca de 2.000 livros sem taxas de saída',
+      'Pareie seu celular uma vez por Wi-Fi ou QR Code; depois desktop e mobile sincronizam direto com sua nuvem',
+      'Sincronize em tempo real estruturas por capítulo e estatísticas com EdgeEver, Notion ou Obsidian',
+    ],
+    syncCta: 'Explorar arquitetura de criptografia e pareamento',
+    craftTitle: 'Cuidado na leitura em cada tela',
+    craftBullets: [
+      'Composição por GPU com renderização nativa no iOS e Android para virar páginas rápido sem engasgos',
+      'Fontes selecionadas e nove temas de papel e escuros — clique em qualquer cartão flutuante para inspecionar',
+      'Interface limpa e silenciosa em 8 idiomas com conversão ao vivo entre chinês simplificado e tradicional',
+    ],
+    moreTitle: 'E muito mais',
+    moreDesc: 'Sem excessos — apenas detalhes bem pensados para quem passa horas mergulhado nos livros.',
+    guidesTitle: 'Guias e comparativos',
+    guides: [
+      {
+        href: '/self-hosted-ebook-sync',
+        tagColor: 'text-accent-plum',
+        hoverColor: 'group-hover:text-accent-plum',
+        tag: 'Guia de Sync',
+        title: 'Guia de sync próprio com R2, S3 e WebDAV',
+        desc: 'Configure sincronização E2EE sem taxas de saída e recuperação Argon2id em 4 passos.',
+      },
+      {
+        href: '/mcp-ebook-library-guide',
+        tagColor: 'text-accent-blue',
+        hoverColor: 'group-hover:text-accent-blue',
+        tag: 'Guia MCP',
+        title: 'Conectar Claude Code e Codex via MCP local',
+        desc: 'Organize estantes, limpe metadados com segurança e cite trechos com links leeef-reader://.',
+      },
+      {
+        href: '/alternatives',
+        tagColor: 'text-accent-forest',
+        hoverColor: 'group-hover:text-accent-forest',
+        tag: 'Comparativo',
+        title: 'Leeef vs Readest, KOReader, Calibre e Kindle',
+        desc: 'Veja onde o Leeef Reader se destaca e quando leitores e-ink ou ferramentas de conversão fazem mais sentido.',
+      },
+    ],
+    faqTitle: 'Perguntas frequentes',
+    finalTitle: 'Grátis, código aberto e seu para sempre',
+    finalDesc:
+      'Configure uma vez no computador em dois minutos, escaneie com o celular e retome o controle da sua biblioteca.',
+    finalDownload: 'Baixar Leeef Reader',
+    finalGithub: 'Ver código-fonte no GitHub →',
   },
 })
 ---

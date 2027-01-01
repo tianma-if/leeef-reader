@@ -72,6 +72,25 @@ const copy = pickLocale(locale, {
     settingsAlt: 'Leeef Reader AI 与集成设置页：网络书库（OPDS / WebDAV）与多平台笔记连接器（EdgeEver / Notion / Obsidian）',
     settingsCaption: '设置 → AI 与集成：统一管理云端/本机多实例笔记连接器（EdgeEver / Notion / Obsidian）与网络书库。',
   },
+  'zh-tw': {
+    header: '筆記連接器 · 即時同步預覽',
+    prevSlide: '上一張預覽',
+    nextSlide: '下一張預覽',
+    zoomHint: '點擊圖片可放大',
+    edgeeverAlt: 'Leeef Reader 書摘按書按章自動同步至 EdgeEver 範例',
+    edgeeverCaption: '按書建檔、按章節即時彙整至開源筆記 EdgeEver 並產生目錄大綱，不覆蓋手寫正文。',
+    notionDbTab: '資料庫總覽',
+    notionPageTab: '單書章節頁',
+    notionDbAlt: 'Leeef Reader 同步至 Notion 資料庫範例：自動維護書名、作者、書摘數、評分與進度欄',
+    notionDbCaption: '零中轉直連 Notion 官方 API，自動維護書名、作者、閱讀進度、評分與書摘數欄。',
+    notionPageAlt: 'Leeef Reader 同步至 Notion 單書頁面範例：按章節分組彙整書摘並產生右側目錄大綱',
+    notionPageCaption: '點開 Notion 單書頁面即按章節彙整全部書摘與右側目錄大綱，保留你的手寫內容。',
+    obsidianAlt: 'Leeef Reader 同步至本機 Obsidian 倉庫範例：自動維護 YAML 筆記屬性與章節大綱',
+    obsidianCaption: '直寫本機 Obsidian Vault 的 Markdown 檔案，自動合併 YAML 屬性與章節大綱，保留雙向連結。',
+    settingsTab: '連接器設定',
+    settingsAlt: 'Leeef Reader AI 與整合設定頁：網路書庫（OPDS / WebDAV）與多平台筆記連接器（EdgeEver / Notion / Obsidian）',
+    settingsCaption: '設定 → AI 與整合：統一管理雲端／本機多實例筆記連接器（EdgeEver / Notion / Obsidian）與網路書庫。',
+  },
   ja: {
     header: 'ノートコネクタ · リアルタイム同期',
     prevSlide: '前のプレビュー',
@@ -151,6 +170,62 @@ const copy = pickLocale(locale, {
       'Ajustes de IA e integraciones de Leeef Reader mostrando Bibliotecas en red (OPDS / WebDAV) y Conectores de notas (EdgeEver / Notion / Obsidian)',
     settingsCaption:
       'Ajustes → IA e integraciones: gestiona múltiples conectores de notas (nube y local) y bibliotecas OPDS / WebDAV.',
+  },
+  fr: {
+    header: 'Connecteurs de notes · Synchro temps réel',
+    prevSlide: 'Aperçu précédent',
+    nextSlide: 'Aperçu suivant',
+    zoomHint: 'Cliquer pour agrandir',
+    edgeeverAlt: 'Extraits de Leeef Reader synchronisés vers EdgeEver par livre et chapitre',
+    edgeeverCaption:
+      'Synchronise automatiquement les extraits par livre et chapitre vers EdgeEver avec sommaire généré.',
+    notionDbTab: 'Base de données',
+    notionPageTab: 'Page de livre',
+    notionDbAlt:
+      'Leeef Reader synchronisé avec une base de données Notion indiquant titre, auteur, extraits, note et progression',
+    notionDbCaption:
+      'Connexion directe à l’API Notion — met à jour titre, auteur, progression et nombre d’extraits.',
+    notionPageAlt:
+      'Page de livre Notion de Leeef Reader présentant les extraits groupés par chapitre et le sommaire',
+    notionPageCaption:
+      'Chaque page Notion organise vos extraits par chapitre avec un sommaire tout en préservant vos blocs.',
+    obsidianAlt:
+      'Extraits de Leeef Reader synchronisés vers un coffre Obsidian local avec propriétés YAML et plan par chapitre',
+    obsidianCaption:
+      'Écrit directement dans votre coffre Obsidian local en fusionnant les propriétés YAML et liens internes.',
+    settingsTab: 'Réglages',
+    settingsAlt:
+      'Paramètres IA et intégrations de Leeef Reader montrant bibliothèques OPDS / WebDAV et connecteurs de notes (EdgeEver / Notion / Obsidian)',
+    settingsCaption:
+      'Réglages → IA et intégrations : gérez plusieurs connecteurs de notes (cloud et local) et bibliothèques OPDS / WebDAV.',
+  },
+  'pt-br': {
+    header: 'Conectores de notas · Sync em tempo real',
+    prevSlide: 'Prévia anterior',
+    nextSlide: 'Próxima prévia',
+    zoomHint: 'Clique para ampliar',
+    edgeeverAlt: 'Destaques do Leeef Reader sincronizados com o EdgeEver por livro e capítulo',
+    edgeeverCaption:
+      'Sincroniza automaticamente destaques por livro e capítulo com o EdgeEver com índice gerado.',
+    notionDbTab: 'Banco de dados',
+    notionPageTab: 'Página do livro',
+    notionDbAlt:
+      'Leeef Reader sincronizado a um banco de dados Notion com título, autor, destaques, avaliação e progresso',
+    notionDbCaption:
+      'Conexão direta à API do Notion — atualiza título, autor, progresso de leitura e contagem de destaques.',
+    notionPageAlt:
+      'Página de livro no Notion com destaques agrupados por capítulo e índice',
+    notionPageCaption:
+      'Cada página de livro no Notion organiza os destaques por capítulo com índice, preservando seus próprios blocos.',
+    obsidianAlt:
+      'Destaques do Leeef Reader sincronizados a um cofre Obsidian local com propriedades YAML e índice por capítulo',
+    obsidianCaption:
+      'Escreve diretamente no seu cofre Obsidian local, mesclando propriedades YAML e preservando backlinks.',
+    settingsTab: 'Ajustes',
+    settingsAlt:
+      'Configurações de IA e integrações do Leeef Reader exibindo bibliotecas OPDS / WebDAV e conectores de notas (EdgeEver / Notion / Obsidian)',
+    settingsCaption:
+      'Ajustes → IA e integrações: gerencie múltiplos conectores de notas (nuvem e local) e bibliotecas OPDS / WebDAV.',
   },
 })
 

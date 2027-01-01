@@ -13,16 +13,22 @@ const { code, title, locale, id } = Astro.props
 const copyLabel = pickLocale(locale, {
   en: 'Copy',
   zh: '复制',
+  'zh-tw': '複製',
   ja: 'コピー',
   de: 'Kopieren',
   es: 'Copiar',
+  fr: 'Copier',
+  'pt-br': 'Copiar',
 })
 const copiedLabel = pickLocale(locale, {
   en: 'Copied',
   zh: '已复制',
+  'zh-tw': '已複製',
   ja: 'コピー済み',
   de: 'Kopiert',
   es: 'Copiado',
+  fr: 'Copié',
+  'pt-br': 'Copiado',
 })
 ---
 
