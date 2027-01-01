@@ -558,7 +558,7 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
     private fun onPickBackupFile(invoke: Invoke, result: ActivityResult) {
         val uri = if (result.resultCode == Activity.RESULT_OK) result.data?.data else null
         if (uri == null) {
-            invoke.resolve(JSObject().put("file", JSObject.NULL))
+            invoke.resolve(JSObject().put("file", org.json.JSONObject.NULL))
             return
         }
         Thread {
