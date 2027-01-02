@@ -86,6 +86,10 @@ import {
 } from './LibraryDrawerMenu'
 import { fetchLibrarySnapshot, readLibrarySnapshot } from './libraryCache'
 import {
+  getLibraryHeaderClassName,
+  getLibrarySearchContainerClassName,
+} from './libraryHeaderLayout'
+import {
   buildShelfTreeOptions,
   ensureShelfPath,
   getDescendantShelfIds,
@@ -223,7 +227,6 @@ export function LibraryScreen({
     onActiveShelfChange?.(nextShelfId)
   }
   const [query, setQuery] = useState('')
-  const [searchFocused, setSearchFocused] = useState(false)
   const [sort, setSort] = useState<SortKey>('updated')
   const [statusFilter, setStatusFilter] = useState<ReadingStatusFilter>('all')
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -1943,15 +1946,7 @@ export function LibraryScreen({
         >
           <header
             data-tauri-drag-region={macDesktop ? '' : undefined}
-            data-search-focused={searchFocused ? '' : undefined}
-            className={cn(
-              'group/header flex flex-wrap items-center gap-x-2.5 gap-y-2',
-              activeShelf
-                ? 'sm:flex-nowrap md:gap-x-3'
-                : macDesktop
-                  ? 'min-[450px]:flex-nowrap md:gap-x-3'
-                  : 'min-[380px]:flex-nowrap md:gap-x-3',
-            )}
+            className={getLibraryHeaderClassName({ inFolder: Boolean(activeShelf) })}
           >
             {activeShelf ? (
               <div
@@ -2019,27 +2014,7 @@ export function LibraryScreen({
 
             <div
               data-tauri-drag-region={macDesktop ? '' : undefined}
-              onFocus={() => setSearchFocused(true)}
-              onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget)) {
-                  setSearchFocused(false)
-                }
-              }}
-              className={cn(
-                'relative flex min-w-0 items-center transition-[max-width,width] duration-200',
-                activeShelf
-                  ? 'order-last w-full sm:order-0 sm:w-40 md:w-48'
-                  : cn(
-                      'min-w-24 flex-1 max-w-44 sm:max-w-48 md:max-w-52',
-                      query
-                        ? 'sm:max-w-56 md:max-w-64'
-                        : 'sm:focus-within:max-w-56 md:focus-within:max-w-64',
-                      'max-[479px]:group-data-[search-focused]/header:max-w-none',
-                      macDesktop
-                        ? 'max-[449px]:order-last max-[449px]:basis-full max-[449px]:max-w-64'
-                        : 'max-[379px]:order-last max-[379px]:basis-full max-[379px]:max-w-64',
-                    ),
-              )}
+              className={getLibrarySearchContainerClassName({ inFolder: Boolean(activeShelf) })}
             >
               <Search className="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -2099,12 +2074,7 @@ export function LibraryScreen({
             </div>
 
             <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
-              <div
-                className={cn(
-                  'flex items-center gap-0.5 sm:gap-1',
-                  !activeShelf && 'max-[479px]:group-data-[search-focused]/header:hidden',
-                )}
-              >
+              <div className="flex items-center gap-0.5 sm:gap-1">
                 {selecting ? (
                   <Button
                     type="button"
