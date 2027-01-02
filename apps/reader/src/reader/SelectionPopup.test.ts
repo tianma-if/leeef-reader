@@ -1,5 +1,14 @@
-import { describe, expect, it } from 'vitest'
-import { computeSelectionPopupPosition, selectionAtRange } from './SelectionPopup'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
+import { t } from '../i18n'
+import {
+  computeSelectionPopupPosition,
+  DEFAULT_HIGHLIGHT_COLOR,
+  resolveSelectionPopupLayout,
+  selectionAtRange,
+  SelectionPopup,
+} from './SelectionPopup'
 
 describe('SelectionPopup positioning and range anchoring', () => {
   it('keeps the popup clear of Android status and 3-button navigation bars on full-page selections', () => {
@@ -91,5 +100,66 @@ describe('SelectionPopup positioning and range anchoring', () => {
       y: 810,
       bottom: 860,
     })
+  })
+
+  it('wraps 6- and 7-action popups into 4 columns on narrow screens and expands on wider screens', () => {
+    expect(resolveSelectionPopupLayout(5)).toEqual({
+      popupWidthClass: 'w-[min(19.5rem,calc(100vw-1rem))]',
+      actionsGridClass: 'grid-cols-5',
+    })
+    expect(resolveSelectionPopupLayout(6)).toEqual({
+      popupWidthClass:
+        'w-[min(18rem,calc(100vw-1rem))] min-[440px]:w-[min(22rem,calc(100vw-1rem))]',
+      actionsGridClass: 'grid-cols-4 min-[440px]:grid-cols-6',
+    })
+    expect(resolveSelectionPopupLayout(7)).toEqual({
+      popupWidthClass:
+        'w-[min(18rem,calc(100vw-1rem))] min-[440px]:w-[min(25rem,calc(100vw-1rem))]',
+      actionsGridClass: 'grid-cols-4 min-[440px]:grid-cols-7',
+    })
+    expect(resolveSelectionPopupLayout(7, true).popupWidthClass).toBe(
+      'w-[min(22rem,calc(100vw-1rem))]',
+    )
+  })
+
+  it('renders the note action button for new selections and existing noted excerpts', () => {
+    const baseProps = {
+      selection: { text: '选中一段文字', cfi: 'epubcfi(/6/6!/4/20)', x: 200, y: 120, bottom: 140 },
+      defaultColor: DEFAULT_HIGHLIGHT_COLOR,
+      mobile: false,
+      onCopy: vi.fn(),
+      onColor: vi.fn(async () => true),
+      onOpenNote: vi.fn(),
+      onSaveNote: vi.fn(async () => true),
+      onRemove: vi.fn(async () => {}),
+      onDismiss: vi.fn(),
+      onSearch: vi.fn(),
+      onAiExplain: vi.fn(),
+      onReadAloud: vi.fn(),
+      onLookupDictionary: vi.fn(),
+    }
+
+    const freshHtml = renderToStaticMarkup(createElement(SelectionPopup, baseProps))
+    expect(freshHtml).toContain(t('reader.selection.note'))
+    expect(freshHtml).toContain(t('reader.selection.writeNoteTitle'))
+    expect(freshHtml).toContain('grid-cols-4 min-[440px]:grid-cols-7')
+
+    const notedHtml = renderToStaticMarkup(
+      createElement(SelectionPopup, {
+        ...baseProps,
+        excerpt: {
+          id: 'ex-1',
+          bookId: 'book-1',
+          locator: 'epubcfi(/6/6!/4/20)',
+          quote: '选中一段文字',
+          note: '一条书摘想法',
+          color: DEFAULT_HIGHLIGHT_COLOR,
+          createdAt: '2027-01-01T00:00:00Z',
+        },
+      }),
+    )
+    expect(notedHtml).toContain(t('common.edit'))
+    expect(notedHtml).toContain(t('reader.selection.editNoteTitle'))
+    expect(notedHtml).toContain('一条书摘想法')
   })
 })

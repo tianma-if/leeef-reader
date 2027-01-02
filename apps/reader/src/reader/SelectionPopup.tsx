@@ -10,7 +10,41 @@ import { DEFAULT_HIGHLIGHT_COLOR, HIGHLIGHT_COLORS } from '../lib/highlights'
 
 export { DEFAULT_HIGHLIGHT_COLOR }
 
-const SHOW_NOTE_ACTION: boolean = false
+export function resolveSelectionPopupLayout(
+  actionCount: number,
+  editing = false,
+): { popupWidthClass: string; actionsGridClass: string } {
+  if (editing) {
+    return {
+      popupWidthClass: 'w-[min(22rem,calc(100vw-1rem))]',
+      actionsGridClass: 'grid-cols-4',
+    }
+  }
+  if (actionCount >= 7) {
+    return {
+      popupWidthClass:
+        'w-[min(18rem,calc(100vw-1rem))] min-[440px]:w-[min(25rem,calc(100vw-1rem))]',
+      actionsGridClass: 'grid-cols-4 min-[440px]:grid-cols-7',
+    }
+  }
+  if (actionCount === 6) {
+    return {
+      popupWidthClass:
+        'w-[min(18rem,calc(100vw-1rem))] min-[440px]:w-[min(22rem,calc(100vw-1rem))]',
+      actionsGridClass: 'grid-cols-4 min-[440px]:grid-cols-6',
+    }
+  }
+  if (actionCount === 5) {
+    return {
+      popupWidthClass: 'w-[min(19.5rem,calc(100vw-1rem))]',
+      actionsGridClass: 'grid-cols-5',
+    }
+  }
+  return {
+    popupWidthClass: 'w-[min(16.5rem,calc(100vw-1rem))]',
+    actionsGridClass: 'grid-cols-4',
+  }
+}
 
 export type SelectionState = {
   text: string
@@ -334,26 +368,10 @@ export function SelectionPopup({
   }
 
   const actionCount =
-    4 +
-    (SHOW_NOTE_ACTION ? 1 : 0) +
+    5 +
     (onReadAloud ? 1 : 0) +
     (onLookupDictionary ? 1 : 0)
-  const popupWidthClass =
-    actionCount >= 7
-      ? 'w-[min(23rem,calc(100vw-1rem))]'
-      : actionCount === 6
-        ? 'w-[min(21.5rem,calc(100vw-1rem))]'
-        : actionCount === 5
-          ? 'w-[min(19rem,calc(100vw-1rem))]'
-          : 'w-[min(16rem,calc(100vw-1rem))]'
-  const actionsGridClass =
-    actionCount >= 7
-      ? 'grid-cols-7'
-      : actionCount === 6
-        ? 'grid-cols-6'
-        : actionCount === 5
-          ? 'grid-cols-5'
-          : 'grid-cols-4'
+  const { popupWidthClass, actionsGridClass } = resolveSelectionPopupLayout(actionCount, editing)
 
   return (
     <div
@@ -434,19 +452,19 @@ export function SelectionPopup({
                 <span className="max-w-full truncate">{t('reader.selection.saveExcerpt')}</span>
               </Button>
             )}
-            {SHOW_NOTE_ACTION ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="h-auto flex-col gap-1 rounded-xl px-1 py-1.5 text-[11px] font-normal whitespace-nowrap text-foreground/85 hover:bg-muted/80"
-                onClick={editNote}
-                disabled={saving}
-              >
-                <MessageSquarePlus className="size-3.5" />
-                <span className="max-w-full truncate">{excerpt?.note ? t('common.edit') : t('reader.selection.note')}</span>
-              </Button>
-            ) : null}
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-auto flex-col gap-1 rounded-xl px-1 py-1.5 text-[11px] font-normal whitespace-nowrap text-foreground/85 hover:bg-muted/80"
+              onClick={editNote}
+              disabled={saving}
+              aria-label={excerpt?.note ? t('reader.selection.editNoteTitle') : t('reader.selection.writeNoteTitle')}
+              title={excerpt?.note ? t('reader.selection.editNoteTitle') : t('reader.selection.writeNoteTitle')}
+            >
+              <MessageSquarePlus className="size-3.5" />
+              <span className="max-w-full truncate">{excerpt?.note ? t('common.edit') : t('reader.selection.note')}</span>
+            </Button>
             <Button
               type="button"
               size="sm"
