@@ -825,24 +825,17 @@ export function NotesScreen({ initialBookId, onSelectedBookChange, onBack, onOpe
                       </div>
                     ))}
                     <article className="group px-5 py-5 transition-colors hover:bg-muted/25 sm:px-6">
-                      <div className="flex gap-3.5">
-                        <span
-                          aria-hidden="true"
-                          className="my-1 w-[3px] shrink-0 rounded-full"
-                          style={{ backgroundColor: item.color || 'var(--highlight-gold)' }}
-                        />
-                        <blockquote className="min-w-0 flex-1 font-serif text-[15.5px] leading-[1.8] text-foreground whitespace-pre-wrap break-words">
-                          {item.quote}
-                        </blockquote>
-                      </div>
+                      <blockquote className="min-w-0 font-serif text-[15.5px] leading-[1.8] text-foreground whitespace-pre-wrap break-words">
+                        {item.quote}
+                      </blockquote>
 
                       {item.note ? (
-                        <p className="mt-3 ml-4 rounded-xl border border-border/40 bg-muted/35 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-foreground/85 whitespace-pre-wrap break-words">
+                        <p className="mt-3 rounded-xl border border-border/40 bg-muted/35 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-foreground/85 whitespace-pre-wrap break-words">
                           {item.note}
                         </p>
                       ) : null}
 
-                      <div className="mt-3 ml-4 flex items-center justify-between gap-2">
+                      <div className="mt-3 flex items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
                           {!groupByChapter && chapterTitle ? (
                             <>
