@@ -569,4 +569,73 @@ describe('libraryFolders', () => {
     expect(folderStatusOnly.isFiltered).toBe(true)
     expect(folderStatusOnly.books.map((book) => book.id)).toEqual(['b-history'])
   })
+
+  it('matches books and folders by full pinyin, initials, and multi-term title/author queries', () => {
+    const books = [
+      makeBook({ id: 'b1', title: '三体', author: '刘慈欣', shelfIds: ['shelf-scifi'] }),
+      makeBook({ id: 'b2', title: '红楼梦', author: '曹雪芹', shelfIds: ['shelf-history'] }),
+      makeBook({ id: 'b3', title: '水浒传', author: '施耐庵', shelfIds: [] }),
+    ]
+
+    expect(
+      resolveRootContent({
+        books,
+        shelves,
+        query: 'santi',
+        status: 'all',
+        sort: 'updated',
+      }).books.map((book) => book.id),
+    ).toEqual(['b1'])
+
+    expect(
+      resolveRootContent({
+        books,
+        shelves,
+        query: 'hlm',
+        status: 'all',
+        sort: 'updated',
+      }).books.map((book) => book.id),
+    ).toEqual(['b2'])
+
+    expect(
+      resolveRootContent({
+        books,
+        shelves,
+        query: 'lcx st',
+        status: 'all',
+        sort: 'updated',
+      }).books.map((book) => book.id),
+    ).toEqual(['b1'])
+
+    expect(
+      resolveRootContent({
+        books,
+        shelves,
+        query: 'shuihuzhuan',
+        status: 'all',
+        sort: 'updated',
+      }).books.map((book) => book.id),
+    ).toEqual(['b3'])
+
+    expect(
+      resolveRootContent({
+        books,
+        shelves,
+        query: 'kh',
+        status: 'all',
+        sort: 'updated',
+      }).folders.map((folder) => folder.shelf.id),
+    ).toEqual(['shelf-scifi'])
+
+    expect(
+      resolveLibraryContent({
+        books,
+        shelves,
+        activeShelfId: 'shelf-history',
+        query: 'yuhua',
+        status: 'all',
+        sort: 'updated',
+      }).books,
+    ).toEqual([])
+  })
 })

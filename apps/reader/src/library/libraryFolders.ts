@@ -1,6 +1,7 @@
 import type { Book, Shelf } from '../api'
 import { defaultSortDirection, type SortDirection, type SortKey } from './librarySortPreferences'
 import { compareNaturalStrings } from './naturalSort'
+import { hasPinyinQueryChars, matchesPinyinTokens, matchesTextQuery } from './pinyinSearch'
 
 export type { SortDirection, SortKey }
 export type ReadingStatusFilter = 'all' | 'unread' | 'reading' | 'finished'
@@ -310,10 +311,20 @@ export function sortFolderSummaries(
 }
 
 export function matchesBookQuery(book: Book, rawQuery: string): boolean {
-  const query = rawQuery.trim().toLowerCase()
-  if (!query) return true
-  const haystack = `${book.title} ${book.author ?? ''}`.toLowerCase()
-  return haystack.includes(query)
+  const trimmed = rawQuery.trim()
+  if (!trimmed) return true
+  const title = book.title ?? ''
+  const author = book.author ?? ''
+  const combined = author ? `${title} ${author}` : title
+  if (combined.toLowerCase().includes(trimmed.toLowerCase())) return true
+  if (!hasPinyinQueryChars(trimmed)) return false
+  if (matchesPinyinTokens(combined, trimmed)) return true
+
+  const terms = trimmed.split(/\s+/).filter(Boolean)
+  if (terms.length > 1) {
+    return terms.every((term) => matchesTextQuery(title, term) || matchesTextQuery(author, term))
+  }
+  return false
 }
 
 export function buildAllFolderSummaries(
@@ -427,7 +438,7 @@ export function resolveRootContent(input: {
       input.status === 'all' && trimmedQuery.length > 0
         ? sortFolderSummaries(
             input.shelves
-              .filter((shelf) => shelf.name.toLowerCase().includes(trimmedQuery))
+              .filter((shelf) => matchesTextQuery(shelf.name, input.query))
               .map((shelf) => allSummaries.get(shelf.id)!),
             input.sort,
             bookRank,
@@ -529,7 +540,7 @@ export function resolveFolderBooks(input: {
                 (shelf) =>
                   shelf.id !== input.shelfId &&
                   subtreeIds.has(shelf.id) &&
-                  shelf.name.toLowerCase().includes(trimmedQuery),
+                  matchesTextQuery(shelf.name, input.query),
               )
               .map((shelf) => allSummaries.get(shelf.id)!),
             input.sort,
