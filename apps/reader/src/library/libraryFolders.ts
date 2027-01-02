@@ -1,7 +1,8 @@
 import type { Book, Shelf } from '../api'
+import { defaultSortDirection, type SortDirection, type SortKey } from './librarySortPreferences'
 import { compareNaturalStrings } from './naturalSort'
 
-export type SortKey = 'updated' | 'title' | 'author' | 'progress' | 'created'
+export type { SortDirection, SortKey }
 export type ReadingStatusFilter = 'all' | 'unread' | 'reading' | 'finished'
 
 export type FolderSummary = {
@@ -227,24 +228,27 @@ export function sortBooks(
   books: Book[],
   sort: SortKey,
   bookRank?: ReadonlyMap<string, number>,
+  direction: SortDirection = defaultSortDirection(sort),
 ): Book[] {
+  const dirSign = direction === 'asc' ? 1 : -1
   if (sort === 'updated') {
-    if (!bookRank) return [...books]
-    return [...books].sort(
-      (a, b) =>
+    if (!bookRank) return direction === 'asc' ? [...books].reverse() : [...books]
+    return [...books].sort((a, b) => {
+      const rankDiff =
         (bookRank.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
-        (bookRank.get(b.id) ?? Number.MAX_SAFE_INTEGER),
-    )
+        (bookRank.get(b.id) ?? Number.MAX_SAFE_INTEGER)
+      return direction === 'desc' ? rankDiff : -rankDiff
+    })
   }
   return [...books].sort((a, b) => {
-    if (sort === 'title') return compareNaturalStrings(a.title, b.title)
-    if (sort === 'author') return compareNaturalStrings(a.author ?? '', b.author ?? '')
-    if (sort === 'progress') return b.progress - a.progress
+    if (sort === 'title') return dirSign * compareNaturalStrings(a.title, b.title)
+    if (sort === 'author') return dirSign * compareNaturalStrings(a.author ?? '', b.author ?? '')
+    if (sort === 'progress') return dirSign * (a.progress - b.progress)
     if (sort === 'created') {
       const aTime = parseTimestampMs(a.createdAt)
       const bTime = parseTimestampMs(b.createdAt)
-      if (aTime !== bTime) return bTime - aTime
-      return b.createdAt.localeCompare(a.createdAt)
+      if (aTime !== bTime) return dirSign * (aTime - bTime)
+      return dirSign * a.createdAt.localeCompare(b.createdAt)
     }
     return 0
   })
@@ -255,13 +259,18 @@ export function sortFolderSummaries(
   sort: SortKey,
   bookRank: ReadonlyMap<string, number>,
   shelfRank: ReadonlyMap<string, number>,
+  direction: SortDirection = defaultSortDirection(sort),
 ): FolderSummary[] {
+  const dirSign = direction === 'asc' ? 1 : -1
   const fallback = (a: FolderSummary, b: FolderSummary) =>
     (shelfRank.get(a.shelf.id) ?? Number.MAX_SAFE_INTEGER) -
     (shelfRank.get(b.shelf.id) ?? Number.MAX_SAFE_INTEGER)
 
   return [...folders].sort((a, b) => {
     if (sort === 'updated') {
+      if ((a.books.length === 0) !== (b.books.length === 0)) {
+        return a.books.length === 0 ? 1 : -1
+      }
       const rankA =
         a.books.length > 0
           ? (bookRank.get(a.books[0].id) ?? Number.MAX_SAFE_INTEGER)
@@ -270,24 +279,30 @@ export function sortFolderSummaries(
         b.books.length > 0
           ? (bookRank.get(b.books[0].id) ?? Number.MAX_SAFE_INTEGER)
           : Number.MAX_SAFE_INTEGER
-      if (rankA !== rankB) return rankA - rankB
+      if (rankA !== rankB) return direction === 'desc' ? rankA - rankB : rankB - rankA
       return fallback(a, b)
     }
     if (sort === 'title') {
-      return compareNaturalStrings(a.shelf.name, b.shelf.name) || fallback(a, b)
+      return dirSign * compareNaturalStrings(a.shelf.name, b.shelf.name) || fallback(a, b)
     }
     if (sort === 'progress') {
+      if ((a.books.length === 0) !== (b.books.length === 0)) {
+        return a.books.length === 0 ? 1 : -1
+      }
       const progressA = a.books.length > 0 ? a.books[0].progress : -1
       const progressB = b.books.length > 0 ? b.books[0].progress : -1
-      if (progressA !== progressB) return progressB - progressA
+      if (progressA !== progressB) return dirSign * (progressA - progressB)
       return fallback(a, b)
     }
     if (sort === 'created') {
+      if ((a.books.length === 0) !== (b.books.length === 0)) {
+        return a.books.length === 0 ? 1 : -1
+      }
       const createdA =
         a.books.length > 0 ? parseTimestampMs(a.books[0].createdAt) : Number.NEGATIVE_INFINITY
       const createdB =
         b.books.length > 0 ? parseTimestampMs(b.books[0].createdAt) : Number.NEGATIVE_INFINITY
-      if (createdA !== createdB) return createdB - createdA
+      if (createdA !== createdB) return dirSign * (createdA - createdB)
       return fallback(a, b)
     }
     return fallback(a, b)
@@ -305,6 +320,7 @@ export function buildAllFolderSummaries(
   books: Book[],
   shelves: Shelf[],
   sort: SortKey,
+  direction: SortDirection = defaultSortDirection(sort),
 ): Map<string, FolderSummary> {
   const validShelfIds = new Set(shelves.map((shelf) => shelf.id))
   const bookRank = new Map(books.map((book, index) => [book.id, index]))
@@ -343,13 +359,13 @@ export function buildAllFolderSummaries(
       }
     }
     computing.add(shelf.id)
-    const directBooks = sortBooks(directBooksByShelf.get(shelf.id) ?? [], sort, bookRank)
+    const directBooks = sortBooks(directBooksByShelf.get(shelf.id) ?? [], sort, bookRank, direction)
     const childShelves = childrenByParent.get(shelf.id) ?? []
     const descendantBooks: Book[] = []
     for (const child of childShelves) {
       descendantBooks.push(...compute(child).books)
     }
-    const allBooks = sortBooks([...directBooks, ...descendantBooks], sort, bookRank)
+    const allBooks = sortBooks([...directBooks, ...descendantBooks], sort, bookRank, direction)
     const previewBooks = allBooks.slice(0, 4)
     const summary: FolderSummary = {
       shelf,
@@ -375,15 +391,16 @@ export function buildFolderSummaries(
   shelves: Shelf[],
   sort: SortKey,
   parentId: string | null = null,
+  direction: SortDirection = defaultSortDirection(sort),
 ): FolderSummary[] {
   const parentMap = buildNormalizedParentMap(shelves)
   const bookRank = new Map(books.map((book, index) => [book.id, index]))
   const shelfRank = new Map(shelves.map((shelf, index) => [shelf.id, index]))
-  const all = buildAllFolderSummaries(books, shelves, sort)
+  const all = buildAllFolderSummaries(books, shelves, sort, direction)
   const folders = shelves
     .filter((shelf) => (parentMap.get(shelf.id) ?? null) === parentId)
     .map((shelf) => all.get(shelf.id)!)
-  return sortFolderSummaries(folders, sort, bookRank, shelfRank)
+  return sortFolderSummaries(folders, sort, bookRank, shelfRank, direction)
 }
 
 export function resolveRootContent(input: {
@@ -392,16 +409,18 @@ export function resolveRootContent(input: {
   query: string
   status: ReadingStatusFilter
   sort: SortKey
+  direction?: SortDirection
 }): {
   folders: FolderSummary[]
   books: Book[]
   isFiltered: boolean
 } {
+  const direction = input.direction ?? defaultSortDirection(input.sort)
   const trimmedQuery = input.query.trim().toLowerCase()
   const isFiltered = trimmedQuery.length > 0 || input.status !== 'all'
   const bookRank = new Map(input.books.map((book, index) => [book.id, index]))
   const shelfRank = new Map(input.shelves.map((shelf, index) => [shelf.id, index]))
-  const allSummaries = buildAllFolderSummaries(input.books, input.shelves, input.sort)
+  const allSummaries = buildAllFolderSummaries(input.books, input.shelves, input.sort, direction)
 
   if (isFiltered) {
     const matchingFolders =
@@ -413,6 +432,7 @@ export function resolveRootContent(input: {
             input.sort,
             bookRank,
             shelfRank,
+            direction,
           )
         : []
     const matchingBooks = sortBooks(
@@ -422,6 +442,7 @@ export function resolveRootContent(input: {
       ),
       input.sort,
       bookRank,
+      direction,
     )
     return {
       folders: matchingFolders,
@@ -439,11 +460,13 @@ export function resolveRootContent(input: {
     input.sort,
     bookRank,
     shelfRank,
+    direction,
   )
   const unfiledBooks = sortBooks(
     input.books.filter((book) => primaryShelfId(book, validShelfIds) === null),
     input.sort,
     bookRank,
+    direction,
   )
   return {
     folders: rootFolders,
@@ -459,6 +482,7 @@ export function resolveFolderBooks(input: {
   query: string
   status: ReadingStatusFilter
   sort: SortKey
+  direction?: SortDirection
 }): {
   totalInFolder: number
   directBookCount: number
@@ -467,11 +491,12 @@ export function resolveFolderBooks(input: {
   books: Book[]
   isFiltered: boolean
 } {
+  const direction = input.direction ?? defaultSortDirection(input.sort)
   const validShelfIds = new Set(input.shelves.map((shelf) => shelf.id))
   const parentMap = buildNormalizedParentMap(input.shelves)
   const bookRank = new Map(input.books.map((book, index) => [book.id, index]))
   const shelfRank = new Map(input.shelves.map((shelf, index) => [shelf.id, index]))
-  const allSummaries = buildAllFolderSummaries(input.books, input.shelves, input.sort)
+  const allSummaries = buildAllFolderSummaries(input.books, input.shelves, input.sort, direction)
   const subtreeIds = getDescendantShelfIds(input.shelves, input.shelfId)
 
   const directFolders = sortFolderSummaries(
@@ -481,6 +506,7 @@ export function resolveFolderBooks(input: {
     input.sort,
     bookRank,
     shelfRank,
+    direction,
   )
 
   const directBooks = input.books.filter(
@@ -509,6 +535,7 @@ export function resolveFolderBooks(input: {
             input.sort,
             bookRank,
             shelfRank,
+            direction,
           )
         : []
     const visibleBooks = sortBooks(
@@ -518,6 +545,7 @@ export function resolveFolderBooks(input: {
       ),
       input.sort,
       bookRank,
+      direction,
     )
     return {
       totalInFolder: subtreeBooks.length,
@@ -534,7 +562,7 @@ export function resolveFolderBooks(input: {
     directBookCount: directBooks.length,
     childFolderCount: directFolders.length,
     folders: directFolders,
-    books: sortBooks(directBooks, input.sort, bookRank),
+    books: sortBooks(directBooks, input.sort, bookRank, direction),
     isFiltered: false,
   }
 }
@@ -546,6 +574,7 @@ export function resolveLibraryContent(input: {
   query: string
   status: ReadingStatusFilter
   sort: SortKey
+  direction?: SortDirection
 }): {
   folders: FolderSummary[]
   books: Book[]
@@ -566,6 +595,7 @@ export function resolveLibraryContent(input: {
       query: input.query,
       status: input.status,
       sort: input.sort,
+      direction: input.direction,
     })
     return {
       folders: root.folders,
@@ -583,6 +613,7 @@ export function resolveLibraryContent(input: {
     query: '',
     status: isGlobalSearch ? 'all' : input.status,
     sort: input.sort,
+    direction: input.direction,
   })
   const folderStats = {
     totalInFolder: folder.totalInFolder,
@@ -597,6 +628,7 @@ export function resolveLibraryContent(input: {
       query: input.query,
       status: input.status,
       sort: input.sort,
+      direction: input.direction,
     })
     return {
       folders: globalResult.folders,

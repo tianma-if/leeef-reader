@@ -481,6 +481,8 @@ export const en = {
   'library.filter.sortAuthor': 'Author',
   'library.filter.sortProgress': 'Progress',
   'library.filter.sortCreated': 'Date Added',
+  'library.filter.sortDirAsc': 'Ascending',
+  'library.filter.sortDirDesc': 'Descending',
   'library.filter.statusLabel': 'Status',
   'library.filter.statusAria': 'Reading status',
   'library.filter.statusAll': 'All',

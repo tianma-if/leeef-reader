@@ -479,6 +479,8 @@ export const zhCN = {
   'library.filter.sortAuthor': '按作者',
   'library.filter.sortProgress': '按进度',
   'library.filter.sortCreated': '导入时间',
+  'library.filter.sortDirAsc': '升序',
+  'library.filter.sortDirDesc': '降序',
   'library.filter.statusLabel': '状态',
   'library.filter.statusAria': '阅读状态',
   'library.filter.statusAll': '全部状态',

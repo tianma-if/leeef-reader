@@ -481,6 +481,8 @@ export const ptBR = {
   'library.filter.sortAuthor': 'Por autor',
   'library.filter.sortProgress': 'Por progresso',
   'library.filter.sortCreated': 'Data de importação',
+  'library.filter.sortDirAsc': 'Crescente',
+  'library.filter.sortDirDesc': 'Decrescente',
   'library.filter.statusLabel': 'Status',
   'library.filter.statusAria': 'Status de leitura',
   'library.filter.statusAll': 'Todos',

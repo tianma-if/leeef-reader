@@ -417,6 +417,93 @@ describe('libraryFolders', () => {
       '三体 第八卷',
       '三体 第10卷',
     ])
+
+    const descRoot = resolveRootContent({
+      books: volumeBooks,
+      shelves: volumeShelves,
+      query: '',
+      status: 'all',
+      sort: 'title',
+      direction: 'desc',
+    })
+    expect(descRoot.folders.map((folder) => folder.shelf.id)).toEqual(['v10', 'v8', 'v2', 'v1'])
+    expect(descRoot.books.map((book) => book.title)).toEqual([
+      '三体 第10卷',
+      '三体 第八卷',
+      '三体 第2卷',
+      '三体 第一卷',
+      '三体 第1卷',
+    ])
+  })
+
+  it('supports ascending and descending directions for all sort keys while keeping empty folders last', () => {
+    const libraryShelves: Shelf[] = [
+      { id: 's-new', name: '新近', sortOrder: 0 },
+      { id: 's-old', name: '早期', sortOrder: 1 },
+      { id: 's-empty', name: '空目录', sortOrder: 2 },
+    ]
+    const books = [
+      makeBook({
+        id: 'b-recent',
+        title: '新书',
+        author: '张三',
+        progress: 0.9,
+        createdAt: '2026-12-01T00:00:00Z',
+        shelfIds: ['s-new'],
+      }),
+      makeBook({
+        id: 'b-older',
+        title: '旧书',
+        author: '李四',
+        progress: 0.2,
+        createdAt: '2026-01-01T00:00:00Z',
+        shelfIds: ['s-old'],
+      }),
+    ]
+
+    expect(
+      resolveRootContent({
+        books,
+        shelves: libraryShelves,
+        query: '',
+        status: 'all',
+        sort: 'updated',
+        direction: 'asc',
+      }).folders.map((folder) => folder.shelf.id),
+    ).toEqual(['s-old', 's-new', 's-empty'])
+
+    expect(
+      resolveRootContent({
+        books,
+        shelves: libraryShelves,
+        query: '',
+        status: 'all',
+        sort: 'progress',
+        direction: 'asc',
+      }).folders.map((folder) => folder.shelf.id),
+    ).toEqual(['s-old', 's-new', 's-empty'])
+
+    expect(
+      resolveRootContent({
+        books,
+        shelves: libraryShelves,
+        query: '',
+        status: 'all',
+        sort: 'created',
+        direction: 'asc',
+      }).folders.map((folder) => folder.shelf.id),
+    ).toEqual(['s-old', 's-new', 's-empty'])
+
+    expect(
+      resolveRootContent({
+        books: [makeBook({ id: 'b1', author: 'Alice' }), makeBook({ id: 'b2', author: 'Bob' })],
+        shelves: [],
+        query: '',
+        status: 'all',
+        sort: 'author',
+        direction: 'desc',
+      }).books.map((book) => book.id),
+    ).toEqual(['b2', 'b1'])
   })
 
   it('always searches globally across all books and folders even while inside a folder', () => {

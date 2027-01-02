@@ -481,6 +481,8 @@ export const ja = {
   'library.filter.sortAuthor': '著者順',
   'library.filter.sortProgress': '進捗順',
   'library.filter.sortCreated': '追加日順',
+  'library.filter.sortDirAsc': '昇順',
+  'library.filter.sortDirDesc': '降順',
   'library.filter.statusLabel': '状態',
   'library.filter.statusAria': '読書状況',
   'library.filter.statusAll': 'すべて',

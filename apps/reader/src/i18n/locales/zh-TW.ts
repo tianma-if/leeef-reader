@@ -481,6 +481,8 @@ export const zhTW = {
   'library.filter.sortAuthor': '依作者',
   'library.filter.sortProgress': '依進度',
   'library.filter.sortCreated': '匯入時間',
+  'library.filter.sortDirAsc': '升冪',
+  'library.filter.sortDirDesc': '降冪',
   'library.filter.statusLabel': '狀態',
   'library.filter.statusAria': '閱讀狀態',
   'library.filter.statusAll': '全部狀態',

@@ -9,7 +9,9 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import {
+  ArrowDownWideNarrow,
   ArrowLeft,
+  ArrowUpNarrowWide,
   BookOpen,
   Check,
   CloudDownload,
@@ -99,8 +101,15 @@ import {
   primaryShelfId,
   resolveLibraryContent,
   type ReadingStatusFilter,
+  type SortDirection,
   type SortKey,
 } from './libraryFolders'
+import {
+  defaultSortDirection,
+  isDefaultSortPreference,
+  readLibrarySortPreference,
+  writeLibrarySortPreference,
+} from './librarySortPreferences'
 import { FolderImportDialog } from './FolderImportDialog'
 import {
   findBestDropTarget,
@@ -227,10 +236,13 @@ export function LibraryScreen({
     onActiveShelfChange?.(nextShelfId)
   }
   const [query, setQuery] = useState('')
-  const [sort, setSort] = useState<SortKey>('updated')
+  const [initialSortPreference] = useState(() => readLibrarySortPreference())
+  const [sort, setSort] = useState<SortKey>(initialSortPreference.sort)
+  const [sortDirection, setSortDirection] = useState<SortDirection>(initialSortPreference.direction)
   const [statusFilter, setStatusFilter] = useState<ReadingStatusFilter>('all')
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const filtersActive = sort !== 'updated' || statusFilter !== 'all'
+  const filtersActive = statusFilter !== 'all'
+  const canResetFilters = statusFilter !== 'all' || !isDefaultSortPreference(sort, sortDirection)
   const [busy, setBusy] = useState(false)
   const importing = useRef(false)
   const [importProgress, setImportProgress] = useState<{
@@ -430,6 +442,20 @@ export function LibraryScreen({
     } catch {
       // Ignore storage errors in restricted environments.
     }
+  }
+
+  const updateSortPreference = (nextSort: SortKey, nextDirection: SortDirection) => {
+    setSort(nextSort)
+    setSortDirection(nextDirection)
+    writeLibrarySortPreference(nextSort, nextDirection)
+  }
+
+  const handleSortChange = (nextSort: SortKey) => {
+    updateSortPreference(nextSort, defaultSortDirection(nextSort))
+  }
+
+  const toggleSortDirection = () => {
+    updateSortPreference(sort, sortDirection === 'asc' ? 'desc' : 'asc')
   }
 
   const openShelfById = (shelfId: string | null) => {
@@ -935,8 +961,9 @@ export function LibraryScreen({
         query,
         status: statusFilter,
         sort,
+        direction: sortDirection,
       }),
-    [activeShelf, books, shelves, query, statusFilter, sort, locale],
+    [activeShelf, books, shelves, query, statusFilter, sort, sortDirection, locale],
   )
 
   const displayedFolders = libraryContent.folders
@@ -2163,7 +2190,7 @@ export function LibraryScreen({
             >
               <div className="flex items-center gap-1.5">
                 <span className="text-xs text-muted-foreground">{t('library.filter.sortLabel')}</span>
-                <Select value={sort} onValueChange={(value) => setSort(value as SortKey)}>
+                <Select value={sort} onValueChange={(value) => handleSortChange(value as SortKey)}>
                   <SelectTrigger
                     className="h-8 min-w-28 rounded-lg border-border/60 bg-background/80 text-xs"
                     aria-label={t('library.filter.sortLabel')}
@@ -2178,6 +2205,30 @@ export function LibraryScreen({
                     <SelectItem value="created">{t('library.filter.sortCreated')}</SelectItem>
                   </SelectContent>
                 </Select>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  className="rounded-lg border-border/60 bg-background/80 text-muted-foreground hover:text-foreground"
+                  onClick={toggleSortDirection}
+                  aria-label={
+                    sortDirection === 'asc'
+                      ? t('library.filter.sortDirAsc')
+                      : t('library.filter.sortDirDesc')
+                  }
+                  title={
+                    sortDirection === 'asc'
+                      ? t('library.filter.sortDirAsc')
+                      : t('library.filter.sortDirDesc')
+                  }
+                  aria-pressed={sortDirection !== defaultSortDirection(sort)}
+                >
+                  {sortDirection === 'asc' ? (
+                    <ArrowUpNarrowWide className="size-3.5" />
+                  ) : (
+                    <ArrowDownWideNarrow className="size-3.5" />
+                  )}
+                </Button>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="text-xs text-muted-foreground">{t('library.filter.statusLabel')}</span>
@@ -2199,14 +2250,14 @@ export function LibraryScreen({
                   </SelectContent>
                 </Select>
               </div>
-              {filtersActive ? (
+              {canResetFilters ? (
                 <Button
                   type="button"
                   size="xs"
                   variant="ghost"
                   className="ml-auto text-muted-foreground"
                   onClick={() => {
-                    setSort('updated')
+                    updateSortPreference('updated', 'desc')
                     setStatusFilter('all')
                   }}
                 >
@@ -2457,7 +2508,6 @@ export function LibraryScreen({
             onClick={() => {
               setQuery('')
               setStatusFilter('all')
-              setSort('updated')
             }}
           >
             {t('library.noMatches.resetFilters')}
