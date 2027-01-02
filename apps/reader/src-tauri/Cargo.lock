@@ -4939,6 +4939,7 @@ dependencies = [
  "serde_json",
  "tauri",
  "tauri-plugin",
+ "tauri-plugin-opener",
  "thiserror 2.0.20",
 ]
 

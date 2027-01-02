@@ -4,6 +4,7 @@ use tauri::{
 };
 
 mod commands;
+mod dictionary;
 mod error;
 mod models;
 
@@ -61,7 +62,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             commands::tts_resume,
             commands::tts_stop,
             commands::tts_update_metadata,
-            commands::set_volume_key_paging
+            commands::set_volume_key_paging,
+            commands::lookup_external_dictionary
         ])
         .setup(|app, api| {
             #[cfg(mobile)]

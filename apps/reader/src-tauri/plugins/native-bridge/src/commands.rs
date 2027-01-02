@@ -1,7 +1,8 @@
 use tauri::{command, AppHandle, Runtime};
 
 use crate::models::{
-    CaptureWebviewRegionRequest, CoverProgressRequest, ProbeReadyResponse, SaveTextFileRequest,
+    CaptureWebviewRegionRequest, CoverProgressRequest, LookupExternalDictionaryRequest,
+    LookupExternalDictionaryResponse, ProbeReadyResponse, SaveTextFileRequest,
     SaveTextFileResponse, ScreenBrightnessState, SetScreenBrightnessRequest, SetSystemBarsRequest,
     SetVolumeKeyPagingRequest, TtsMetadataRequest, TtsSpeakRequest, TtsVoicesResponse,
 };
@@ -188,4 +189,12 @@ pub(crate) async fn set_volume_key_paging<R: Runtime>(
     payload: SetVolumeKeyPagingRequest,
 ) -> Result<()> {
     app.native_bridge().set_volume_key_paging(payload).await
+}
+
+#[command]
+pub(crate) async fn lookup_external_dictionary<R: Runtime>(
+    app: AppHandle<R>,
+    payload: LookupExternalDictionaryRequest,
+) -> Result<LookupExternalDictionaryResponse> {
+    app.native_bridge().lookup_external_dictionary(payload).await
 }

@@ -8,12 +8,14 @@ import { toast } from 'sonner'
 import {
   api,
   isMobile,
+  isTauriRuntime,
   type Book,
   type Bookmark,
   type Excerpt,
   type Settings,
 } from '../api'
 import { t, useI18n } from '../i18n'
+import { translateBackendMessage } from '../i18n/backendMessages'
 import {
   READER_POPUP_OVERLAY_SELECTOR,
   useAndroidBackHandler,
@@ -67,6 +69,12 @@ import { useVolumeKeyPaging } from './volumeKeyPaging'
 import { ReaderSidebar, type SearchHit } from './ReaderSidebar'
 import { classifyReadingTarget, resolveFootnoteText } from './readingTarget'
 import { DEFAULT_HIGHLIGHT_COLOR, selectionAtRange, SelectionPopup, type SelectionState } from './SelectionPopup'
+import {
+  buildExternalDictionaryUrl,
+  detectDictionaryPlatform,
+  normalizeLookupWord,
+  resolveDictionaryMode,
+} from './externalDictionary'
 import { TAP_SLOP_PX, zoneOf } from './turnCommit'
 import { bindReaderTouch, type BookmarkPull } from './readerTouch'
 import {
@@ -518,7 +526,13 @@ export function ReaderView({
       }, 280)
       const view = viewRef.current
       const visualChanged = Object.keys(partial).some(
-        (key) => key !== 'ttsRate' && key !== 'volumeKeyPageTurn' && key !== 'volumeKeyPageTurnReversed',
+        (key) =>
+          key !== 'ttsRate' &&
+          key !== 'volumeKeyPageTurn' &&
+          key !== 'volumeKeyPageTurnReversed' &&
+          key !== 'externalDictionaryEnabled' &&
+          key !== 'externalDictionaryMode' &&
+          key !== 'externalDictionaryUrlTemplate',
       )
       if (view && visualChanged) {
         applyViewLayout(view, next, mobile, viewportRef.current)
@@ -1912,6 +1926,40 @@ export function ReaderView({
                   clearSelection()
                   chrome.hide()
                   void tts.start(targetRange)
+                }
+              : undefined
+          }
+          onLookupDictionary={
+            settings.externalDictionaryEnabled
+              ? () => {
+                  const word = normalizeLookupWord(selection.text)
+                  if (!word) return
+                  const platform = detectDictionaryPlatform()
+                  const mode = resolveDictionaryMode(settings.externalDictionaryMode, platform)
+                  const urlTemplate = settings.externalDictionaryUrlTemplate
+                  clearSelection()
+                  if (!isTauriRuntime()) {
+                    const built = buildExternalDictionaryUrl(word, urlTemplate)
+                    if (!built.url) {
+                      toast.error(
+                        translate('reader.view.dictionaryLookupFailed', {
+                          error: translate('reader.view.dictionaryTemplateRequired'),
+                        }),
+                      )
+                      return
+                    }
+                    window.open(built.url, '_blank', 'noopener,noreferrer')
+                    return
+                  }
+                  void api
+                    .lookupExternalDictionary({ word, mode, urlTemplate })
+                    .catch((cause) => {
+                      toast.error(
+                        translate('reader.view.dictionaryLookupFailed', {
+                          error: translateBackendMessage(String(cause)),
+                        }),
+                      )
+                    })
                 }
               : undefined
           }

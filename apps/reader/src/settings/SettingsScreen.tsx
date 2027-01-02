@@ -5,6 +5,7 @@ import {
   AlignVerticalSpaceAround,
   ArrowLeft,
   AudioLines,
+  BookA,
   BookOpen,
   BookOpenText,
   Check,
@@ -105,6 +106,12 @@ import { mountReadingFont } from '../reader/fontLoader'
 import { READING_FONTS, resolveFont } from '../reader/fonts'
 import { listSystemTtsVoices } from '../reader/ttsEngine'
 import {
+  availableDictionaryModes,
+  detectDictionaryPlatform,
+  resolveDictionaryMode,
+  type ExternalDictionaryMode,
+} from '../reader/externalDictionary'
+import {
   readPreferredTtsVoice,
   TTS_RATE_DEFAULT,
   TTS_RATE_MAX,
@@ -200,6 +207,9 @@ const INSTANT_KEYS: readonly (keyof Settings)[] = [
   'einkMode',
   'volumeKeyPageTurn',
   'volumeKeyPageTurnReversed',
+  'externalDictionaryEnabled',
+  'externalDictionaryMode',
+  'externalDictionaryUrlTemplate',
   'lightFontColor',
   'darkFontColor',
   'fontFamily',
@@ -1071,6 +1081,100 @@ export function SettingsScreen({
                   </Select>
                 </SettingRow>
               ) : null}
+            </SettingGroup>
+
+            <SettingGroup title={t('settings.reading.dictionaryGroup')}>
+              <SettingSwitchRow
+                title={t('settings.reading.externalDictionaryEnabled')}
+                description={t('settings.reading.externalDictionaryEnabledDesc')}
+                icon={<BookA />}
+                checked={Boolean(value.externalDictionaryEnabled)}
+                onChange={(externalDictionaryEnabled) =>
+                  patchInstant({ externalDictionaryEnabled })
+                }
+              />
+              {value.externalDictionaryEnabled && (() => {
+                const dictPlatform = detectDictionaryPlatform()
+                const dictModes = availableDictionaryModes(dictPlatform)
+                const resolvedDictMode = resolveDictionaryMode(
+                  value.externalDictionaryMode,
+                  dictPlatform,
+                )
+                const showTemplateInput =
+                  resolvedDictMode === 'url' || resolvedDictMode === 'auto'
+                const modeLabel = (mode: ExternalDictionaryMode) => {
+                  switch (mode) {
+                    case 'auto':
+                      return t('settings.reading.externalDictionaryModeAuto')
+                    case 'colordict':
+                      return t('settings.reading.externalDictionaryModeColorDict')
+                    case 'process_text':
+                      return t('settings.reading.externalDictionaryModeProcessText')
+                    case 'system':
+                      return t('settings.reading.externalDictionaryModeSystem')
+                    case 'url':
+                      return t('settings.reading.externalDictionaryModeUrl')
+                  }
+                }
+                return (
+                  <>
+                    {dictModes.length > 1 ? (
+                      <SettingRow
+                        title={t('settings.reading.externalDictionaryMode')}
+                        description={t('settings.reading.externalDictionaryModeDesc')}
+                        icon={<Globe />}
+                      >
+                        <Select
+                          value={resolvedDictMode}
+                          onValueChange={(next) =>
+                            patchInstant({
+                              externalDictionaryMode: next as ExternalDictionaryMode,
+                            })
+                          }
+                        >
+                          <SelectTrigger
+                            className="w-full sm:w-64"
+                            aria-label={t('settings.reading.externalDictionaryMode')}
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {dictModes.map((mode) => (
+                              <SelectItem key={mode} value={mode}>
+                                {modeLabel(mode)}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </SettingRow>
+                    ) : null}
+                    {showTemplateInput ? (
+                      <SettingRow
+                        title={t('settings.reading.externalDictionaryUrlTemplate')}
+                        description={
+                          resolvedDictMode === 'auto'
+                            ? t('settings.reading.externalDictionaryUrlTemplateOptionalDesc')
+                            : t('settings.reading.externalDictionaryUrlTemplateDesc')
+                        }
+                        icon={<Globe />}
+                        vertical
+                      >
+                        <Input
+                          className={FIELD_INPUT_CLASSNAME}
+                          value={value.externalDictionaryUrlTemplate ?? ''}
+                          aria-label={t('settings.reading.externalDictionaryUrlTemplate')}
+                          placeholder="eudic://dict/{word}"
+                          onChange={(event) =>
+                            patchInstant({
+                              externalDictionaryUrlTemplate: event.target.value,
+                            })
+                          }
+                        />
+                      </SettingRow>
+                    ) : null}
+                  </>
+                )
+              })()}
             </SettingGroup>
           </div>
         )

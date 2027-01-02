@@ -2,6 +2,7 @@ import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { t } from './i18n'
 import { translateBackendMessage } from './i18n/backendMessages'
 import type { ThemeName } from './reader/bookStyles'
+import type { ExternalDictionaryMode } from './reader/externalDictionary'
 
 export type AppInfo = {
   version: string
@@ -123,6 +124,9 @@ export type Settings = {
   einkMode?: boolean
   volumeKeyPageTurn?: boolean
   volumeKeyPageTurnReversed?: boolean
+  externalDictionaryEnabled?: boolean
+  externalDictionaryMode?: ExternalDictionaryMode
+  externalDictionaryUrlTemplate?: string
   lightFontColor?: string
   darkFontColor?: string
   fontSize?: number
@@ -815,6 +819,21 @@ export const api = {
     call<void>('plugin:native-bridge|set_screen_brightness', {
       payload: { brightness },
     }),
+  lookupExternalDictionary: (input: {
+    word: string
+    mode?: ExternalDictionaryMode
+    urlTemplate?: string
+  }) =>
+    call<{ launched: boolean; provider?: string | null }>(
+      'plugin:native-bridge|lookup_external_dictionary',
+      {
+        payload: {
+          word: input.word,
+          mode: input.mode ?? null,
+          urlTemplate: input.urlTemplate ?? null,
+        },
+      },
+    ),
 }
 
 export const isAndroid = () => /Android/i.test(navigator.userAgent)

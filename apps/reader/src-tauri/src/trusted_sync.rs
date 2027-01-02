@@ -811,6 +811,9 @@ fn portable_key(key: &str) -> bool {
             | "einkMode"
             | "volumeKeyPageTurn"
             | "volumeKeyPageTurnReversed"
+            | "externalDictionaryEnabled"
+            | "externalDictionaryMode"
+            | "externalDictionaryUrlTemplate"
             | "localNoteConnectors"
     )
 }
@@ -5160,6 +5163,9 @@ mod tests {
                 "einkMode": true,
                 "volumeKeyPageTurn": true,
                 "volumeKeyPageTurnReversed": true,
+                "externalDictionaryEnabled": true,
+                "externalDictionaryMode": "colordict",
+                "externalDictionaryUrlTemplate": "eudic://dict/{word}",
                 "fontSize": 18
             }),
         )
@@ -5169,6 +5175,9 @@ mod tests {
         assert!(!captured.contains_key("einkMode"));
         assert!(!captured.contains_key("volumeKeyPageTurn"));
         assert!(!captured.contains_key("volumeKeyPageTurnReversed"));
+        assert!(!captured.contains_key("externalDictionaryEnabled"));
+        assert!(!captured.contains_key("externalDictionaryMode"));
+        assert!(!captured.contains_key("externalDictionaryUrlTemplate"));
 
         let trigger_on_eink = save_settings_and_should_sync(
             &state,
@@ -5176,6 +5185,9 @@ mod tests {
                 "einkMode": false,
                 "volumeKeyPageTurn": false,
                 "volumeKeyPageTurnReversed": false,
+                "externalDictionaryEnabled": false,
+                "externalDictionaryMode": "auto",
+                "externalDictionaryUrlTemplate": "",
                 "fontSize": 18
             }),
         )
@@ -5216,6 +5228,14 @@ mod tests {
                     },
                 ),
                 (
+                    "externalDictionaryEnabled".into(),
+                    ConfigurationEntry {
+                        value: Value::Bool(true),
+                        modified_at: timestamp,
+                        modified_by: "desktop".into(),
+                    },
+                ),
+                (
                     "fontSize".into(),
                     ConfigurationEntry {
                         value: Value::from(22),
@@ -5246,6 +5266,7 @@ mod tests {
         assert!(!versions.contains_key("einkMode"));
         assert!(!versions.contains_key("volumeKeyPageTurn"));
         assert!(!versions.contains_key("volumeKeyPageTurnReversed"));
+        assert!(!versions.contains_key("externalDictionaryEnabled"));
     }
 
     #[derive(Default)]

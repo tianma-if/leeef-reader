@@ -48,6 +48,12 @@ class ReadStagedFileArgs: Decodable {
   let token: String
 }
 
+class LookupExternalDictionaryArgs: Decodable {
+  let word: String
+  let mode: String?
+  let urlTemplate: String?
+}
+
 class NativeBridgePlugin: Plugin {
   private weak var webView: WKWebView?
   private var coverContainer: UIView?
@@ -969,6 +975,55 @@ class NativeBridgePlugin: Plugin {
     let args = try invoke.parseArgs(TtsMetadataArgs.self)
     ttsManager.updateMetadata(args)
     invoke.resolve()
+  }
+
+  @objc public func lookup_external_dictionary(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(LookupExternalDictionaryArgs.self)
+    let word = args.word
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+      .split(whereSeparator: { $0.isWhitespace })
+      .joined(separator: " ")
+    guard !word.isEmpty else {
+      return invoke.reject("请选择要查询的词语")
+    }
+    let mode = args.mode?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? "system"
+    if mode == "url" {
+      let template = args.urlTemplate?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+      guard !template.isEmpty, template.contains("{word}") else {
+        return invoke.reject("请先在阅读设置中填写词典 URL 模板（需包含 {word} 占位符）")
+      }
+      var allowed = CharacterSet.alphanumerics
+      allowed.insert(charactersIn: "-._~")
+      let encoded = word.addingPercentEncoding(withAllowedCharacters: allowed) ?? word
+      let resolved = template.replacingOccurrences(of: "{word}", with: encoded)
+      guard let url = URL(string: resolved),
+            let scheme = url.scheme?.lowercased(),
+            !["javascript", "data", "vbscript", "file", "content", "about", "blob", "intent", "android-app"].contains(scheme)
+      else {
+        return invoke.reject("不支持的词典 URL 协议")
+      }
+      DispatchQueue.main.async {
+        UIApplication.shared.open(url, options: [:]) { opened in
+          if opened {
+            invoke.resolve(["launched": true, "provider": "url"])
+          } else {
+            invoke.reject("无法打开外部词典")
+          }
+        }
+      }
+      return
+    }
+
+    DispatchQueue.main.async { [weak self] in
+      guard var presenter = self?.webView?.window?.rootViewController else {
+        return invoke.reject("无法打开系统词典")
+      }
+      while let presented = presenter.presentedViewController { presenter = presented }
+      let controller = UIReferenceLibraryViewController(term: word)
+      presenter.present(controller, animated: true) {
+        invoke.resolve(["launched": true, "provider": "system"])
+      }
+    }
   }
 
   private static func parseHexColor(_ raw: String) -> UIColor? {

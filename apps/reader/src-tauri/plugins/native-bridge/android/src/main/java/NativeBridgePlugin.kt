@@ -3,7 +3,9 @@ package dev.leeef.native_bridge
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -103,6 +105,13 @@ class SetScreenBrightnessArgs {
 @InvokeArg
 class SetVolumeKeyPagingArgs {
     var enabled: Boolean = false
+}
+
+@InvokeArg
+class LookupExternalDictionaryArgs {
+    var word: String = ""
+    var mode: String? = null
+    var urlTemplate: String? = null
 }
 
 @InvokeArg
@@ -1456,6 +1465,105 @@ class NativeBridgePlugin(private val activity: Activity) : Plugin(activity) {
         val args = invoke.parseArgs(SetVolumeKeyPagingArgs::class.java)
         VolumeKeyPaging.setEnabled(args.enabled)
         invoke.resolve()
+    }
+
+    @Command
+    fun lookup_external_dictionary(invoke: Invoke) {
+        val args = invoke.parseArgs(LookupExternalDictionaryArgs::class.java)
+        val word = ExternalDictionaryLookup.normalizeWord(args.word)
+        if (word == null) {
+            invoke.reject("请选择要查询的词语")
+            return
+        }
+        val mode = ExternalDictionaryLookup.parseMode(args.mode)
+        val hasUrlTemplate = !args.urlTemplate.isNullOrBlank()
+        if (mode == DictionaryLookupMode.URL) {
+            val urlResult = ExternalDictionaryLookup.buildUrl(word, args.urlTemplate)
+            val url = urlResult.getOrElse { error ->
+                invoke.reject(error.message ?: "词典 URL 模板无效")
+                return
+            }
+            if (launchDictionaryUrl(url)) {
+                val payload = JSObject()
+                payload.put("launched", true)
+                payload.put("provider", DictionaryStrategy.URL.id)
+                invoke.resolve(payload)
+            } else {
+                invoke.reject("未找到可打开该词典链接的应用")
+            }
+            return
+        }
+
+        val strategies = ExternalDictionaryLookup.resolveStrategies(mode, hasUrlTemplate)
+        for (strategy in strategies) {
+            val launched = when (strategy) {
+                DictionaryStrategy.COLORDICT -> launchColorDictIntent(word)
+                DictionaryStrategy.PROCESS_TEXT -> launchProcessTextIntent(word)
+                DictionaryStrategy.URL -> {
+                    val url = ExternalDictionaryLookup.buildUrl(word, args.urlTemplate).getOrNull()
+                    url != null && launchDictionaryUrl(url)
+                }
+            }
+            if (launched) {
+                val payload = JSObject()
+                payload.put("launched", true)
+                payload.put("provider", strategy.id)
+                invoke.resolve(payload)
+                return
+            }
+        }
+
+        invoke.reject("未找到可用的外部词典应用，请先安装支持查词的词典 App 或配置自定义词典 URL")
+    }
+
+    private fun canResolveIntent(intent: Intent): Boolean {
+        return runCatching {
+            activity.packageManager.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                .isNotEmpty()
+        }.getOrDefault(false)
+    }
+
+    private fun launchColorDictIntent(word: String): Boolean {
+        val intent = Intent(ExternalDictionaryLookup.COLORDICT_ACTION).apply {
+            putExtra(ExternalDictionaryLookup.COLORDICT_EXTRA_QUERY, word)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (!canResolveIntent(intent)) return false
+        return try {
+            activity.startActivity(intent)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
+    }
+
+    private fun launchProcessTextIntent(word: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false
+        val intent = Intent(Intent.ACTION_PROCESS_TEXT).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_PROCESS_TEXT, word)
+            putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (!canResolveIntent(intent)) return false
+        return try {
+            activity.startActivity(intent)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
+    }
+
+    private fun launchDictionaryUrl(url: String): Boolean {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            activity.startActivity(intent)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
     }
 
     private fun readAndroidDeviceName(): String? {

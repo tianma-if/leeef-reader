@@ -198,6 +198,22 @@ const EXACT_MESSAGE_MAP: ReadonlyArray<readonly [string, MessageKey]> = [
   ['恢复包内容无效', 'backend.sync.invalidRecoveryContent'],
   ['恢复密码至少需要 12 个字符', 'backend.sync.recoveryPasswordTooShort'],
   ['内部同步后端错误', 'backend.sync.internalBackendError'],
+
+  // native-bridge dictionary lookup
+  ['请选择要查询的词语', 'backend.dictionary.emptyWord'],
+  ['请先在阅读设置中填写词典 URL 模板（需包含 {word} 占位符）', 'backend.dictionary.missingTemplate'],
+  ['词典 URL 模板需包含 {word} 占位符', 'backend.dictionary.missingPlaceholder'],
+  ['桌面端查词需在阅读设置中选择「自定义 URL 模板」并填写词典链接', 'backend.dictionary.desktopRequiresTemplate'],
+  ['不支持的词典 URL 协议', 'backend.dictionary.unsafeScheme'],
+  ['词典 URL 包含无效控制字符', 'backend.dictionary.invalidControlChars'],
+  ['词典 URL 缺少协议头', 'backend.dictionary.missingScheme'],
+  ['词典 URL 协议格式无效', 'backend.dictionary.invalidScheme'],
+  ['词典 URL 目标地址为空', 'backend.dictionary.emptyTarget'],
+  ['词典 HTTP(S) 地址缺少主机名', 'backend.dictionary.missingHost'],
+  ['未找到可用的外部词典应用，请先安装支持查词的词典 App 或配置自定义词典 URL', 'backend.dictionary.noAppFound'],
+  ['未找到可打开该词典链接的应用', 'backend.dictionary.noUrlHandler'],
+  ['无法打开系统词典', 'backend.dictionary.cannotOpenSystem'],
+  ['无法打开外部词典', 'backend.dictionary.cannotOpenExternal'],
   ['书库文件传输超过 3 小时，将在下一轮重试', 'backend.sync.transferTimeoutRetry'],
   ['请先在桌面端配置同步地址', 'backend.sync.configureEndpointOnDesktop'],
   ['请先选择 S3 或 WebDAV 同步后端', 'backend.sync.selectBackendFirst'],
@@ -486,6 +502,7 @@ export function translateBackendMessage(
     ['无法访问导入缓存：', 'backend.native.importCacheFailed', 'error'],
     ['无法准备导出文件：', 'backend.native.prepareExportFailed', 'error'],
     ['无法保存导出文件：', 'backend.native.saveExportFailed', 'error'],
+    ['无法打开外部词典：', 'backend.dictionary.openFailed', 'error'],
     ['调用 xdg-mime 设置默认阅读器失败：', 'backend.fileAssoc.xdgMimeFailedDetail', 'error'],
   ]
 

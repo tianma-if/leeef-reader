@@ -26,4 +26,5 @@ permissions = [
   "allow-tts-stop",
   "allow-tts-update-metadata",
   "allow-set-volume-key-paging",
+  "allow-lookup-external-dictionary",
 ]

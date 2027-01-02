@@ -6,8 +6,8 @@ use tauri::{
 
 use crate::models::{
     CaptureWebviewRegionRequest, CaptureWebviewRegionResponse, CoverProgressRequest,
-    PickSingleFileResponse, ProbeReadyResponse, SaveStagedFileRequest, SaveTextFileRequest,
-    SaveTextFileResponse,
+    LookupExternalDictionaryRequest, LookupExternalDictionaryResponse, PickSingleFileResponse,
+    ProbeReadyResponse, SaveStagedFileRequest, SaveTextFileRequest, SaveTextFileResponse,
 };
 
 #[cfg(target_os = "ios")]
@@ -335,5 +335,38 @@ impl<R: Runtime> NativeBridge<R> {
         #[cfg(not(target_os = "android"))]
         let _ = payload;
         Ok(())
+    }
+
+    pub async fn lookup_external_dictionary(
+        &self,
+        payload: LookupExternalDictionaryRequest,
+    ) -> crate::Result<LookupExternalDictionaryResponse> {
+        let word = crate::dictionary::normalize_lookup_word(&payload.word)?;
+        let mode = payload
+            .mode
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string);
+        let url_template = payload
+            .url_template
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string);
+        if mode.as_deref() == Some("url") {
+            crate::dictionary::build_dictionary_url(&word, url_template.as_deref())?;
+        }
+        Ok(self
+            .0
+            .run_mobile_plugin_async(
+                "lookup_external_dictionary",
+                LookupExternalDictionaryRequest {
+                    word,
+                    mode,
+                    url_template,
+                },
+            )
+            .await?)
     }
 }

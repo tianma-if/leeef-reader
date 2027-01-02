@@ -29,6 +29,7 @@ Native capture used by mobile slide turns
 - `allow-tts-stop`
 - `allow-tts-update-metadata`
 - `allow-set-volume-key-paging`
+- `allow-lookup-external-dictionary`
 
 ## Permission Table
 
@@ -139,6 +140,32 @@ Enables the get_screen_brightness command without any pre-configured scope.
 <td>
 
 Denies the get_screen_brightness command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:allow-lookup-external-dictionary`
+
+</td>
+<td>
+
+Enables the lookup_external_dictionary command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`native-bridge:deny-lookup-external-dictionary`
+
+</td>
+<td>
+
+Denies the lookup_external_dictionary command without any pre-configured scope.
 
 </td>
 </tr>

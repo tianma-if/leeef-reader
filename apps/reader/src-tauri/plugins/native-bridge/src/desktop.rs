@@ -521,6 +521,45 @@ impl<R: Runtime> NativeBridge<R> {
     ) -> crate::Result<()> {
         Ok(())
     }
+
+    pub async fn lookup_external_dictionary(
+        &self,
+        payload: crate::models::LookupExternalDictionaryRequest,
+    ) -> crate::Result<crate::models::LookupExternalDictionaryResponse> {
+        let mode = payload
+            .mode
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .unwrap_or("url");
+        if !matches!(mode, "auto" | "url")
+            && payload
+                .url_template
+                .as_deref()
+                .unwrap_or("")
+                .trim()
+                .is_empty()
+        {
+            return Err(crate::Error::NativeBridgeError(
+                "桌面端查词需在阅读设置中选择「自定义 URL 模板」并填写词典链接".into(),
+            ));
+        }
+        let url = crate::dictionary::build_dictionary_url(
+            &payload.word,
+            payload.url_template.as_deref(),
+        )?;
+        use tauri_plugin_opener::OpenerExt;
+        self.app
+            .opener()
+            .open_url(&url, None::<&str>)
+            .map_err(|error| {
+                crate::Error::NativeBridgeError(format!("无法打开外部词典：{error}"))
+            })?;
+        Ok(crate::models::LookupExternalDictionaryResponse {
+            launched: true,
+            provider: Some("url".to_string()),
+        })
+    }
 }
 
 #[cfg(test)]

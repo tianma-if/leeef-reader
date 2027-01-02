@@ -24,6 +24,7 @@ const COMMANDS: &[&str] = &[
     "tts_stop",
     "tts_update_metadata",
     "set_volume_key_paging",
+    "lookup_external_dictionary",
 ];
 
 fn main() {
