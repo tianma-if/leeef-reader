@@ -387,6 +387,38 @@ describe('libraryFolders', () => {
     ).toEqual(['s-z', 's-a', 's-empty'])
   })
 
+  it('sorts books and folders by title using natural numeric and Chinese numeral order', () => {
+    const volumeShelves: Shelf[] = [
+      { id: 'v10', name: '第十卷', sortOrder: 0 },
+      { id: 'v2', name: '第二卷', sortOrder: 1 },
+      { id: 'v8', name: '第八卷', sortOrder: 2 },
+      { id: 'v1', name: '第一卷', sortOrder: 3 },
+    ]
+    const volumeBooks: Book[] = [
+      makeBook({ id: 'b10', title: '三体 第10卷' }),
+      makeBook({ id: 'b2', title: '三体 第2卷' }),
+      makeBook({ id: 'b1', title: '三体 第1卷' }),
+      makeBook({ id: 'bc8', title: '三体 第八卷' }),
+      makeBook({ id: 'bc1', title: '三体 第一卷' }),
+    ]
+
+    const root = resolveRootContent({
+      books: volumeBooks,
+      shelves: volumeShelves,
+      query: '',
+      status: 'all',
+      sort: 'title',
+    })
+    expect(root.folders.map((folder) => folder.shelf.id)).toEqual(['v1', 'v2', 'v8', 'v10'])
+    expect(root.books.map((book) => book.title)).toEqual([
+      '三体 第1卷',
+      '三体 第一卷',
+      '三体 第2卷',
+      '三体 第八卷',
+      '三体 第10卷',
+    ])
+  })
+
   it('always searches globally across all books and folders even while inside a folder', () => {
     const books = [
       makeBook({ id: 'b-scifi', title: '三体', progress: 0.5, shelfIds: ['shelf-scifi'] }),

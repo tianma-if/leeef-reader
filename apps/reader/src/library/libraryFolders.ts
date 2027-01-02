@@ -1,5 +1,5 @@
 import type { Book, Shelf } from '../api'
-import { compareLocaleStrings } from '../i18n'
+import { compareNaturalStrings } from './naturalSort'
 
 export type SortKey = 'updated' | 'title' | 'author' | 'progress' | 'created'
 export type ReadingStatusFilter = 'all' | 'unread' | 'reading' | 'finished'
@@ -237,8 +237,8 @@ export function sortBooks(
     )
   }
   return [...books].sort((a, b) => {
-    if (sort === 'title') return compareLocaleStrings(a.title, b.title)
-    if (sort === 'author') return compareLocaleStrings(a.author ?? '', b.author ?? '')
+    if (sort === 'title') return compareNaturalStrings(a.title, b.title)
+    if (sort === 'author') return compareNaturalStrings(a.author ?? '', b.author ?? '')
     if (sort === 'progress') return b.progress - a.progress
     if (sort === 'created') {
       const aTime = parseTimestampMs(a.createdAt)
@@ -274,7 +274,7 @@ export function sortFolderSummaries(
       return fallback(a, b)
     }
     if (sort === 'title') {
-      return compareLocaleStrings(a.shelf.name, b.shelf.name) || fallback(a, b)
+      return compareNaturalStrings(a.shelf.name, b.shelf.name) || fallback(a, b)
     }
     if (sort === 'progress') {
       const progressA = a.books.length > 0 ? a.books[0].progress : -1
